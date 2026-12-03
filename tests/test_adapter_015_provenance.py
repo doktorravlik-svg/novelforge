@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_5 import Adapter
+from novelforge_adapter0_1_5 import Adapter, parse_known
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
@@ -203,8 +203,8 @@ def test_context_builder_restores_l1_to_l5_with_pov_filters():
         layers = {b.get("_layer") for b in limited["blocks"]}
         assert {"L1", "L2", "L3", "L4"} <= layers
         assert "L5" not in layers  # no per-fact ACL exists on summaries; suppress when hidden knowledge exists
-        assert not any(b.get("rec_type") == "secret" and "secret_hidden" in b.get("record_uid", "")
-                       for b in limited["blocks"])
+        secret_blocks = [b for b in limited["blocks"] if b.get("rec_type") == "secret"]
+        assert len(secret_blocks) == 1 and parse_known(secret_blocks[0]["known_by"]) == ["chr_a"]
         hidden = [d for d in limited["dropped"] if d[1] == "pov_filtered"]
         assert hidden
         init_b = [b for b in limited["blocks"] if b.get("field_path") == "character:chr_b"]
@@ -232,4 +232,5 @@ if __name__ == "__main__":
     test_revision_two_does_not_overwrite_revision_one_ledger()
     test_revision_identity_collision_is_rejected_atomically()
     test_swipe_edit_delete_lifecycle_across_all_layers()
-    print("All P0-B provenance tests passed.")
+    test_context_builder_restores_l1_to_l5_with_pov_filters()
+    print("All P0-B/C/D tests passed.")
