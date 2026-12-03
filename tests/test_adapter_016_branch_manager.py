@@ -55,14 +55,14 @@ def seed_parent(adapter):
             "ref_event_uid,was_value,now_value,cause,certainty,assertion_status,lifecycle_state,source_message_uid,"
             "source_swipe_uid,source_revision,source_state_version,content_hash) "
             "VALUES('record-parent-a',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (common[0],common[1],"parent|record-a","item",common[2],common[3],common[4],"unknown","owned",
-             "found in room","event","confirmed","active","active",common[6],common[7],common[8],common[9],"ledger-a"))
+            ("parent","entity-parent","parent|record-a","item","item.owner","mutable","event-parent","unknown","owned",
+             "found in room","confirmed","active","active","msg-parent","swipe-a",1,9,"ledger-a"))
     db.exec("INSERT INTO ledger(record_uid,branch_uid,entity_uid,idempotency_key,rec_type,field_path,scope,"
             "ref_event_uid,was_value,now_value,cause,certainty,assertion_status,lifecycle_state,source_message_uid,"
             "source_swipe_uid,source_revision,source_state_version,content_hash) "
             "VALUES('record-parent-b',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (common[0],common[1],"parent|record-b","item",common[2],common[3],common[4],"unknown",
-             "guarded","guarded","event","confirmed","active","active",common[6],common[7],common[8],common[9],"ledger-b"))
+            ("parent","entity-parent","parent|record-b","item","item.owner","mutable","event-parent","unknown",
+             "guarded","guarded","confirmed","active","active","msg-parent","swipe-a",1,9,"ledger-b"))
     db.exec("INSERT INTO record_deps(parent_record_uid,child_record_uid) VALUES('record-parent-a','record-parent-b')")
     db.exec("INSERT INTO init_cards(card_uid,branch_uid,card_type,entity_id,content_hash,payload,lifecycle_state,"
             "source_message_uid,source_swipe_uid,source_revision,source_state_version) "
