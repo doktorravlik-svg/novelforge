@@ -1024,7 +1024,9 @@ class Adapter:
                 "SELECT content_hash,source_state_version,lifecycle_state FROM message_revisions "
                 "WHERE message_uid=? AND swipe_uid=? AND revision=?",
                 (source["message_uid"], source["swipe_uid"], source["revision"]))
-            if len(row) != 1 or row[0]["content_hash"] != source_hash:
+            if (len(row) != 1 or row[0]["content_hash"] != source_hash
+                    or row[0]["source_state_version"] != source["state_version"]
+                    or row[0]["lifecycle_state"] != "active"):
                 return False
         for seq, event_uid in evmap.items():
             rows = self.db.query(
