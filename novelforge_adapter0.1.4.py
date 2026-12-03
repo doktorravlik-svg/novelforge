@@ -1241,6 +1241,7 @@ class Adapter:
         parsed_payload = {"events": pr.events, "updates": pr.updates, "inits": pr.inits,
                           "scenes": pr.scenes, "summaries": pr.summaries, "errors": pr.errors}
         source_hash = sha256({"text": text})
+        txid = str(uuid.uuid4())
         self.db.begin()
         try:
             current = self.get_state_version(branch_uid)
