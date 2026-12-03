@@ -18,7 +18,7 @@ BASE_DIR = Path(__file__).resolve().parent
 # --- импортируем тестируемый адаптер (должен лежать рядом) ---
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from novelforge_adapter0_1_4 import (
+    from novelforge_adapter0_1_5 import (
         Adapter, Validator, FieldRegistry, KnowledgeAccessController,
         parse_message, parse_event_body, sha256, now_ts,
         VersionConflict, StorageError,
