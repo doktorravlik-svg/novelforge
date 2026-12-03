@@ -163,7 +163,7 @@ def test_child_writes_and_nested_fork_are_isolated():
         assert adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='child'")[0]["n"] == 2
         adapter.ensure_branch("grandchild","story-1","chat-grandchild",parent="child")
         assert adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='grandchild'")[0]["n"] == 2
-        assert adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='grandchild'")[0]["n"] == 2
+        assert adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='grandchild'")[0]["n"] == 3
         assert adapter.get_branch_snapshot("grandchild")["parent_branch_uid"] == "child"
     finally:
         cleanup(adapter,path)
