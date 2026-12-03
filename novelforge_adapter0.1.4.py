@@ -958,9 +958,12 @@ class Adapter:
         branch_uid = msg[0]["branch_uid"]
         self.db.begin()
         try:
-            affected = self.db.exec("UPDATE messages SET current_swipe_uid=? WHERE message_uid=? "
+            affected = self.db.exec("UPDATE messages SET current_swipe_uid=?,content_hash=(SELECT content_hash "
+                                    "FROM message_revisions WHERE message_uid=? AND swipe_uid=? "
+                                    "AND revision=messages.current_revision) WHERE message_uid=? "
                                     "AND current_swipe_uid IS NOT ?",
-                                    (active_swipe_uid, message_uid, active_swipe_uid)).rowcount
+                                    (active_swipe_uid, message_uid, active_swipe_uid, message_uid,
+                                     active_swipe_uid)).rowcount
             for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
                                       ("init_cards","source_message_uid"),("summaries","source_message_uid")):
                 cur = self.db.exec(
@@ -995,7 +998,9 @@ class Adapter:
         branch_uid = msg[0]["branch_uid"]
         self.db.begin()
         try:
-            affected = 0
+            affected = self.db.exec("UPDATE messages SET current_swipe_uid=NULL,content_hash=NULL "
+                                    "WHERE message_uid=? AND current_swipe_uid IS NOT NULL",
+                                    (message_uid,)).rowcount
             for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
                                       ("init_cards","source_message_uid"),("summaries","source_message_uid")):
                 cur = self.db.exec(
@@ -1042,22 +1047,22 @@ class Adapter:
         try:
             self.db.exec(
                 "UPDATE ledger SET lifecycle_state='invalidated' WHERE source_message_uid=? "
-                "AND source_revision < ? AND lifecycle_state IN ('active','inactive')",
+                "AND (source_revision IS NULL OR source_revision < ?) AND lifecycle_state IN ('active','inactive')",
                 (message_uid, new_revision))
             for table in ("events","init_cards","summaries"):
                 self.db.exec(
                     "UPDATE %s SET lifecycle_state='invalidated' WHERE source_message_uid=? "
-                    "AND source_revision < ? AND lifecycle_state IN ('active','inactive')" % table,
+                    "AND (source_revision IS NULL OR source_revision < ?) AND lifecycle_state IN ('active','inactive')" % table,
                     (message_uid, new_revision))
             self.db.exec(
                 "UPDATE scene_state SET lifecycle_state='invalidated' WHERE message_uid=? "
-                "AND source_revision < ? AND lifecycle_state IN ('active','inactive')",
+                "AND (source_revision IS NULL OR source_revision < ?) AND lifecycle_state IN ('active','inactive')",
                 (message_uid, new_revision))
             self.db.exec(
                 "UPDATE message_revisions SET lifecycle_state='invalidated' WHERE message_uid=? AND revision < ? "
                 "AND lifecycle_state IN ('active','inactive')",
                 (message_uid, new_revision))
-            self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=NULL WHERE message_uid=?",
+            self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=NULL,content_hash=NULL WHERE message_uid=?",
                          (new_revision, message_uid))
             self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
                          (branch_uid,))
