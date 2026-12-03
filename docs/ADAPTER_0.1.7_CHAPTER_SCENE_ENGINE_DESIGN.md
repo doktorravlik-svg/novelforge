@@ -213,7 +213,7 @@ A later prompt-profile task may selectively activate chapter structure for Novel
 P1.7-A — migration and structural hierarchy.
 P1.7-B — branch-scoped chapter/scene state, notes, optional beats and Branch Snapshot extension (Adapter 0.1.8).
 P1.7-C — Scene/Chapter candidate drafts, versions and acceptance.
-P1.7-D — Branch snapshot extension and nested-fork tests.
+P1.7-D — Extend Branch Snapshot for draft/version/audit tables introduced in P1.7-C, then add full nested-fork acceptance tests.
 P1.7-E — Context Builder integration, bounded retrieval and source map.
 P1.7-F — UI/API workflow and regression.
 

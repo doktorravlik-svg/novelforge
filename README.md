@@ -22,7 +22,7 @@
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, `message_revisions`, `branch_snapshots`, `writing_projects/series/books/arcs/chapters/scenes`, `init_cards`, `summaries`, `wal`, `quarantine`). |
 | `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.8 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
 | `novelforge_adapter0_1_8.py` | Рекомендуемый shim для импорта Adapter 0.1.8. Старые import aliases сохранены для совместимости. |
-| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy, provenance и Branch Manager тесты. |
+| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy, Writing state/snapshot, provenance и Branch Manager тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
 | `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
@@ -126,7 +126,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 #### 5.8 Writing hierarchy (0.1.7-A)
 
-Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. Drafts, notes, beats и accepted pointers пока не добавлены — они будут branch-scoped и войдут в контракт snapshot в следующих шагах.
+Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. Drafts, acceptance и Context Builder integration остаются следующими этапами.
 
 
 
@@ -207,7 +207,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 ## 9. Версии
 
-- **Adapter 0.1.8** — branch-scoped state, notes, optional beats и их наследование через Branch Snapshot (P1.7-B). Drafts/acceptance пока не реализованы.
+- **Adapter 0.1.8** — branch-scoped state, notes, optional beats, ownership guards, version tracking и fork snapshot materialization (P1.7-B). Drafts/acceptance пока не реализованы.
 - **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
 - **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
   (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.
