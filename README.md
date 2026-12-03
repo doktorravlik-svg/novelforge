@@ -124,6 +124,8 @@ record_deps, wal, quarantine, summaries, init_cards, scene_state`. `PRAGMA journ
 
 Fork выполняется атомарно: фиксирует parent state_version, сохраняет immutable JSON snapshot + SHA-256, материализует независимые child projections и remaps Event/Ledger/Entity/dependency IDs. Parent lifecycle не меняет child copies; nested forks наследуют текущую проекцию child. Legacy branches без snapshot fail closed.
 
+Следующий этап Writing Engine: [Chapter / Scene Engine design](docs/ADAPTER_0.1.7_CHAPTER_SCENE_ENGINE_DESIGN.md). Это пока спецификация, не реализованная схема.
+
 ## 6. Тесты
 
 ### 6.1. Автотесты (`test_novelforge_complete.py`) — 63/63 (актуальный CI)
