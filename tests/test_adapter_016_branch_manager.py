@@ -143,7 +143,7 @@ def test_child_writes_and_nested_fork_are_isolated():
         seed_parent(adapter)
         adapter.ensure_branch("child", "story-1", "chat-child", parent="parent")
         adapter.ingest_events("child",[{
-            "seq":8,"when_day":1,"when_clock":"11:00","actors":["chr_a"],
+            "seq":8,"when":"Day 1, 11:00","actors":["chr_a"],
             "action":"uses key","outcome":"vault opens","consequence":"alarm sounds","priority":"P1",
             "offscreen":False,"channel":"visible"
         }],"msg-child","swipe-child",1,0)
