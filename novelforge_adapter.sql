@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS summaries (
     lifecycle_state TEXT NOT NULL DEFAULT 'active',
     source_message_uid TEXT REFERENCES messages(message_uid),
     source_swipe_uid TEXT,
-    source_revision INTEGER NOT NULL DEFAULT 1,
+    source_revision INTEGER,
     source_state_version INTEGER,
     content_hash TEXT,
     UNIQUE (branch_uid, kind, span_start, span_end)
@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS init_cards (
     lifecycle_state TEXT NOT NULL DEFAULT 'active',
     source_message_uid TEXT REFERENCES messages(message_uid),
     source_swipe_uid TEXT,
-    source_revision INTEGER NOT NULL DEFAULT 1,
+    source_revision INTEGER,
     source_state_version INTEGER,
     UNIQUE (branch_uid, card_type, entity_id)
 );
@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS scene_state (
     updated_at INTEGER NOT NULL,
     lifecycle_state TEXT NOT NULL DEFAULT 'active',
     source_swipe_uid TEXT,
-    source_revision INTEGER NOT NULL DEFAULT 1,
+    source_revision INTEGER,
     source_state_version INTEGER,
     content_hash TEXT,
     UNIQUE (branch_uid)
