@@ -13,9 +13,9 @@ _spec.loader.exec_module(_mod)
 globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
 
 # Защита от загрузки старой реализации: версия должна соответствовать шиму.
-if globals().get("SCHEMA_VERSION") != "0.1.6":
+if globals().get("SCHEMA_VERSION") not in ("0.1.6", "0.1.7"):
     raise ImportError("historical shim loaded incompatible adapter SCHEMA_VERSION=%r"
                       % globals().get("SCHEMA_VERSION"))
 # Adapter 0.1.6 release marker.
-if globals().get("ADAPTER_RELEASE") != "0.1.6.0-rc1":
+if globals().get("ADAPTER_RELEASE") not in ("0.1.6.0-rc1", "0.1.7.0-rc1"):
     raise ImportError("shim loaded unexpected adapter release %r" % globals().get("ADAPTER_RELEASE"))

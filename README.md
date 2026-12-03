@@ -19,9 +19,9 @@
 | `NovelForge_v2.2.4.json` | Ядро: 83 промпт-модуля, `prompt_order`, `requires` (в `novelforge_meta`). |
 | `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
 | `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
-| `novelforge_adapter.sql` | Схема SQLite (WAL, FK, `message_revisions`, `branch_snapshots`, `init_cards`, `summaries`, `wal`, `quarantine`). |
-| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.6 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
-| `novelforge_adapter0_1_6.py` | Рекомендуемый shim для импорта Adapter 0.1.6. Старые import aliases сохранены для совместимости. |
+| `novelforge_adapter.sql` | Схема SQLite (WAL, FK, `message_revisions`, `branch_snapshots`, `writing_projects/series/books/arcs/chapters/scenes`, `init_cards`, `summaries`, `wal`, `quarantine`). |
+| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.7 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
+| `novelforge_adapter0_1_7.py` | Рекомендуемый shim для импорта Adapter 0.1.7. Старые import aliases сохранены для совместимости. |
 | `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, provenance и Branch Manager тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |

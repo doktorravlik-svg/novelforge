@@ -1,6 +1,6 @@
 # Adapter 0.1.7 — Chapter / Scene Engine design
 
-Status: architecture and compatibility audit. No 0.1.7 schema or runtime code is implemented by this document. Adapter 0.1.6 remains the validated baseline.
+Status: design specification plus P1.7-A implementation. Adapter 0.1.7 adds the shared structural hierarchy (Project/Series/Book/Arc/Chapter/Scene) and its additive migration. Branch-scoped writing state, drafts, acceptance, snapshot extension and Context Builder integration remain unimplemented.
 
 ## 1. Current-state audit
 
