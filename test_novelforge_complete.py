@@ -335,7 +335,7 @@ def run_infrastructure():
     cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
     ver = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
     S.check("23 migration adds links + bumps version",
-            "links" in cols and ver == "0.1.5"); cleanup(a, f.name)
+            "links" in cols and ver == "0.1.6"); cleanup(a, f.name)
 
     # 24. full rollback restores every field of an existing record
     a, p = fresh_adapter(); a.ensure_branch("b1", "s1", "c1")
@@ -763,7 +763,7 @@ def dump_behavioral():
 # ===================== main =====================
 if __name__ == "__main__":
     print("=" * 70)
-    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.5")
+    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.6")
     print("=" * 70)
     ok_infra = run_infrastructure()
     ok_integ = run_integration()
