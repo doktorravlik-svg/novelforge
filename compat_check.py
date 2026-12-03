@@ -1,5 +1,5 @@
 """NovelForge Compatibility Checker 0.2.
-Проверяет соответствие Core 2.2.4 <-> Adapter 0.1.4 <-> Schema <-> Registry <-> SQL.
+Проверяет соответствие Core 2.2.4 <-> Adapter 0.1.5 <-> Schema <-> Registry <-> SQL.
 Запуск: python compat_check.py  (exit 0 = совместимо)."""
 import json, os, re, sys, tempfile, importlib.util
 
@@ -115,13 +115,15 @@ def main():
     finally:
         a.close(); os.unlink(f.name)
 
-    # --- SQL schema: tables, constraints, init_cards ---
+    # --- SQL schema: tables, constraints, init_cards and 0.1.5 provenance ---
     for t in ("meta","branches","messages","entities","events","ledger",
-              "record_deps","wal","quarantine","summaries","init_cards"):
+              "record_deps","wal","quarantine","summaries","init_cards","scene_state","message_revisions"):
         check("sql table %s" % t, re.search(r"CREATE TABLE IF NOT EXISTS %s\b" % t, sql) is not None)
     check("sql ledger unique idempotency",
           "UNIQUE (branch_uid, idempotency_key)" in sql)
     check("sql events unique seq", "UNIQUE (branch_uid, seq)" in sql)
+    check("sql source provenance", all(x in sql for x in ("source_swipe_uid", "source_revision", "source_state_version")))
+    check("sql revision registry", "CREATE TABLE IF NOT EXISTS message_revisions" in sql)
     check("sql summaries last_event_id not null",
           "last_event_id INTEGER NOT NULL" in sql)
 
@@ -136,7 +138,7 @@ def main():
     passed = sum(1 for _, ok in results if ok)
     for name, ok in results:
         print(("PASS " if ok else "FAIL ") + name)
-    print("\n%d/%d — Compatibility Checker 0.2 (Core 2.2.4 <-> Adapter 0.1.4)" % (passed, len(results)))
+    print("\n%d/%d — Compatibility Checker 0.2 (Core 2.2.4 <-> Adapter 0.1.5)" % (passed, len(results)))
     return passed == len(results)
 
 if __name__ == "__main__":
