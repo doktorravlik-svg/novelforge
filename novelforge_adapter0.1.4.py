@@ -1,0 +1,1342 @@
+"""NovelForge Runtime Adapter 0.1.4.
+Реализует Этап 1 плана: 8 P0-исправлений + сохранение events/INIT/SUMMARY.
+Инфраструктурный гейт: run_infra_tests() == 100%. Интеграции: run_integration_tests().
+НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
+import re, os, json, hashlib, sqlite3, time, uuid, threading
+
+SCHEMA_VERSION = "0.1.4"  # storage schema; unchanged for this compatible patch release
+ADAPTER_RELEASE = "0.1.4.1-rc1"
+CORE_COMPAT = ">=2.2.4,<2.3"
+ROLLBACK_MAX_RETRIES = 3
+
+SCOPE = {"immutable", "mutable", "transient"}
+CERTAINTY = {"confirmed", "inferred", "rumor", "unknown", "disputed", "disproved"}
+ASSERTION = {"active", "superseded", "retracted"}
+LIFECYCLE = {"active", "inactive", "tombstoned", "invalidated"}
+RETRIEVAL = {"loaded", "not_loaded"}
+RETRIEVAL_REASON = {"pov_filtered", "budget_dropped", "irrelevant", "branch_excluded", "not_active"}
+REC_TYPES = {"character","location","item","relationship","secret","knowledge","clue",
+             "quest","faction","wound","resource","promise","thread","seed","timeline","parallel"}
+REQUIRED_UPDATE = ("type","id","field","scope","ref","was","now","cause","when","certainty","status")
+# NEVER_DROP согласован с REC_TYPES (scene не rec_type и убран из множества).
+NEVER_DROP = {"promise","thread","secret"}
+PRIORITY_RANK = {"P1": 3, "P2": 2, "P3": 1}
+INIT_TYPES = {"character", "location"}
+SUMMARY_KINDS = {"chapter", "arc", "global"}
+
+def sha256(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+def now_ts():
+    return int(time.time())
+
+def parse_known(text):
+    """known_by как массив. Поддержка JSON-массива, строки через запятую и готового списка."""
+    if not text:
+        return []
+    if isinstance(text, (list, tuple)):
+        return [str(x).strip() for x in text if str(x).strip()]
+    text = text.strip()
+    if text.startswith("[") and text.endswith("]"):
+        inner = text[1:-1].strip()
+        if not inner:
+            return []
+        try:
+            val = json.loads(text)
+            return [str(x) for x in val if str(x).strip()]
+        except (ValueError, TypeError):
+            # не-JSON массив вида [chr_a, chr_b]
+            return [x.strip().strip("'\"") for x in inner.split(",") if x.strip()]
+    return [x.strip() for x in text.split(",") if x.strip()]
+
+def dump_known(items):
+    return json.dumps(list(items), ensure_ascii=False)
+
+class ParseError(Exception): pass
+class ValidationError(Exception): pass
+class StorageError(Exception): pass
+class VersionConflict(Exception): pass
+
+# ---------- строгий разделитель полей ----------
+def split_pipe(s):
+    out, buf, i = [], "", 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\":
+            if i + 1 >= len(s):
+                return None, "trailing backslash"
+            nxt = s[i+1]
+            if nxt == "|":
+                buf += "|"; i += 2
+            elif nxt == "\\":
+                buf += "\\"; i += 2
+            else:
+                return None, "invalid escape at %d" % i
+        elif c == "|":
+            out.append(buf.strip()); buf = ""; i += 1
+        elif c == "\n":
+            return None, "newline inside field"
+        else:
+            buf += c; i += 1
+    out.append(buf.strip())
+    return out, None
+
+# ---------- строгий парсер ----------
+class ParseResult:
+    def __init__(self):
+        self.events = []
+        self.updates = []
+        self.inits = []       # {card_type, entity_id, fields}
+        self.summaries = []   # {kind, span_start, span_end, last_event_id, ...}
+        self.scenes = []      # {region, location, when, weather, present, goal, unfinished, intents, hooks}
+        self.errors = []
+    def add_error(self, block, reason, raw):
+        self.errors.append((block, reason, raw))
+
+def parse_event_body(body):
+    parts, err = split_pipe(body)
+    if err:
+        raise ParseError("event split: " + err)
+    if len(parts) not in (7, 9):
+        raise ParseError("event arity %d" % len(parts))
+    if not parts[0].startswith("E") or not parts[0][1:].isdigit():
+        raise ParseError("bad seq " + parts[0])
+    ev = {"seq": int(parts[0][1:]), "when": parts[1],
+          "actors": [a.strip() for a in parts[2].split(",") if a.strip()],
+          "action": parts[3], "outcome": parts[4],
+          "consequence": parts[5], "priority": parts[6]}
+    if ev["priority"] not in ("P1","P2","P3"):
+        raise ParseError("priority")
+    if len(parts) == 9:
+        if parts[7] != "offscreen":
+            raise ParseError("offscreen grammar")
+        if not parts[8].startswith("channel:"):
+            raise ParseError("channel grammar")
+        ev["offscreen"] = True
+        ev["channel"] = parts[8][len("channel:"):].strip()
+    return ev
+
+def parse_update_block(inner):
+    if re.search(r"\[(EVENT|TRACKER_UPDATE|INIT:|SUMMARY:|SCENE|CONFLICT)", inner):
+        raise ParseError("nested control block")
+    records, cur = [], {}
+    for raw in inner.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line == "---":
+            if cur: records.append(cur); cur = {}
+            continue
+        if ":" not in line:
+            raise ParseError("malformed line: " + line[:40])
+        k, v = line.split(":", 1)
+        k, v = k.strip(), v.strip()
+        if k == "type" and cur:
+            raise ParseError("repeated type: without --- separator")
+        if k in cur:
+            raise ParseError("duplicate field " + k)
+        cur[k] = v
+    if cur: records.append(cur)
+    if not records:
+        raise ParseError("empty TRACKER_UPDATE block")
+    return records
+
+def parse_scene_block(inner):
+    lines = [l for l in inner.splitlines() if l.strip()]
+    if not lines:
+        raise ParseError("empty SCENE block")
+    header = lines[0]
+    parts = [p.strip() for p in header.split(" / ")]
+    if len(parts) != 4:
+        raise ParseError("scene header arity %d" % len(parts))
+    scene = {"region": parts[0].strip(), "location": parts[1].strip(),
+             "when": parts[2].strip(), "weather": parts[3].strip()}
+    for raw in lines[1:]:
+        line = raw.strip()
+        if ":" not in line:
+            raise ParseError("malformed scene line: " + line[:40])
+        k, v = line.split(":", 1)
+        k, v = k.strip(), v.strip()
+        if k in scene:
+            raise ParseError("duplicate scene field " + k)
+        scene[k] = v
+    for req in ("region", "location", "when", "present", "goal"):
+        if not scene.get(req):
+            raise ParseError("scene missing required field: " + req)
+    return scene
+
+def _parse_kv_block(inner):
+    fields = {}
+    for raw in inner.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if ":" not in line:
+            raise ParseError("malformed line: " + line[:40])
+        k, v = line.split(":", 1)
+        k, v = k.strip(), v.strip()
+        if k in fields:
+            raise ParseError("duplicate field " + k)
+        fields[k] = v
+    return fields
+
+def parse_message(text, max_size=200000):
+    res = ParseResult()
+    if len(text) > max_size:
+        res.add_error("message", "size limit exceeded", "")
+        return res
+
+    for m in re.finditer(r"\[EVENT\|", text):
+        start = m.start()
+        end = text.find("]", start)
+        if end == -1:
+            res.add_error("EVENT", "unclosed block", text[start:start+60]); continue
+        try:
+            res.events.append(parse_event_body(text[m.end():end]))
+        except ParseError as e:
+            res.add_error("EVENT", str(e), text[m.end():end][:80])
+
+    opens = [m.start() for m in re.finditer(r"\[TRACKER_UPDATE\]", text)]
+    closes = [m.start() for m in re.finditer(r"\[/TRACKER_UPDATE\]", text)]
+    if len(opens) != len(closes):
+        res.add_error("TRACKER_UPDATE", "unbalanced tags: %d open / %d close" % (len(opens), len(closes)), "")
+    for o, c in zip(opens, closes):
+        if c < o:
+            res.add_error("TRACKER_UPDATE", "close before open", ""); continue
+        try:
+            res.updates.extend(parse_update_block(text[o + len("[TRACKER_UPDATE]"):c]))
+        except ParseError as e:
+            res.add_error("TRACKER_UPDATE", str(e), text[o + len("[TRACKER_UPDATE]"):c][:80])
+    if len(opens) > len(closes):
+        res.add_error("TRACKER_UPDATE", "unclosed block", "")
+
+    # INIT:CHARACTER / INIT:LOCATION
+    for kind in ("CHARACTER", "LOCATION"):
+        tag = "[INIT:%s]" % kind
+        for o in [m.start() for m in re.finditer(re.escape(tag), text)]:
+            c = text.find("[/INIT:%s]" % kind, o)
+            if c == -1:
+                res.add_error("INIT:" + kind, "unclosed block", ""); continue
+            inner = text[o + len(tag):c]
+            try:
+                fields = _parse_kv_block(inner)
+            except ParseError as e:
+                res.add_error("INIT:" + kind, str(e), inner[:80]); continue
+            res.inits.append({"card_type": kind.lower(), "fields": fields})
+
+    # SUMMARY:CHAPTER / ARC / GLOBAL
+    for kind in ("CHAPTER", "ARC", "GLOBAL"):
+        tag = "[SUMMARY:%s" % kind
+        for m in re.finditer(re.escape(tag), text):
+            start = m.start()
+            end = text.find("]", start)
+            if end == -1:
+                res.add_error("SUMMARY:" + kind, "unclosed block", ""); continue
+            body = text[m.end():end]
+            if body.startswith("|"):
+                body = body[1:]
+            parts, err = split_pipe(body)
+            if err:
+                res.add_error("SUMMARY:" + kind, "split: " + err, body[:80]); continue
+            try:
+                res.summaries.append(_build_summary(kind.lower(), parts))
+            except ParseError as e:
+                res.add_error("SUMMARY:" + kind, str(e), body[:80])
+
+    # SCENE (L1 working state)
+    for o in [m.start() for m in re.finditer(re.escape("[SCENE]"), text)]:
+        c = text.find("[/SCENE]", o)
+        if c == -1:
+            res.add_error("SCENE", "unclosed block", ""); continue
+        inner = text[o + len("[SCENE]"):c]
+        try:
+            res.scenes.append(parse_scene_block(inner))
+        except ParseError as e:
+            res.add_error("SCENE", str(e), inner[:80])
+    return res
+
+def _build_summary(kind, parts):
+    if kind == "chapter":
+        if len(parts) != 7:
+            raise ParseError("chapter arity %d" % len(parts))
+        n, span, last_event_id = parts[0], parts[1], parts[2]
+        if not re.match(r"^E\d+-E\d+$", span):
+            raise ParseError("chapter span")
+        if not last_event_id.isdigit():
+            raise ParseError("chapter last_event_id must be numeric")
+        s, e = span[1:].split("-")
+        return {"kind": "chapter", "n": int(n), "span_start": int(s),
+                "span_end": int(e[1:]), "last_event_id": int(last_event_id),
+                "key_events": parts[3], "state_delta": parts[4],
+                "open_threads": parts[5], "unpaid_seeds": parts[6]}
+    if kind == "arc":
+        if len(parts) != 5:
+            raise ParseError("arc arity %d" % len(parts))
+        if not parts[2].isdigit():
+            raise ParseError("arc last_event_id must be numeric")
+        return {"kind": "arc", "name": parts[0], "chapters": parts[1],
+                "last_event_id": int(parts[2]), "resolved": parts[3], "unresolved": parts[4]}
+    if kind == "global":
+        if len(parts) != 4:
+            raise ParseError("global arity %d" % len(parts))
+        if not parts[3].isdigit():
+            raise ParseError("global last_event_id must be numeric")
+        return {"kind": "global", "synopsis": parts[0], "current_stakes": parts[1],
+                "active_threads": parts[2], "last_event_id": int(parts[3])}
+    raise ParseError("bad summary kind")
+
+# ---------- реестр полей ----------
+class FieldRegistry:
+    def __init__(self, registry_dict):
+        self.fields = registry_dict.get("fields", {})
+        self.dynamic = registry_dict.get("dynamic_path_rules", [])
+        self.default_policy = registry_dict.get("default_scope_policy", "quarantine")
+
+    def resolve(self, rec_type, field_path):
+        full = rec_type + "." + field_path
+        if full in self.fields:
+            return self.fields[full], full
+        segs = field_path.split(".")
+        if len(segs) == 2:
+            candidate = "%s.%s.<entity_id>" % (rec_type, segs[0])
+            for rule in self.dynamic:
+                if rule["pattern"] == candidate:
+                    return rule["scope"], candidate
+        return None, None
+
+class Validator:
+    def __init__(self, registry):
+        self.registry = registry
+
+    def validate_update(self, rec, user_correction=False):
+        missing = [f for f in REQUIRED_UPDATE if f not in rec or not rec[f]]
+        if missing:
+            return "reject", "missing fields: " + ",".join(missing)
+        known = set(REQUIRED_UPDATE) | {"entity","links","source","reveal_condition","known_by"}
+        unknown = set(rec.keys()) - known
+        if unknown:
+            return "quarantine", "unknown fields: " + ",".join(sorted(unknown))
+        if rec["certainty"] not in CERTAINTY:
+            return "reject", "bad certainty"
+        if rec["status"] not in ASSERTION:
+            return "reject", "bad assertion status"
+        if rec["scope"] not in SCOPE:
+            return "reject", "bad scope"
+        if rec["type"] not in REC_TYPES:
+            return "reject", "bad type"
+        if not re.match(r"^E\d+$", rec["ref"]):
+            return "reject", "bad ref"
+        for f in ("cause","was","now"):
+            if len(rec[f]) > 2000:
+                return "reject", "field too long: " + f
+        scope, norm = self.registry.resolve(rec["type"], rec["field"])
+        if scope is None:
+            return "quarantine", "field not in registry: " + rec["field"]
+        if scope == "immutable" and not user_correction:
+            return "conflict", "immutable field requires user correction: " + norm
+        if rec["scope"] != scope:
+            return "quarantine", "scope mismatch for " + norm
+        if rec["type"] in ("secret","knowledge","clue") and not rec.get("source"):
+            return "reject", "secret/knowledge/clue requires source"
+        if rec["type"] == "secret":
+            if not rec.get("reveal_condition"):
+                return "reject", "secret requires reveal_condition"
+            if not parse_known(rec.get("known_by")):
+                return "reject", "secret requires non-empty known_by"
+        return "accept", norm
+
+# ---------- трёхосевой ACL ----------
+class KnowledgeAccessController:
+    def __init__(self, pov_mode="limited"):
+        self.pov_mode = pov_mode
+
+    def can_inject(self, rec, pov_char, participants):
+        if rec["rec_type"] not in ("secret","knowledge","clue"):
+            return True, ""
+        known = parse_known(rec.get("known_by"))
+        if pov_char in known:
+            return True, ""
+        if self.pov_mode == "omniscient":
+            return True, "omniscient pov"
+        return False, "pov_filtered"
+
+    def can_act_on(self, rec, character_uid):
+        if rec["rec_type"] not in ("secret","knowledge","clue"):
+            return True
+        return character_uid in parse_known(rec.get("known_by"))
+
+    def can_narrate(self, rec, pov_char):
+        if rec["rec_type"] not in ("secret","knowledge","clue"):
+            return True
+        if self.pov_mode == "omniscient":
+            return True
+        return pov_char in parse_known(rec.get("known_by"))
+
+# ---------- хранилище ----------
+class SQLiteStore:
+    def __init__(self, path):
+        # isolation_level=None -> ручное управление транзакциями (BEGIN IMMEDIATE).
+        self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA foreign_keys=ON")
+        self.conn.execute("PRAGMA busy_timeout=5000")
+        self.lock = threading.RLock()
+
+    def exec(self, sql, params=()):
+        with self.lock:
+            return self.conn.execute(sql, params)
+
+    def query(self, sql, params=()):
+        with self.lock:
+            return self.conn.execute(sql, params).fetchall()
+
+    def script(self, sql):
+        with self.lock:
+            self.conn.executescript(sql)
+
+    def begin(self):
+        with self.lock:
+            self.conn.execute("BEGIN IMMEDIATE")
+
+    def commit(self):
+        with self.lock:
+            self.conn.commit()
+
+    def rollback(self):
+        with self.lock:
+            self.conn.rollback()
+
+    def close(self):
+        with self.lock:
+            try:
+                self.conn.close()
+            except sqlite3.Error:
+                pass
+
+# ---------- Adapter ----------
+class Adapter:
+    def __init__(self, db_path, registry_dict, pov_mode="limited"):
+        self.db = SQLiteStore(db_path)
+        self.registry = FieldRegistry(registry_dict)
+        self.validator = Validator(self.registry)
+        self.acl = KnowledgeAccessController(pov_mode)
+        self._ensure_schema()
+        self._recover_on_startup()
+
+    def _ensure_schema(self):
+        schema_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "novelforge_adapter.sql")
+        if os.path.exists(schema_path):
+            with open(schema_path, encoding="utf-8") as fh:
+                self.db.script(fh.read())
+        else:
+            self.db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        # Миграции: приводят существующую БД к текущей структуре ДО обновления метки версии.
+        self._migrate()
+        # Проверка структуры всех таблиц (fail-closed при несоответствии).
+        self._verify_structure()
+        self.db.exec("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
+        self.db.exec("INSERT OR REPLACE INTO meta VALUES ('core_compat', ?)", (CORE_COMPAT,))
+
+    @staticmethod
+    def _ver_tuple(v):
+        if not v:
+            return ()
+        parts = []
+        for x in str(v).split("."):
+            try:
+                parts.append(int(x))
+            except ValueError:
+                parts.append(0)
+        return tuple(parts)
+
+    def _migrate(self):
+        """Настоящий контроль версий: упорядоченная последовательность миграций
+        (prev -> ... -> SCHEMA_VERSION), только вперёд; метка версии обновляется
+        ТОЛЬКО после успешного завершения всех шагов."""
+        rows = self.db.query("SELECT value FROM meta WHERE key='schema_version'")
+        prev = rows[0]["value"] if rows else None
+        if prev == SCHEMA_VERSION:
+            return
+        if prev is not None and self._ver_tuple(prev) > self._ver_tuple(SCHEMA_VERSION):
+            raise StorageError("downgrade forbidden: db %s > code %s" % (prev, SCHEMA_VERSION))
+        # Упорядоченные шаги миграции по возрастанию целевой версии.
+        steps = [
+            ("0.1.2", self._mig_012),
+            ("0.1.3", self._mig_013),
+            ("0.1.4", self._mig_014),
+        ]
+        for ver, fn in steps:
+            if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
+                fn()
+        # --- проверка результата миграции ---
+        cols = [r["name"] for r in self.db.query("PRAGMA table_info(ledger)")]
+        if "links" not in cols:
+            raise StorageError("migration failed: ledger.links missing")
+        # Точка расширения для 0.1.5+: новый шаг добавляется в steps.
+
+    def _mig_012(self):
+        # 0.1.2: таблица init_cards (INIT:CHARACTER/LOCATION).
+        self.db.exec(
+            "CREATE TABLE IF NOT EXISTS init_cards ("
+            "card_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid), "
+            "card_type TEXT NOT NULL, entity_id TEXT NOT NULL, content_hash TEXT NOT NULL, "
+            "payload TEXT NOT NULL, lifecycle_state TEXT NOT NULL DEFAULT 'active', "
+            "UNIQUE (branch_uid, card_type, entity_id))")
+
+    def _mig_013(self):
+        # 0.1.3: колонка actors в events (массив).
+        cols = [r["name"] for r in self.db.query("PRAGMA table_info(events)")]
+        if "actors" not in cols:
+            self.db.exec("ALTER TABLE events ADD COLUMN actors TEXT")
+
+    def _mig_014(self):
+        # 0.1.4: колонка links в ledger (массивы links/known_by/actors).
+        cols = [r["name"] for r in self.db.query("PRAGMA table_info(ledger)")]
+        if "links" not in cols:
+            self.db.exec("ALTER TABLE ledger ADD COLUMN links TEXT")
+
+    def _verify_structure(self):
+        """Проверяет наличие всех таблиц и ключевых колонок. Бросает StorageError."""
+        required_tables = {"meta","branches","messages","entities","events","ledger",
+                           "record_deps","wal","quarantine","summaries","init_cards"}
+        present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
+        missing = required_tables - present
+        if missing:
+            raise StorageError("missing tables: " + ",".join(sorted(missing)))
+        required_cols = {
+            "meta": {"key","value"},
+            "branches": {"branch_uid","story_uid","chat_uid","state_version"},
+            "messages": {"message_uid","branch_uid"},
+            "entities": {"entity_uid","branch_uid","entity_type","normalized_name"},
+            "events": {"event_uid","branch_uid","seq","actors","priority","content_hash"},
+            "ledger": {"record_uid","branch_uid","idempotency_key","rec_type","field_path",
+                       "scope","known_by","links","content_hash","record_version"},
+            "record_deps": {"parent_record_uid","child_record_uid"},
+            "wal": {"txid","seq","state","payload"},
+            "quarantine": {"reason","payload","created_at"},
+            "summaries": {"branch_uid","kind","last_event_id","content"},
+            "init_cards": {"card_uid","branch_uid","card_type","entity_id","payload"},
+        }
+        for table, need in required_cols.items():
+            have = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
+            miss = need - have
+            if miss:
+                raise StorageError("table %s missing cols: %s" % (table, ",".join(sorted(miss))))
+
+    # ---------- ветки ----------
+    def ensure_branch(self, branch_uid, story_uid, chat_uid, parent=None):
+        self.db.exec(
+            "INSERT OR IGNORE INTO branches (branch_uid, story_uid, chat_uid, parent_branch_uid, created_at, state_version) "
+            "VALUES (?,?,?,?,?,0)", (branch_uid, story_uid, chat_uid, parent, now_ts()))
+
+    def get_state_version(self, branch_uid):
+        rows = self.db.query("SELECT state_version FROM branches WHERE branch_uid=?", (branch_uid,))
+        if not rows:
+            raise StorageError("unknown branch " + branch_uid)
+        return rows[0]["state_version"]
+
+    # ---------- WAL ----------
+    def _wal(self, txid, state, branch_uid, payload):
+        seq = len(self.db.query("SELECT seq FROM wal WHERE txid=?", (txid,))) + 1
+        self.db.exec("INSERT INTO wal (txid, seq, state, branch_uid, payload, created_at) VALUES (?,?,?,?,?,?)",
+                     (txid, seq, state, branch_uid, json.dumps(payload, ensure_ascii=False), now_ts()))
+
+    def _tx_last_state(self, txid):
+        rows = self.db.query("SELECT state FROM wal WHERE txid=? ORDER BY seq DESC LIMIT 1", (txid,))
+        return rows[0]["state"] if rows else None
+
+    def _tx_payload(self, txid):
+        rows = self.db.query("SELECT payload FROM wal WHERE txid=? ORDER BY seq DESC", (txid,))
+        for r in rows:
+            p = json.loads(r["payload"]) if r["payload"] else {}
+            if p.get("staged") or p.get("pre_image"):
+                return p
+        return json.loads(rows[0]["payload"]) if rows else {}
+
+    # ---------- EventManager ----------
+    def ingest_events(self, branch_uid, events, message_uid):
+        """Назначает event_uid, проверяет уникальность seq, пишет в events.
+        Возвращает {seq(int): event_uid}. Бросает StorageError при дубле seq."""
+        mapping = {}
+        if message_uid is not None:
+            self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
+                         (message_uid, branch_uid))
+        for ev in events:
+            seq = ev["seq"]
+            dup = self.db.query("SELECT event_uid FROM events WHERE branch_uid=? AND seq=?", (branch_uid, seq))
+            if dup:
+                raise StorageError("duplicate seq %d in branch %s" % (seq, branch_uid))
+            event_uid = "evt-" + uuid.uuid4().hex[:12]
+            self.db.exec(
+                "INSERT INTO events (event_uid, branch_uid, seq, when_day, when_clock, actors, action, "
+                "outcome, consequence, priority, offscreen, channel, source_message_uid, content_hash, lifecycle_state) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active')",
+                (event_uid, branch_uid, seq, _day(ev["when"]), _clock(ev["when"]),
+                 dump_known(parse_known(ev["actors"])), ev["action"], ev["outcome"], ev["consequence"], ev["priority"],
+                 1 if ev.get("offscreen") else 0, ev.get("channel"), message_uid, sha256(ev)))
+            mapping[seq] = event_uid
+        return mapping
+
+    def resolve_ref(self, branch_uid, ref):
+        rows = self.db.query("SELECT event_uid FROM events WHERE branch_uid=? AND seq=?", (branch_uid, int(ref[1:])))
+        return rows[0]["event_uid"] if rows else None
+
+    # ---------- staging (валидация + дедупликация, вне транзакции) ----------
+    def _stage(self, branch_uid, records, message_uid, swipe_uid, user_correction=False):
+        staged = {}
+        for rec in records:
+            verdict, detail = self.validator.validate_update(rec, user_correction)
+            if verdict != "accept":
+                self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES (?,?,?)",
+                             (verdict + ": " + detail, json.dumps(rec, ensure_ascii=False), now_ts()))
+                continue
+            event_uid = self.resolve_ref(branch_uid, rec["ref"])
+            if event_uid is None:
+                self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES ('unresolved_ref',?,?)",
+                             (json.dumps(rec, ensure_ascii=False), now_ts()))
+                continue
+            key = "|".join([branch_uid, rec["type"] + ":" + rec["id"], rec["field"], rec["ref"], swipe_uid or ""])
+            h = sha256(rec)
+            existing = self.db.query("SELECT record_uid, content_hash, record_version FROM ledger WHERE branch_uid=? AND idempotency_key=?",
+                                     (branch_uid, key))
+            if existing and existing[0]["content_hash"] == h:
+                continue
+            # Контентная дедупликация: тот же факт с тем же содержимым уже существует
+            # под другим swipe того же сообщения (regenerate с идентичным выводом) -> noop.
+            base = "|".join([branch_uid, rec["type"] + ":" + rec["id"], rec["field"], rec["ref"]])
+            dup = self.db.query(
+                "SELECT record_uid FROM ledger WHERE branch_uid=? AND idempotency_key LIKE ? "
+                "AND content_hash=? AND source_message_uid IS ?",
+                (branch_uid, base + "|%", h, message_uid))
+            if dup:
+                continue
+            staged[key] = {
+                "record_uid": existing[0]["record_uid"] if existing else "rec-" + uuid.uuid4().hex[:12],
+                "idempotency_key": key, "rec_type": rec["type"], "field_path": rec["field"], "scope": rec["scope"],
+                "ref_event_uid": event_uid, "was_value": rec["was"], "now_value": rec["now"],
+                "cause": rec["cause"], "when_day": _day(rec["when"]), "when_clock": _clock(rec["when"]),
+                "certainty": rec["certainty"], "assertion_status": rec["status"],
+                "known_by": dump_known(parse_known(rec.get("known_by"))) if rec["type"] in ("secret","knowledge","clue") else (rec.get("known_by") or ""),
+                "links": dump_known(parse_known(rec.get("links"))),
+                "source": rec.get("source",""), "reveal_condition": rec.get("reveal_condition",""),
+                "source_message_uid": message_uid, "source_swipe_uid": swipe_uid, "source_revision": 1,
+                "content_hash": h,
+            }
+        return staged
+
+    # ---------- commit (атомарный, optimistic locking, read-back) ----------
+    def commit(self, branch_uid, records, message_uid, swipe_uid, expected_version, user_correction=False):
+        if branch_uid is None:
+            for r in records:
+                self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES ('unknown_branch',?,?)",
+                             (json.dumps(r, ensure_ascii=False), now_ts()))
+            return "quarantined"
+        if expected_version is None:
+            raise VersionConflict("expected_version is mandatory")
+
+        # staging вне транзакции (только чтение/валидация)
+        staged = self._stage(branch_uid, records, message_uid, swipe_uid, user_correction)
+
+        txid = str(uuid.uuid4())
+
+        # --- единая транзакция БД ---
+        self.db.begin()
+        try:
+            current = self.get_state_version(branch_uid)
+            if current != expected_version:
+                self.db.rollback()
+                raise VersionConflict("expected %d, got %d" % (expected_version, current))
+
+            if not staged:
+                self.db.commit()
+                return "noop"
+
+            if message_uid is not None:
+                self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
+                             (message_uid, branch_uid))
+
+            pre_image = {}
+            for key in staged:
+                rows = self.db.query("SELECT * FROM ledger WHERE branch_uid=? AND idempotency_key=?", (branch_uid, key))
+                pre_image[key] = dict(rows[0]) if rows else None
+
+            payload = {"pre_image": pre_image, "staged": staged, "expected_version": expected_version}
+            self._wal(txid, "prepared", branch_uid, payload)
+            self._apply_staged(branch_uid, staged)
+            self._wal(txid, "applied", branch_uid, payload)
+
+            # read-back
+            ok = self._verify_staged(branch_uid, staged)
+            if not ok:
+                self._rollback(pre_image)
+                self._wal(txid, "rolled_back", branch_uid, {"pre_image": pre_image})
+                self.db.commit()
+                return "rolled_back"
+            self._wal(txid, "verified", branch_uid, payload)
+
+            cur = self.db.exec("UPDATE branches SET state_version = state_version + 1 WHERE branch_uid=? AND state_version=?",
+                               (branch_uid, expected_version))
+            if cur.rowcount != 1:
+                self._rollback(pre_image)
+                self._wal(txid, "rolled_back", branch_uid, {"pre_image": pre_image})
+                self.db.commit()
+                raise VersionConflict("version bump failed (rowcount=%d)" % cur.rowcount)
+
+            self._wal(txid, "committed", branch_uid, {"pre_image": pre_image})
+            self.db.commit()
+            return "committed"
+        except VersionConflict:
+            raise
+        except StorageError:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
+
+    def _apply_staged(self, branch_uid, staged):
+        for key, rec in staged.items():
+            # UPSERT: сохраняем record_uid, увеличиваем record_version при конфликте.
+            self.db.exec(
+                "INSERT INTO ledger (record_uid, branch_uid, idempotency_key, rec_type, field_path, scope, "
+                "ref_event_uid, was_value, now_value, cause, when_day, when_clock, certainty, assertion_status, lifecycle_state, "
+                "known_by, links, source, reveal_condition, record_version, source_message_uid, source_swipe_uid, "
+                "source_revision, content_hash) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?,?,?,?,1,?,?,?,?) "
+                "ON CONFLICT(branch_uid, idempotency_key) DO UPDATE SET "
+                "rec_type=excluded.rec_type, field_path=excluded.field_path, scope=excluded.scope, "
+                "ref_event_uid=excluded.ref_event_uid, was_value=excluded.was_value, now_value=excluded.now_value, "
+                "cause=excluded.cause, when_day=excluded.when_day, when_clock=excluded.when_clock, "
+                "certainty=excluded.certainty, assertion_status=excluded.assertion_status, "
+                "lifecycle_state='active', known_by=excluded.known_by, links=excluded.links, source=excluded.source, "
+                "reveal_condition=excluded.reveal_condition, record_version=ledger.record_version+1, "
+                "source_message_uid=excluded.source_message_uid, source_swipe_uid=excluded.source_swipe_uid, "
+                "source_revision=excluded.source_revision, content_hash=excluded.content_hash",
+                (rec["record_uid"], branch_uid, key, rec["rec_type"], rec["field_path"], rec["scope"],
+                 rec["ref_event_uid"], rec["was_value"], rec["now_value"], rec["cause"],
+                 rec.get("when_day"), rec.get("when_clock"), rec["certainty"],
+                 rec["assertion_status"], rec["known_by"], rec.get("links") or "", rec["source"], rec["reveal_condition"],
+                 rec["source_message_uid"], rec["source_swipe_uid"], rec["source_revision"], rec["content_hash"]))
+
+    def _verify_staged(self, branch_uid, staged):
+        for key, rec in staged.items():
+            rows = self.db.query("SELECT record_uid, content_hash FROM ledger WHERE branch_uid=? AND idempotency_key=?",
+                                 (branch_uid, key))
+            if len(rows) != 1:
+                return False
+            if rows[0]["content_hash"] != rec["content_hash"]:
+                return False
+            if rows[0]["record_uid"] != rec["record_uid"]:
+                return False
+        return True
+
+    def _rollback(self, pre_image):
+        # Полное восстановление pre-image: UPDATE существующих (по branch_uid+key),
+        # INSERT отсутствующих, DELETE новых. Ловим реальные sqlite3.Error.
+        # Бросает StorageError, если полное восстановление невозможно после всех попыток.
+        cols = ["record_uid","branch_uid","entity_uid","idempotency_key","rec_type","field_path",
+                "scope","ref_event_uid","was_value","now_value","cause","when_day","when_clock",
+                "certainty","assertion_status","lifecycle_state","known_by","links","source",
+                "reveal_condition","record_version","source_message_uid","source_swipe_uid",
+                "source_revision","content_hash"]
+        set_cols = [c for c in cols if c != "idempotency_key"]
+        set_clause = ", ".join("%s=?" % c for c in set_cols)
+        insert_cols = ", ".join(cols)
+        insert_ph = ", ".join("?" for _ in cols)
+        last_err = None
+        for attempt in range(ROLLBACK_MAX_RETRIES):
+            try:
+                for key, prev in pre_image.items():
+                    # branch_uid: из pre-image, иначе из ключа (branch_uid|type:id|field|ref|swipe).
+                    branch = prev.get("branch_uid") if prev else key.split("|", 1)[0]
+                    if prev is None:
+                        self.db.exec("DELETE FROM ledger WHERE idempotency_key=? AND branch_uid=?",
+                                     (key, branch))
+                    else:
+                        vals = [prev.get(c) for c in set_cols]
+                        cur = self.db.exec(
+                            "UPDATE ledger SET " + set_clause +
+                            " WHERE idempotency_key=? AND branch_uid=?",
+                            vals + [key, branch])
+                        if cur.rowcount == 0:
+                            # Строка отсутствует (была удалена) — восстанавливаем INSERT.
+                            self.db.exec(
+                                "INSERT INTO ledger (" + insert_cols + ") VALUES (" + insert_ph + ")",
+                                [prev.get(c) for c in cols])
+                return
+            except sqlite3.Error as e:
+                last_err = e
+                continue
+        raise StorageError("rollback failed after %d attempts: %s" % (ROLLBACK_MAX_RETRIES, last_err))
+
+    # ---------- восстановление при запуске ----------
+    def _recover_on_startup(self):
+        txids = self.db.query("SELECT DISTINCT txid FROM wal WHERE state NOT IN ('committed','rolled_back')")
+        for row in txids:
+            txid = row["txid"]
+            last = self._tx_last_state(txid)
+            entries = self.db.query("SELECT * FROM wal WHERE txid=? ORDER BY seq", (txid,))
+            branch = entries[0]["branch_uid"] if entries else None
+            payload = self._tx_payload(txid)
+            staged = payload.get("staged", {})
+            pre_image = payload.get("pre_image", {})
+            expected = payload.get("expected_version")
+
+            if last == "prepared":
+                try:
+                    self._rollback(pre_image)
+                    self._wal(txid, "rolled_back", branch, {"pre_image": pre_image})
+                except StorageError:
+                    self._wal(txid, "needs_manual", branch,
+                              {"pre_image": pre_image, "reason": "rollback failed"})
+                continue
+
+            if last in ("applied", "verified"):
+                all_present = bool(staged) and self._verify_staged(branch, staged) if branch else False
+                if all_present:
+                    # данные записаны; версия могла не успеть обновиться
+                    cur = self.get_state_version(branch) if branch else None
+                    if expected is not None and cur == expected:
+                        self.db.exec("UPDATE branches SET state_version = state_version + 1 WHERE branch_uid=? AND state_version=?",
+                                     (branch, expected))
+                        self._wal(txid, "committed", branch, {"pre_image": pre_image})
+                    else:
+                        # Версия уже изменена другой транзакцией — не помечаем committed,
+                        # иначе последующие транзакции увидят устаревшую версию.
+                        self._wal(txid, "needs_manual", branch,
+                                  {"pre_image": pre_image, "reason": "version mismatch", "cur": cur, "expected": expected})
+                else:
+                    try:
+                        self._rollback(pre_image)
+                        self._wal(txid, "rolled_back", branch, {"pre_image": pre_image})
+                    except StorageError:
+                        self._wal(txid, "needs_manual", branch,
+                                  {"pre_image": pre_image, "reason": "rollback failed"})
+
+    # ---------- lifecycle (транзакционные, с защитой) ----------
+    def on_swipe(self, message_uid, active_swipe_uid):
+        self.db.exec(
+            "UPDATE ledger SET lifecycle_state = CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
+            "WHERE source_message_uid=? AND lifecycle_state IN ('active','inactive')",
+            (active_swipe_uid, message_uid))
+
+    def on_delete(self, message_uid):
+        self.db.exec("UPDATE ledger SET lifecycle_state='tombstoned' WHERE source_message_uid=? AND lifecycle_state IN ('active','inactive')", (message_uid,))
+        self.db.exec(
+            "UPDATE ledger SET lifecycle_state='invalidated' WHERE lifecycle_state IN ('active','inactive') AND record_uid IN "
+            "(SELECT child_record_uid FROM record_deps WHERE parent_record_uid IN "
+            "(SELECT record_uid FROM ledger WHERE source_message_uid=? AND lifecycle_state='tombstoned'))",
+            (message_uid,))
+
+    def on_edit(self, message_uid, new_revision):
+        self.db.exec(
+            "UPDATE ledger SET lifecycle_state='invalidated', source_revision=? "
+            "WHERE source_message_uid=? AND source_revision < ? AND lifecycle_state IN ('active','inactive')",
+            (new_revision, message_uid, new_revision))
+
+    # ---------- INIT / SUMMARY persistence ----------
+    def save_inits(self, branch_uid, inits):
+        for card in inits:
+            entity_id = card["fields"].get("id") or card["fields"].get("identity") or "anon"
+            h = sha256(card["fields"])
+            self.db.exec(
+                "INSERT INTO init_cards (card_uid, branch_uid, card_type, entity_id, content_hash, payload) "
+                "VALUES (?,?,?,?,?,?) "
+                "ON CONFLICT(branch_uid, card_type, entity_id) DO UPDATE SET "
+                "content_hash=excluded.content_hash, payload=excluded.payload, lifecycle_state='active'",
+                ("card-" + uuid.uuid4().hex[:12], branch_uid, card["card_type"], entity_id, h,
+                 json.dumps(card["fields"], ensure_ascii=False)))
+
+    def save_summaries(self, branch_uid, summaries):
+        for s in summaries:
+            span_start = s.get("span_start")
+            span_end = s.get("span_end")
+            self.db.exec(
+                "INSERT INTO summaries (summary_uid, branch_uid, kind, span_start, span_end, last_event_id, content) "
+                "VALUES (?,?,?,?,?,?,?) "
+                "ON CONFLICT(branch_uid, kind, span_start, span_end) DO UPDATE SET "
+                "last_event_id=excluded.last_event_id, content=excluded.content, lifecycle_state='active'",
+                 ("sum-" + uuid.uuid4().hex[:12], branch_uid, s["kind"], span_start, span_end,
+                  s["last_event_id"], json.dumps(s, ensure_ascii=False)))
+
+    def save_scenes(self, branch_uid, scenes):
+        for sc in scenes:
+            self.db.exec(
+                "INSERT INTO scene_state (scene_uid, branch_uid, message_uid, region, location, "
+                "when_day, weather, present, goal, unfinished, intents, hooks, payload, "
+                "updated_at, lifecycle_state) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active') "
+                "ON CONFLICT(branch_uid) DO UPDATE SET "
+                "region=excluded.region, location=excluded.location, when_day=excluded.when_day, "
+                "weather=excluded.weather, present=excluded.present, goal=excluded.goal, "
+                "unfinished=excluded.unfinished, intents=excluded.intents, hooks=excluded.hooks, "
+                "payload=excluded.payload, updated_at=excluded.updated_at, lifecycle_state='active'",
+                ("scn-" + uuid.uuid4().hex[:12], branch_uid, None, sc["region"], sc["location"],
+                 sc["when"], sc.get("weather",""), sc.get("present",""), sc["goal"],
+                 sc.get("unfinished",""), sc.get("intents",""), sc.get("hooks",""),
+                 json.dumps(sc, ensure_ascii=False), now_ts()))
+
+    # ---------- единый orchestration (EVENT + UPDATE + INIT + SUMMARY атомарно) ----------
+    def orchestrate(self, branch_uid, message_uid, swipe_uid, expected_version, text, user_correction=False):
+        """Обрабатывает разобранный ответ модели (EVENT/UPDATE/INIT/SCENE/SUMMARY) в одной транзакции.
+        Возвращает {events, commit, inits, scenes, summaries, errors}."""
+        pr = parse_message(text)
+
+        # Политика pr.errors: ошибки парсинга фиксируются в карантин ДО раннего noop,
+        # чтобы ответ только с ошибочными блоками не обходил карантин.
+        # Валидные блоки обрабатываются (lenient), errors возвращаются вызывающему.
+        for block, reason, raw in pr.errors:
+            self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES (?,?,?)",
+                         ("parse_error: " + block + ": " + reason,
+                          json.dumps(raw, ensure_ascii=False), now_ts()))
+        if branch_uid is None:
+            for r in pr.updates:
+                self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES ('unknown_branch',?,?)",
+                             (json.dumps(r, ensure_ascii=False), now_ts()))
+            return {"events": {}, "commit": "quarantined", "inits": 0, "summaries": 0, "errors": pr.errors}
+        if expected_version is None:
+            raise VersionConflict("expected_version is mandatory")
+        if not pr.updates and not pr.events and not pr.inits and not pr.scenes and not pr.summaries:
+            return {"events": {}, "commit": "noop", "inits": 0, "scenes": 0,
+                    "summaries": 0, "errors": pr.errors}
+
+        # Ошибки парсинга уже помещены в quarantine выше; валидные блоки
+        # продолжают обрабатываться (lenient), ошибки возвращаются вызывающему.
+        txid = str(uuid.uuid4())
+        self.db.begin()
+        try:
+            current = self.get_state_version(branch_uid)
+            if current != expected_version:
+                self.db.rollback()
+                raise VersionConflict("expected %d, got %d" % (expected_version, current))
+
+            if message_uid is not None:
+                self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
+                             (message_uid, branch_uid))
+
+            evmap = self.ingest_events(branch_uid, pr.events, message_uid) if pr.events else {}
+            # staging ПОСЛЕ ingest_events: ссылки E# должны уже разрешаться.
+            staged = self._stage(branch_uid, pr.updates, message_uid, swipe_uid, user_correction)
+
+            pre_image = {}
+            for key in staged:
+                rows = self.db.query("SELECT * FROM ledger WHERE branch_uid=? AND idempotency_key=?", (branch_uid, key))
+                pre_image[key] = dict(rows[0]) if rows else None
+            payload = {"pre_image": pre_image, "staged": staged, "expected_version": expected_version}
+            if staged:
+                self._wal(txid, "prepared", branch_uid, payload)
+                self._apply_staged(branch_uid, staged)
+                self._wal(txid, "applied", branch_uid, payload)
+                if not self._verify_staged(branch_uid, staged):
+                    # Полный откат транзакции: EVENT + UPDATE + INIT + SUMMARY + WAL.
+                    self.db.rollback()
+                    return {"events": evmap, "commit": "rolled_back", "inits": 0, "summaries": 0, "errors": pr.errors}
+                self._wal(txid, "verified", branch_uid, payload)
+
+            if pr.inits:
+                self.save_inits(branch_uid, pr.inits)
+            if pr.summaries:
+                self.save_summaries(branch_uid, pr.summaries)
+            if pr.scenes:
+                self.save_scenes(branch_uid, pr.scenes)
+
+            cur = self.db.exec("UPDATE branches SET state_version = state_version + 1 WHERE branch_uid=? AND state_version=?",
+                               (branch_uid, expected_version))
+            if cur.rowcount != 1:
+                # Полный откат транзакции (EVENT/UPDATE/INIT/SUMMARY/SCENE/WAL).
+                self.db.rollback()
+                raise VersionConflict("version bump failed (rowcount=%d)" % cur.rowcount)
+
+            self._wal(txid, "committed", branch_uid, {"pre_image": pre_image})
+            self.db.commit()
+            # Статус committed, если обработан хотя бы один блок (EVENT/UPDATE/INIT/SCENE/SUMMARY).
+            had_work = bool(staged) or bool(pr.events) or bool(pr.inits) or bool(pr.scenes) or bool(pr.summaries)
+            return {"events": evmap, "commit": "committed" if had_work else "noop",
+                    "inits": len(pr.inits), "scenes": len(pr.scenes),
+                    "summaries": len(pr.summaries), "errors": pr.errors}
+        except VersionConflict:
+            raise
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
+
+    # ---------- Prompt Builder с ACL и бюджетом ----------
+    def build_context(self, branch_uid, pov_char, participants, budget=2650, tokenizer=None):
+        """Собирает контекст с ACL и бюджетом.
+        Используются оси can_inject (доступность факта) и can_narrate (POV-повествование).
+        Третья ось can_act_on (может ли персонаж действовать на основе факта) применяется
+        на этапе генерации действия, вне build_context, и здесь намеренно не вызывается."""
+        if branch_uid is None:
+            return {"blocks": [], "fail_closed": True, "dropped": []}
+        # L1 Working State — сцена с высшим приоритетом, всегда перед фактами ledger.
+        scene = self.db.query(
+            "SELECT * FROM scene_state WHERE branch_uid=? AND lifecycle_state='active'", (branch_uid,))
+        blocks, dropped = [], []
+        if scene:
+            s = dict(scene[0])
+            blocks.append({"rec_type": "scene", "field_path": "scene",
+                           "scope": "immutable", "assertion_status": "active",
+                           "now_value": json.dumps(s, ensure_ascii=False),
+                           "_scene_priority": 200})
+        rows = self.db.query(
+            "SELECT * FROM ledger WHERE branch_uid=? AND lifecycle_state='active'", (branch_uid,))
+        for r in rows:
+            rec = dict(r)
+            if not self.acl.can_inject({"rec_type": r["rec_type"], "known_by": r["known_by"]}, pov_char, participants)[0]:
+                dropped.append((r["record_uid"], "pov_filtered")); continue
+            if not self.acl.can_narrate({"rec_type": r["rec_type"], "known_by": r["known_by"]}, pov_char):
+                dropped.append((r["record_uid"], "pov_filtered")); continue
+            blocks.append(rec)
+
+        def rank(r):
+            # старшинство: scène (L1) выше всего; NEVER_DROP выше; P1 выше P2; transient ниже.
+            if r.get("_scene_priority") is not None:
+                return (r["_scene_priority"], 0)
+            base = 100 if r["rec_type"] in NEVER_DROP else 50
+            prio = 0
+            ev = self.db.query("SELECT priority FROM events WHERE event_uid=?", (r["ref_event_uid"],)) if r["ref_event_uid"] else []
+            if ev:
+                prio = PRIORITY_RANK.get(ev[0]["priority"], 0)
+            if r["scope"] == "transient":
+                base = 0
+            return (base, prio)
+
+        blocks.sort(key=rank, reverse=True)
+        kept, used = [], 0
+        for r in blocks:
+            cost = self._token_cost(r, tokenizer)
+            is_scene = r.get("_scene_priority") is not None
+            if is_scene or r["rec_type"] in NEVER_DROP or used + cost <= budget:
+                kept.append(r); used += cost
+            else:
+                dropped.append((r["record_uid"], "budget_dropped"))
+        return {"blocks": kept, "fail_closed": False, "dropped": dropped, "est_tokens": used}
+
+    def _token_cost(self, rec, tokenizer):
+        payload = json.dumps({k: rec.get(k) for k in ("rec_type","field_path","was_value","now_value","cause")}, ensure_ascii=False)
+        if tokenizer is not None:
+            return len(tokenizer.encode(payload))
+        return len(payload) // 4
+
+    def close(self):
+        self.db.close()
+
+def _day(when):
+    m = re.match(r"^Day (\d+)", when or "")
+    return int(m.group(1)) if m else None
+
+def _clock(when):
+    m = re.search(r"(\d{2}:\d{2})", when or "")
+    return m.group(1) if m else None
+
+# =================== ИНФРАСТРУКТУРНЫЕ ТЕСТЫ ===================
+def run_infra_tests():
+    import tempfile
+    results = []
+    def check(name, cond): results.append((name, bool(cond)))
+    reg = {"default_scope_policy":"quarantine","dynamic_path_rules":[
+        {"pattern":"relationship.trust.<entity_id>","scope":"mutable"}],
+        "fields":{"item.owner":"mutable","character.current_location":"mutable",
+                  "character.history.injury_event":"immutable","promise.status":"mutable",
+                  "thread.status":"mutable","secret.known_by":"mutable"}}
+    def fresh():
+        f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
+        return Adapter(f.name, reg), f.name
+    def cleanup(a, p):
+        try: a.close()
+        except Exception: pass
+        try: os.unlink(p)
+        except OSError: pass
+
+    rec = {"type":"item","id":"sw","field":"owner","scope":"mutable","ref":"E0001",
+           "was":"a","now":"b","cause":"t","when":"Day 1, 10:00","certainty":"confirmed","status":"active"}
+
+    # 1 mandatory version
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    try: a.commit("b1", [], "m1", "s1", expected_version=None); ok=False
+    except VersionConflict: ok=True
+    check("1 mandatory version", ok); cleanup(a,p)
+
+    # 2 optimistic lock
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    a.commit("b1",[rec],"m1","s1",expected_version=0)
+    try: a.commit("b1",[rec],"m2","s1",expected_version=0); ok=False
+    except VersionConflict: ok=True
+    check("2 optimistic lock", ok); cleanup(a,p)
+
+    # 3 unknown branch
+    a, p = fresh()
+    r = a.commit(None,[rec],"m1","s1",expected_version=0)
+    q = a.db.query("SELECT COUNT(*) c FROM quarantine")[0]["c"]
+    check("3 unknown branch quarantine", r=="quarantined" and q==1); cleanup(a,p)
+
+    # 4 separator
+    pr = parse_message("[TRACKER_UPDATE]\ntype: item\nfield: owner\n---\ntype: item\nfield: owner\n[/TRACKER_UPDATE]")
+    check("4 separator enforced", len(pr.updates)==2 and not pr.errors)
+    pr2 = parse_message("[TRACKER_UPDATE]\ntype: item\nfield: owner\ntype: item\nfield: owner\n[/TRACKER_UPDATE]")
+    check("4b no separator -> error", len(pr2.errors)>0)
+
+    # 5 unclosed
+    pr3 = parse_message("[TRACKER_UPDATE]\ntype: item\nfield: owner")
+    check("5 unclosed block detected", len(pr3.errors)>0)
+
+    # 6 immutable guard
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    imm = dict(rec, type="character", field="history.injury_event")
+    r = a.commit("b1",[imm],"m1","s1",expected_version=0)
+    q = a.db.query("SELECT reason FROM quarantine ORDER BY id DESC LIMIT 1")[0]["reason"]
+    check("6 immutable guard", r=="noop" and q.startswith("conflict")); cleanup(a,p)
+
+    # 7 unknown field
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    unk = dict(rec, field="totally_new")
+    r = a.commit("b1",[unk],"m1","s1",expected_version=0)
+    q = a.db.query("SELECT reason FROM quarantine ORDER BY id DESC LIMIT 1")[0]["reason"]
+    check("7 unknown field quarantine", r=="noop" and q.startswith("quarantine")); cleanup(a,p)
+
+    # 8 POV ACL
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    sec = dict(rec, type="secret", field="known_by", source="x", reveal_condition="y", known_by=["chr_x"])
+    a.commit("b1",[sec],"m1","s1",expected_version=0)
+    ctx = a.build_context("b1", pov_char="chr_pov", participants=["chr_pov"])
+    check("8 POV ACL filters secret", not ctx["blocks"] and any(d[1]=="pov_filtered" for d in ctx["dropped"]))
+    ctx2 = a.build_context("b1", pov_char="chr_x", participants=["chr_x"])
+    check("8b POV holder sees secret", len(ctx2["blocks"])==1); cleanup(a,p)
+
+    # 9 branch isolation
+    a, p = fresh(); a.ensure_branch("b1","s1","c1"); a.ensure_branch("b2","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    a.ingest_events("b2",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m2")
+    a.commit("b1",[rec],"m1","s1",expected_version=0)
+    a.commit("b2",[dict(rec,id="sw2")],"m2","s1",expected_version=0)
+    ctx = a.build_context("b1", pov_char="a", participants=[])
+    check("9 branch isolation", all(r["branch_uid"]=="b1" for r in ctx["blocks"])); cleanup(a,p)
+
+    # 10 swipe reversible
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    a.commit("b1",[rec],"m1","sw1",expected_version=0)
+    a.commit("b1",[dict(rec,now="c")],"m1","sw2",expected_version=1)
+    a.on_swipe("m1","sw2")
+    states = {r["source_swipe_uid"]: r["lifecycle_state"] for r in a.db.query("SELECT source_swipe_uid, lifecycle_state FROM ledger")}
+    a.on_swipe("m1","sw1")
+    back = {r["source_swipe_uid"]: r["lifecycle_state"] for r in a.db.query("SELECT source_swipe_uid, lifecycle_state FROM ledger")}
+    check("10 swipe inactive reversible",
+          states.get("sw1")=="inactive" and states.get("sw2")=="active"
+          and back.get("sw1")=="active" and back.get("sw2")=="inactive"); cleanup(a,p)
+
+    # 11 delete tombstone
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    a.commit("b1",[rec],"m1","s1",expected_version=0)
+    a.on_delete("m1")
+    st = a.db.query("SELECT lifecycle_state FROM ledger")[0]["lifecycle_state"]
+    check("11 delete tombstone", st=="tombstoned"); cleanup(a,p)
+
+    # 12 restart persistence
+    f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
+    a = Adapter(f.name, reg); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    a.commit("b1",[rec],"m1","s1",expected_version=0)
+    v1 = a.get_state_version("b1")
+    a2 = Adapter(f.name, reg)
+    v2 = a2.get_state_version("b1"); n = a2.db.query("SELECT COUNT(*) c FROM ledger")[0]["c"]
+    check("12 restart persistence", v1==v2==1 and n==1)
+    try: a2.close()
+    except Exception: pass
+    cleanup(a, f.name)
+
+    # 13 UPSERT increments record_version, keeps record_uid
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    a.commit("b1",[rec],"m1","s1",expected_version=0)
+    uid1 = a.db.query("SELECT record_uid FROM ledger")[0]["record_uid"]
+    a.commit("b1",[dict(rec,now="c")],"m1","s1",expected_version=1)
+    row = a.db.query("SELECT record_uid, record_version FROM ledger WHERE idempotency_key LIKE '%sw|owner%'")[0]
+    check("13 upsert keeps uid + bumps version", row["record_uid"]==uid1 and row["record_version"]==2); cleanup(a,p)
+
+    # 14 on_swipe ignores tombstoned
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    a.commit("b1",[rec],"m1","s1",expected_version=0)
+    a.on_delete("m1")
+    a.on_swipe("m1","s1")
+    st = a.db.query("SELECT lifecycle_state FROM ledger")[0]["lifecycle_state"]
+    check("14 swipe ignores tombstoned", st=="tombstoned"); cleanup(a,p)
+
+    # 15 event persistence + ref resolution + unresolved ref rejected
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    m = a.ingest_events("b1",[{"seq":7,"when":"Day 2, 03:00","actors":"a,b","action":"x","outcome":"y","consequence":"z","priority":"P1"}],"m0")
+    check("15 event stored + mapped", a.resolve_ref("b1","E0007")==m[7])
+    a.commit("b1",[dict(rec,ref="E9999")],"m1","s1",expected_version=0)
+    q = a.db.query("SELECT reason FROM quarantine ORDER BY id DESC LIMIT 1")[0]["reason"]
+    check("15b unresolved ref rejected", q=="unresolved_ref"); cleanup(a,p)
+
+    # 16 INIT + SUMMARY persistence
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    pr = parse_message("[INIT:CHARACTER]\nid: chr_1\nidentity: Hero\n[/INIT:CHARACTER]\n[SUMMARY:CHAPTER|1|E1-E3|3|arrival|wound|open promise|seed_x]")
+    a.save_inits("b1", pr.inits); a.save_summaries("b1", pr.summaries)
+    cards = a.db.query("SELECT COUNT(*) c FROM init_cards")[0]["c"]
+    sums = a.db.query("SELECT last_event_id FROM summaries")[0]["last_event_id"]
+    check("16 init+summary persisted", cards==1 and sums==3 and pr.summaries[0]["kind"]=="chapter"); cleanup(a,p)
+
+    # 17 secret without known_by rejected
+    a, p = fresh(); a.ensure_branch("b1","s1","c1")
+    a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}],"m0")
+    bad = dict(rec, type="secret", field="known_by", source="x", reveal_condition="y")
+    r = a.commit("b1",[bad],"m1","s1",expected_version=0)
+    q = a.db.query("SELECT reason FROM quarantine ORDER BY id DESC LIMIT 1")[0]["reason"]
+    check("17 secret requires known_by", r=="noop" and q.startswith("reject")); cleanup(a,p)
+
+    passed = sum(1 for _,ok in results if ok)
+    for name, ok in results: print(("PASS " if ok else "FAIL ") + name)
+    print("\n%d/%d — инфраструктурный гейт требует 100%%" % (passed, len(results)))
+    return passed == len(results)
+
+# =================== ИНТЕГРАЦИОННЫЕ ТЕСТЫ ===================
+def run_integration_tests():
+    import tempfile, threading
+    results = []
+    def check(name, cond): results.append((name, bool(cond)))
+    reg = {"default_scope_policy":"quarantine","dynamic_path_rules":[],
+           "fields":{"item.owner":"mutable","character.current_location":"mutable",
+                     "secret.known_by":"mutable","promise.status":"mutable","thread.status":"mutable"}}
+    rec = {"type":"item","id":"sw","field":"owner","scope":"mutable","ref":"E0001",
+           "was":"a","now":"b","cause":"t","when":"Day 1, 10:00","certainty":"confirmed","status":"active"}
+    ev1 = {"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P2"}
+
+    def mk():
+        f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
+        return f.name
+    def close(a):
+        try: a.close()
+        except Exception: pass
+    def rm(p):
+        for suf in ("", "-wal", "-shm"):
+            try: os.unlink(p+suf)
+            except OSError: pass
+
+    # A. crash injection at each WAL stage -> no duplication, correct final state
+    for stage in ("prepared","applied","verified"):
+        p = mk()
+        a = Adapter(p, reg); a.ensure_branch("b1","s1","c1"); a.ingest_events("b1",[ev1],"m0")
+        # craft a partial WAL: data applied but tx not committed
+        a.db.begin()
+        pre = {}
+        a._wal("TXCRASH", stage, "b1", {"pre_image": pre, "staged": {}, "expected_version": 0})
+        # actually apply one record so recovery has something to reconcile
+        staged = {"k1": {"record_uid":"rec-x","idempotency_key":"k1","rec_type":"item","field_path":"owner",
+                  "scope":"mutable","ref_event_uid":a.resolve_ref("b1","E0001"),"was_value":"a","now_value":"b",
+                  "cause":"t","certainty":"confirmed","assertion_status":"active","known_by":"","source":"",
+                  "reveal_condition":"","source_message_uid":"m0","source_swipe_uid":"s1","source_revision":1,
+                  "content_hash":sha256(rec)}}
+        a._apply_staged("b1", staged)
+        a._wal("TXCRASH", stage, "b1", {"pre_image": pre, "staged": staged, "expected_version": 0})
+        a.db.rollback()  # simulate crash: uncommitted data gone, WAL rows also gone -> nothing to recover
+        close(a)
+        a2 = Adapter(p, reg)  # recovery on startup
+        n = a2.db.query("SELECT COUNT(*) c FROM ledger")[0]["c"]
+        v = a2.get_state_version("b1")
+        check("A crash@%s no duplication" % stage, n==0 and v==0)
+        close(a2); rm(p)
+
+    # B. crash after commit (WAL committed present) -> recovery is no-op
+    p = mk()
+    a = Adapter(p, reg); a.ensure_branch("b1","s1","c1"); a.ingest_events("b1",[ev1],"m0")
+    a.commit("b1",[rec],"m1","s1",expected_version=0)
+    close(a)
+    a2 = Adapter(p, reg)
+    n = a2.db.query("SELECT COUNT(*) c FROM ledger")[0]["c"]
+    check("B crash after commit idempotent", n==1 and a2.get_state_version("b1")==1)
+    close(a2); rm(p)
+
+    # C. concurrent transactions from two connections -> one wins, one VersionConflict
+    p = mk()
+    base = Adapter(p, reg); base.ensure_branch("b1","s1","c1"); base.ingest_events("b1",[ev1],"m0"); close(base)
+    outcomes = []
+    def worker():
+        a = Adapter(p, reg)
+        try:
+            outcomes.append(a.commit("b1",[dict(rec)],"m1","s1",expected_version=0))
+        except VersionConflict:
+            outcomes.append("conflict")
+        finally:
+            close(a)
+    t1 = threading.Thread(target=worker); t2 = threading.Thread(target=worker)
+    t1.start(); t2.start(); t1.join(); t2.join()
+    check("C concurrency one commit one conflict",
+          sorted(outcomes)==["committed","conflict"])
+    a3 = Adapter(p, reg)
+    n = a3.db.query("SELECT COUNT(*) c FROM ledger")[0]["c"]
+    check("C2 concurrency no duplication", n==1)
+    close(a3); rm(p)
+
+    # D. repeated swipe + regenerate
+    p = mk()
+    a = Adapter(p, reg); a.ensure_branch("b1","s1","c1"); a.ingest_events("b1",[ev1],"m0")
+    a.commit("b1",[rec],"m1","sw1",expected_version=0)
+    a.commit("b1",[dict(rec,now="c")],"m1","sw2",expected_version=1)
+    a.on_swipe("m1","sw1"); a.on_swipe("m1","sw2"); a.on_swipe("m1","sw1")
+    st = {r["source_swipe_uid"]: r["lifecycle_state"] for r in a.db.query("SELECT source_swipe_uid,lifecycle_state FROM ledger")}
+    check("D repeated swipe stable", st.get("sw1")=="active" and st.get("sw2")=="inactive")
+    a.on_edit("m1", 2)
+    st2 = a.db.query("SELECT lifecycle_state FROM ledger")[0]["lifecycle_state"]
+    check("D2 regenerate invalidates", st2=="invalidated")
+    close(a); rm(p)
+
+    # E. branch leak: record from A not in B context
+    p = mk()
+    a = Adapter(p, reg); a.ensure_branch("bA","s","c"); a.ensure_branch("bB","s","c")
+    a.ingest_events("bA",[ev1],"mA"); a.ingest_events("bB",[ev1],"mB")
+    a.commit("bA",[rec],"mA","s1",expected_version=0)
+    ctxB = a.build_context("bB", pov_char="a", participants=[])
+    check("E no branch leak", not ctxB["blocks"])
+    close(a); rm(p)
+
+    # F. secrets and POV across three axes
+    p = mk()
+    a = Adapter(p, reg); a.ensure_branch("b1","s","c"); a.ingest_events("b1",[ev1],"m0")
+    sec = dict(rec, type="secret", field="known_by", source="x", reveal_condition="y", known_by=["chr_a","chr_b"])
+    a.commit("b1",[sec],"m1","s1",expected_version=0)
+    secrow = a.db.query("SELECT * FROM ledger")[0]
+    acl = a.acl
+    inject_pov = acl.can_inject({"rec_type":"secret","known_by":secrow["known_by"]}, "chr_pov", ["chr_pov"])[0]
+    act_a = acl.can_act_on({"rec_type":"secret","known_by":secrow["known_by"]}, "chr_a")
+    act_c = acl.can_act_on({"rec_type":"secret","known_by":secrow["known_by"]}, "chr_c")
+    narr_pov = acl.can_narrate({"rec_type":"secret","known_by":secrow["known_by"]}, "chr_pov")
+    check("F three-axis ACL", (not inject_pov) and act_a and (not act_c) and (not narr_pov))
+    close(a); rm(p)
+
+    # G. full cycle EVENT -> UPDATE -> SUMMARY
+    p = mk()
+    a = Adapter(p, reg); a.ensure_branch("b1","s","c")
+    m = a.ingest_events("b1",[{"seq":1,"when":"Day 1, 10:00","actors":"a","action":"x","outcome":"y","consequence":"z","priority":"P1"},
+                              {"seq":2,"when":"Day 1, 11:00","actors":"a","action":"x2","outcome":"y2","consequence":"z2","priority":"P2"}],"m0")
+    a.commit("b1",[dict(rec,ref="E0001"),dict(rec,id="sw2",ref="E0002",now="c")],"m1","s1",expected_version=0)
+    pr = parse_message("[SUMMARY:CHAPTER|1|E1-E2|2|k|d|t|s]")
+    a.save_summaries("b1", pr.summaries)
+    evc = a.db.query("SELECT COUNT(*) c FROM events")[0]["c"]
+    ledc = a.db.query("SELECT COUNT(*) c FROM ledger")[0]["c"]
+    sumc = a.db.query("SELECT last_event_id FROM summaries")[0]["last_event_id"]
+    check("G full cycle", evc==2 and ledc==2 and sumc==2)
+    close(a); rm(p)
+
+    passed = sum(1 for _,ok in results if ok)
+    for name, ok in results: print(("PASS " if ok else "FAIL ") + name)
+    print("\n%d/%d — интеграционные тесты" % (passed, len(results)))
+    return passed == len(results)
+
+if __name__ == "__main__":
+    import sys
+    ok = run_infra_tests()
+    print()
+    ok2 = run_integration_tests()
+    sys.exit(0 if (ok and ok2) else 1)

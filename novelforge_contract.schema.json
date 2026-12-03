@@ -1,0 +1,110 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "NovelForge Core 2.2.4 output contract",
+ "definitions": {
+ "scope": {"enum": ["immutable", "mutable", "transient"]},
+ "certainty": {"enum": ["confirmed", "inferred", "rumor", "unknown", "disputed", "disproved"]},
+ "assertion_status": {"enum": ["active", "superseded", "retracted"]},
+ "event_type": {"enum": ["character","location","item","relationship","secret","knowledge","clue","quest","faction","wound","resource","promise","thread","seed","timeline","parallel"]},
+ "event": {
+ "type": "object",
+ "required": ["seq", "when", "actors", "action", "outcome", "consequence", "priority"],
+ "properties": {
+ "seq": {"type": "integer", "minimum": 1},
+ "when": {"type": "string", "pattern": "^Day \\d+, \\d{2}:\\d{2}$"},
+ "actors": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+ "action": {"type": "string"}, "outcome": {"type": "string"}, "consequence": {"type": "string"},
+ "priority": {"enum": ["P1", "P2", "P3"]},
+ "offscreen": {"type": "boolean"}, "channel": {"type": "string"}
+ },
+ "allOf": [{"if": {"properties": {"offscreen": {"const": true}}}, "then": {"required": ["channel"]}}]
+ },
+ "tracker_update_record": {
+ "type": "object",
+ "required": ["type", "id", "field", "scope", "ref", "was", "now", "cause", "when", "certainty", "status"],
+ "properties": {
+ "type": {"$ref": "#/definitions/event_type"},
+ "id": {"type": "string"}, "entity": {"type": "string"},
+ "field": {"type": "string", "pattern": "^[a-z_]+(\\.[a-z0-9_]+)*$"},
+ "scope": {"$ref": "#/definitions/scope"},
+ "ref": {"type": "string", "pattern": "^E\\d+$"},
+ "was": {"type": "string"}, "now": {"type": "string"},
+ "cause": {"type": "string"}, "when": {"type": "string", "pattern": "^Day \\d+, \\d{2}:\\d{2}$"},
+ "certainty": {"$ref": "#/definitions/certainty"},
+ "status": {"$ref": "#/definitions/assertion_status"},
+ "links": {"type": "array", "items": {"type": "string"}},
+ "source": {"type": "string"},
+ "reveal_condition": {"type": "string"},
+ "known_by": {"type": "array", "items": {"type": "string"}}
+ },
+ "allOf": [
+ {"if": {"properties": {"type": {"enum": ["secret","knowledge","clue"]}}}, "then": {"required": ["source"]}},
+ {"if": {"properties": {"type": {"const": "secret"}}}, "then": {"required": ["source", "reveal_condition", "known_by"]}}
+ ]
+ },
+ "summary_chapter": {
+ "type": "object",
+ "required": ["n", "span", "last_event_id", "key_events", "state_delta", "open_threads", "unpaid_seeds"],
+ "properties": {
+ "n": {"type": "integer"},
+ "span": {"type": "string", "pattern": "^E\\d+-E\\d+$"},
+ "last_event_id": {"type": "integer"},
+ "key_events": {"type": "string"}, "state_delta": {"type": "string"},
+ "open_threads": {"type": "string"}, "unpaid_seeds": {"type": "string"}
+ }
+ },
+ "summary_arc": {
+ "type": "object",
+ "required": ["name", "chapters", "last_event_id", "resolved", "unresolved"],
+ "properties": {
+ "name": {"type": "string"},
+ "chapters": {"type": "string"},
+ "last_event_id": {"type": "integer"},
+ "resolved": {"type": "string"},
+ "unresolved": {"type": "string"}
+ }
+ },
+ "summary_global": {
+ "type": "object",
+ "required": ["synopsis", "current_stakes", "active_threads", "last_event_id"],
+ "properties": {
+ "synopsis": {"type": "string"},
+ "current_stakes": {"type": "string"},
+ "active_threads": {"type": "string"},
+ "last_event_id": {"type": "integer"}
+ }
+ },
+ "init_character": {
+ "type": "object",
+ "required": ["identity"],
+ "properties": {
+ "identity": {"type": "string"}, "appearance": {"type": "string"},
+ "personality": {"type": "string"}, "voice": {"type": "string"},
+ "motives": {"type": "string"}, "goals": {"type": "string"},
+ "relationships": {"type": "string"}, "knowledge": {"type": "string"},
+ "skills_and_limits": {"type": "string"}, "history": {"type": "string"},
+ "current_state": {"type": "string"}
+ }
+ },
+  "init_location": {
+  "type": "object",
+  "required": ["identity"],
+  "properties": {
+  "identity": {"type": "string"}, "appearance": {"type": "string"},
+  "atmosphere": {"type": "string"}, "connections": {"type": "string"},
+  "history": {"type": "string"}, "current_state": {"type": "string"}
+  }
+  },
+  "scene_state": {
+  "type": "object",
+  "required": ["region", "location", "when", "present", "goal"],
+  "properties": {
+  "region": {"type": "string"}, "location": {"type": "string"},
+  "when": {"type": "string", "pattern": "^Day \\d+, \\d{2}:\\d{2}$"},
+  "weather": {"type": "string"}, "present": {"type": "string"},
+  "goal": {"type": "string"}, "unfinished": {"type": "string"},
+  "intents": {"type": "string"}, "hooks": {"type": "string"}
+  }
+  }
+  }
+}

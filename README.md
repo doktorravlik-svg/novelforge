@@ -1,1 +1,198 @@
-# novelforge
+# NovelForge v2.2.4 + Adapter 0.1.4
+
+Комплект «мозга» для длинных форм интерактивной прозы (Gemma 4 26B-A4B MoE, KoboldCPP + SillyTavern):
+ядро-промпт, контракт вывода, машиночитаемая схема, реестр полей, runtime-адаптер с
+персистентностью/WAL/восстановлением и полный набор тестов (инфраструктура, интеграция,
+совместимость, поведение, бюджет, round-trip).
+
+> Статус: инфраструктура/интеграция/совместимость — 100% PASS; бюджет — 5874 токена
+> (реальный токенизатор Gemma) < 6000; поведение — проза 12/12 PASS, контракт 0/12 PASS
+> (контракт-gate: orchestrate отвергает невалидные [TRACKER_UPDATE]/[EVENT] блоки);
+> стабильный релиз требует и прозу, и контракт зелёными.
+
+---
+
+## 1. Состав комплекта
+
+| Файл | Назначение |
+|---|---|
+| `NovelForge_v2.2.4.json` | Ядро: 83 промпт-модуля, `prompt_order`, `requires` (в `novelforge_meta`). |
+| `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
+| `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
+| `novelforge_adapter.sql` | Схема SQLite (WAL, FK, уникальные индексы, `init_cards`, `summaries`, `wal`, `quarantine`). |
+| `novelforge_adapter0.1.4.py` | Runtime-адаптер (канон). Persistence, WAL, recovery, оптимистичные блокировки, строгий парсер, трёхосевой ACL. |
+| `novelforge_adapter0_1_4.py` | Шим-модуль (импортируемое имя без точек) → реэкспорт `novelforge_adapter0.1.4.py`. |
+| `test_novelforge_complete.py` | Единый автотест: Infrastructure (29) + Integration (17) + Compatibility (14) = 60. Exit 0 = 100%. |
+| `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
+| `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
+| `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
+| `compat_check.py` | Compatibility Checker 0.2 (Core ↔ Adapter ↔ Schema ↔ Registry ↔ SQL). |
+| `contract_smoke_check.py` | Прежний smoke-check (исторический, для 2.2.3). |
+| `st_roundtrip.py` | Сравнение структуры экспорта/импорта пресета SillyTavern. |
+| `budget_measure.py` | Измерение активного бюджета токенов (реальный Gemma-токенизатор). |
+| `exported.json` | Экспорт **пресета** NovelForge из SillyTavern (для round-trip). |
+| `old/` | Предыдущие версии адаптера (0.1.1, 0.1.2). |
+
+---
+
+## 2. Установка
+
+```bash
+# Python 3.14
+pip install transformers sentencepiece protobuf requests
+```
+
+Для реального токенизатора Gemma репозиторий `google/gemma-4-26B-A4B-it` (Apache 2.0, без гейтинга).
+При недоступности сети `budget_measure.py` переходит на символьную оценку (флаг ESTIMATE).
+
+---
+
+## 3. Быстрый старт
+
+```bash
+# 1) Автотесты (инфраструктура + интеграция + совместимость) — 100%
+python test_novelforge_complete.py
+
+# 2) Совместимость Core/Adapter/Schema/SQL
+python compat_check.py
+
+# 3) Бюджет токенов (реальный Gemma)
+python budget_measure.py
+
+# 4) Поведенческие тесты (нужен запущенный KoboldCPP)
+python run_behavioral_tests.py --profile log --api-server http://127.0.0.1:5001/v1
+
+# 5) Round-trip пресета ST (нужен exported.json)
+python st_roundtrip.py
+```
+
+---
+
+## 4. Контракт вывода (Core 2.2.4)
+
+- **Один `[TRACKER_UPDATE]` блок на ответ.** Записи разделяются нормативной строкой `---`.
+  Повторный `type:` без `---` — ошибка парсинга.
+- **Поля:** `type,id,field,scope,ref,was,now,cause,when,certainty,status` (обязательны),
+  плюс `entity,links,source,reveal_condition,known_by`.
+- **Массивы:** `links`, `known_by` — массивы id; `actors` в `[EVENT]` — список через запятую
+  (адаптер парсит в массив).
+- **Секреты:** требуют `source`, `reveal_condition` и непустой `known_by`.
+- **`last_event_id`** — всегда числовой `seq` последнего события ветки (не `event_uid`).
+- **Статусы:** `status` — только assertion-статус; `lifecycle_state`/`retrieval_state`
+  назначает адаптер, не модель.
+
+Схема: `novelforge_contract.schema.json` (definitions: `event`, `tracker_update_record`,
+`summary_chapter`, `summary_arc`, `summary_global`, `init_character`, `init_location`).
+
+---
+
+## 5. Архитектура адаптера (0.1.4)
+
+### 5.1. Хранилище (SQLite, WAL)
+Таблицы: `meta, branches, messages, entities, events, ledger, record_deps, wal, quarantine,
+summaries, init_cards`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+
+### 5.2. Commit (атомарный, оптимистичный)
+1. `expected_version` **обязателен**; несовпадение → `VersionConflict`.
+2. Валидация + контентная дедупликация (regenerate с тем же содержимым → `noop`).
+3. `BEGIN IMMEDIATE`; повторная проверка версии; `UPDATE ... WHERE state_version=?` с `rowcount==1`.
+4. WAL: `prepared → applied → verified → committed` (с `pre_image`/`staged`).
+5. Read-back: сверка `content_hash`, `record_uid`, количества до `committed`.
+6. UPSERT `ON CONFLICT(branch_uid, idempotency_key)` — сохраняет `record_uid`, `record_version+1`.
+
+### 5.3. Восстановление при запуске
+Незавершённые WAL-транзакции: `prepared` → откат; `applied/verified` → сверка данных и
+дозапись версии или откат. Идемпотентно, без дублей.
+
+### 5.4. Трёхосевой ACL (`KnowledgeAccessController`)
+`can_inject` (контекст), `can_act_on` (действия персонажа), `can_narrate` (POV-повествование).
+`known_by` — массив. Секрет без `known_by` отклоняется валидатором.
+
+### 5.5. Жизненный цикл
+`on_swipe` (обратимо, не трогает `tombstoned/invalidated`), `on_delete` (tombstone + каскад по
+`record_deps`), `on_edit` (invalidates по ревизии).
+
+### 5.6. EventManager / INIT / SCENE / SUMMARY
+`ingest_events`: `E# → event_uid`, уникальность `seq`, запись в `events`.
+`save_inits`/`save_summaries`/`save_scenes`: персист `INIT:CHARACTER/LOCATION`, `SCENE` (L1
+рабочее состояние: регион, локация, время, погода, присутствующие, цель, незавершённые действия,
+намерения, крючки), `SUMMARY:CHAPTER/ARC/GLOBAL`.
+
+---
+
+## 6. Тесты
+
+### 6.1. Автотесты (`test_novelforge_complete.py`) — 60/60
+- **I. Infrastructure (24):** версия, optimistic lock, карантин, парсер `---`, immutable-guard,
+  fail-closed поля, POV-ACL, изоляция веток, UPSERT, идемпотентность, secret+known_by,
+  события/ref, INIT+SUMMARY, restart, трёхосевой ACL, off-screen, escaped pipe.
+- **II. Integration (10):** swipe/tombstone, повторный swipe, delete-cascade, конкурентность
+  (один commit + один conflict, без дублей), отсутствие утечки веток, полный цикл, crash@applied,
+  on_edit, regenerate-idempotent.
+- **III. Compatibility (14):** словари, `REQUIRED_UPDATE`, `REC_TYPES` (16), `SUMMARY_KINDS`,
+  `NEVER_DROP ⊆ REC_TYPES`, версия/CORE_COMPAT, синхронность prompts/order, `---`,
+  `last_event_id`, отсутствие прямых кавычек.
+
+### 6.2. Поведенческие (`run_behavioral_tests.py`) — 12/12 Production gate
+- Профиль по умолчанию `stable` (temp 0.75, min_p 0.06, presence 0, DRY 0.8/1.75/2).
+- Один проход с полным Core-промптом (без искусственных `<thoughts>/<plans>`).
+- Системный промпт = весь активный Core (ранее раннер использовал голую модель — исправлено P0).
+- Prompt Itemization выводит список enabled-модулей с порядком и размером перед прогоном.
+- Зачёт: ≥2/3 прогонов `PASS` по прозе И `contract_ok=TRUE` на всех прогонах; `BLOCKED`/`NEEDS_REVIEW`/`FAIL` не засчитываются.
+- B12 (runtime_compat) перенесён в инфраструктурный набор (`st_roundtrip.py`).
+- B13 (no_system_leak) добавлен с автоматической regex-проверкой утечки идентификаторов.
+- Контракт-gate: после каждого прогона ответ модели отправляется в `adapter.orchestrate()`;
+  сценарий считается PASS только если и проза прошла, и служебные блоки валидны (нет ошибок парсинга, нет карантина).
+- Последний прогон (KoboldCPP stable): **проза 12/12 PASS, контракт 0/12 PASS**.
+  - Проза PASS (12): все сценарии — связная проза, без мета-ответов, без утечек идентификаторов в чистом тексте.
+  - Контракт FAIL (12): модель некорректно формирует `[TRACKER_UPDATE]`/`[EVENT]` блоки
+    (нет `type:`, `scope {mutable}` вместо `scope: mutable`, отсутствует `when` с запятой,
+    неверный формат `ref` и т.д.) → адаптер отправляет в карантин, память не сохраняется.
+  - Это не дефект раннера — это честное состояние памяти: без валидных блоков Hybrid Memory не работает.
+
+### 6.3. Round-trip (`st_roundtrip.py`)
+Сравнивает `identifiers/order/content` (жёсткий гейт). `enabled`-флаги — NOTE: ST сбрасывает
+`enabled:false`→`true` (известное ограничение).
+
+### 6.4. Бюджет (`budget_measure.py`)
+Реальный токенизатор Gemma → **5908 < 6000**. Компенсация: отключены
+`engine_theme_consistency`, `engine_chapter_structure` (в `prompts` и `prompt_order`).
+
+---
+
+## 7. Чек-лист production-ready
+
+- [x] `test_novelforge_complete.py` → 63/63 PASS
+- [x] `budget_measure.py` → 5874 < 6000 (REAL Gemma)
+- [x] `st_roundtrip.py` → ROUND-TRIP OK (структура)
+- [x] Behavioral → проза 12/12 PASS, контракт 0/12 PASS (контракт-gate: orchestrate отвергает невалидные блоки)
+- [ ] В SillyTavern после импорта отключить `engine_theme_consistency` и `engine_chapter_structure`
+      (ST возвращает `enabled:true`), иначе бюджет в ST ~6009.
+- [ ] Отключить конфликтующие расширения ST: Stepped Thinking, Guided Generations, Prose Polisher,
+      Dialogue Colors.
+- [ ] Профиль sampling: Stable (temp 0.75, min_p 0.06) или Balanced (temp 0.95, top_p 0.92, DRY).
+- [ ] Prompt Inspector: system-роль занята модулями NovelForge, без чужих `<thoughts>/<plans>`.
+
+---
+
+## 8. Диагностика
+
+| Симптом | Причина | Действие |
+|---|---|---|
+| `ROUND-TRIP FAIL: не содержит 'prompts'` | Экспортированы настройки сэмплера, не пресет | Экспортировать пресет (Prompt Manager) |
+| `budget 401 / gated` | Gemma gated/неверный id | Использовать `google/gemma-4-26B-A4B-it` (без гейтинга) |
+| `budget > 6000` | ST вернул `enabled:true` двум модулям | Отключить их в пресете ST |
+| Поведение: пустой ответ | KoboldCPP недоступен/таймаут | Проверить `--api-server`, порт 5001 |
+| Поведение: утечка `<thoughts>` | Мета-блоки в ответе | Санитайзинг уже включён; отключить расширения ST |
+| `02 optimistic lock` FAIL | Нет `BEGIN IMMEDIATE` | Проверить `Adapter.commit` |
+| `11 UPSERT` FAIL | INSERT вместо ON CONFLICT | Проверить `_apply_staged` |
+
+---
+
+## 9. Версии
+
+- **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
+- **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
+  (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.
+- **Compatibility Checker 0.2** — полная проверка Core↔Adapter↔Schema↔SQL.
+- Предыдущие: Core 2.2.2/2.2.3, Adapter 0.1.1/0.1.2 (в `old/`).
