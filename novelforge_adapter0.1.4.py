@@ -868,6 +868,8 @@ class Adapter:
             if p is None or q is None:
                 raise StorageError("fork snapshot has unresolved Ledger dependency")
             self._insert_copied_row("record_deps",row,{"parent_record_uid":p,"child_record_uid":q})
+        for row in tables.get("writing_object_state",[]):
+            self._insert_copied_row("writing_object_state",row,{"branch_uid":child_uid})
         for table, uid_column, prefix in (("init_cards","card_uid","card"),
                                           ("summaries","summary_uid","sum"),
                                           ("scene_state","scene_uid","scn"),
