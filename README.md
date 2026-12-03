@@ -89,8 +89,8 @@ python st_roundtrip.py
 ## 5. Архитектура адаптера (0.1.6)
 
 ### 5.1. Хранилище (SQLite, WAL)
-Таблицы: `meta, branches, messages, entities, events, ledger, record_deps, wal, quarantine,
-summaries, init_cards`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
+record_deps, wal, quarantine, summaries, init_cards, scene_state`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
 
 ### 5.2. Commit (атомарный, оптимистичный)
 1. `expected_version` **обязателен**; несовпадение → `VersionConflict`.
@@ -120,7 +120,11 @@ summaries, init_cards`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_time
 
 ---
 
-### 5.7 Branch Manager (0.1.6)\n\nFork выполняется атомарно: фиксирует parent state_version, сохраняет immutable JSON snapshot + SHA-256, материализует независимые child projections и remaps Event/Ledger/Entity/dependency IDs. Parent lifecycle не меняет child copies; nested forks наследуют текущую проекцию child. Legacy branches без snapshot fail closed.\n\n## 6. Тесты
+### 5.7 Branch Manager (0.1.6)
+
+Fork выполняется атомарно: фиксирует parent state_version, сохраняет immutable JSON snapshot + SHA-256, материализует независимые child projections и remaps Event/Ledger/Entity/dependency IDs. Parent lifecycle не меняет child copies; nested forks наследуют текущую проекцию child. Legacy branches без snapshot fail closed.
+
+## 6. Тесты
 
 ### 6.1. Автотесты (`test_novelforge_complete.py`) — 63/63 (актуальный CI)
 - **I. Infrastructure (30):** версия, optimistic lock, карантин, парсер `---`, immutable-guard,
