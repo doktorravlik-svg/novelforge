@@ -56,3 +56,24 @@ python contract_smoke_check.py
 \`\`\`
 
 P0-A should not be merged until these commands pass against a disposable copy of a real 0.1.4 database as well as the included fixture.
+
+## P0-B — source-aware structured persistence
+
+Implemented in the working branch after P0-A:
+
+- `orchestrate(..., source_revision=None)` now resolves or accepts the message revision, stores the raw-message hash and parsed structured payload in `message_revisions`, and rejects reuse of the same message/swipe/revision identity with different source content.
+- Message ownership is checked against the target branch; stale revisions are rejected.
+- Events receive message, swipe, revision and pre-commit branch-state provenance.
+- Ledger staging now receives the actual source revision and state version; revisions above 1 receive distinct idempotency keys so edits do not overwrite the prior revision's Ledger row.
+- INIT cards, summaries and Scene State persist source identity. Scene State now stores the actual message UID instead of NULL.
+- The orchestration path performs read-back checks for the revision registry, Events, Ledger, INIT, summaries and scene before incrementing the branch state version.
+- Direct `commit()` supports an explicit `source_revision` and stores `source_state_version`.
+- Rollback pre-images now include `source_state_version`; source conflicts roll back the open orchestration transaction.
+- Added `tests/test_adapter_015_provenance.py` covering all-layer provenance, revision-2 Ledger preservation and source identity collision rollback.
+
+### P0-B known boundaries
+
+- `events` still has branch-global `UNIQUE(branch_uid, seq)`. A conflicting event sequence from another swipe is rejected; parallel event projections per swipe require a separately designed event-key migration and are not claimed complete.
+- INIT, SUMMARY and SCENE are still current branch projections (upserted by their existing natural keys). The exact parsed response is retained in `message_revisions`, but lifecycle-aware projection switching is P0-C.
+- Swipe/edit/delete lifecycle updates for Events, INIT, summaries, scenes and revision-registry rows are not yet complete.
+- Runtime tests have not been executed in this environment. New tests are committed but are not reported as passing.
