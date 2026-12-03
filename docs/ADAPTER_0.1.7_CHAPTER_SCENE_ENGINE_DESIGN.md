@@ -1,0 +1,220 @@
+# Adapter 0.1.7 — Chapter / Scene Engine design
+
+Status: architecture and compatibility audit. No 0.1.7 schema or runtime code is implemented by this document. Adapter 0.1.6 remains the validated baseline.
+
+## 1. Current-state audit
+
+The repository currently has:
+- Core 2.2.4 with 83 prompt modules.
+- Active scene writing guidance in engine_scene_director (novel scene length and movement structure).
+- Active tracker_scene for L1 runtime scene state.
+- Active memory_compression for chapter/arc/global summaries.
+- engine_chapter_structure is disabled.
+- mode_novel_pure is disabled; mode_universal_hybrid is the active mode.
+- Adapter persistence for scene_state (current L1 working state), summaries (L5), Events, INIT and Ledger.
+- No persistent Project / Series / Book / Arc / Chapter / manuscript Scene hierarchy.
+- No chapter or scene draft-version store, candidate/acceptance workflow, scene notes or optional beat records.
+
+Important distinction:
+- scene_state is the current in-story runtime state (where characters are, what is happening, current goal and unfinished actions). It is not the author's manuscript Scene object.
+- SUMMARY:CHAPTER / ARC / GLOBAL is compressed narrative memory. It is not the manuscript Chapter entity and must not be reused as the chapter editor's storage.
+- A manuscript Scene can contain many generated turns and can have several candidate drafts. It is not the same thing as one L1 [SCENE] tracker update.
+
+## 2. Product requirements
+
+1. Novel writing remains the primary workflow; RP remains supported and is not forced through chapter planning.
+2. The author can write a scene or chapter without creating an outline, beats, notes or a full book plan.
+3. Scene Beats are optional guidance, never a mandatory precondition for generation.
+4. Preserve every generated draft. A candidate is not accepted manuscript text until explicitly accepted.
+5. Revision is patch-first: keep original, candidate, diff, reason and acceptance decision.
+6. Stable IDs and explicit ordering are required for every structural object.
+7. No full-book prompt injection. Context Builder selects only the active chapter/scene and relevant nearby context.
+8. The feature is local-first and SQLite-backed. No cloud database, hosted embedding service or mandatory auxiliary LLM calls.
+9. Writing metadata operations must be deterministic and must not invoke the generation model.
+10. The existing Core memory model remains authoritative for narrative canon. The Writing Engine must not create a second Canon.
+
+## 3. Recommended hierarchy
+
+Project
+  Series (optional)
+    Book
+      Global Outline
+      Arc / Volume (optional)
+        Arc Summary
+        Chapters
+          Chapter Outline (optional)
+          Chapter Drafts / Versions
+          Scenes
+            Scene Notes (optional)
+            Scene Beats (optional)
+            Scene Drafts / Versions
+  Story Bible / Codex (existing Canon-backed index, not duplicated here)
+
+A standalone Book without a Series is valid. A Book without Arcs is valid. A Chapter without a Scene breakdown is valid. A Scene without Beats is valid.
+
+## 4. Data ownership boundaries
+
+### 4.1 Structural manuscript objects
+
+Project, Series, Book, Arc, Chapter and Scene define the author's manuscript structure:
+- stable UID;
+- parent UID;
+- display title;
+- order index / chapter number / scene number;
+- status (planned, drafting, review, accepted, archived);
+- optional POV and story-time anchors;
+- created_at / updated_at;
+- metadata JSON for forward-compatible non-canonical editor fields.
+
+Structural objects should not store canonical character/world facts. Those remain in Canon/Ledger/Codex.
+
+### 4.2 Branch-specific writing state
+
+A branch can diverge in:
+- chapter/scene outline;
+- scene notes and optional beats;
+- candidate drafts;
+- accepted draft pointer/status;
+- revision and review state.
+
+Do not put mutable branch-specific draft state directly on a globally shared Book/Chapter/Scene row. Use branch-scoped records keyed by (branch_uid, structural_object_uid). This allows multiple narrative branches to share the same manuscript skeleton while preserving independent draft histories.
+
+### 4.3 Drafts and acceptance
+
+For both Scene and Chapter:
+- candidate draft: generated or imported text, never canon by itself;
+- accepted draft: explicit user-approved manuscript version;
+- rejected draft: retained for audit, not active;
+- archived draft: superseded but retained.
+
+Acceptance is transactional:
+1. verify candidate belongs to the requested branch and object;
+2. verify its content hash;
+3. mark previous accepted version superseded/archived;
+4. mark candidate accepted;
+5. update branch-local accepted pointer/state;
+6. record provenance and an audit entry;
+7. read back before commit.
+
+Do not automatically convert a draft's narrative content into Canon. Canon extraction remains a separate proposal-first step through the existing Adapter pipeline.
+
+## 5. Proposed schema scope for 0.1.7
+
+The schema should be additive and split into structural and branch-scoped tables.
+
+Structural tables (shared manuscript identity):
+- writing_projects: project_uid, story_uid, title, description, metadata, created_at, updated_at.
+- writing_series: series_uid, project_uid, title, order_index, metadata, timestamps.
+- writing_books: book_uid, project_uid, optional series_uid, title, order_index, status, metadata, timestamps.
+- writing_arcs: arc_uid, book_uid, title, order_index, status, optional outline/summary metadata, timestamps.
+- writing_chapters: chapter_uid, book_uid, optional arc_uid, chapter_number, order_index, title, status, optional POV/time anchors, timestamps.
+- writing_scenes: scene_uid, chapter_uid, scene_number, order_index, title, status, optional POV/location/time anchors, timestamps.
+
+Branch-scoped tables:
+- writing_object_state: branch_uid, object_type (chapter|scene), object_uid, status, outline_text, accepted_draft_uid, metadata, updated_at.
+- writing_scene_notes: note_uid, branch_uid, scene_uid, note_type, content, order_index, created_at, updated_at.
+- writing_scene_beats: beat_uid, branch_uid, scene_uid, beat_order, beat_type, content, optional/required flag, status.
+- writing_scene_drafts: draft_uid, branch_uid, scene_uid, version_no, content, content_hash, status, source_message_uid, source_revision, created_at, accepted_at.
+- writing_chapter_drafts: draft_uid, branch_uid, chapter_uid, version_no, content, content_hash, status, source_message_uid, source_revision, created_at, accepted_at.
+- writing_audit: audit_uid, branch_uid, object_type, object_uid, action, before_hash, after_hash, reason, created_at.
+
+Use foreign keys for structural parents and branch ownership. Use validation triggers or explicit runtime validation for the polymorphic object_type/object_uid pair. Do not create a generic polymorphic table for draft text; separate chapter and scene draft tables retain stronger foreign-key integrity.
+
+The final column definitions, uniqueness rules and indexes must be derived from current SQLite conventions and migration tests before implementation. This is a design inventory, not a ready-to-run SQL script.
+
+## 6. Branch snapshot integration
+
+Adapter 0.1.6 snapshots only canonical narrative projections. When 0.1.7 introduces branch-scoped writing state, the snapshot contract must be extended in the same release:
+- include branch-local writing_object_state, scene_notes, scene_beats, scene_drafts, chapter_drafts and writing_audit records;
+- preserve stable structural object UIDs (Project/Book/Chapter/Scene identity is shared, not remapped);
+- remap branch-owned draft/note/beat/audit UIDs if materializing independent child-owned rows;
+- remap accepted_draft_uid pointers;
+- preserve source message/revision provenance;
+- verify object ownership and accepted-pointer integrity before commit.
+
+Do not silently add the new tables to 0.1.6 snapshots after the fact. Use an ordered 0.1.7 migration and tests so a fork never produces a partial writing workspace.
+
+## 7. Context Builder integration
+
+Priority order for a writing request:
+1. L1 active runtime Scene State.
+2. Current manuscript Scene identity and branch-local status.
+3. Current Scene Notes and optional Beats, only when relevant/requested.
+4. Current Chapter Outline and a compact preceding/following scene index.
+5. Relevant Canon/Ledger/Knowledge and plot threads.
+6. Chapter / Arc / Global summaries.
+7. Style and task profile.
+
+Rules:
+- The current scene draft is not injected in full when it is already the target of revision; use explicit selection/ranges.
+- Do not inject every scene in the chapter or every chapter in the book.
+- Preserve source map, exclusion reasons and token costs.
+- A missing outline or beat list must not block writing.
+- RP requests should not receive an unsolicited chapter-management context pack.
+
+## 8. API / workflow proposal
+
+Deterministic local operations:
+- create / rename / reorder Project, Series, Book, Arc, Chapter and Scene;
+- assign or move a Chapter between Arcs with validation;
+- add/edit/delete branch-local notes and optional beats;
+- create candidate Scene/Chapter draft;
+- list versions and compare content hashes/diffs;
+- accept / reject / archive a draft;
+- retrieve a compact Chapter/Scene index for Context Builder.
+
+Generation workflow:
+Select Book/Chapter/Scene (optional)
+  -> build bounded Context Pack
+  -> generate raw prose
+  -> validate Output Contract
+  -> save candidate draft
+  -> continuity/review checks
+  -> user accepts or requests patch
+  -> accepted manuscript version
+  -> optional Canon/Event proposal
+
+No mandatory multi-agent chain and no mandatory LLM call for chapter/scene CRUD, ordering, versioning or acceptance.
+
+## 9. Acceptance tests
+
+- Create standalone Project/Book without Series or Arc.
+- Create Series with multiple Books and validate ownership.
+- Create Arc, Chapter and Scene with stable UIDs and deterministic ordering.
+- Reorder scenes/chapters without UID changes or duplicate order positions.
+- Reject invalid cross-book Arc/Chapter/Scene relationships.
+- Allow writing with no outline, no notes and no Beats.
+- Store multiple candidate drafts without overwriting prior versions.
+- Accept one draft per branch/object; reject acceptance of a draft from another branch.
+- Patch revision preserves original text and records diff/reason.
+- Branch A and Branch B maintain independent notes, beats, candidates and accepted pointers.
+- Fork copies branch-scoped writing state consistently with Adapter 0.1.6 snapshot semantics.
+- Nested fork inherits the parent branch's writing state at the exact fork point.
+- Parent edits after fork do not mutate child draft history.
+- Context Builder injects only relevant chapter/scene context and respects token budget.
+- No chapter/scene content is silently written to Canon.
+- Existing P0-B/C/D, 0.1.6 Branch Manager, migration, compatibility and contract tests remain green.
+
+## 10. Core compatibility decision
+
+Do not change Core 2.2.4 as part of the first Writing Engine schema implementation.
+
+In particular:
+- keep engine_chapter_structure disabled until behavioral tests demonstrate that its chapter guidance improves outputs without imposing formulaic chapter endings;
+- do not enable mode_novel_pure globally as a side effect of adding manuscript tables;
+- retain engine_scene_director as the active scene-scale guidance;
+- retain tracker_scene as runtime L1 state;
+- keep memory_compression chapter summaries as L5 memory, not manuscript text storage.
+
+A later prompt-profile task may selectively activate chapter structure for Novel mode, but it must be tested separately from storage and CRUD.
+
+## 11. Implementation sequence
+
+P1.7-A — migration and structural hierarchy.
+P1.7-B — branch-scoped chapter/scene state, notes and optional beats.
+P1.7-C — Scene/Chapter candidate drafts, versions and acceptance.
+P1.7-D — Branch snapshot extension and nested-fork tests.
+P1.7-E — Context Builder integration, bounded retrieval and source map.
+P1.7-F — UI/API workflow and regression.
+
+Do not implement the entire editor UI, full AI Director, mandatory Beats, auto-outline generation or automatic Canon mutation in this phase.
