@@ -644,10 +644,12 @@ class Adapter:
                 if row["parent_branch_uid"] != parent:
                     raise StorageError("branch parent mismatch")
                 if parent is not None:
-                    saved = self.db.query("SELECT payload,content_hash FROM branch_snapshots WHERE child_branch_uid=?",
-                                          (branch_uid,))
+                    saved = self.db.query("SELECT parent_branch_uid,parent_state_version,payload,content_hash "
+                                          "FROM branch_snapshots WHERE child_branch_uid=?",(branch_uid,))
                     if not saved:
                         raise StorageError("existing child branch has no immutable fork snapshot")
+                    if saved[0]["parent_branch_uid"] != parent:
+                        raise StorageError("existing fork snapshot parent mismatch")
                     if saved[0]["content_hash"] != sha256(json.loads(saved[0]["payload"])):
                         raise StorageError("existing fork snapshot hash mismatch")
                 self.db.commit()
@@ -754,13 +756,11 @@ class Adapter:
             count = self.db.query("SELECT COUNT(*) AS n FROM %s WHERE branch_uid=?" % table,(child_uid,))[0]["n"]
             if count != len(expected.get(table,[])):
                 raise StorageError("fork materialization row-count mismatch: "+table)
-        record_uids = [r["record_uid"] for r in self.db.query("SELECT record_uid FROM ledger WHERE branch_uid=?",(child_uid,))]
-        if record_uids:
-            marks = ",".join("?" for _ in record_uids)
-            count = self.db.query("SELECT COUNT(*) AS n FROM record_deps WHERE parent_record_uid IN (%s) AND child_record_uid IN (%s)" % (marks,marks),
-                                  tuple(record_uids+record_uids))[0]["n"]
-        else:
-            count = 0
+        count = self.db.query(
+            "SELECT COUNT(*) AS n FROM record_deps d "
+            "JOIN ledger p ON p.record_uid=d.parent_record_uid "
+            "JOIN ledger q ON q.record_uid=d.child_record_uid "
+            "WHERE p.branch_uid=? AND q.branch_uid=?",(child_uid,child_uid))[0]["n"]
         if count != len(expected.get("record_deps",[])):
             raise StorageError("fork materialization row-count mismatch: record_deps")
         dangling = self.db.query("SELECT COUNT(*) AS n FROM ledger l LEFT JOIN events e ON e.event_uid=l.ref_event_uid "
