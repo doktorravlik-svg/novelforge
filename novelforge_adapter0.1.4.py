@@ -951,34 +951,35 @@ class Adapter:
     # ---------- lifecycle (transactional across every source projection) ----------
     def on_swipe(self, message_uid, active_swipe_uid):
         """Switch the active projection for one message without rewriting provenance."""
-        msg = self.db.query("SELECT branch_uid,current_swipe_uid FROM messages WHERE message_uid=?",
-                            (message_uid,))
+        active_swipe_uid = active_swipe_uid if active_swipe_uid is not None else "__default__"
+        msg = self.db.query("SELECT branch_uid FROM messages WHERE message_uid=?", (message_uid,))
         if not msg:
             return
         branch_uid = msg[0]["branch_uid"]
-        if msg[0]["current_swipe_uid"] == active_swipe_uid:
-            return
         self.db.begin()
         try:
-            self.db.exec("UPDATE messages SET current_swipe_uid=? WHERE message_uid=?",
-                         (active_swipe_uid, message_uid))
-            state = "active"
+            affected = self.db.exec("UPDATE messages SET current_swipe_uid=? WHERE message_uid=?",
+                                    (active_swipe_uid, message_uid)).rowcount
             for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
                                       ("init_cards","source_message_uid"),("summaries","source_message_uid")):
-                self.db.exec(
+                cur = self.db.exec(
                     "UPDATE %s SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
                     "WHERE %s=? AND lifecycle_state IN ('active','inactive')" % (table, source_col),
                     (active_swipe_uid, message_uid))
-            self.db.exec(
+                affected += cur.rowcount
+            cur = self.db.exec(
                 "UPDATE scene_state SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
                 "WHERE message_uid=? AND lifecycle_state IN ('active','inactive')",
                 (active_swipe_uid, message_uid))
-            self.db.exec(
+            affected += cur.rowcount
+            cur = self.db.exec(
                 "UPDATE message_revisions SET lifecycle_state=CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END "
                 "WHERE message_uid=? AND lifecycle_state IN ('active','inactive')",
                 (active_swipe_uid, message_uid))
-            self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
-                         (branch_uid,))
+            affected += cur.rowcount
+            if affected:
+                self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
+                             (branch_uid,))
             self.db.commit()
         except Exception:
             try: self.db.rollback()
