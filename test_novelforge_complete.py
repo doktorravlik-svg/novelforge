@@ -611,13 +611,6 @@ def run_integration():
             res.returncode == 0 and nn == 1 and vn == 1); cleanup(a2, p.name)
 
     # O. migrations from several source versions (0.1.1 / 0.1.2 / 0.1.3)
-    legacy_ledger = (
-        "CREATE TABLE ledger (record_uid TEXT PRIMARY KEY, branch_uid TEXT, entity_uid TEXT, "
-        "idempotency_key TEXT, rec_type TEXT, field_path TEXT, scope TEXT, ref_event_uid TEXT, "
-        "was_value TEXT, now_value TEXT, cause TEXT, when_day INTEGER, when_clock TEXT, "
-        "certainty TEXT, assertion_status TEXT, lifecycle_state TEXT, known_by TEXT, source TEXT, "
-        "reveal_condition TEXT, record_version INTEGER, source_message_uid TEXT, source_swipe_uid TEXT, "
-        "source_revision INTEGER, content_hash TEXT)")
     all_mig = True
     for ver in ("0.1.1", "0.1.2", "0.1.3"):
         f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
@@ -761,7 +754,7 @@ def dump_behavioral():
 # ===================== main =====================
 if __name__ == "__main__":
     print("=" * 70)
-    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.4")
+    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.5")
     print("=" * 70)
     ok_infra = run_infrastructure()
     ok_integ = run_integration()
