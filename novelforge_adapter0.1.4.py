@@ -460,20 +460,27 @@ class Adapter:
             return
         if prev is not None and self._ver_tuple(prev) > self._ver_tuple(SCHEMA_VERSION):
             raise StorageError("downgrade forbidden: db %s > code %s" % (prev, SCHEMA_VERSION))
-        # Упорядоченные шаги миграции по возрастанию целевой версии.
-        steps = [
-            ("0.1.2", self._mig_012),
-            ("0.1.3", self._mig_013),
-            ("0.1.4", self._mig_014),
-            ("0.1.5", self._mig_015),
-        ]
-        for ver, fn in steps:
-            if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
-                fn()
-        # --- проверка результата миграции ---
-        cols = [r["name"] for r in self.db.query("PRAGMA table_info(ledger)")]
-        if "links" not in cols:
-            raise StorageError("migration failed: ledger.links missing")
+        # One transaction covers every migration and structural verification.
+        # The version marker is written by _ensure_schema only after this commits.
+        self.db.begin()
+        try:
+            steps = [
+                ("0.1.2", self._mig_012),
+                ("0.1.3", self._mig_013),
+                ("0.1.4", self._mig_014),
+                ("0.1.5", self._mig_015),
+            ]
+            for ver, fn in steps:
+                if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
+                    fn()
+            cols = [r["name"] for r in self.db.query("PRAGMA table_info(ledger)")]
+            if "links" not in cols:
+                raise StorageError("migration failed: ledger.links missing")
+            self._verify_structure()
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
         # Точка расширения для 0.1.5+: новый шаг добавляется в steps.
 
     def _mig_012(self):
