@@ -426,12 +426,16 @@ class Adapter:
 
     def _ensure_schema(self):
         schema_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "novelforge_adapter.sql")
-        if os.path.exists(schema_path):
-            with open(schema_path, encoding="utf-8") as fh:
-                self.db.script(fh.read())
-        else:
-            self.db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        # Миграции: приводят существующую БД к текущей структуре ДО обновления метки версии.
+        existing_tables = {r["name"] for r in self.db.query(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+        if not existing_tables:
+            # Fresh install only. Existing databases must be changed exclusively by migrations.
+            if os.path.exists(schema_path):
+                with open(schema_path, encoding="utf-8") as fh:
+                    self.db.script(fh.read())
+            else:
+                self.db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        # Existing DBs are never pre-mutated by the latest schema script; migrations own DDL.
         self._migrate()
         # Проверка структуры всех таблиц (fail-closed при несоответствии).
         self._verify_structure()
