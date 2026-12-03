@@ -14,7 +14,7 @@ globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")}
 
 # Защита от загрузки старой реализации: версия должна соответствовать шиму.
 if globals().get("SCHEMA_VERSION") != "0.1.5":
-    raise ImportError("shim 0.1.4 loaded incompatible adapter SCHEMA_VERSION=%r"
+    raise ImportError("shim 0.1.5 loaded incompatible adapter SCHEMA_VERSION=%r"
                       % globals().get("SCHEMA_VERSION"))
 # Adapter 0.1.5 release marker.
 if globals().get("ADAPTER_RELEASE") != "0.1.5.0-rc1":
