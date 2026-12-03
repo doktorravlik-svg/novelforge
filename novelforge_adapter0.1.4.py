@@ -573,6 +573,14 @@ class Adapter:
             "payload TEXT NOT NULL, content_hash TEXT NOT NULL, created_at INTEGER NOT NULL)")
         self.db.exec("CREATE INDEX IF NOT EXISTS idx_branch_snapshots_parent "
                      "ON branch_snapshots(parent_branch_uid,parent_state_version)")
+        self.db.exec(
+            "CREATE TRIGGER IF NOT EXISTS trg_branch_snapshots_immutable_update "
+            "BEFORE UPDATE ON branch_snapshots BEGIN "
+            "SELECT RAISE(ABORT, 'branch snapshots are immutable'); END")
+        self.db.exec(
+            "CREATE TRIGGER IF NOT EXISTS trg_branch_snapshots_immutable_delete "
+            "BEFORE DELETE ON branch_snapshots BEGIN "
+            "SELECT RAISE(ABORT, 'branch snapshots are immutable'); END")
 
     def _verify_structure(self):
         """Проверяет наличие всех таблиц и ключевых колонок. Бросает StorageError."""
