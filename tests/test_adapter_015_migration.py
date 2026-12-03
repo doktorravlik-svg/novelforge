@@ -96,8 +96,8 @@ def test_upgrade_014_preserves_rows():
             )[0]
             check(event["event_uid"] == "evt-legacy" and event["content_hash"] == "legacy-hash",
                   "legacy event identity and payload hash preserved")
-            check(event["source_swipe_uid"] is None and event["source_revision"] == 1,
-                  "unknown historical swipe remains unknown; revision default retained")
+            check(event["source_swipe_uid"] is None and event["source_revision"] is None,
+                  "unknown historical swipe and revision remain unknown")
             check(adapter.get_state_version("b1") == 7, "branch state_version preserved")
             check(adapter.db.query(
                 "SELECT current_revision FROM messages WHERE message_uid='m1'"
