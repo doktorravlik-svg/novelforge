@@ -766,6 +766,18 @@ class Adapter:
             if message_uid is not None:
                 self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
                              (message_uid, branch_uid))
+                msg = self.db.query("SELECT branch_uid,current_revision FROM messages WHERE message_uid=?",
+                                    (message_uid,))
+                if not msg or msg[0]["branch_uid"] != branch_uid:
+                    self.db.rollback()
+                    raise StorageError("message_uid belongs to another branch")
+                if source_revision < msg[0]["current_revision"]:
+                    self.db.rollback()
+                    raise VersionConflict("stale message revision %d < current %d" %
+                                           (source_revision, msg[0]["current_revision"]))
+                self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=? "
+                             "WHERE message_uid=?",
+                             (max(source_revision, msg[0]["current_revision"]), swipe_uid, message_uid))
 
             pre_image = {}
             for key in staged:
@@ -798,6 +810,8 @@ class Adapter:
             self.db.commit()
             return "committed"
         except VersionConflict:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
             raise
         except StorageError:
             try: self.db.rollback()
@@ -934,26 +948,122 @@ class Adapter:
                         self._wal(txid, "needs_manual", branch,
                                   {"pre_image": pre_image, "reason": "rollback failed"})
 
-    # ---------- lifecycle (транзакционные, с защитой) ----------
+    # ---------- lifecycle (transactional across every source projection) ----------
     def on_swipe(self, message_uid, active_swipe_uid):
-        self.db.exec(
-            "UPDATE ledger SET lifecycle_state = CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
-            "WHERE source_message_uid=? AND lifecycle_state IN ('active','inactive')",
-            (active_swipe_uid, message_uid))
+        """Switch the active projection for one message without rewriting provenance."""
+        msg = self.db.query("SELECT branch_uid,current_swipe_uid FROM messages WHERE message_uid=?",
+                            (message_uid,))
+        if not msg:
+            return
+        branch_uid = msg[0]["branch_uid"]
+        if msg[0]["current_swipe_uid"] == active_swipe_uid:
+            return
+        self.db.begin()
+        try:
+            self.db.exec("UPDATE messages SET current_swipe_uid=? WHERE message_uid=?",
+                         (active_swipe_uid, message_uid))
+            state = "active"
+            for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
+                                      ("init_cards","source_message_uid"),("summaries","source_message_uid")):
+                self.db.exec(
+                    "UPDATE %s SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
+                    "WHERE %s=? AND lifecycle_state IN ('active','inactive')" % (table, source_col),
+                    (active_swipe_uid, message_uid))
+            self.db.exec(
+                "UPDATE scene_state SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
+                "WHERE message_uid=? AND lifecycle_state IN ('active','inactive')",
+                (active_swipe_uid, message_uid))
+            self.db.exec(
+                "UPDATE message_revisions SET lifecycle_state=CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END "
+                "WHERE message_uid=? AND lifecycle_state IN ('active','inactive')",
+                (active_swipe_uid, message_uid))
+            self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
+                         (branch_uid,))
+            self.db.commit()
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
 
     def on_delete(self, message_uid):
-        self.db.exec("UPDATE ledger SET lifecycle_state='tombstoned' WHERE source_message_uid=? AND lifecycle_state IN ('active','inactive')", (message_uid,))
-        self.db.exec(
-            "UPDATE ledger SET lifecycle_state='invalidated' WHERE lifecycle_state IN ('active','inactive') AND record_uid IN "
-            "(SELECT child_record_uid FROM record_deps WHERE parent_record_uid IN "
-            "(SELECT record_uid FROM ledger WHERE source_message_uid=? AND lifecycle_state='tombstoned'))",
-            (message_uid,))
+        """Tombstone all records sourced from a deleted message in one transaction."""
+        msg = self.db.query("SELECT branch_uid FROM messages WHERE message_uid=?", (message_uid,))
+        if not msg:
+            return
+        branch_uid = msg[0]["branch_uid"]
+        self.db.begin()
+        try:
+            affected = 0
+            for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
+                                      ("init_cards","source_message_uid"),("summaries","source_message_uid")):
+                cur = self.db.exec(
+                    "UPDATE %s SET lifecycle_state='tombstoned' WHERE %s=? "
+                    "AND lifecycle_state IN ('active','inactive')" % (table, source_col),
+                    (message_uid,))
+                affected += cur.rowcount
+            cur = self.db.exec(
+                "UPDATE scene_state SET lifecycle_state='tombstoned' WHERE message_uid=? "
+                "AND lifecycle_state IN ('active','inactive')", (message_uid,))
+            affected += cur.rowcount
+            cur = self.db.exec(
+                "UPDATE message_revisions SET lifecycle_state='tombstoned' WHERE message_uid=? "
+                "AND lifecycle_state IN ('active','inactive')", (message_uid,))
+            affected += cur.rowcount
+            self.db.exec(
+                "UPDATE ledger SET lifecycle_state='invalidated' WHERE lifecycle_state IN ('active','inactive') "
+                "AND record_uid IN (SELECT child_record_uid FROM record_deps WHERE parent_record_uid IN "
+                "(SELECT record_uid FROM ledger WHERE source_message_uid=? AND lifecycle_state='tombstoned'))",
+                (message_uid,))
+            if affected:
+                self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
+                             (branch_uid,))
+            self.db.commit()
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
 
     def on_edit(self, message_uid, new_revision):
-        self.db.exec(
-            "UPDATE ledger SET lifecycle_state='invalidated', source_revision=? "
-            "WHERE source_message_uid=? AND source_revision < ? AND lifecycle_state IN ('active','inactive')",
-            (new_revision, message_uid, new_revision))
+        """Invalidate prior projections while preserving the revision that created each row."""
+        if not isinstance(new_revision, int) or new_revision < 1:
+            raise StorageError("new_revision must be a positive integer")
+        msg = self.db.query("SELECT branch_uid,current_revision FROM messages WHERE message_uid=?",
+                            (message_uid,))
+        if not msg:
+            return
+        branch_uid, current_revision = msg[0]["branch_uid"], msg[0]["current_revision"]
+        if new_revision < current_revision:
+            raise VersionConflict("cannot move message revision backwards")
+        if new_revision == current_revision:
+            return
+        self.db.begin()
+        try:
+            self.db.exec(
+                "UPDATE ledger SET lifecycle_state='invalidated' WHERE source_message_uid=? "
+                "AND source_revision < ? AND lifecycle_state IN ('active','inactive')",
+                (message_uid, new_revision))
+            for table in ("events","init_cards","summaries"):
+                self.db.exec(
+                    "UPDATE %s SET lifecycle_state='invalidated' WHERE source_message_uid=? "
+                    "AND source_revision < ? AND lifecycle_state IN ('active','inactive')" % table,
+                    (message_uid, new_revision))
+            self.db.exec(
+                "UPDATE scene_state SET lifecycle_state='invalidated' WHERE message_uid=? "
+                "AND source_revision < ? AND lifecycle_state IN ('active','inactive')",
+                (message_uid, new_revision))
+            self.db.exec(
+                "UPDATE message_revisions SET lifecycle_state='invalidated' WHERE message_uid=? AND revision < ? "
+                "AND lifecycle_state IN ('active','inactive')",
+                (message_uid, new_revision))
+            self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=NULL WHERE message_uid=?",
+                         (new_revision, message_uid))
+            self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
+                         (branch_uid,))
+            self.db.commit()
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
 
     # ---------- INIT / SUMMARY persistence ----------
     def save_inits(self, branch_uid, inits, source=None):
