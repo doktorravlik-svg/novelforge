@@ -640,26 +640,39 @@ class Adapter:
         return json.loads(rows[0]["payload"]) if rows else {}
 
     # ---------- EventManager ----------
-    def ingest_events(self, branch_uid, events, message_uid):
-        """Назначает event_uid, проверяет уникальность seq, пишет в events.
-        Возвращает {seq(int): event_uid}. Бросает StorageError при дубле seq."""
+    def ingest_events(self, branch_uid, events, message_uid, swipe_uid=None,
+                      source_revision=None, source_state_version=None):
+        """Persist events with message/swipe/revision provenance.
+        Branch-global seq remains unique in this release; a conflicting alternate
+        event is rejected rather than overwriting an earlier event."""
         mapping = {}
         if message_uid is not None:
             self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
                          (message_uid, branch_uid))
         for ev in events:
             seq = ev["seq"]
-            dup = self.db.query("SELECT event_uid FROM events WHERE branch_uid=? AND seq=?", (branch_uid, seq))
+            h = sha256(ev)
+            dup = self.db.query("SELECT event_uid,content_hash,source_message_uid,source_swipe_uid,"
+                                "source_revision FROM events WHERE branch_uid=? AND seq=?", (branch_uid, seq))
             if dup:
-                raise StorageError("duplicate seq %d in branch %s" % (seq, branch_uid))
+                old = dup[0]
+                same_source = (old["source_message_uid"] == message_uid
+                               and old["source_swipe_uid"] == swipe_uid
+                               and old["source_revision"] == source_revision)
+                if same_source and old["content_hash"] == h:
+                    mapping[seq] = old["event_uid"]
+                    continue
+                raise StorageError("duplicate seq %d in branch %s (different source or payload)" % (seq, branch_uid))
             event_uid = "evt-" + uuid.uuid4().hex[:12]
             self.db.exec(
                 "INSERT INTO events (event_uid, branch_uid, seq, when_day, when_clock, actors, action, "
-                "outcome, consequence, priority, offscreen, channel, source_message_uid, content_hash, lifecycle_state) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active')",
+                "outcome, consequence, priority, offscreen, channel, source_message_uid, source_swipe_uid, "
+                "source_revision, source_state_version, content_hash, lifecycle_state) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active')",
                 (event_uid, branch_uid, seq, _day(ev["when"]), _clock(ev["when"]),
                  dump_known(parse_known(ev["actors"])), ev["action"], ev["outcome"], ev["consequence"], ev["priority"],
-                 1 if ev.get("offscreen") else 0, ev.get("channel"), message_uid, sha256(ev)))
+                 1 if ev.get("offscreen") else 0, ev.get("channel"), message_uid, swipe_uid,
+                 source_revision, source_state_version, h))
             mapping[seq] = event_uid
         return mapping
 
@@ -668,7 +681,8 @@ class Adapter:
         return rows[0]["event_uid"] if rows else None
 
     # ---------- staging (валидация + дедупликация, вне транзакции) ----------
-    def _stage(self, branch_uid, records, message_uid, swipe_uid, user_correction=False):
+    def _stage(self, branch_uid, records, message_uid, swipe_uid, user_correction=False,
+               source_revision=1, source_state_version=None):
         staged = {}
         for rec in records:
             verdict, detail = self.validator.validate_update(rec, user_correction)
@@ -681,7 +695,10 @@ class Adapter:
                 self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES ('unresolved_ref',?,?)",
                              (json.dumps(rec, ensure_ascii=False), now_ts()))
                 continue
-            key = "|".join([branch_uid, rec["type"] + ":" + rec["id"], rec["field"], rec["ref"], swipe_uid or ""])
+            key_parts = [branch_uid, rec["type"] + ":" + rec["id"], rec["field"], rec["ref"], swipe_uid or ""]
+            if source_revision != 1:
+                key_parts.append("r%d" % source_revision)
+            key = "|".join(key_parts)
             h = sha256(rec)
             existing = self.db.query("SELECT record_uid, content_hash, record_version FROM ledger WHERE branch_uid=? AND idempotency_key=?",
                                      (branch_uid, key))
@@ -705,13 +722,15 @@ class Adapter:
                 "known_by": dump_known(parse_known(rec.get("known_by"))) if rec["type"] in ("secret","knowledge","clue") else (rec.get("known_by") or ""),
                 "links": dump_known(parse_known(rec.get("links"))),
                 "source": rec.get("source",""), "reveal_condition": rec.get("reveal_condition",""),
-                "source_message_uid": message_uid, "source_swipe_uid": swipe_uid, "source_revision": 1,
+                "source_message_uid": message_uid, "source_swipe_uid": swipe_uid,
+                "source_revision": source_revision, "source_state_version": source_state_version,
                 "content_hash": h,
             }
         return staged
 
     # ---------- commit (атомарный, optimistic locking, read-back) ----------
-    def commit(self, branch_uid, records, message_uid, swipe_uid, expected_version, user_correction=False):
+    def commit(self, branch_uid, records, message_uid, swipe_uid, expected_version,
+               user_correction=False, source_revision=None):
         if branch_uid is None:
             for r in records:
                 self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES ('unknown_branch',?,?)",
@@ -720,8 +739,15 @@ class Adapter:
         if expected_version is None:
             raise VersionConflict("expected_version is mandatory")
 
+        # Resolve the message revision before staging; never stamp every update as revision 1.
+        if source_revision is None:
+            rows = self.db.query("SELECT current_revision FROM messages WHERE message_uid=?", (message_uid,)) if message_uid else []
+            source_revision = rows[0]["current_revision"] if rows else 1
+        if not isinstance(source_revision, int) or source_revision < 1:
+            raise StorageError("source_revision must be a positive integer")
         # staging вне транзакции (только чтение/валидация)
-        staged = self._stage(branch_uid, records, message_uid, swipe_uid, user_correction)
+        staged = self._stage(branch_uid, records, message_uid, swipe_uid, user_correction,
+                             source_revision, expected_version)
 
         txid = str(uuid.uuid4())
 
@@ -923,49 +949,134 @@ class Adapter:
             (new_revision, message_uid, new_revision))
 
     # ---------- INIT / SUMMARY persistence ----------
-    def save_inits(self, branch_uid, inits):
+    def save_inits(self, branch_uid, inits, source=None):
+        source = source or {}
         for card in inits:
             entity_id = card["fields"].get("id") or card["fields"].get("identity") or "anon"
             h = sha256(card["fields"])
             self.db.exec(
-                "INSERT INTO init_cards (card_uid, branch_uid, card_type, entity_id, content_hash, payload) "
-                "VALUES (?,?,?,?,?,?) "
+                "INSERT INTO init_cards (card_uid, branch_uid, card_type, entity_id, content_hash, payload, "
+                "source_message_uid, source_swipe_uid, source_revision, source_state_version) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(branch_uid, card_type, entity_id) DO UPDATE SET "
-                "content_hash=excluded.content_hash, payload=excluded.payload, lifecycle_state='active'",
+                "content_hash=excluded.content_hash, payload=excluded.payload, lifecycle_state='active', "
+                "source_message_uid=excluded.source_message_uid, source_swipe_uid=excluded.source_swipe_uid, "
+                "source_revision=excluded.source_revision, source_state_version=excluded.source_state_version",
                 ("card-" + uuid.uuid4().hex[:12], branch_uid, card["card_type"], entity_id, h,
-                 json.dumps(card["fields"], ensure_ascii=False)))
+                 json.dumps(card["fields"], ensure_ascii=False), source.get("message_uid"),
+                 source.get("swipe_uid"), source.get("revision"), source.get("state_version")))
 
-    def save_summaries(self, branch_uid, summaries):
+    def save_summaries(self, branch_uid, summaries, source=None):
+        source = source or {}
         for s in summaries:
             span_start = s.get("span_start")
             span_end = s.get("span_end")
+            content = json.dumps(s, ensure_ascii=False)
+            h = sha256(s)
             self.db.exec(
-                "INSERT INTO summaries (summary_uid, branch_uid, kind, span_start, span_end, last_event_id, content) "
-                "VALUES (?,?,?,?,?,?,?) "
+                "INSERT INTO summaries (summary_uid, branch_uid, kind, span_start, span_end, last_event_id, content, "
+                "source_message_uid, source_swipe_uid, source_revision, source_state_version, content_hash) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(branch_uid, kind, span_start, span_end) DO UPDATE SET "
-                "last_event_id=excluded.last_event_id, content=excluded.content, lifecycle_state='active'",
+                "last_event_id=excluded.last_event_id, content=excluded.content, lifecycle_state='active', "
+                "source_message_uid=excluded.source_message_uid, source_swipe_uid=excluded.source_swipe_uid, "
+                "source_revision=excluded.source_revision, source_state_version=excluded.source_state_version, "
+                "content_hash=excluded.content_hash",
                  ("sum-" + uuid.uuid4().hex[:12], branch_uid, s["kind"], span_start, span_end,
-                  s["last_event_id"], json.dumps(s, ensure_ascii=False)))
+                  s["last_event_id"], content, source.get("message_uid"), source.get("swipe_uid"),
+                  source.get("revision"), source.get("state_version"), h))
 
-    def save_scenes(self, branch_uid, scenes):
+    def save_scenes(self, branch_uid, scenes, source=None):
+        source = source or {}
         for sc in scenes:
+            content = json.dumps(sc, ensure_ascii=False)
+            h = sha256(sc)
             self.db.exec(
                 "INSERT INTO scene_state (scene_uid, branch_uid, message_uid, region, location, "
                 "when_day, weather, present, goal, unfinished, intents, hooks, payload, "
-                "updated_at, lifecycle_state) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active') "
+                "updated_at, lifecycle_state, source_swipe_uid, source_revision, source_state_version, content_hash) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active',?,?,?,?) "
                 "ON CONFLICT(branch_uid) DO UPDATE SET "
-                "region=excluded.region, location=excluded.location, when_day=excluded.when_day, "
-                "weather=excluded.weather, present=excluded.present, goal=excluded.goal, "
+                "message_uid=excluded.message_uid, region=excluded.region, location=excluded.location, "
+                "when_day=excluded.when_day, weather=excluded.weather, present=excluded.present, goal=excluded.goal, "
                 "unfinished=excluded.unfinished, intents=excluded.intents, hooks=excluded.hooks, "
-                "payload=excluded.payload, updated_at=excluded.updated_at, lifecycle_state='active'",
-                ("scn-" + uuid.uuid4().hex[:12], branch_uid, None, sc["region"], sc["location"],
+                "payload=excluded.payload, updated_at=excluded.updated_at, lifecycle_state='active', "
+                "source_swipe_uid=excluded.source_swipe_uid, source_revision=excluded.source_revision, "
+                "source_state_version=excluded.source_state_version, content_hash=excluded.content_hash",
+                ("scn-" + uuid.uuid4().hex[:12], branch_uid, source.get("message_uid"), sc["region"], sc["location"],
                  sc["when"], sc.get("weather",""), sc.get("present",""), sc["goal"],
                  sc.get("unfinished",""), sc.get("intents",""), sc.get("hooks",""),
-                 json.dumps(sc, ensure_ascii=False), now_ts()))
+                 content, now_ts(), source.get("swipe_uid"), source.get("revision"),
+                 source.get("state_version"), h))
+
+    def _verify_orchestration(self, branch_uid, source, source_hash, evmap,
+                              staged, inits, summaries, scenes):
+        """Read back every structured layer before the branch version is advanced."""
+        if source.get("message_uid") is not None:
+            row = self.db.query(
+                "SELECT content_hash,source_state_version,lifecycle_state FROM message_revisions "
+                "WHERE message_uid=? AND swipe_uid=? AND revision=?",
+                (source["message_uid"], source["swipe_uid"], source["revision"]))
+            if len(row) != 1 or row[0]["content_hash"] != source_hash:
+                return False
+        for seq, event_uid in evmap.items():
+            rows = self.db.query(
+                "SELECT event_uid,source_message_uid,source_swipe_uid,source_revision,source_state_version "
+                "FROM events WHERE branch_uid=? AND seq=?", (branch_uid, seq))
+            if len(rows) != 1 or rows[0]["event_uid"] != event_uid:
+                return False
+            if source.get("message_uid") is not None and (
+                rows[0]["source_message_uid"] != source["message_uid"]
+                or rows[0]["source_swipe_uid"] != source["swipe_uid"]
+                or rows[0]["source_revision"] != source["revision"]
+                or rows[0]["source_state_version"] != source["state_version"]):
+                return False
+        if staged and not self._verify_staged(branch_uid, staged):
+            return False
+        for card in inits:
+            entity_id = card["fields"].get("id") or card["fields"].get("identity") or "anon"
+            rows = self.db.query(
+                "SELECT content_hash,source_message_uid,source_swipe_uid,source_revision,source_state_version "
+                "FROM init_cards WHERE branch_uid=? AND card_type=? AND entity_id=?",
+                (branch_uid, card["card_type"], entity_id))
+            if len(rows) != 1 or rows[0]["content_hash"] != sha256(card["fields"]):
+                return False
+            if source.get("message_uid") is not None and (
+                rows[0]["source_message_uid"] != source["message_uid"]
+                or rows[0]["source_swipe_uid"] != source["swipe_uid"]
+                or rows[0]["source_revision"] != source["revision"]
+                or rows[0]["source_state_version"] != source["state_version"]):
+                return False
+        for summary in summaries:
+            rows = self.db.query(
+                "SELECT content_hash,source_message_uid,source_swipe_uid,source_revision,source_state_version "
+                "FROM summaries WHERE branch_uid=? AND kind=? AND span_start IS ? AND span_end IS ?",
+                (branch_uid, summary["kind"], summary.get("span_start"), summary.get("span_end")))
+            if not rows or rows[0]["content_hash"] != sha256(summary):
+                return False
+            if source.get("message_uid") is not None and (
+                rows[0]["source_message_uid"] != source["message_uid"]
+                or rows[0]["source_swipe_uid"] != source["swipe_uid"]
+                or rows[0]["source_revision"] != source["revision"]
+                or rows[0]["source_state_version"] != source["state_version"]):
+                return False
+        for scene in scenes:
+            rows = self.db.query(
+                "SELECT message_uid,source_swipe_uid,source_revision,source_state_version,content_hash "
+                "FROM scene_state WHERE branch_uid=? AND lifecycle_state='active'", (branch_uid,))
+            if len(rows) != 1 or rows[0]["content_hash"] != sha256(scene):
+                return False
+            if source.get("message_uid") is not None and (
+                rows[0]["message_uid"] != source["message_uid"]
+                or rows[0]["source_swipe_uid"] != source["swipe_uid"]
+                or rows[0]["source_revision"] != source["revision"]
+                or rows[0]["source_state_version"] != source["state_version"]):
+                return False
+        return True
 
     # ---------- единый orchestration (EVENT + UPDATE + INIT + SUMMARY атомарно) ----------
-    def orchestrate(self, branch_uid, message_uid, swipe_uid, expected_version, text, user_correction=False):
+    def orchestrate(self, branch_uid, message_uid, swipe_uid, expected_version, text,
+                    user_correction=False, source_revision=None):
         """Обрабатывает разобранный ответ модели (EVENT/UPDATE/INIT/SCENE/SUMMARY) в одной транзакции.
         Возвращает {events, commit, inits, scenes, summaries, errors}."""
         pr = parse_message(text)
@@ -990,7 +1101,17 @@ class Adapter:
 
         # Ошибки парсинга уже помещены в quarantine выше; валидные блоки
         # продолжают обрабатываться (lenient), ошибки возвращаются вызывающему.
-        txid = str(uuid.uuid4())
+        if source_revision is None:
+            rows = self.db.query("SELECT current_revision FROM messages WHERE message_uid=?", (message_uid,)) if message_uid else []
+            source_revision = rows[0]["current_revision"] if rows else 1
+        if not isinstance(source_revision, int) or source_revision < 1:
+            raise StorageError("source_revision must be a positive integer")
+        source_swipe_uid = swipe_uid if swipe_uid is not None else "__default__"
+        source = {"message_uid": message_uid, "swipe_uid": source_swipe_uid if message_uid else None,
+                  "revision": source_revision if message_uid else None, "state_version": expected_version}
+        parsed_payload = {"events": pr.events, "updates": pr.updates, "inits": pr.inits,
+                          "scenes": pr.scenes, "summaries": pr.summaries, "errors": pr.errors}
+        source_hash = sha256({"text": text})
         self.db.begin()
         try:
             current = self.get_state_version(branch_uid)
@@ -1001,10 +1122,40 @@ class Adapter:
             if message_uid is not None:
                 self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
                              (message_uid, branch_uid))
+                msg = self.db.query("SELECT branch_uid,current_revision FROM messages WHERE message_uid=?", (message_uid,))
+                if not msg or msg[0]["branch_uid"] != branch_uid:
+                    raise StorageError("message_uid belongs to another branch")
+                if source_revision < msg[0]["current_revision"]:
+                    raise VersionConflict("stale message revision %d < current %d" %
+                                           (source_revision, msg[0]["current_revision"]))
+                existing_source = self.db.query(
+                    "SELECT content_hash,parsed_payload FROM message_revisions "
+                    "WHERE message_uid=? AND swipe_uid=? AND revision=?",
+                    (message_uid, source_swipe_uid, source_revision))
+                payload_json = json.dumps(parsed_payload, ensure_ascii=False, sort_keys=True)
+                if existing_source:
+                    if existing_source[0]["content_hash"] != source_hash or existing_source[0]["parsed_payload"] != payload_json:
+                        raise VersionConflict("message/swipe/revision already exists with different source content")
+                    self.db.exec("UPDATE message_revisions SET lifecycle_state='active' "
+                                 "WHERE message_uid=? AND swipe_uid=? AND revision=?",
+                                 (message_uid, source_swipe_uid, source_revision))
+                else:
+                    self.db.exec(
+                        "INSERT INTO message_revisions (message_uid,branch_uid,swipe_uid,revision,"
+                        "source_state_version,content_hash,parsed_payload,lifecycle_state,created_at) "
+                        "VALUES (?,?,?,?,?,?,?,'active',?)",
+                        (message_uid, branch_uid, source_swipe_uid, source_revision,
+                         expected_version, source_hash, payload_json, now_ts()))
+                self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=?,content_hash=? "
+                             "WHERE message_uid=?",
+                             (max(source_revision, msg[0]["current_revision"]), source_swipe_uid,
+                              source_hash, message_uid))
 
-            evmap = self.ingest_events(branch_uid, pr.events, message_uid) if pr.events else {}
-            # staging ПОСЛЕ ingest_events: ссылки E# должны уже разрешаться.
-            staged = self._stage(branch_uid, pr.updates, message_uid, swipe_uid, user_correction)
+            evmap = self.ingest_events(branch_uid, pr.events, message_uid, source["swipe_uid"],
+                                       source["revision"], source["state_version"]) if pr.events else {}
+            # Stage after events so E# references resolve inside the same transaction.
+            staged = self._stage(branch_uid, pr.updates, message_uid, source["swipe_uid"], user_correction,
+                                 source_revision, expected_version)
 
             pre_image = {}
             for key in staged:
@@ -1022,11 +1173,18 @@ class Adapter:
                 self._wal(txid, "verified", branch_uid, payload)
 
             if pr.inits:
-                self.save_inits(branch_uid, pr.inits)
+                self.save_inits(branch_uid, pr.inits, source)
             if pr.summaries:
-                self.save_summaries(branch_uid, pr.summaries)
+                self.save_summaries(branch_uid, pr.summaries, source)
             if pr.scenes:
-                self.save_scenes(branch_uid, pr.scenes)
+                self.save_scenes(branch_uid, pr.scenes, source)
+
+            if not self._verify_orchestration(branch_uid, source, source_hash, evmap,
+                                              staged, pr.inits, pr.summaries, pr.scenes):
+                self.db.rollback()
+                return {"events": evmap, "commit": "rolled_back", "inits": 0,
+                        "scenes": 0, "summaries": 0, "errors": pr.errors,
+                        "reason": "source/read-back verification failed"}
 
             cur = self.db.exec("UPDATE branches SET state_version = state_version + 1 WHERE branch_uid=? AND state_version=?",
                                (branch_uid, expected_version))
