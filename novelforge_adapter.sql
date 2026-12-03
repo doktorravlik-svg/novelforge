@@ -31,6 +31,18 @@ CREATE TABLE IF NOT EXISTS branch_snapshots (
 CREATE INDEX IF NOT EXISTS idx_branch_snapshots_parent
     ON branch_snapshots(parent_branch_uid, parent_state_version);
 
+CREATE TRIGGER IF NOT EXISTS trg_branch_snapshots_immutable_update
+BEFORE UPDATE ON branch_snapshots
+BEGIN
+    SELECT RAISE(ABORT, 'branch snapshots are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_branch_snapshots_immutable_delete
+BEFORE DELETE ON branch_snapshots
+BEGIN
+    SELECT RAISE(ABORT, 'branch snapshots are immutable');
+END;
+
 
 CREATE TABLE IF NOT EXISTS messages (
     message_uid TEXT PRIMARY KEY,
