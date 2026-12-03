@@ -1,4 +1,4 @@
-"""Лёгкий smoke-check контракта: Core 2.2.4 <-> Adapter 0.1.5.
+"""Лёгкий smoke-check контракта: Core 2.2.4 <-> Adapter 0.1.6.
 Полная проверка — compat_check.py (Compatibility Checker 0.2)."""
 import json, sys
 from pathlib import Path
@@ -8,7 +8,7 @@ core = json.load(open(BASE_DIR / "NovelForge_v2.2.4.json", encoding="utf-8"))
 schema = json.load(open(BASE_DIR / "novelforge_contract.schema.json", encoding="utf-8"))
 registry = json.load(open(BASE_DIR / "novelforge_fields.registry.json", encoding="utf-8"))
 
-# Adapter 0.1.5 expected vocabularies (single source of truth for the check)
+# Adapter 0.1.6 expected vocabularies (single source of truth for the check)
 ADAPTER = {
     "scope": {"immutable", "mutable", "transient"},
     "certainty": {"confirmed", "inferred", "rumor", "unknown", "disputed", "disproved"},
