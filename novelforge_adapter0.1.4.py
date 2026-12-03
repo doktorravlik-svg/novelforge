@@ -1341,55 +1341,193 @@ class Adapter:
 
     # ---------- Prompt Builder с ACL и бюджетом ----------
     def build_context(self, branch_uid, pov_char, participants, budget=2650, tokenizer=None):
-        """Собирает контекст с ACL и бюджетом.
-        Используются оси can_inject (доступность факта) и can_narrate (POV-повествование).
-        Третья ось can_act_on (может ли персонаж действовать на основе факта) применяется
-        на этапе генерации действия, вне build_context, и здесь намеренно не вызывается."""
+        """Build an ACL-aware L1-L5 context pack without dumping the full branch history."""
         if branch_uid is None:
-            return {"blocks": [], "fail_closed": True, "dropped": []}
-        # L1 Working State — сцена с высшим приоритетом, всегда перед фактами ledger.
-        scene = self.db.query(
-            "SELECT * FROM scene_state WHERE branch_uid=? AND lifecycle_state='active'", (branch_uid,))
-        blocks, dropped = [], []
-        if scene:
-            s = dict(scene[0])
-            blocks.append({"rec_type": "scene", "field_path": "scene",
-                           "scope": "immutable", "assertion_status": "active",
-                           "now_value": json.dumps(s, ensure_ascii=False),
-                           "_scene_priority": 200})
-        rows = self.db.query(
-            "SELECT * FROM ledger WHERE branch_uid=? AND lifecycle_state='active'", (branch_uid,))
-        for r in rows:
-            rec = dict(r)
-            if not self.acl.can_inject({"rec_type": r["rec_type"], "known_by": r["known_by"]}, pov_char, participants)[0]:
-                dropped.append((r["record_uid"], "pov_filtered")); continue
-            if not self.acl.can_narrate({"rec_type": r["rec_type"], "known_by": r["known_by"]}, pov_char):
-                dropped.append((r["record_uid"], "pov_filtered")); continue
-            blocks.append(rec)
+            return {"blocks": [], "fail_closed": True, "dropped": [], "est_tokens": 0,
+                    "layers": {}, "sources": []}
 
-        def rank(r):
-            # старшинство: scène (L1) выше всего; NEVER_DROP выше; P1 выше P2; transient ниже.
-            if r.get("_scene_priority") is not None:
-                return (r["_scene_priority"], 0)
-            base = 100 if r["rec_type"] in NEVER_DROP else 50
-            prio = 0
-            ev = self.db.query("SELECT priority FROM events WHERE event_uid=?", (r["ref_event_uid"],)) if r["ref_event_uid"] else []
-            if ev:
-                prio = PRIORITY_RANK.get(ev[0]["priority"], 0)
-            if r["scope"] == "transient":
-                base = 0
-            return (base, prio)
+        participants = list(participants or [])
+        allowed_actors = set(str(x) for x in participants if x)
+        if pov_char:
+            allowed_actors.add(str(pov_char))
+        blocks, dropped, sources = [], [], []
+
+        def add_block(block, layer, priority, source_id):
+            block["_layer"] = layer
+            block["_layer_priority"] = priority
+            block["_source_id"] = source_id
+            blocks.append(block)
+            sources.append({"layer": layer, "source_id": source_id})
+
+        # L1 — current working scene. It is the highest-priority context item.
+        scene_rows = self.db.query(
+            "SELECT * FROM scene_state WHERE branch_uid=? AND lifecycle_state='active'",
+            (branch_uid,))
+        scene = dict(scene_rows[0]) if scene_rows else None
+        if scene:
+            scene_block = {"rec_type": "scene", "field_path": "scene",
+                           "scope": "mutable", "assertion_status": "active",
+                           "now_value": scene.get("payload") or json.dumps(scene, ensure_ascii=False)}
+            add_block(scene_block, "L1", 1000, scene.get("scene_uid"))
+
+        if scene and scene.get("present"):
+            allowed_actors.update(parse_known(scene["present"]))
+
+        # L2 — append-only event history. Prefer recent events; off-screen events
+        # without an information channel are not injected into a limited POV.
+        event_rows = self.db.query(
+            "SELECT * FROM events WHERE branch_uid=? AND lifecycle_state='active' "
+            "ORDER BY seq DESC LIMIT 40", (branch_uid,))
+        selected_events = []
+        for row in event_rows:
+            ev = dict(row)
+            actors = set(parse_known(ev.get("actors")))
+            visible_actor = bool(actors.intersection(allowed_actors))
+            if self.acl.pov_mode != "omniscient" and ev.get("offscreen") and not ev.get("channel"):
+                dropped.append((ev["event_uid"], "pov_filtered"))
+                continue
+            if self.acl.pov_mode != "omniscient" and not ev.get("offscreen") and allowed_actors and actors and not visible_actor:
+                # A visible in-scene event can still be observed; actor mismatch alone
+                # is not sufficient to hide it.
+                pass
+            selected_events.append(ev)
+        for ev in reversed(selected_events):
+            block = {"rec_type": "event", "field_path": "E%d" % ev["seq"],
+                     "scope": "immutable", "assertion_status": "active",
+                     "now_value": json.dumps(ev, ensure_ascii=False),
+                     "_event_priority": PRIORITY_RANK.get(ev.get("priority"), 0)}
+            add_block(block, "L2", 700 + block["_event_priority"], ev["event_uid"])
+
+        # L3 — INIT cards, selected by current POV/participants/scene location.
+        card_rows = self.db.query(
+            "SELECT * FROM init_cards WHERE branch_uid=? AND lifecycle_state='active' "
+            "ORDER BY card_type, entity_id", (branch_uid,))
+        scene_terms = set()
+        if scene:
+            scene_terms.update(x.casefold() for x in (scene.get("location"), scene.get("region")) if x)
+        relevant = set(allowed_actors)
+        for row in card_rows:
+            card = dict(row)
+            try:
+                fields = json.loads(card["payload"])
+            except (ValueError, TypeError):
+                dropped.append((card["card_uid"], "invalid_payload"))
+                continue
+            identity_values = {str(card.get("entity_id") or "")}
+            for key in ("id", "identity"):
+                if fields.get(key):
+                    identity_values.add(str(fields[key]))
+            matched = bool(identity_values.intersection(relevant))
+            if card["card_type"] == "location" and any(
+                value.casefold() in scene_terms for value in identity_values if value):
+                matched = True
+            if self.acl.pov_mode == "omniscient" and not relevant:
+                matched = True
+            if not matched:
+                dropped.append((card["card_uid"], "not_relevant"))
+                continue
+            # A non-POV character's private knowledge is not a narrator shortcut.
+            if self.acl.pov_mode != "omniscient" and card["card_type"] == "character":
+                owns_card = bool(identity_values.intersection({str(pov_char)} if pov_char else set()))
+                if not owns_card:
+                    fields.pop("knowledge", None)
+                    for key in list(fields):
+                        if re.search(r"secret|private|hidden", key, re.I):
+                            fields.pop(key, None)
+            block = {"rec_type": "init", "field_path": "%s:%s" % (card["card_type"], card["entity_id"]),
+                     "scope": "immutable", "assertion_status": "active",
+                     "now_value": json.dumps(fields, ensure_ascii=False)}
+            add_block(block, "L3", 820, card["card_uid"])
+
+        # L3/L4 — canon state and knowledge records. Knowledge ACL is applied
+        # before a record can enter the context pack.
+        ledger_rows = self.db.query(
+            "SELECT * FROM ledger WHERE branch_uid=? AND lifecycle_state='active'",
+            (branch_uid,))
+        hidden_knowledge = False
+        for row in ledger_rows:
+            rec = dict(row)
+            is_knowledge = rec["rec_type"] in ("secret", "knowledge", "clue")
+            if not self.acl.can_inject({"rec_type": rec["rec_type"], "known_by": rec["known_by"]},
+                                       pov_char, participants)[0]:
+                dropped.append((rec["record_uid"], "pov_filtered"))
+                if is_knowledge:
+                    hidden_knowledge = True
+                continue
+            if not self.acl.can_narrate({"rec_type": rec["rec_type"], "known_by": rec["known_by"]}, pov_char):
+                dropped.append((rec["record_uid"], "pov_filtered"))
+                if is_knowledge:
+                    hidden_knowledge = True
+                continue
+            layer = "L4" if is_knowledge else "L3"
+            priority = 940 if is_knowledge else (780 if rec["rec_type"] in NEVER_DROP else 740)
+            if rec.get("scope") == "transient":
+                priority -= 350
+            rec["_layer"] = layer
+            rec["_layer_priority"] = priority
+            rec["_source_id"] = rec["record_uid"]
+            blocks.append(rec)
+            sources.append({"layer": layer, "source_id": rec["record_uid"]})
+
+        # L5 — summaries are lower precedence than events/canon. They do not
+        # enter a limited-POV pack when hidden knowledge exists: the summary
+        # grammar has no per-fact known_by metadata, so safe redaction is impossible.
+        if hidden_knowledge and self.acl.pov_mode != "omniscient":
+            for row in self.db.query(
+                "SELECT summary_uid FROM summaries WHERE branch_uid=? AND lifecycle_state='active'",
+                (branch_uid,)):
+                dropped.append((row["summary_uid"], "pov_filtered_summary"))
+        else:
+            summary_rows = self.db.query(
+                "SELECT * FROM summaries WHERE branch_uid=? AND lifecycle_state='active' "
+                "ORDER BY last_event_id DESC, kind", (branch_uid,))
+            seen_kinds = set()
+            chapter_count = 0
+            for row in summary_rows:
+                summary = dict(row)
+                kind = summary["kind"]
+                if kind in seen_kinds:
+                    if kind != "chapter" or chapter_count >= 3:
+                        continue
+                if kind == "chapter":
+                    chapter_count += 1
+                    if chapter_count > 3:
+                        continue
+                else:
+                    seen_kinds.add(kind)
+                block = {"rec_type": "summary", "field_path": kind,
+                         "scope": "immutable", "assertion_status": "active",
+                         "now_value": summary["content"],
+                         "_last_event_id": summary["last_event_id"]}
+                add_block(block, "L5", 180, summary["summary_uid"])
+
+        def rank(rec):
+            return (rec.get("_layer_priority", 0),
+                    rec.get("_event_priority", 0),
+                    rec.get("record_version", 0))
 
         blocks.sort(key=rank, reverse=True)
         kept, used = [], 0
-        for r in blocks:
-            cost = self._token_cost(r, tokenizer)
-            is_scene = r.get("_scene_priority") is not None
-            if is_scene or r["rec_type"] in NEVER_DROP or used + cost <= budget:
-                kept.append(r); used += cost
+        for rec in blocks:
+            cost = self._token_cost(rec, tokenizer)
+            layer = rec.get("_layer")
+            rec_type = rec.get("rec_type")
+            if layer == "L1" or rec_type in NEVER_DROP:
+                kept.append(rec)
+                used += cost
+            elif used + cost <= budget:
+                kept.append(rec)
+                used += cost
             else:
-                dropped.append((r["record_uid"], "budget_dropped"))
-        return {"blocks": kept, "fail_closed": False, "dropped": dropped, "est_tokens": used}
+                dropped.append((rec.get("_source_id") or rec.get("record_uid") or rec.get("field_path"),
+                                "budget_dropped"))
+
+        layer_counts = {}
+        for rec in kept:
+            layer = rec.get("_layer", "unknown")
+            layer_counts[layer] = layer_counts.get(layer, 0) + 1
+        return {"blocks": kept, "fail_closed": False, "dropped": dropped,
+                "est_tokens": used, "layers": layer_counts, "sources": sources}
 
     def _token_cost(self, rec, tokenizer):
         payload = json.dumps({k: rec.get(k) for k in ("rec_type","field_path","was_value","now_value","cause")}, ensure_ascii=False)
