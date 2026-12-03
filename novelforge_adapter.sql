@@ -17,6 +17,21 @@ CREATE TABLE IF NOT EXISTS branches (
     state_version INTEGER NOT NULL DEFAULT 0
 );
 
+-- 0.1.6 immutable fork baseline. Child projections are materialized independently.
+CREATE TABLE IF NOT EXISTS branch_snapshots (
+    snapshot_uid TEXT PRIMARY KEY,
+    child_branch_uid TEXT NOT NULL UNIQUE REFERENCES branches(branch_uid),
+    parent_branch_uid TEXT NOT NULL REFERENCES branches(branch_uid),
+    parent_state_version INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_branch_snapshots_parent
+    ON branch_snapshots(parent_branch_uid, parent_state_version);
+
+
 CREATE TABLE IF NOT EXISTS messages (
     message_uid TEXT PRIMARY KEY,
     branch_uid TEXT NOT NULL REFERENCES branches(branch_uid),
