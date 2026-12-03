@@ -107,3 +107,35 @@ The migration test fixture helper was corrected to represent the actual table sh
 ### Remaining P0 limitation
 
 Events still use branch-global `UNIQUE(branch_uid, seq)`; different swipe alternatives that emit the same event sequence are rejected. This needs a dedicated event-key migration before multi-swipe Event projections can be fully replayed. It remains explicitly out of scope for this P0-C patch.
+
+## P0-D — L1-L5 Context Builder
+
+Implemented and verified:
+
+- **L1 Working State:** active Scene State is injected first and cannot be removed by the token budget.
+- **L2 Event Log:** recent active Events are retrieved (bounded to 40 candidates), then filtered to events involving the POV/current participants. Off-screen/world events do not become character knowledge merely because they exist in storage.
+- **L3 Canon:** relevant INIT cards are selected by POV, participants and current scene location; active Ledger canon records are included.
+- **L4 Knowledge:** secret/knowledge/clue records pass both `can_inject` and `can_narrate` checks before inclusion.
+- **L5 Summaries:** latest chapter summaries (up to three), latest arc summary and latest global summary are available at lower priority.
+- Non-POV character INIT cards have their `knowledge` field and explicitly private/hidden/secret fields redacted in limited POV.
+- Since SUMMARY grammar has no per-fact `known_by` metadata, L5 summaries are conservatively suppressed in limited POV whenever hidden L4 knowledge exists. This avoids bypassing ACL through compressed text.
+- Context blocks carry their layer and branch identity. The returned source map lists only blocks retained after token budgeting.
+- Token budgeting preserves L1 and existing NEVER_DROP records, then drops lower-priority content with an explicit reason.
+- Added tests for L1-L5 retrieval, hidden knowledge filtering, INIT redaction, off-screen event filtering, summary suppression, omniscient context and L1 budget protection.
+
+### P0-D known boundaries
+
+- The Event Log query is bounded to the latest 40 active Events before POV filtering. A later retrieval/index pass may improve recall of older relevant events without injecting the full history.
+- L5 is intentionally omitted in limited POV when any hidden L4 record exists; a future schema/contract extension could support POV-scoped summaries rather than conservative suppression.
+- `can_act_on` is still not a separate runtime gate for character action selection; the current Context Builder enforces injection and narration visibility. Keep this as a follow-up ACL integration item.
+
+## Latest CI verification
+
+GitHub Actions run `47153545371` completed successfully on Python 3.14.4 after P0-D:
+
+- Compilation — PASS
+- Schema migration — PASS
+- Provenance + lifecycle + Context Builder tests — PASS
+- Full regression suite — PASS
+- Compatibility checker — PASS
+- Contract smoke check — PASS
