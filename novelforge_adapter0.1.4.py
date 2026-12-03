@@ -958,8 +958,9 @@ class Adapter:
         branch_uid = msg[0]["branch_uid"]
         self.db.begin()
         try:
-            affected = self.db.exec("UPDATE messages SET current_swipe_uid=? WHERE message_uid=?",
-                                    (active_swipe_uid, message_uid)).rowcount
+            affected = self.db.exec("UPDATE messages SET current_swipe_uid=? WHERE message_uid=? "
+                                    "AND current_swipe_uid IS NOT ?",
+                                    (active_swipe_uid, message_uid, active_swipe_uid)).rowcount
             for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
                                       ("init_cards","source_message_uid"),("summaries","source_message_uid")):
                 cur = self.db.exec(
