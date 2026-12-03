@@ -12,7 +12,7 @@ from novelforge_adapter0_1_5 import Adapter
 REGISTRY = {
     "default_scope_policy": "quarantine",
     "dynamic_path_rules": [],
-    "fields": {"item.owner": "mutable"},
+    "fields": {"item.owner": "mutable", "secret.known_by": "mutable"},
 }
 
 
@@ -166,6 +166,63 @@ def test_swipe_edit_delete_lifecycle_across_all_layers():
         scene = adapter.db.query("SELECT source_revision,lifecycle_state FROM scene_state WHERE message_uid='m1'")[0]
         assert scene["source_revision"] == 2 and scene["lifecycle_state"] == "tombstoned"
         assert adapter.db.query("SELECT lifecycle_state FROM message_revisions WHERE revision=2")[0]["lifecycle_state"] == "tombstoned"
+    finally:
+        cleanup(adapter, path)
+
+
+
+def test_context_builder_restores_l1_to_l5_with_pov_filters():
+    adapter, path = new_adapter()
+    try:
+        text = (
+            "[EVENT|E1|Day 1, 10:00|chr_a|opens gate|gate opens|party enters|P1]\\n"
+            "[EVENT|E2|Day 1, 10:05|chr_x|moves unseen|unknown|unknown|P2|offscreen]\\n"
+            "[TRACKER_UPDATE]\\n"
+            "type: item\\nid: key_1\\nfield: owner\\nscope: mutable\\n"
+            "ref: E1\\nwas: none\\nnow: chr_a\\ncause: found\\nwhen: Day 1, 10:00\\n"
+            "certainty: confirmed\\nstatus: active\\n---\\n"
+            "type: secret\\nid: secret_visible\\nfield: known_by\\nscope: mutable\\n"
+            "ref: E1\\nwas: nobody\\nnow: chr_a\\ncause: confession\\nwhen: Day 1, 10:00\\n"
+            "certainty: confirmed\\nstatus: active\\nsource: private confession\\n"
+            "reveal_condition: confessed to POV\\nknown_by: chr_a\\n---\\n"
+            "type: secret\\nid: secret_hidden\\nfield: known_by\\nscope: mutable\\n"
+            "ref: E1\\nwas: nobody\\nnow: chr_b\\ncause: secret pact\\nwhen: Day 1, 10:00\\n"
+            "certainty: confirmed\\nstatus: active\\nsource: secret pact\\n"
+            "reveal_condition: reveal later\\nknown_by: chr_b\\n"
+            "[/TRACKER_UPDATE]\\n"
+            "[INIT:CHARACTER]\\nid: chr_a\\nidentity: A\\nknowledge: knows the gate code\\n[/INIT:CHARACTER]\\n"
+            "[INIT:CHARACTER]\\nid: chr_b\\nidentity: B\\nknowledge: knows the hidden pact\\n[/INIT:CHARACTER]\\n"
+            "[SUMMARY:CHAPTER|1|E1-E2|2|gate opens|key acquired|guard missing|pact unresolved]\\n"
+            "[SCENE]\\nCastle / Gate / Day 1, 10:05 / clear\\n"
+            "present: chr_a, chr_b\\ngoal: enter the castle\\n[/SCENE]"
+        )
+        result = adapter.orchestrate("b1", "m1", "swipe-a", 0, text)
+        assert result["commit"] == "committed", result
+
+        limited = adapter.build_context("b1", "chr_a", ["chr_a", "chr_b"], budget=10000)
+        layers = {b.get("_layer") for b in limited["blocks"]}
+        assert {"L1", "L2", "L3", "L4"} <= layers
+        assert "L5" not in layers  # no per-fact ACL exists on summaries; suppress when hidden knowledge exists
+        assert not any(b.get("rec_type") == "secret" and "secret_hidden" in b.get("record_uid", "")
+                       for b in limited["blocks"])
+        hidden = [d for d in limited["dropped"] if d[1] == "pov_filtered"]
+        assert hidden
+        init_b = [b for b in limited["blocks"] if b.get("field_path") == "character:chr_b"]
+        assert init_b and "knowledge" not in json.loads(init_b[0]["now_value"])
+        assert not any(b.get("rec_type") == "event" and b.get("field_path") == "E2"
+                       for b in limited["blocks"])
+
+        adapter.acl.pov_mode = "omniscient"
+        omniscient = adapter.build_context("b1", "chr_a", ["chr_a", "chr_b"], budget=10000)
+        omni_layers = {b.get("_layer") for b in omniscient["blocks"]}
+        assert {"L1", "L2", "L3", "L4", "L5"} <= omni_layers
+        assert any(b.get("rec_type") == "event" and b.get("field_path") == "E2"
+                   for b in omniscient["blocks"])
+        assert any(b.get("rec_type") == "summary" for b in omniscient["blocks"])
+
+        tiny = adapter.build_context("b1", "chr_a", ["chr_a"], budget=0)
+        assert any(b.get("_layer") == "L1" for b in tiny["blocks"])
+        assert tiny["est_tokens"] > 0
     finally:
         cleanup(adapter, path)
 
