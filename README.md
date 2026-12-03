@@ -22,7 +22,7 @@
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, `message_revisions`, `branch_snapshots`, `init_cards`, `summaries`, `wal`, `quarantine`). |
 | `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.6 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
 | `novelforge_adapter0_1_6.py` | Рекомендуемый shim для импорта Adapter 0.1.6. Старые import aliases сохранены для совместимости. |
-| `test_novelforge_complete.py` | Единый автотест: Infrastructure (29) + Integration (17) + Compatibility (14) = 60. Exit 0 = 100%. Дополнительно CI запускает миграционные, provenance и Branch Manager тесты. |
+| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, provenance и Branch Manager тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
 | `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
@@ -110,7 +110,7 @@ summaries, init_cards`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_time
 
 ### 5.5. Жизненный цикл
 `on_swipe` (обратимо, не трогает `tombstoned/invalidated`), `on_delete` (tombstone + каскад по
-`record_deps`), `on_edit` (invalidates по ревизии).
+`record_deps`), `on_edit` (invalidates по ревизии). Все lifecycle updates проекций ограничены owning branch_uid.
 
 ### 5.6. EventManager / INIT / SCENE / SUMMARY
 `ingest_events`: `E# → event_uid`, уникальность `seq`, запись в `events`.
