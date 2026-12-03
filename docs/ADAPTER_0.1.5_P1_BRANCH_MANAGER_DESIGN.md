@@ -1,6 +1,6 @@
 # Adapter 0.1.6 — P1 Branch Manager implementation
 
-Status: implemented in the working branch; initial CI passed. Follow-up L1-L5 context inheritance assertions are being added. Not merged.
+Status: implemented and validated in the working branch. Full CI passes, including explicit inherited L1-L5 Context Pack assertions. Not merged.
 
 ## 1. Current implementation findings
 
@@ -122,7 +122,7 @@ This is necessary because inherited child rows retain original source provenance
 
 ## 9. Validation and remaining boundaries
 
-Initial CI run 47162082445 passed migration tests, P0-B/C/D tests, Branch Manager tests, the full regression suite, Compatibility Checker and Contract Smoke Check. A later test-only extension adds explicit verification that a child Context Pack contains inherited L1-L5 layers; rerun CI after that change before calling final P1 validation complete.
+Final CI run 47162508157 passed migration tests, P0-B/C/D tests, Branch Manager tests (including inherited L1-L5 Context Pack assertions), the full regression suite, Compatibility Checker and Contract Smoke Check. The PR-triggered run was also checked separately.
 
 The branch-global UNIQUE(branch_uid, seq) remains unchanged. Alternate swipe histories that reuse Event sequence numbers inside one branch still require a separate event-key migration. can_act_on runtime gating also remains a separate ACL task.
 
