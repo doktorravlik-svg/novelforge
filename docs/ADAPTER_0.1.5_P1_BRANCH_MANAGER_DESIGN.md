@@ -1,17 +1,17 @@
-# Adapter 0.1.5 — P1 Branch Manager design
+# Adapter 0.1.6 — P1 Branch Manager implementation
 
-Status: design/audit baseline; implementation is not yet merged or claimed complete.
+Status: implemented in the working branch; initial CI passed. Follow-up L1-L5 context inheritance assertions are being added. Not merged.
 
 ## 1. Current implementation findings
 
-The current `ensure_branch(branch_uid, story_uid, chat_uid, parent=None)` only inserts a row containing `parent_branch_uid`. It does not capture parent state, record the fork version, or materialize inherited state.
+Before this change, ensure_branch() only inserted parent_branch_uid; it did not capture parent state or materialize inherited state.
 
 The Context Builder filters every layer by the requested `branch_uid`. Therefore, a child branch created by the current method does not inherit the parent's Events, Canon/Ledger, INIT cards, summaries, or current Scene State. The parent pointer is lineage metadata only, not an inheritance mechanism.
 
-The current lifecycle handlers (`on_swipe`, `on_edit`, `on_delete`) locate the owning branch from `messages`, but their projection updates are keyed primarily by `source_message_uid`. If a future fork materializes copied rows while preserving source provenance, a parent edit/swipe/delete could invalidate child copies unless every projection update is also constrained by the owning `branch_uid`.
+Before this change, lifecycle projection updates were keyed primarily by source_message_uid; after materialization, this would have allowed parent edits/swipes/deletes to invalidate child copies. The 0.1.6 handlers now constrain message and projection updates by the owning branch_uid.
 
-Schema observations:
-- `branches.parent_branch_uid` exists, but there is no immutable fork snapshot table.
+Schema observations before 0.1.6:
+- branches.parent_branch_uid existed, but there was no immutable fork snapshot table.
 - `entities` has no `lifecycle_state` column; snapshot capture must not apply the active-row predicate to this table.
 - `events` uses `UNIQUE(branch_uid, seq)`. This supports one event timeline per branch, but does not support parallel Event projections for alternate swipes within the same branch.
 - `message_revisions` is source/lifecycle metadata; it is not itself a narrative context layer and should not be copied as child-owned messages.
@@ -102,8 +102,31 @@ This is necessary because inherited child rows retain original source provenance
 - Automatic reconciliation of parent and child after fork.
 - `can_act_on` runtime gating; retain as a separate ACL follow-up and do not confuse it with snapshot isolation.
 
-## 8. Versioning and rollout
 
-Use an additive schema migration to `0.1.6` for snapshot storage. Fresh installs create the table in the SQL schema; existing 0.1.5 databases receive it through the ordered migration chain. The migration must not invent historical fork points for pre-existing child branches.
 
-Implementation stays on the current P0 working branch until the P1 tests and CI pass. PR #2 remains Draft and is not merged as part of this work.
+## 8. Implemented in Adapter 0.1.6
+
+- SCHEMA_VERSION and ADAPTER_RELEASE advanced to 0.1.6 / 0.1.6.0-rc1.
+- Additive _mig_016 creates branch_snapshots and its parent/version index; fresh SQL schema creates the same objects.
+- SQLite triggers reject snapshot UPDATE and DELETE.
+- ensure_branch now creates a root branch or atomically forks a parent using BEGIN IMMEDIATE.
+- The snapshot records the exact parent state_version, lineage metadata, canonical JSON payload and SHA-256 content hash.
+- Active Events, Ledger, INIT cards, summaries and Scene State, plus all branch Entities and included Ledger dependency edges, are copied into child-owned rows.
+- Event, Ledger, Entity and dependency IDs are remapped; Ledger idempotency keys are moved into the child namespace. Source message/swipe/revision/state-version fields remain provenance references.
+- messages and message_revisions are not copied.
+- Materialization performs row-count and cross-branch reference read-back checks before commit.
+- A failed materialization rolls back the child branch, snapshot and copied projections.
+- Legacy child branches without a snapshot fail closed; the code does not guess their historical fork point.
+- on_swipe, on_edit, and on_delete update only projections owned by the message's branch.
+- A legacy import alias remains available; the canonical 0.1.6 import shim is novelforge_adapter0_1_6.py.
+
+## 9. Validation and remaining boundaries
+
+Initial CI run 47162082445 passed migration tests, P0-B/C/D tests, Branch Manager tests, the full regression suite, Compatibility Checker and Contract Smoke Check. A later test-only extension adds explicit verification that a child Context Pack contains inherited L1-L5 layers; rerun CI after that change before calling final P1 validation complete.
+
+The branch-global UNIQUE(branch_uid, seq) remains unchanged. Alternate swipe histories that reuse Event sequence numbers inside one branch still require a separate event-key migration. can_act_on runtime gating also remains a separate ACL task.
+
+Forking copies the current active projection into child-owned rows; it does not create a live parent-chain lookup, replay LLM calls, reconcile branches after the fork, or copy source messages. Snapshot retention/deletion policy is not implemented; immutable triggers and foreign keys intentionally prevent silent snapshot mutation/deletion.
+
+PR #2 remains Draft and is not merged.
+
