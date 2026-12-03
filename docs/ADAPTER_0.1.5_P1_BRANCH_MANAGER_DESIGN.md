@@ -122,7 +122,7 @@ This is necessary because inherited child rows retain original source provenance
 
 ## 9. Validation and remaining boundaries
 
-Final CI run 47162508157 passed migration tests, P0-B/C/D tests, Branch Manager tests (including inherited L1-L5 Context Pack assertions), the full regression suite, Compatibility Checker and Contract Smoke Check. The PR-triggered run was also checked separately.
+Final push CI run 47163185034 and PR CI run 47163198050 both passed migration tests, P0-B/C/D tests, Branch Manager tests (including inherited L1-L5 Context Pack assertions, post-fork parent writes, parent swipe/edit/delete isolation, nested forks and rollback), the full regression suite, Compatibility Checker and Contract Smoke Check.
 
 The branch-global UNIQUE(branch_uid, seq) remains unchanged. Alternate swipe histories that reuse Event sequence numbers inside one branch still require a separate event-key migration. can_act_on runtime gating also remains a separate ACL task.
 
