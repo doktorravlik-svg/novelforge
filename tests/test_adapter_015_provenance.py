@@ -129,8 +129,49 @@ def test_revision_identity_collision_is_rejected_atomically():
         cleanup(adapter, path)
 
 
+
+def test_swipe_edit_delete_lifecycle_across_all_layers():
+    adapter, path = new_adapter()
+    try:
+        full = (
+            "[EVENT|E1|Day 1, 10:00|chr_a|opens door|door opens|guard hears|P1]\\n"
+            "[TRACKER_UPDATE]\\ntype: item\\nid: key_1\\nfield: owner\\nscope: mutable\\n"
+            "ref: E1\\nwas: none\\nnow: chr_a\\ncause: found\\nwhen: Day 1, 10:00\\n"
+            "certainty: confirmed\\nstatus: active\\n[/TRACKER_UPDATE]\\n"
+            "[INIT:CHARACTER]\\nid: chr_a\\nidentity: A\\n[/INIT:CHARACTER]\\n"
+            "[SUMMARY:CHAPTER|1|E1-E1|1|door|key|guard|secret]\\n"
+            "[SCENE]\\nCastle / Hall / Day 1, 10:00 / clear\\ngoal: wait\\n[/SCENE]"
+        )
+        assert adapter.orchestrate("b1", "m1", "swipe-a", 0, full)["commit"] == "committed"
+        adapter.on_swipe("m1", "swipe-b")
+        for table, col in (("events","source_message_uid"),("ledger","source_message_uid"),
+                           ("init_cards","source_message_uid"),("summaries","source_message_uid"),
+                           ("scene_state","message_uid")):
+            states = adapter.db.query("SELECT lifecycle_state FROM " + table + " WHERE " + col + "='m1'")
+            assert states and all(r["lifecycle_state"] == "inactive" for r in states), table
+        assert adapter.db.query("SELECT lifecycle_state FROM message_revisions")[0]["lifecycle_state"] == "inactive"
+        adapter.on_swipe("m1", "swipe-a")
+        assert adapter.db.query("SELECT lifecycle_state FROM ledger WHERE source_message_uid='m1'")[0]["lifecycle_state"] == "active"
+
+        adapter.on_edit("m1", 2)
+        ledger = adapter.db.query("SELECT source_revision,lifecycle_state FROM ledger WHERE source_message_uid='m1'")[0]
+        assert ledger["source_revision"] == 1 and ledger["lifecycle_state"] == "invalidated"
+        assert adapter.db.query("SELECT current_revision,current_swipe_uid FROM messages WHERE message_uid='m1'")[0]["current_revision"] == 2
+        assert adapter.db.query("SELECT lifecycle_state FROM message_revisions WHERE revision=1")[0]["lifecycle_state"] == "invalidated"
+
+        next_text = "[SCENE]\\nCastle / Hall / Day 1, 10:05 / clear\\ngoal: escape\\n[/SCENE]"
+        assert adapter.orchestrate("b1", "m1", "swipe-a", 4, next_text, source_revision=2)["commit"] == "committed"
+        adapter.on_delete("m1")
+        scene = adapter.db.query("SELECT source_revision,lifecycle_state FROM scene_state WHERE message_uid='m1'")[0]
+        assert scene["source_revision"] == 2 and scene["lifecycle_state"] == "tombstoned"
+        assert adapter.db.query("SELECT lifecycle_state FROM message_revisions WHERE revision=2")[0]["lifecycle_state"] == "tombstoned"
+    finally:
+        cleanup(adapter, path)
+
+
 if __name__ == "__main__":
     test_all_layers_have_source_identity()
     test_revision_two_does_not_overwrite_revision_one_ledger()
     test_revision_identity_collision_is_rejected_atomically()
+    test_swipe_edit_delete_lifecycle_across_all_layers()
     print("All P0-B provenance tests passed.")
