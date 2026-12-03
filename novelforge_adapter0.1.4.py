@@ -815,8 +815,8 @@ class Adapter:
                 "INSERT INTO ledger (record_uid, branch_uid, idempotency_key, rec_type, field_path, scope, "
                 "ref_event_uid, was_value, now_value, cause, when_day, when_clock, certainty, assertion_status, lifecycle_state, "
                 "known_by, links, source, reveal_condition, record_version, source_message_uid, source_swipe_uid, "
-                "source_revision, content_hash) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?,?,?,?,1,?,?,?,?) "
+                "source_revision, source_state_version, content_hash) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?,?,?,?,1,?,?,?,?,?) "
                 "ON CONFLICT(branch_uid, idempotency_key) DO UPDATE SET "
                 "rec_type=excluded.rec_type, field_path=excluded.field_path, scope=excluded.scope, "
                 "ref_event_uid=excluded.ref_event_uid, was_value=excluded.was_value, now_value=excluded.now_value, "
@@ -825,16 +825,20 @@ class Adapter:
                 "lifecycle_state='active', known_by=excluded.known_by, links=excluded.links, source=excluded.source, "
                 "reveal_condition=excluded.reveal_condition, record_version=ledger.record_version+1, "
                 "source_message_uid=excluded.source_message_uid, source_swipe_uid=excluded.source_swipe_uid, "
-                "source_revision=excluded.source_revision, content_hash=excluded.content_hash",
+                "source_revision=excluded.source_revision, source_state_version=excluded.source_state_version, "
+                "content_hash=excluded.content_hash",
                 (rec["record_uid"], branch_uid, key, rec["rec_type"], rec["field_path"], rec["scope"],
                  rec["ref_event_uid"], rec["was_value"], rec["now_value"], rec["cause"],
                  rec.get("when_day"), rec.get("when_clock"), rec["certainty"],
                  rec["assertion_status"], rec["known_by"], rec.get("links") or "", rec["source"], rec["reveal_condition"],
-                 rec["source_message_uid"], rec["source_swipe_uid"], rec["source_revision"], rec["content_hash"]))
+                 rec["source_message_uid"], rec["source_swipe_uid"], rec["source_revision"],
+                 rec.get("source_state_version"), rec["content_hash"]))
 
     def _verify_staged(self, branch_uid, staged):
         for key, rec in staged.items():
-            rows = self.db.query("SELECT record_uid, content_hash FROM ledger WHERE branch_uid=? AND idempotency_key=?",
+            rows = self.db.query("SELECT record_uid, content_hash, source_message_uid, source_swipe_uid, "
+                                 "source_revision, source_state_version FROM ledger "
+                                 "WHERE branch_uid=? AND idempotency_key=?",
                                  (branch_uid, key))
             if len(rows) != 1:
                 return False
@@ -842,6 +846,9 @@ class Adapter:
                 return False
             if rows[0]["record_uid"] != rec["record_uid"]:
                 return False
+            for field in ("source_message_uid","source_swipe_uid","source_revision","source_state_version"):
+                if rows[0][field] != rec.get(field):
+                    return False
         return True
 
     def _rollback(self, pre_image):
