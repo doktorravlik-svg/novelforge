@@ -525,11 +525,11 @@ class Adapter:
                                ("source_state_version", "INTEGER")],
                 "summaries": [("source_message_uid", "TEXT"),
                               ("source_swipe_uid", "TEXT"),
-                              ("source_revision", "INTEGER NOT NULL DEFAULT 1"),
+                              ("source_revision", "INTEGER"),
                               ("source_state_version", "INTEGER"),
                               ("content_hash", "TEXT")],
                 "scene_state": [("source_swipe_uid", "TEXT"),
-                                ("source_revision", "INTEGER NOT NULL DEFAULT 1"),
+                                ("source_revision", "INTEGER"),
                                 ("source_state_version", "INTEGER"),
                                 ("content_hash", "TEXT")],
             }
