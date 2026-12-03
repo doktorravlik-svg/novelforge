@@ -17,7 +17,7 @@ jobs:
         run: python --version
       - name: Compile adapter and test modules
         run: |
-          python -m py_compile novelforge_adapter0.1.4.py novelforge_adapter0_1_5.py novelforge_adapter0_1_6.py
+          python -m py_compile novelforge_adapter0.1.4.py novelforge_adapter0_1_4.py novelforge_adapter0_1_5.py novelforge_adapter0_1_6.py
           python -m py_compile tests/test_adapter_015_migration.py tests/test_adapter_015_provenance.py tests/test_adapter_016_branch_manager.py
           python -m py_compile test_novelforge_complete.py compat_check.py contract_smoke_check.py
       - name: Test schema migration
