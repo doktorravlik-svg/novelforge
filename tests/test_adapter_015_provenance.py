@@ -141,7 +141,7 @@ def test_swipe_edit_delete_lifecycle_across_all_layers():
             "certainty: confirmed\nstatus: active\n[/TRACKER_UPDATE]\n"
             "[INIT:CHARACTER]\nid: chr_a\nidentity: A\n[/INIT:CHARACTER]\n"
             "[SUMMARY:CHAPTER|1|E1-E1|1|door|key|guard|secret]\n"
-            "[SCENE]\nCastle / Hall / Day 1, 10:00 / clear\ngoal: wait\n[/SCENE]"
+            "[SCENE]\nCastle / Hall / Day 1, 10:00 / clear\npresent: chr_a\ngoal: wait\n[/SCENE]"
         )
         assert adapter.orchestrate("b1", "m1", "swipe-a", 0, full)["commit"] == "committed"
         adapter.on_swipe("m1", "swipe-b")
