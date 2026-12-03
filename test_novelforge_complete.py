@@ -25,6 +25,13 @@ LEGACY_SCHEMA_012 = (
 def create_legacy_db(path, version):
     con = sqlite3.connect(path)
     con.executescript(LEGACY_SCHEMA_012)
+    ver = tuple(int(x) for x in version.split("."))
+    if ver < (0, 1, 2):
+        con.execute("DROP TABLE IF EXISTS init_cards")
+    if ver >= (0, 1, 3):
+        con.execute("ALTER TABLE events ADD COLUMN actors TEXT")
+    if ver >= (0, 1, 4):
+        con.execute("ALTER TABLE ledger ADD COLUMN links TEXT")
     con.execute("INSERT INTO meta(key,value) VALUES('schema_version',?)", (version,))
     con.commit()
     con.close()
