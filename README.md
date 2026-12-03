@@ -207,7 +207,8 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 ## 9. Версии
 
-- **Adapter 0.1.7** — миграция общей структуры рукописи (P1.7-A); ветко-зависимые заметки, beats, drafts и acceptance пока не реализованы.\n- **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
+- **Adapter 0.1.7** — миграция общей структуры рукописи (P1.7-A); ветко-зависимые заметки, beats, drafts и acceptance пока не реализованы.
+- **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
 - **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
   (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.
 - **Compatibility Checker 0.2** — полная проверка Core↔Adapter↔Schema↔SQL.
