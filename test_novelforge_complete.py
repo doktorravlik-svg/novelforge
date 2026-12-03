@@ -427,7 +427,9 @@ def run_integration():
     a.ingest_events("bB", [BASE_EV], "mB")
     a.commit("bA", [BASE_REC], "mA", "s1", expected_version=0)
     ctx = a.build_context("bB", pov_char="a", participants=[])
-    S.check("E no branch leak", not ctx["blocks"]); cleanup(a, p)
+    S.check("E no branch leak",
+            all(r.get("branch_uid") == "bB" for r in ctx["blocks"])
+            and all(r.get("rec_type") != "item" for r in ctx["blocks"])); cleanup(a, p)
 
     # F. full cycle EVENT -> UPDATE -> SUMMARY
     a, p = fresh_adapter(); a.ensure_branch("b1", "s", "c")
