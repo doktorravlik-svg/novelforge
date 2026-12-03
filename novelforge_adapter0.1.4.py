@@ -859,7 +859,7 @@ class Adapter:
                 "scope","ref_event_uid","was_value","now_value","cause","when_day","when_clock",
                 "certainty","assertion_status","lifecycle_state","known_by","links","source",
                 "reveal_condition","record_version","source_message_uid","source_swipe_uid",
-                "source_revision","content_hash"]
+                "source_revision","source_state_version","content_hash"]
         set_cols = [c for c in cols if c != "idempotency_key"]
         set_clause = ", ".join("%s=?" % c for c in set_cols)
         insert_cols = ", ".join(cols)
@@ -1208,6 +1208,8 @@ class Adapter:
                     "inits": len(pr.inits), "scenes": len(pr.scenes),
                     "summaries": len(pr.summaries), "errors": pr.errors}
         except VersionConflict:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
             raise
         except Exception:
             try: self.db.rollback()
