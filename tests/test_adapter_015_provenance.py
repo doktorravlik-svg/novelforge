@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_5 import Adapter, parse_known
+from novelforge_adapter0_1_6 import Adapter, parse_known
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
