@@ -159,7 +159,7 @@ def test_swipe_edit_delete_lifecycle_across_all_layers():
         assert adapter.db.query("SELECT current_revision,current_swipe_uid FROM messages WHERE message_uid='m1'")[0]["current_revision"] == 2
         assert adapter.db.query("SELECT lifecycle_state FROM message_revisions WHERE revision=1")[0]["lifecycle_state"] == "invalidated"
 
-        next_text = "[SCENE]\\nCastle / Hall / Day 1, 10:05 / clear\\ngoal: escape\\n[/SCENE]"
+        next_text = "[SCENE]\\nCastle / Hall / Day 1, 10:05 / clear\\npresent: chr_a\\ngoal: escape\\n[/SCENE]"
         assert adapter.orchestrate("b1", "m1", "swipe-a", 4, next_text, source_revision=2)["commit"] == "committed"
         adapter.on_delete("m1")
         scene = adapter.db.query("SELECT source_revision,lifecycle_state FROM scene_state WHERE message_uid='m1'")[0]
