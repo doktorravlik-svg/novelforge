@@ -136,14 +136,15 @@ def test_parent_lifecycle_does_not_mutate_child_snapshot():
         parent_state = adapter.db.query("SELECT lifecycle_state FROM events WHERE branch_uid='parent'")[0]["lifecycle_state"]
         assert child_state == "active" and parent_state == "inactive"
 
+        adapter.on_delete("msg-parent")
+        child_state = adapter.db.query("SELECT lifecycle_state FROM events WHERE branch_uid='child'")[0]["lifecycle_state"]
+        parent_state = adapter.db.query("SELECT lifecycle_state FROM events WHERE branch_uid='parent'")[0]["lifecycle_state"]
+        assert child_state == "active" and parent_state == "tombstoned"
+
         adapter.on_edit("msg-parent",2)
         child_state = adapter.db.query("SELECT lifecycle_state FROM events WHERE branch_uid='child'")[0]["lifecycle_state"]
         parent_state = adapter.db.query("SELECT lifecycle_state FROM events WHERE branch_uid='parent'")[0]["lifecycle_state"]
-        assert child_state == "active" and parent_state == "invalidated"
-
-        adapter.on_delete("msg-parent")
-        child_state = adapter.db.query("SELECT lifecycle_state FROM events WHERE branch_uid='child'")[0]["lifecycle_state"]
-        assert child_state == "active"
+        assert child_state == "active" and parent_state == "tombstoned"
         assert adapter.get_branch_snapshot("child")["parent_state_version"] == 9
     finally:
         cleanup(adapter,path)
@@ -154,6 +155,12 @@ def test_child_writes_and_nested_fork_are_isolated():
     try:
         seed_parent(adapter)
         adapter.ensure_branch("child", "story-1", "chat-child", parent="parent")
+        adapter.ingest_events("parent",[{
+            "seq":8,"when":"Day 1, 10:30","actors":["chr_a"],
+            "action":"parent-only change","outcome":"parent timeline advances","consequence":"none","priority":"P2",
+            "offscreen":False,"channel":"visible"
+        }],"msg-parent-later","swipe-parent-later",1,9)
+        assert adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='child'")[0]["n"] == 1
         adapter.ingest_events("child",[{
             "seq":8,"when":"Day 1, 11:00","actors":["chr_a"],
             "action":"uses key","outcome":"vault opens","consequence":"alarm sounds","priority":"P1",
