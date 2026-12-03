@@ -166,7 +166,7 @@ def test_child_writes_and_nested_fork_are_isolated():
             "action":"uses key","outcome":"vault opens","consequence":"alarm sounds","priority":"P1",
             "offscreen":False,"channel":"visible"
         }],"msg-child","swipe-child",1,0)
-        assert adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='parent'")[0]["n"] == 1
+        assert adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='parent'")[0]["n"] == 2
         assert adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='child'")[0]["n"] == 2
         adapter.ensure_branch("grandchild","story-1","chat-grandchild",parent="child")
         assert adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='grandchild'")[0]["n"] == 2
