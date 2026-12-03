@@ -1357,7 +1357,6 @@ class Adapter:
             block["_layer_priority"] = priority
             block["_source_id"] = source_id
             blocks.append(block)
-            sources.append({"layer": layer, "source_id": source_id})
 
         # L1 — current working scene. It is the highest-priority context item.
         scene_rows = self.db.query(
@@ -1467,7 +1466,6 @@ class Adapter:
             rec["_layer_priority"] = priority
             rec["_source_id"] = rec["record_uid"]
             blocks.append(rec)
-            sources.append({"layer": layer, "source_id": rec["record_uid"]})
 
         # L5 — summaries are lower precedence than events/canon. They do not
         # enter a limited-POV pack when hidden knowledge exists: the summary
@@ -1526,6 +1524,7 @@ class Adapter:
         for rec in kept:
             layer = rec.get("_layer", "unknown")
             layer_counts[layer] = layer_counts.get(layer, 0) + 1
+            sources.append({"layer": layer, "source_id": rec.get("_source_id") or rec.get("record_uid")})
         return {"blocks": kept, "fail_closed": False, "dropped": dropped,
                 "est_tokens": used, "layers": layer_counts, "sources": sources}
 
