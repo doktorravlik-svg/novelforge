@@ -63,9 +63,12 @@ def test_fork_copies_independent_writing_state():
         assert note["content"]=="Keep the door locked" and beat["content"]=="The ally changes sides"
         assert a.db.query("SELECT COUNT(*) AS n FROM writing_scene_beats WHERE branch_uid='parent' AND scene_uid='sc2'")[0]["n"]==0
         a.db.exec("UPDATE writing_scene_notes SET content='Parent-only edit' WHERE note_uid='note-parent'")
+        assert a.get_state_version("parent") == 5
+        assert a.get_state_version("child") == 0
         assert a.db.query("SELECT content FROM writing_scene_notes WHERE branch_uid='child'")[0]["content"]=="Keep the door locked"
         a.db.exec("INSERT INTO writing_scene_notes VALUES(?,?,?,?,?,?,?,?,?)",
                   ("note-child","child","sc1","idea","Child-only idea",1,"active",2,2))
+        assert a.get_state_version("child") == 1
         a.ensure_branch("grandchild","story-1","chat-grandchild",parent="child")
         assert a.db.query("SELECT COUNT(*) AS n FROM writing_scene_notes WHERE branch_uid='grandchild'")[0]["n"]==2
         assert a.db.query("SELECT COUNT(*) AS n FROM writing_scene_beats WHERE branch_uid='grandchild'")[0]["n"]==1
