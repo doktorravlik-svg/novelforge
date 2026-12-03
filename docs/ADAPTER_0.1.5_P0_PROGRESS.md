@@ -77,3 +77,33 @@ Implemented in the working branch after P0-A:
 - INIT, SUMMARY and SCENE are still current branch projections (upserted by their existing natural keys). The exact parsed response is retained in `message_revisions`, but lifecycle-aware projection switching is P0-C.
 - Swipe/edit/delete lifecycle updates for Events, INIT, summaries, scenes and revision-registry rows are not yet complete.
 - Runtime tests have not been executed in this environment. New tests are committed but are not reported as passing.
+
+## P0-C — lifecycle consistency across source projections
+
+Implemented in the working branch:
+
+- `on_swipe` switches the message's active swipe and reconciles lifecycle state for Events, Ledger, INIT, SUMMARY, Scene State and `message_revisions` in one transaction.
+- Repeated swipe notifications are idempotent: already-correct projections do not cause unnecessary state-version bumps.
+- `on_edit` advances `messages.current_revision`, clears the current swipe/content hash, and invalidates older projections across all layers.
+- Edit handling no longer rewrites the old row's `source_revision`; provenance remains the revision that actually created the row.
+- Legacy rows with unknown (NULL) source revision are invalidated on edit rather than accidentally remaining active.
+- `on_delete` tombstones all message-sourced projections and source revision records, invalidates dependent Ledger records, and clears the message's active pointer.
+- Lifecycle changes increment the owning branch's `state_version` when they actually change projection state.
+- Added lifecycle tests covering swipe switch-back, edit provenance preservation, new revision acceptance and delete tombstoning.
+
+## CI verification
+
+GitHub Actions run `47152075553` completed successfully on Python 3.14.4:
+
+- Python compilation — PASS
+- Adapter 0.1.4 → 0.1.5 migration tests — PASS
+- P0-B provenance tests — PASS
+- Full regression suite — PASS
+- Compatibility checker — PASS
+- Contract smoke check — PASS
+
+The migration test fixture helper was corrected to represent the actual table shape for each historical schema version (0.1.1 through 0.1.4). This was a test-fixture defect, not a production migration change.
+
+### Remaining P0 limitation
+
+Events still use branch-global `UNIQUE(branch_uid, seq)`; different swipe alternatives that emit the same event sequence are rejected. This needs a dedicated event-key migration before multi-swipe Event projections can be fully replayed. It remains explicitly out of scope for this P0-C patch.
