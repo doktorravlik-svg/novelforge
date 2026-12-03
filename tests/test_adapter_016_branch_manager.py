@@ -64,6 +64,12 @@ def seed_parent(adapter):
             ("parent","entity-parent","parent|record-b","item","item.owner","mutable","event-parent","unknown",
              "guarded","guarded","confirmed","active","active","msg-parent","swipe-a",1,9,"ledger-b"))
     db.exec("INSERT INTO record_deps(parent_record_uid,child_record_uid) VALUES('record-parent-a','record-parent-b')")
+    db.exec("INSERT INTO ledger(record_uid,branch_uid,entity_uid,idempotency_key,rec_type,field_path,scope,"
+            "ref_event_uid,was_value,now_value,cause,certainty,assertion_status,lifecycle_state,known_by,"
+            "source_message_uid,source_swipe_uid,source_revision,source_state_version,content_hash) "
+            "VALUES('record-parent-secret','parent','entity-parent','parent|record-secret','secret',"
+            "'secret.known_by','mutable','event-parent','','vault code','confided to chr_a','confirmed',"
+            "'active','active','[chr_a]','msg-parent','swipe-a',1,9,'ledger-secret')")
     db.exec("INSERT INTO init_cards(card_uid,branch_uid,card_type,entity_id,content_hash,payload,lifecycle_state,"
             "source_message_uid,source_swipe_uid,source_revision,source_state_version) "
             "VALUES('card-parent','parent','character','chr_a','card-hash','{}','active','msg-parent','swipe-a',1,9)")
@@ -89,7 +95,7 @@ def test_fork_snapshot_materializes_independent_rows():
         payload = __import__("json").loads(snap["payload"])
         assert snap["content_hash"] == sha256(payload)
 
-        for table, expected in (("entities",1),("events",1),("ledger",2),("init_cards",1),
+        for table, expected in (("entities",1),("events",1),("ledger",3),("init_cards",1),
                                 ("summaries",1),("scene_state",1)):
             count = adapter.db.query("SELECT COUNT(*) AS n FROM %s WHERE branch_uid='child'" % table)[0]["n"]
             assert count == expected, (table,count)
@@ -108,6 +114,12 @@ def test_fork_snapshot_materializes_independent_rows():
             "SELECT COUNT(*) AS n FROM record_deps d JOIN ledger p ON p.record_uid=d.parent_record_uid "
             "WHERE p.branch_uid='child'")[0]["n"]
         assert dep_count == 1
+        context = adapter.build_context("child","chr_a",["chr_a"],budget=5000)
+        assert context["layers"].get("L1") == 1
+        assert context["layers"].get("L2") == 1
+        assert context["layers"].get("L3",0) >= 2
+        assert context["layers"].get("L4") == 1
+        assert context["layers"].get("L5") == 1
         adapter.ensure_branch("child", "story-1", "chat-child", parent="parent")
         assert adapter.get_branch_snapshot("child")["content_hash"] == snap["content_hash"]
     finally:
