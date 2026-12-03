@@ -1,5 +1,5 @@
 """
-NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.4.1-rc1
+NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.5.0-rc1
 Запуск: python test_novelforge_complete.py
 
 Секции:
@@ -14,6 +14,21 @@ import os, sys, json, tempfile, shutil, threading, hashlib, sqlite3
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
+LEGACY_SCHEMA_012 = (
+    (BASE_DIR / "tests" / "fixtures" / "novelforge_adapter_0.1.4.sql")
+    .read_text(encoding="utf-8")
+    .replace("    actors TEXT, action TEXT", "    action TEXT")
+    .replace("known_by TEXT, links TEXT, source TEXT", "known_by TEXT, source TEXT")
+)
+
+
+def create_legacy_db(path, version):
+    con = sqlite3.connect(path)
+    con.executescript(LEGACY_SCHEMA_012)
+    con.execute("INSERT INTO meta(key,value) VALUES('schema_version',?)", (version,))
+    con.commit()
+    con.close()
+
 
 # --- импортируем тестируемый адаптер (должен лежать рядом) ---
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -308,22 +323,12 @@ def run_infrastructure():
 
     # 23. migration adds links column to a legacy DB and bumps version
     f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
-    con = sqlite3.connect(f.name)
-    con.executescript(
-        "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
-        "INSERT INTO meta VALUES ('schema_version','0.1.2');"
-        "CREATE TABLE ledger (record_uid TEXT PRIMARY KEY, branch_uid TEXT, entity_uid TEXT, "
-        "idempotency_key TEXT, rec_type TEXT, field_path TEXT, scope TEXT, ref_event_uid TEXT, "
-        "was_value TEXT, now_value TEXT, cause TEXT, when_day INTEGER, when_clock TEXT, "
-        "certainty TEXT, assertion_status TEXT, lifecycle_state TEXT, known_by TEXT, source TEXT, "
-        "reveal_condition TEXT, record_version INTEGER, source_message_uid TEXT, source_swipe_uid TEXT, "
-        "source_revision INTEGER, content_hash TEXT);")
-    con.commit(); con.close()
+    create_legacy_db(f.name, "0.1.2")
     a = Adapter(f.name, {"default_scope_policy": "quarantine", "dynamic_path_rules": [], "fields": {}})
     cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
     ver = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
     S.check("23 migration adds links + bumps version",
-            "links" in cols and ver == "0.1.4"); cleanup(a, f.name)
+            "links" in cols and ver == "0.1.5"); cleanup(a, f.name)
 
     # 24. full rollback restores every field of an existing record
     a, p = fresh_adapter(); a.ensure_branch("b1", "s1", "c1")
@@ -616,15 +621,11 @@ def run_integration():
     all_mig = True
     for ver in ("0.1.1", "0.1.2", "0.1.3"):
         f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
-        con = sqlite3.connect(f.name)
-        con.executescript(
-            "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
-            "INSERT INTO meta VALUES ('schema_version','%s');" % ver + legacy_ledger)
-        con.commit(); con.close()
+        create_legacy_db(f.name, ver)
         a = Adapter(f.name, _reg2)
         cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
         vv = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
-        all_mig = all_mig and ("links" in cols) and (vv == "0.1.4")
+        all_mig = all_mig and ("links" in cols) and (vv == "0.1.5")
         cleanup(a, f.name)
     S.check("O migrations from 0.1.1/0.1.2/0.1.3", all_mig)
 
