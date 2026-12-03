@@ -1,0 +1,136 @@
+"""P0-B tests: source revision identity and structured-layer read-back."""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from novelforge_adapter0_1_5 import Adapter
+
+REGISTRY = {
+    "default_scope_policy": "quarantine",
+    "dynamic_path_rules": [],
+    "fields": {"item.owner": "mutable"},
+}
+
+
+def new_adapter():
+    handle = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+    handle.close()
+    adapter = Adapter(handle.name, REGISTRY)
+    adapter.ensure_branch("b1", "story", "chat")
+    return adapter, handle.name
+
+
+def cleanup(adapter, path):
+    try:
+        adapter.close()
+    finally:
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                os.unlink(path + suffix)
+            except OSError:
+                pass
+
+
+def test_all_layers_have_source_identity():
+    adapter, path = new_adapter()
+    try:
+        text = (
+            "[EVENT|E1|Day 1, 10:00|chr_a|opens door|door opens|noise attracts guard|P1]\n"
+            "[TRACKER_UPDATE]\n"
+            "type: item\nid: key_1\nfield: owner\nscope: mutable\n"
+            "ref: E1\nwas: chr_a\nnow: chr_b\ncause: key handed over\n"
+            "when: Day 1, 10:00\ncertainty: confirmed\nstatus: active\n"
+            "[/TRACKER_UPDATE]\n"
+            "[INIT:CHARACTER]\nid: chr_a\nidentity: A\n[/INIT:CHARACTER]\n"
+            "[SUMMARY:CHAPTER|1|E1-E1|1|door opens|key transferred|guard alerted|secret remains]\n"
+            "[SCENE]\n"
+            "Castle / Library / Day 1, 10:00 / rain\n"
+            "present: chr_a, chr_b\n"
+            "goal: find the ledger\n"
+            "unfinished: inspect the cabinet\n"
+            "intents: chr_b distrusts chr_a\n"
+            "hooks: who locked the cabinet\n"
+            "[/SCENE]"
+        )
+        result = adapter.orchestrate("b1", "m1", "swipe-a", 0, text)
+        assert result["commit"] == "committed", result
+        rev = adapter.db.query(
+            "SELECT * FROM message_revisions WHERE message_uid='m1' AND swipe_uid='swipe-a' AND revision=1"
+        )
+        assert len(rev) == 1 and rev[0]["source_state_version"] == 0
+        assert rev[0]["content_hash"]
+        assert "events" in rev[0]["parsed_payload"]
+        checks = [
+            ("events", "source_message_uid", "m1"),
+            ("ledger", "source_message_uid", "m1"),
+            ("init_cards", "source_message_uid", "m1"),
+            ("summaries", "source_message_uid", "m1"),
+            ("scene_state", "message_uid", "m1"),
+        ]
+        for table, column, expected in checks:
+            row = adapter.db.query("SELECT * FROM " + table + " WHERE " + column + "=?", (expected,))
+            assert row, (table, column)
+            assert row[0]["source_swipe_uid"] == "swipe-a", table
+            assert row[0]["source_revision"] == 1, table
+            assert row[0]["source_state_version"] == 0, table
+        assert adapter.db.query("SELECT state_version FROM branches WHERE branch_uid='b1'")[0]["state_version"] == 1
+    finally:
+        cleanup(adapter, path)
+
+
+def test_revision_two_does_not_overwrite_revision_one_ledger():
+    adapter, path = new_adapter()
+    try:
+        adapter.ingest_events("b1", [{
+            "seq": 1, "when": "Day 1, 10:00", "actors": "chr_a",
+            "action": "owns key", "outcome": "key owned", "consequence": "door can open",
+            "priority": "P1"
+        }], "event-source")
+        first = {
+            "type": "item", "id": "key_1", "field": "owner", "scope": "mutable",
+            "ref": "E1", "was": "none", "now": "chr_a", "cause": "found",
+            "when": "Day 1, 10:00", "certainty": "confirmed", "status": "active"
+        }
+        assert adapter.commit("b1", [first], "m1", "swipe-a", 0, source_revision=1) == "committed"
+        second = dict(first, now="chr_b", cause="handed over")
+        assert adapter.commit("b1", [second], "m1", "swipe-a", 1, source_revision=2) == "committed"
+        rows = adapter.db.query(
+            "SELECT source_revision,source_state_version,now_value FROM ledger "
+            "WHERE source_message_uid='m1' ORDER BY source_revision"
+        )
+        assert [(r["source_revision"], r["source_state_version"], r["now_value"]) for r in rows] == [
+            (1, 0, "chr_a"), (2, 1, "chr_b")
+        ]
+    finally:
+        cleanup(adapter, path)
+
+
+def test_revision_identity_collision_is_rejected_atomically():
+    adapter, path = new_adapter()
+    try:
+        first = "[SCENE]\nCastle / Hall / Day 1, 10:00 / clear\ngoal: wait\n[/SCENE]"
+        second = "[SCENE]\nCastle / Hall / Day 1, 10:00 / clear\ngoal: flee\n[/SCENE]"
+        assert adapter.orchestrate("b1", "m1", "swipe-a", 0, first)["commit"] == "committed"
+        before = adapter.db.query("SELECT payload,source_revision FROM scene_state WHERE branch_uid='b1'")[0]
+        raised = False
+        try:
+            adapter.orchestrate("b1", "m1", "swipe-a", 1, second, source_revision=1)
+        except Exception:
+            raised = True
+        after = adapter.db.query("SELECT payload,source_revision FROM scene_state WHERE branch_uid='b1'")[0]
+        assert raised
+        assert tuple(before) == tuple(after)
+        assert adapter.db.query("SELECT COUNT(*) c FROM message_revisions")[0]["c"] == 1
+    finally:
+        cleanup(adapter, path)
+
+
+if __name__ == "__main__":
+    test_all_layers_have_source_identity()
+    test_revision_two_does_not_overwrite_revision_one_ledger()
+    test_revision_identity_collision_is_rejected_atomically()
+    print("All P0-B provenance tests passed.")
