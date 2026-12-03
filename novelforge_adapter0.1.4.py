@@ -968,18 +968,21 @@ class Adapter:
                                       ("init_cards","source_message_uid"),("summaries","source_message_uid")):
                 cur = self.db.exec(
                     "UPDATE %s SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
-                    "WHERE %s=? AND lifecycle_state IN ('active','inactive')" % (table, source_col),
-                    (active_swipe_uid, message_uid))
+                    "WHERE %s=? AND lifecycle_state IN ('active','inactive') "
+                    "AND lifecycle_state != CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END" % (table, source_col),
+                    (active_swipe_uid, message_uid, active_swipe_uid))
                 affected += cur.rowcount
             cur = self.db.exec(
                 "UPDATE scene_state SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
-                "WHERE message_uid=? AND lifecycle_state IN ('active','inactive')",
-                (active_swipe_uid, message_uid))
+                "WHERE message_uid=? AND lifecycle_state IN ('active','inactive') "
+                "AND lifecycle_state != CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END",
+                (active_swipe_uid, message_uid, active_swipe_uid))
             affected += cur.rowcount
             cur = self.db.exec(
                 "UPDATE message_revisions SET lifecycle_state=CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END "
-                "WHERE message_uid=? AND lifecycle_state IN ('active','inactive')",
-                (active_swipe_uid, message_uid))
+                "WHERE message_uid=? AND lifecycle_state IN ('active','inactive') "
+                "AND lifecycle_state != CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END",
+                (active_swipe_uid, message_uid, active_swipe_uid))
             affected += cur.rowcount
             if affected:
                 self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
