@@ -1,4 +1,4 @@
-# NovelForge v2.2.4 + Adapter 0.1.7
+# NovelForge v2.2.4 + Adapter 0.1.8
 
 Комплект «мозга» для длинных форм интерактивной прозы (Gemma 4 26B-A4B MoE, KoboldCPP + SillyTavern):
 ядро-промпт, контракт вывода, машиночитаемая схема, реестр полей, runtime-адаптер с
@@ -20,8 +20,8 @@
 | `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
 | `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, `message_revisions`, `branch_snapshots`, `writing_projects/series/books/arcs/chapters/scenes`, `init_cards`, `summaries`, `wal`, `quarantine`). |
-| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.7 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
-| `novelforge_adapter0_1_7.py` | Рекомендуемый shim для импорта Adapter 0.1.7. Старые import aliases сохранены для совместимости. |
+| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.8 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
+| `novelforge_adapter0_1_8.py` | Рекомендуемый shim для импорта Adapter 0.1.8. Старые import aliases сохранены для совместимости. |
 | `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy, provenance и Branch Manager тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
@@ -90,7 +90,7 @@ python st_roundtrip.py
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
-record_deps, wal, quarantine, summaries, init_cards, scene_state, writing_projects, writing_series, writing_books, writing_arcs, writing_chapters, writing_scenes`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+record_deps, wal, quarantine, summaries, init_cards, scene_state, writing_projects, writing_series, writing_books, writing_arcs, writing_chapters, writing_scenes, writing_object_state, writing_scene_notes, writing_scene_beats`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
 
 ### 5.2. Commit (атомарный, оптимистичный)
 1. `expected_version` **обязателен**; несовпадение → `VersionConflict`.
@@ -160,8 +160,8 @@ Fork выполняется атомарно: фиксирует parent state_ve
     неверный формат `ref` и т.д.) → адаптер отправляет в карантин, память не сохраняется.
   - Это не дефект раннера — это честное состояние памяти: без валидных блоков Hybrid Memory не работает.
 
-### 6.3. Writing hierarchy (Adapter 0.1.7)
-- Fresh schema и миграция 0.1.6 → 0.1.7.
+### 6.3. Writing hierarchy and branch-scoped state (Adapter 0.1.8)
+- Fresh schema и миграции 0.1.6 → 0.1.7 → 0.1.8.
 - Standalone Book / Chapter без Arc / Series, составные FK на принадлежность родителей.
 - Проверка уникальности порядка, story_uid и неизменности структурных UID.
 - Результат CI: PASS.
@@ -207,7 +207,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 ## 9. Версии
 
-- **Adapter 0.1.7** — миграция общей структуры рукописи (P1.7-A); ветко-зависимые заметки, beats, drafts и acceptance пока не реализованы.
+- **Adapter 0.1.8** — branch-scoped state, notes, optional beats и их наследование через Branch Snapshot (P1.7-B). Drafts/acceptance пока не реализованы.
 - **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
 - **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
   (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.

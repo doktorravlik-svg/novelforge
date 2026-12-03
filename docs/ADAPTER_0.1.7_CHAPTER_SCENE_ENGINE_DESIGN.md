@@ -1,6 +1,6 @@
-# Adapter 0.1.7 — Chapter / Scene Engine design
+# Adapter 0.1.8 — Chapter / Scene Engine design
 
-Status: design specification plus P1.7-A implementation. Adapter 0.1.7 adds the shared structural hierarchy (Project/Series/Book/Arc/Chapter/Scene) and its additive migration. Branch-scoped writing state, drafts, acceptance, snapshot extension and Context Builder integration remain unimplemented.
+Status: P1.7-A and P1.7-B implemented. Adapter 0.1.7 adds the shared structural hierarchy; Adapter 0.1.8 adds branch-scoped chapter/scene state, scene notes, optional beats, ownership guards and fork snapshot materialization. Drafts, acceptance, Context Builder integration and UI/API remain unimplemented.
 
 ## 1. Current-state audit
 
@@ -98,9 +98,9 @@ Acceptance is transactional:
 
 Do not automatically convert a draft's narrative content into Canon. Canon extraction remains a separate proposal-first step through the existing Adapter pipeline.
 
-## 5. Proposed schema scope for 0.1.7
+## 5. Schema scope (0.1.7 structural + 0.1.8 branch-scoped)
 
-The schema should be additive and split into structural and branch-scoped tables.
+The schema is additive and split into structural and branch-scoped tables.
 
 Structural tables (shared manuscript identity):
 - writing_projects: project_uid, story_uid, title, description, metadata, created_at, updated_at.
@@ -120,19 +120,19 @@ Branch-scoped tables:
 
 Use foreign keys for structural parents and branch ownership. Use validation triggers or explicit runtime validation for the polymorphic object_type/object_uid pair. Do not create a generic polymorphic table for draft text; separate chapter and scene draft tables retain stronger foreign-key integrity.
 
-The final column definitions, uniqueness rules and indexes must be derived from current SQLite conventions and migration tests before implementation. This is a design inventory, not a ready-to-run SQL script.
+The 0.1.8 implementation uses lifecycle-aware partial unique indexes for note/beat ordering, branch-story ownership triggers for polymorphic chapter/scene state, and branch-local scene ownership guards. Candidate draft tables remain for P1.7-C.
 
-## 6. Branch snapshot integration
+## 6. Branch snapshot integration (implemented for 0.1.8 state/notes/beats)
 
-Adapter 0.1.6 snapshots only canonical narrative projections. When 0.1.7 introduces branch-scoped writing state, the snapshot contract must be extended in the same release:
-- include branch-local writing_object_state, scene_notes, scene_beats, scene_drafts, chapter_drafts and writing_audit records;
+Adapter 0.1.6 snapshots only canonical narrative projections. Adapter 0.1.8 extends snapshots to branch-scoped writing tables:
+- include branch-local writing_object_state, writing_scene_notes and writing_scene_beats; scene/chapter drafts and audit will be added in P1.7-C.
 - preserve stable structural object UIDs (Project/Book/Chapter/Scene identity is shared, not remapped);
 - remap branch-owned draft/note/beat/audit UIDs if materializing independent child-owned rows;
 - remap accepted_draft_uid pointers;
 - preserve source message/revision provenance;
 - verify object ownership and accepted-pointer integrity before commit.
 
-Do not silently add the new tables to 0.1.6 snapshots after the fact. Use an ordered 0.1.7 migration and tests so a fork never produces a partial writing workspace.
+Do not silently add branch-scoped data to legacy 0.1.6 snapshots. The ordered 0.1.8 migration and tests ensure new forks capture and materialize the writing state that exists in this release.
 
 ## 7. Context Builder integration
 
@@ -211,7 +211,7 @@ A later prompt-profile task may selectively activate chapter structure for Novel
 ## 11. Implementation sequence
 
 P1.7-A — migration and structural hierarchy.
-P1.7-B — branch-scoped chapter/scene state, notes and optional beats.
+P1.7-B — branch-scoped chapter/scene state, notes, optional beats and Branch Snapshot extension (Adapter 0.1.8).
 P1.7-C — Scene/Chapter candidate drafts, versions and acceptance.
 P1.7-D — Branch snapshot extension and nested-fork tests.
 P1.7-E — Context Builder integration, bounded retrieval and source map.
