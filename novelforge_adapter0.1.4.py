@@ -1,11 +1,11 @@
-"""NovelForge Runtime Adapter 0.1.4.
+"""NovelForge Runtime Adapter 0.1.5.
 Реализует Этап 1 плана: 8 P0-исправлений + сохранение events/INIT/SUMMARY.
 Инфраструктурный гейт: run_infra_tests() == 100%. Интеграции: run_integration_tests().
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading
 
-SCHEMA_VERSION = "0.1.4"  # storage schema; unchanged for this compatible patch release
-ADAPTER_RELEASE = "0.1.4.1-rc1"
+SCHEMA_VERSION = "0.1.5"
+ADAPTER_RELEASE = "0.1.5.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
 
@@ -426,12 +426,16 @@ class Adapter:
 
     def _ensure_schema(self):
         schema_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "novelforge_adapter.sql")
-        if os.path.exists(schema_path):
-            with open(schema_path, encoding="utf-8") as fh:
-                self.db.script(fh.read())
-        else:
-            self.db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        # Миграции: приводят существующую БД к текущей структуре ДО обновления метки версии.
+        existing_tables = {r["name"] for r in self.db.query(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+        if not existing_tables:
+            # Fresh install only. Existing databases must be changed exclusively by migrations.
+            if os.path.exists(schema_path):
+                with open(schema_path, encoding="utf-8") as fh:
+                    self.db.script(fh.read())
+            else:
+                self.db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        # Existing DBs are never pre-mutated by the latest schema script; migrations own DDL.
         self._migrate()
         # Проверка структуры всех таблиц (fail-closed при несоответствии).
         self._verify_structure()
@@ -460,19 +464,27 @@ class Adapter:
             return
         if prev is not None and self._ver_tuple(prev) > self._ver_tuple(SCHEMA_VERSION):
             raise StorageError("downgrade forbidden: db %s > code %s" % (prev, SCHEMA_VERSION))
-        # Упорядоченные шаги миграции по возрастанию целевой версии.
-        steps = [
-            ("0.1.2", self._mig_012),
-            ("0.1.3", self._mig_013),
-            ("0.1.4", self._mig_014),
-        ]
-        for ver, fn in steps:
-            if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
-                fn()
-        # --- проверка результата миграции ---
-        cols = [r["name"] for r in self.db.query("PRAGMA table_info(ledger)")]
-        if "links" not in cols:
-            raise StorageError("migration failed: ledger.links missing")
+        # One transaction covers every migration and structural verification.
+        # The version marker is written by _ensure_schema only after this commits.
+        self.db.begin()
+        try:
+            steps = [
+                ("0.1.2", self._mig_012),
+                ("0.1.3", self._mig_013),
+                ("0.1.4", self._mig_014),
+                ("0.1.5", self._mig_015),
+            ]
+            for ver, fn in steps:
+                if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
+                    fn()
+            cols = [r["name"] for r in self.db.query("PRAGMA table_info(ledger)")]
+            if "links" not in cols:
+                raise StorageError("migration failed: ledger.links missing")
+            self._verify_structure()
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
         # Точка расширения для 0.1.5+: новый шаг добавляется в steps.
 
     def _mig_012(self):
@@ -496,10 +508,66 @@ class Adapter:
         if "links" not in cols:
             self.db.exec("ALTER TABLE ledger ADD COLUMN links TEXT")
 
+
+    def _mig_015(self):
+        """Additive source identity/provenance migration; historical unknowns remain NULL."""
+        self.db.exec("SAVEPOINT nf_mig_015")
+        try:
+            additions = {
+                "messages": [("current_swipe_uid", "TEXT")],
+                "events": [("source_swipe_uid", "TEXT"),
+                           ("source_revision", "INTEGER"),
+                           ("source_state_version", "INTEGER")],
+                "ledger": [("source_state_version", "INTEGER")],
+                "init_cards": [("source_message_uid", "TEXT"),
+                               ("source_swipe_uid", "TEXT"),
+                               ("source_revision", "INTEGER"),
+                               ("source_state_version", "INTEGER")],
+                "summaries": [("source_message_uid", "TEXT"),
+                              ("source_swipe_uid", "TEXT"),
+                              ("source_revision", "INTEGER"),
+                              ("source_state_version", "INTEGER"),
+                              ("content_hash", "TEXT")],
+                "scene_state": [("source_swipe_uid", "TEXT"),
+                                ("source_revision", "INTEGER"),
+                                ("source_state_version", "INTEGER"),
+                                ("content_hash", "TEXT")],
+            }
+            for table, columns in additions.items():
+                present = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
+                for name, declaration in columns:
+                    if name not in present:
+                        self.db.exec("ALTER TABLE %s ADD COLUMN %s %s" % (table, name, declaration))
+            self.db.exec(
+                "CREATE TABLE IF NOT EXISTS message_revisions ("
+                "message_uid TEXT NOT NULL REFERENCES messages(message_uid),"
+                "branch_uid TEXT NOT NULL REFERENCES branches(branch_uid),"
+                "swipe_uid TEXT NOT NULL,"
+                "revision INTEGER NOT NULL CHECK(revision >= 1),"
+                "source_state_version INTEGER NOT NULL,"
+                "content_hash TEXT NOT NULL,"
+                "parsed_payload TEXT NOT NULL,"
+                "lifecycle_state TEXT NOT NULL DEFAULT 'active' "
+                "CHECK(lifecycle_state IN ('active','inactive','invalidated','tombstoned','quarantined')),"
+                "created_at INTEGER NOT NULL,"
+                "PRIMARY KEY(message_uid, swipe_uid, revision))")
+            self.db.exec("CREATE INDEX IF NOT EXISTS idx_message_revisions_branch ON message_revisions(branch_uid, lifecycle_state)")
+            self.db.exec("CREATE INDEX IF NOT EXISTS idx_events_source ON events(source_message_uid, source_swipe_uid, source_revision)")
+            self.db.exec("CREATE INDEX IF NOT EXISTS idx_ledger_source ON ledger(source_message_uid, source_swipe_uid, source_revision)")
+            self.db.exec("CREATE INDEX IF NOT EXISTS idx_init_source ON init_cards(source_message_uid, source_swipe_uid, source_revision)")
+            self.db.exec("CREATE INDEX IF NOT EXISTS idx_summaries_source ON summaries(source_message_uid, source_swipe_uid, source_revision)")
+            self.db.exec("CREATE INDEX IF NOT EXISTS idx_scene_source ON scene_state(message_uid, source_swipe_uid, source_revision)")
+            self.db.exec("RELEASE SAVEPOINT nf_mig_015")
+        except Exception:
+            self.db.exec("ROLLBACK TO SAVEPOINT nf_mig_015")
+            self.db.exec("RELEASE SAVEPOINT nf_mig_015")
+            raise
+
     def _verify_structure(self):
         """Проверяет наличие всех таблиц и ключевых колонок. Бросает StorageError."""
         required_tables = {"meta","branches","messages","entities","events","ledger",
-                           "record_deps","wal","quarantine","summaries","init_cards"}
+                           "record_deps","wal","quarantine","summaries","init_cards",
+                           "scene_state","message_revisions"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
@@ -507,22 +575,39 @@ class Adapter:
         required_cols = {
             "meta": {"key","value"},
             "branches": {"branch_uid","story_uid","chat_uid","state_version"},
-            "messages": {"message_uid","branch_uid"},
+            "messages": {"message_uid","branch_uid","current_revision","current_swipe_uid"},
+            "message_revisions": {"message_uid","branch_uid","swipe_uid","revision","source_state_version",
+                                  "content_hash","parsed_payload","lifecycle_state","created_at"},
             "entities": {"entity_uid","branch_uid","entity_type","normalized_name"},
-            "events": {"event_uid","branch_uid","seq","actors","priority","content_hash"},
+            "events": {"event_uid","branch_uid","seq","actors","priority","content_hash",
+                       "source_message_uid","source_swipe_uid","source_revision","source_state_version"},
             "ledger": {"record_uid","branch_uid","idempotency_key","rec_type","field_path",
-                       "scope","known_by","links","content_hash","record_version"},
+                       "scope","known_by","links","content_hash","record_version","source_message_uid",
+                       "source_swipe_uid","source_revision","source_state_version"},
             "record_deps": {"parent_record_uid","child_record_uid"},
             "wal": {"txid","seq","state","payload"},
             "quarantine": {"reason","payload","created_at"},
-            "summaries": {"branch_uid","kind","last_event_id","content"},
-            "init_cards": {"card_uid","branch_uid","card_type","entity_id","payload"},
+            "summaries": {"branch_uid","kind","last_event_id","content","source_message_uid",
+                          "source_swipe_uid","source_revision","source_state_version","content_hash"},
+            "init_cards": {"card_uid","branch_uid","card_type","entity_id","payload","source_message_uid",
+                           "source_swipe_uid","source_revision","source_state_version"},
+            "scene_state": {"scene_uid","branch_uid","message_uid","source_swipe_uid","source_revision",
+                            "source_state_version","content_hash","payload","lifecycle_state"},
         }
         for table, need in required_cols.items():
             have = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
             miss = need - have
             if miss:
                 raise StorageError("table %s missing cols: %s" % (table, ",".join(sorted(miss))))
+        required_indexes = {"idx_message_revisions_branch","idx_events_source","idx_ledger_source",
+                            "idx_init_source","idx_summaries_source","idx_scene_source"}
+        indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
+        missing_indexes = required_indexes - indexes
+        if missing_indexes:
+            raise StorageError("missing indexes: " + ",".join(sorted(missing_indexes)))
+        fk_errors = self.db.query("PRAGMA foreign_key_check")
+        if fk_errors:
+            raise StorageError("foreign_key_check failed: %d violation(s)" % len(fk_errors))
 
     # ---------- ветки ----------
     def ensure_branch(self, branch_uid, story_uid, chat_uid, parent=None):
