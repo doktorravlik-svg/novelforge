@@ -112,9 +112,10 @@ def test_revision_two_does_not_overwrite_revision_one_ledger():
 def test_revision_identity_collision_is_rejected_atomically():
     adapter, path = new_adapter()
     try:
-        first = "[SCENE]\nCastle / Hall / Day 1, 10:00 / clear\ngoal: wait\n[/SCENE]"
-        second = "[SCENE]\nCastle / Hall / Day 1, 10:00 / clear\ngoal: flee\n[/SCENE]"
-        assert adapter.orchestrate("b1", "m1", "swipe-a", 0, first)["commit"] == "committed"
+        first = "[SCENE]\nCastle / Hall / Day 1, 10:00 / clear\npresent: chr_a\ngoal: wait\n[/SCENE]"
+        second = "[SCENE]\nCastle / Hall / Day 1, 10:00 / clear\npresent: chr_a\ngoal: flee\n[/SCENE]"
+        first_result = adapter.orchestrate("b1", "m1", "swipe-a", 0, first)
+        assert first_result["commit"] == "committed", first_result
         before = adapter.db.query("SELECT payload,source_revision FROM scene_state WHERE branch_uid='b1'")[0]
         raised = False
         try:
