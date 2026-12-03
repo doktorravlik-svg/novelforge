@@ -22,7 +22,7 @@
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, `message_revisions`, `branch_snapshots`, `writing_projects/series/books/arcs/chapters/scenes`, `init_cards`, `summaries`, `wal`, `quarantine`). |
 | `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.7 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
 | `novelforge_adapter0_1_7.py` | Рекомендуемый shim для импорта Adapter 0.1.7. Старые import aliases сохранены для совместимости. |
-| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, provenance и Branch Manager тесты. |
+| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy, provenance и Branch Manager тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
 | `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
@@ -90,7 +90,7 @@ python st_roundtrip.py
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
-record_deps, wal, quarantine, summaries, init_cards, scene_state`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+record_deps, wal, quarantine, summaries, init_cards, scene_state, writing_projects, writing_series, writing_books, writing_arcs, writing_chapters, writing_scenes`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
 
 ### 5.2. Commit (атомарный, оптимистичный)
 1. `expected_version` **обязателен**; несовпадение → `VersionConflict`.
@@ -159,6 +159,12 @@ Fork выполняется атомарно: фиксирует parent state_ve
     (нет `type:`, `scope {mutable}` вместо `scope: mutable`, отсутствует `when` с запятой,
     неверный формат `ref` и т.д.) → адаптер отправляет в карантин, память не сохраняется.
   - Это не дефект раннера — это честное состояние памяти: без валидных блоков Hybrid Memory не работает.
+
+### 6.3. Writing hierarchy (Adapter 0.1.7)
+- Fresh schema и миграция 0.1.6 → 0.1.7.
+- Standalone Book / Chapter без Arc / Series, составные FK на принадлежность родителей.
+- Проверка уникальности порядка, story_uid и неизменности структурных UID.
+- Результат CI: PASS.
 
 ### 6.3. Round-trip (`st_roundtrip.py`)
 Сравнивает `identifiers/order/content` (жёсткий гейт). `enabled`-флаги — NOTE: ST сбрасывает
