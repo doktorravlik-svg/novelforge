@@ -1,4 +1,4 @@
-# NovelForge v2.2.4 + Adapter 0.1.4
+# NovelForge v2.2.4 + Adapter 0.1.6
 
 Комплект «мозга» для длинных форм интерактивной прозы (Gemma 4 26B-A4B MoE, KoboldCPP + SillyTavern):
 ядро-промпт, контракт вывода, машиночитаемая схема, реестр полей, runtime-адаптер с
@@ -19,10 +19,10 @@
 | `NovelForge_v2.2.4.json` | Ядро: 83 промпт-модуля, `prompt_order`, `requires` (в `novelforge_meta`). |
 | `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
 | `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
-| `novelforge_adapter.sql` | Схема SQLite (WAL, FK, уникальные индексы, `init_cards`, `summaries`, `wal`, `quarantine`). |
-| `novelforge_adapter0.1.4.py` | Runtime-адаптер (канон). Persistence, WAL, recovery, оптимистичные блокировки, строгий парсер, трёхосевой ACL. |
-| `novelforge_adapter0_1_4.py` | Шим-модуль (импортируемое имя без точек) → реэкспорт `novelforge_adapter0.1.4.py`. |
-| `test_novelforge_complete.py` | Единый автотест: Infrastructure (29) + Integration (17) + Compatibility (14) = 60. Exit 0 = 100%. |
+| `novelforge_adapter.sql` | Схема SQLite (WAL, FK, `message_revisions`, `branch_snapshots`, `init_cards`, `summaries`, `wal`, `quarantine`). |
+| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.6 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
+| `novelforge_adapter0_1_6.py` | Рекомендуемый shim для импорта Adapter 0.1.6. Старые import aliases сохранены для совместимости. |
+| `test_novelforge_complete.py` | Единый автотест: Infrastructure (29) + Integration (17) + Compatibility (14) = 60. Exit 0 = 100%. Дополнительно CI запускает миграционные, provenance и Branch Manager тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
 | `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
@@ -86,7 +86,7 @@ python st_roundtrip.py
 
 ---
 
-## 5. Архитектура адаптера (0.1.4)
+## 5. Архитектура адаптера (0.1.6)
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, messages, entities, events, ledger, record_deps, wal, quarantine,
@@ -120,13 +120,13 @@ summaries, init_cards`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_time
 
 ---
 
-## 6. Тесты
+### 5.7 Branch Manager (0.1.6)\n\nFork выполняется атомарно: фиксирует parent state_version, сохраняет immutable JSON snapshot + SHA-256, материализует независимые child projections и remaps Event/Ledger/Entity/dependency IDs. Parent lifecycle не меняет child copies; nested forks наследуют текущую проекцию child. Legacy branches без snapshot fail closed.\n\n## 6. Тесты
 
-### 6.1. Автотесты (`test_novelforge_complete.py`) — 60/60
-- **I. Infrastructure (24):** версия, optimistic lock, карантин, парсер `---`, immutable-guard,
+### 6.1. Автотесты (`test_novelforge_complete.py`) — 63/63 (актуальный CI)
+- **I. Infrastructure (30):** версия, optimistic lock, карантин, парсер `---`, immutable-guard,
   fail-closed поля, POV-ACL, изоляция веток, UPSERT, идемпотентность, secret+known_by,
   события/ref, INIT+SUMMARY, restart, трёхосевой ACL, off-screen, escaped pipe.
-- **II. Integration (10):** swipe/tombstone, повторный swipe, delete-cascade, конкурентность
+- **II. Integration (19):** swipe/tombstone, повторный swipe, delete-cascade, конкурентность
   (один commit + один conflict, без дублей), отсутствие утечки веток, полный цикл, crash@applied,
   on_edit, regenerate-idempotent.
 - **III. Compatibility (14):** словари, `REQUIRED_UPDATE`, `REC_TYPES` (16), `SUMMARY_KINDS`,
