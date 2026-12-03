@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS events (
     priority TEXT, offscreen INTEGER DEFAULT 0, channel TEXT,
     source_message_uid TEXT REFERENCES messages(message_uid),
     source_swipe_uid TEXT,
-    source_revision INTEGER NOT NULL DEFAULT 1,
+    source_revision INTEGER,
     source_state_version INTEGER,
     content_hash TEXT NOT NULL,
     lifecycle_state TEXT NOT NULL DEFAULT 'active',
