@@ -1364,7 +1364,7 @@ class Adapter:
             (branch_uid,))
         scene = dict(scene_rows[0]) if scene_rows else None
         if scene:
-            scene_block = {"rec_type": "scene", "field_path": "scene",
+            scene_block = {"rec_type": "scene", "field_path": "scene", "branch_uid": branch_uid,
                            "scope": "mutable", "assertion_status": "active",
                            "now_value": scene.get("payload") or json.dumps(scene, ensure_ascii=False)}
             add_block(scene_block, "L1", 1000, scene.get("scene_uid"))
@@ -1382,17 +1382,16 @@ class Adapter:
             ev = dict(row)
             actors = set(parse_known(ev.get("actors")))
             visible_actor = bool(actors.intersection(allowed_actors))
-            if self.acl.pov_mode != "omniscient" and ev.get("offscreen") and not ev.get("channel"):
+            if self.acl.pov_mode != "omniscient" and not visible_actor:
+                # The event log is world history, not automatic character knowledge.
+                # Only inject events involving the active POV/participants; off-screen
+                # information becomes available through an ACL-approved L4 record.
                 dropped.append((ev["event_uid"], "pov_filtered"))
                 continue
-            if self.acl.pov_mode != "omniscient" and not ev.get("offscreen") and allowed_actors and actors and not visible_actor:
-                # A visible in-scene event can still be observed; actor mismatch alone
-                # is not sufficient to hide it.
-                pass
             selected_events.append(ev)
         for ev in reversed(selected_events):
             block = {"rec_type": "event", "field_path": "E%d" % ev["seq"],
-                     "scope": "immutable", "assertion_status": "active",
+                     "branch_uid": branch_uid, "scope": "immutable", "assertion_status": "active",
                      "now_value": json.dumps(ev, ensure_ascii=False),
                      "_event_priority": PRIORITY_RANK.get(ev.get("priority"), 0)}
             add_block(block, "L2", 700 + block["_event_priority"], ev["event_uid"])
@@ -1434,7 +1433,7 @@ class Adapter:
                         if re.search(r"secret|private|hidden", key, re.I):
                             fields.pop(key, None)
             block = {"rec_type": "init", "field_path": "%s:%s" % (card["card_type"], card["entity_id"]),
-                     "scope": "immutable", "assertion_status": "active",
+                     "branch_uid": branch_uid, "scope": "immutable", "assertion_status": "active",
                      "now_value": json.dumps(fields, ensure_ascii=False)}
             add_block(block, "L3", 820, card["card_uid"])
 
@@ -1494,7 +1493,7 @@ class Adapter:
                 else:
                     seen_kinds.add(kind)
                 block = {"rec_type": "summary", "field_path": kind,
-                         "scope": "immutable", "assertion_status": "active",
+                         "branch_uid": branch_uid, "scope": "immutable", "assertion_status": "active",
                          "now_value": summary["content"],
                          "_last_event_id": summary["last_event_id"]}
                 add_block(block, "L5", 180, summary["summary_uid"])
