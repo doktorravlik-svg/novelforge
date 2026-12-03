@@ -309,3 +309,79 @@ CREATE INDEX IF NOT EXISTS idx_writing_books_project ON writing_books(project_ui
 CREATE INDEX IF NOT EXISTS idx_writing_arcs_book ON writing_arcs(book_uid);
 CREATE INDEX IF NOT EXISTS idx_writing_chapters_book ON writing_chapters(book_uid, arc_uid);
 CREATE INDEX IF NOT EXISTS idx_writing_scenes_chapter ON writing_scenes(chapter_uid);
+
+
+CREATE TABLE IF NOT EXISTS writing_object_state (
+ branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+ object_type TEXT NOT NULL CHECK(object_type IN ('chapter','scene')), object_uid TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','drafting','review','accepted','archived')),
+ outline_text TEXT NOT NULL DEFAULT '', accepted_draft_uid TEXT, metadata TEXT NOT NULL DEFAULT '{}',
+ content_hash TEXT NOT NULL DEFAULT '', lifecycle_state TEXT NOT NULL DEFAULT 'active'
+ CHECK(lifecycle_state IN ('active','inactive','tombstoned')), updated_at INTEGER NOT NULL,
+ PRIMARY KEY(branch_uid,object_type,object_uid)
+);
+--@@--
+CREATE TABLE IF NOT EXISTS writing_scene_notes (
+ note_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+ scene_uid TEXT NOT NULL REFERENCES writing_scenes(scene_uid) ON DELETE RESTRICT,
+ note_type TEXT NOT NULL DEFAULT 'general' CHECK(length(trim(note_type))>0),
+ content TEXT NOT NULL CHECK(length(trim(content))>0), order_index INTEGER NOT NULL CHECK(order_index>=0),
+ lifecycle_state TEXT NOT NULL DEFAULT 'active' CHECK(lifecycle_state IN ('active','inactive','tombstoned')),
+ created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+--@@--
+CREATE TABLE IF NOT EXISTS writing_scene_beats (
+ beat_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+ scene_uid TEXT NOT NULL REFERENCES writing_scenes(scene_uid) ON DELETE RESTRICT,
+ beat_order INTEGER NOT NULL CHECK(beat_order>=0), beat_type TEXT NOT NULL DEFAULT 'custom' CHECK(length(trim(beat_type))>0),
+ content TEXT NOT NULL CHECK(length(trim(content))>0), is_optional INTEGER NOT NULL DEFAULT 1 CHECK(is_optional IN (0,1)),
+ status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','in_progress','completed','skipped')),
+ lifecycle_state TEXT NOT NULL DEFAULT 'active' CHECK(lifecycle_state IN ('active','inactive','tombstoned')),
+ created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+--@@--
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_notes_scene_order ON writing_scene_notes(branch_uid,scene_uid,order_index) WHERE lifecycle_state='active';
+--@@--
+CREATE INDEX IF NOT EXISTS idx_writing_notes_branch_scene ON writing_scene_notes(branch_uid,scene_uid,lifecycle_state);
+--@@--
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_beats_scene_order ON writing_scene_beats(branch_uid,scene_uid,beat_order) WHERE lifecycle_state='active';
+--@@--
+CREATE INDEX IF NOT EXISTS idx_writing_beats_branch_scene ON writing_scene_beats(branch_uid,scene_uid,lifecycle_state);
+--@@--
+CREATE INDEX IF NOT EXISTS idx_writing_object_state_lookup ON writing_object_state(branch_uid,object_type,lifecycle_state);
+--@@--
+CREATE TRIGGER IF NOT EXISTS trg_writing_object_state_owner_insert BEFORE INSERT ON writing_object_state BEGIN
+ SELECT CASE
+ WHEN NEW.object_type='chapter' AND NOT EXISTS (SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE c.chapter_uid=NEW.object_uid AND p.story_uid=br.story_uid)
+ THEN RAISE(ABORT,'writing chapter does not belong to branch story')
+ WHEN NEW.object_type='scene' AND NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.object_uid AND p.story_uid=br.story_uid)
+ THEN RAISE(ABORT,'writing scene does not belong to branch story') END;
+END;
+--@@--
+CREATE TRIGGER IF NOT EXISTS trg_writing_object_state_owner_update BEFORE UPDATE OF branch_uid,object_type,object_uid ON writing_object_state BEGIN
+ SELECT CASE
+ WHEN NEW.object_type='chapter' AND NOT EXISTS (SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE c.chapter_uid=NEW.object_uid AND p.story_uid=br.story_uid)
+ THEN RAISE(ABORT,'writing chapter does not belong to branch story')
+ WHEN NEW.object_type='scene' AND NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.object_uid AND p.story_uid=br.story_uid)
+ THEN RAISE(ABORT,'writing scene does not belong to branch story') END;
+END;
+--@@--
+CREATE TRIGGER IF NOT EXISTS trg_writing_scene_notes_owner_insert BEFORE INSERT ON writing_scene_notes BEGIN
+ SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)
+ THEN RAISE(ABORT,'writing note scene does not belong to branch story') END;
+END;
+--@@--
+CREATE TRIGGER IF NOT EXISTS trg_writing_scene_notes_owner_update BEFORE UPDATE OF branch_uid,scene_uid ON writing_scene_notes BEGIN
+ SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)
+ THEN RAISE(ABORT,'writing note scene does not belong to branch story') END;
+END;
+--@@--
+CREATE TRIGGER IF NOT EXISTS trg_writing_scene_beats_owner_insert BEFORE INSERT ON writing_scene_beats BEGIN
+ SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)
+ THEN RAISE(ABORT,'writing beat scene does not belong to branch story') END;
+END;
+--@@--
+CREATE TRIGGER IF NOT EXISTS trg_writing_scene_beats_owner_update BEFORE UPDATE OF branch_uid,scene_uid ON writing_scene_beats BEGIN
+ SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)
+ THEN RAISE(ABORT,'writing beat scene does not belong to branch story') END;
+END;

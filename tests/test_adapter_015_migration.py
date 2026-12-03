@@ -1,4 +1,4 @@
-"""Deterministic schema 0.1.7 migration tests.
+"""Deterministic schema 0.1.8 migration tests.
 
 Run from repository root:
     python tests/test_adapter_015_migration.py
@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_7 import Adapter, SCHEMA_VERSION, StorageError
+from novelforge_adapter0_1_8 import Adapter, SCHEMA_VERSION, StorageError
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_SQL = ROOT / "tests" / "fixtures" / "novelforge_adapter_0.1.4.sql"
@@ -48,10 +48,10 @@ def test_fresh_schema():
     try:
         adapter = Adapter(path, REGISTRY)
         try:
-            check(SCHEMA_VERSION == "0.1.7", "adapter schema version is 0.1.7")
+            check(SCHEMA_VERSION == "0.1.8", "adapter schema version is 0.1.8")
             check(adapter.db.query(
                 "SELECT value FROM meta WHERE key='schema_version'"
-            )[0]["value"] == "0.1.7", "fresh database version marker")
+            )[0]["value"] == "0.1.8", "fresh database version marker")
             adapter._verify_structure()
             check(True, "fresh schema structural and foreign-key verification")
             tables = {r["name"] for r in adapter.db.query(
@@ -89,7 +89,7 @@ def test_upgrade_014_preserves_rows():
         try:
             check(adapter.db.query(
                 "SELECT value FROM meta WHERE key='schema_version'"
-            )[0]["value"] == "0.1.7", "0.1.4 database upgrades to 0.1.7")
+            )[0]["value"] == "0.1.8", "0.1.4 database upgrades to 0.1.8")
             event = adapter.db.query(
                 "SELECT event_uid,content_hash,source_swipe_uid,source_revision "
                 "FROM events WHERE event_uid='evt-legacy'"
@@ -133,4 +133,4 @@ if __name__ == "__main__":
     test_fresh_schema()
     test_upgrade_014_preserves_rows()
     test_structure_fails_closed()
-    print("All Adapter 0.1.7 migration tests passed.")
+    print("All Adapter 0.1.8 migration tests passed.")

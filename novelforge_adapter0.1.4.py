@@ -1,11 +1,11 @@
-"""NovelForge Runtime Adapter 0.1.7.
+"""NovelForge Runtime Adapter 0.1.8.
 Реализует Этап 1 плана: 8 P0-исправлений + сохранение events/INIT/SUMMARY.
 Инфраструктурный гейт: run_infra_tests() == 100%. Интеграции: run_integration_tests().
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading
 
-SCHEMA_VERSION = "0.1.7"
-ADAPTER_RELEASE = "0.1.7.0-rc1"
+SCHEMA_VERSION = "0.1.8"
+ADAPTER_RELEASE = "0.1.8.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
 
@@ -475,6 +475,7 @@ class Adapter:
                 ("0.1.5", self._mig_015),
                 ("0.1.6", self._mig_016),
                 ("0.1.7", self._mig_017),
+                ("0.1.8", self._mig_018),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -683,13 +684,19 @@ class Adapter:
         for statement in statements:
             self.db.exec(statement)
 
+
+    def _mig_018(self):
+        """Add branch-scoped manuscript state, notes and optional beats."""
+        for statement in ["CREATE TABLE IF NOT EXISTS writing_object_state (\n branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,\n object_type TEXT NOT NULL CHECK(object_type IN ('chapter','scene')), object_uid TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','drafting','review','accepted','archived')),\n outline_text TEXT NOT NULL DEFAULT '', accepted_draft_uid TEXT, metadata TEXT NOT NULL DEFAULT '{}',\n content_hash TEXT NOT NULL DEFAULT '', lifecycle_state TEXT NOT NULL DEFAULT 'active'\n CHECK(lifecycle_state IN ('active','inactive','tombstoned')), updated_at INTEGER NOT NULL,\n PRIMARY KEY(branch_uid,object_type,object_uid)\n);","CREATE TABLE IF NOT EXISTS writing_scene_notes (\n note_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,\n scene_uid TEXT NOT NULL REFERENCES writing_scenes(scene_uid) ON DELETE RESTRICT,\n note_type TEXT NOT NULL DEFAULT 'general' CHECK(length(trim(note_type))>0),\n content TEXT NOT NULL CHECK(length(trim(content))>0), order_index INTEGER NOT NULL CHECK(order_index>=0),\n lifecycle_state TEXT NOT NULL DEFAULT 'active' CHECK(lifecycle_state IN ('active','inactive','tombstoned')),\n created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL\n);","CREATE TABLE IF NOT EXISTS writing_scene_beats (\n beat_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,\n scene_uid TEXT NOT NULL REFERENCES writing_scenes(scene_uid) ON DELETE RESTRICT,\n beat_order INTEGER NOT NULL CHECK(beat_order>=0), beat_type TEXT NOT NULL DEFAULT 'custom' CHECK(length(trim(beat_type))>0),\n content TEXT NOT NULL CHECK(length(trim(content))>0), is_optional INTEGER NOT NULL DEFAULT 1 CHECK(is_optional IN (0,1)),\n status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','in_progress','completed','skipped')),\n lifecycle_state TEXT NOT NULL DEFAULT 'active' CHECK(lifecycle_state IN ('active','inactive','tombstoned')),\n created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL\n);","CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_notes_scene_order ON writing_scene_notes(branch_uid,scene_uid,order_index) WHERE lifecycle_state='active';","CREATE INDEX IF NOT EXISTS idx_writing_notes_branch_scene ON writing_scene_notes(branch_uid,scene_uid,lifecycle_state);","CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_beats_scene_order ON writing_scene_beats(branch_uid,scene_uid,beat_order) WHERE lifecycle_state='active';","CREATE INDEX IF NOT EXISTS idx_writing_beats_branch_scene ON writing_scene_beats(branch_uid,scene_uid,lifecycle_state);","CREATE INDEX IF NOT EXISTS idx_writing_object_state_lookup ON writing_object_state(branch_uid,object_type,lifecycle_state);","CREATE TRIGGER IF NOT EXISTS trg_writing_object_state_owner_insert BEFORE INSERT ON writing_object_state BEGIN\n SELECT CASE\n WHEN NEW.object_type='chapter' AND NOT EXISTS (SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE c.chapter_uid=NEW.object_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing chapter does not belong to branch story')\n WHEN NEW.object_type='scene' AND NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.object_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_object_state_owner_update BEFORE UPDATE OF branch_uid,object_type,object_uid ON writing_object_state BEGIN\n SELECT CASE\n WHEN NEW.object_type='chapter' AND NOT EXISTS (SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE c.chapter_uid=NEW.object_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing chapter does not belong to branch story')\n WHEN NEW.object_type='scene' AND NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.object_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_scene_notes_owner_insert BEFORE INSERT ON writing_scene_notes BEGIN\n SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing note scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_scene_notes_owner_update BEFORE UPDATE OF branch_uid,scene_uid ON writing_scene_notes BEGIN\n SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing note scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_scene_beats_owner_insert BEFORE INSERT ON writing_scene_beats BEGIN\n SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing beat scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_scene_beats_owner_update BEFORE UPDATE OF branch_uid,scene_uid ON writing_scene_beats BEGIN\n SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing beat scene does not belong to branch story') END;\nEND;"]:
+            self.db.exec(statement)
+
     def _verify_structure(self):
         """Проверяет наличие всех таблиц и ключевых колонок. Бросает StorageError."""
         required_tables = {"meta","branches","messages","entities","events","ledger",
                            "record_deps","wal","quarantine","summaries","init_cards",
                            "scene_state","message_revisions","branch_snapshots",
                             "writing_projects","writing_series","writing_books","writing_arcs",
-                            "writing_chapters","writing_scenes"}
+                            "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
@@ -730,11 +737,19 @@ class Adapter:
                              "idx_writing_chapters_book_order","idx_writing_chapters_book_number",
                              "idx_writing_scenes_chapter_order","idx_writing_scenes_chapter_number",
                              "idx_writing_books_project","idx_writing_arcs_book",
-                             "idx_writing_chapters_book","idx_writing_scenes_chapter"}
+                             "idx_writing_chapters_book","idx_writing_scenes_chapter",
+                             "idx_writing_notes_scene_order","idx_writing_notes_branch_scene",
+                             "idx_writing_beats_scene_order","idx_writing_beats_branch_scene","idx_writing_object_state_lookup"}
         indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
         missing_indexes = required_indexes - indexes
         if missing_indexes:
             raise StorageError("missing indexes: " + ",".join(sorted(missing_indexes)))
+        required_triggers = {"trg_writing_object_state_owner_insert","trg_writing_object_state_owner_update",
+                             "trg_writing_scene_notes_owner_insert","trg_writing_scene_notes_owner_update",
+                             "trg_writing_scene_beats_owner_insert","trg_writing_scene_beats_owner_update"}
+        triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
+        if required_triggers - triggers:
+            raise StorageError("missing writing ownership triggers: " + ",".join(sorted(required_triggers - triggers)))
         fk_errors = self.db.query("PRAGMA foreign_key_check")
         if fk_errors:
             raise StorageError("foreign_key_check failed: %d violation(s)" % len(fk_errors))
@@ -796,7 +811,8 @@ class Adapter:
 
     def _capture_branch_snapshot(self, branch_uid, state_version):
         tables = {}
-        for table in ("entities","events","ledger","init_cards","summaries","scene_state"):
+        for table in ("entities","events","ledger","init_cards","summaries","scene_state",
+                      "writing_object_state","writing_scene_notes","writing_scene_beats"):
             if table == "entities":
                 rows = self.db.query("SELECT * FROM entities WHERE branch_uid=? ORDER BY entity_uid",(branch_uid,))
             else:
@@ -811,7 +827,7 @@ class Adapter:
         tables["record_deps"] = [dict(row) for row in deps]
         lineage = self.db.query("SELECT snapshot_uid,parent_branch_uid,parent_state_version "
                                 "FROM branch_snapshots WHERE child_branch_uid=?",(branch_uid,))
-        return {"format":1,"parent_branch_uid":branch_uid,"parent_state_version":state_version,
+        return {"format":2,"schema_version":SCHEMA_VERSION,"parent_branch_uid":branch_uid,"parent_state_version":state_version,
                 "parent_snapshot":dict(lineage[0]) if lineage else None,"tables":tables}
 
     def _insert_copied_row(self, table, row, overrides):
@@ -854,14 +870,17 @@ class Adapter:
             self._insert_copied_row("record_deps",row,{"parent_record_uid":p,"child_record_uid":q})
         for table, uid_column, prefix in (("init_cards","card_uid","card"),
                                           ("summaries","summary_uid","sum"),
-                                          ("scene_state","scene_uid","scn")):
+                                          ("scene_state","scene_uid","scn"),
+                                          ("writing_scene_notes","note_uid","wnote"),
+                                          ("writing_scene_beats","beat_uid","wbeat")):
             for row in tables.get(table,[]):
                 self._insert_copied_row(table,row,{
                     uid_column:prefix+"-"+uuid.uuid4().hex[:16],"branch_uid":child_uid})
 
     def _verify_materialized_snapshot(self, child_uid, snapshot):
         expected = snapshot["tables"]
-        for table in ("entities","events","ledger","init_cards","summaries","scene_state"):
+        for table in ("entities","events","ledger","init_cards","summaries","scene_state",
+                      "writing_object_state","writing_scene_notes","writing_scene_beats"):
             count = self.db.query("SELECT COUNT(*) AS n FROM %s WHERE branch_uid=?" % table,(child_uid,))[0]["n"]
             if count != len(expected.get(table,[])):
                 raise StorageError("fork materialization row-count mismatch: "+table)
