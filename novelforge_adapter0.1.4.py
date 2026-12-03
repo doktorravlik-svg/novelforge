@@ -724,6 +724,9 @@ class Adapter:
                            "source_swipe_uid","source_revision","source_state_version"},
             "scene_state": {"scene_uid","branch_uid","message_uid","source_swipe_uid","source_revision",
                             "source_state_version","content_hash","payload","lifecycle_state"},
+            "writing_object_state": {"branch_uid","object_type","object_uid","status","outline_text","accepted_draft_uid","metadata","content_hash","lifecycle_state","updated_at"},
+            "writing_scene_notes": {"note_uid","branch_uid","scene_uid","note_type","content","order_index","lifecycle_state","created_at","updated_at"},
+            "writing_scene_beats": {"beat_uid","branch_uid","scene_uid","beat_order","beat_type","content","is_optional","status","lifecycle_state","created_at","updated_at"},
         }
         for table, need in required_cols.items():
             have = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
