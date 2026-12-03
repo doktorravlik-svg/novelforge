@@ -1,4 +1,4 @@
-"""Shim: re-exports the real adapter (novelforge_adapter0.1.4.py) under an importable name.
+"""Shim: re-exports the real Adapter 0.1.5 implementation (novelforge_adapter0.1.4.py) under an importable name.
 The canonical implementation lives in novelforge_adapter0.1.4.py (dots are not importable)."""
 import importlib.util as _ilu
 import os as _os
@@ -13,9 +13,9 @@ _spec.loader.exec_module(_mod)
 globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
 
 # Защита от загрузки старой реализации: версия должна соответствовать шиму.
-if globals().get("SCHEMA_VERSION") != "0.1.4":
+if globals().get("SCHEMA_VERSION") != "0.1.5":
     raise ImportError("shim 0.1.4 loaded incompatible adapter SCHEMA_VERSION=%r"
                       % globals().get("SCHEMA_VERSION"))
-# Patch release marker (storage schema remains 0.1.4).
-if globals().get("ADAPTER_RELEASE") != "0.1.4.1-rc1":
+# Adapter 0.1.5 release marker.
+if globals().get("ADAPTER_RELEASE") != "0.1.5.0-rc1":
     raise ImportError("shim loaded unexpected adapter release %r" % globals().get("ADAPTER_RELEASE"))
