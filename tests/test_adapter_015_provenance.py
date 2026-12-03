@@ -1,5 +1,6 @@
 """P0-B tests: source revision identity and structured-layer read-back."""
 import os
+import json
 import sys
 import tempfile
 from pathlib import Path
