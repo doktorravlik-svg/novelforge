@@ -207,3 +207,105 @@ CREATE INDEX IF NOT EXISTS idx_ledger_source ON ledger(source_message_uid, sourc
 CREATE INDEX IF NOT EXISTS idx_init_source ON init_cards(source_message_uid, source_swipe_uid, source_revision);
 CREATE INDEX IF NOT EXISTS idx_summaries_source ON summaries(source_message_uid, source_swipe_uid, source_revision);
 CREATE INDEX IF NOT EXISTS idx_scene_source ON scene_state(message_uid, source_swipe_uid, source_revision);
+
+
+-- 0.1.7 shared manuscript structure. Branch-local drafts/notes/beats are added
+-- in later steps and must be included in the same release's fork snapshot contract.
+CREATE TABLE IF NOT EXISTS writing_projects (
+    project_uid TEXT PRIMARY KEY,
+    story_uid TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+    description TEXT NOT NULL DEFAULT '',
+    metadata TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS writing_series (
+    series_uid TEXT PRIMARY KEY,
+    project_uid TEXT NOT NULL REFERENCES writing_projects(project_uid) ON DELETE RESTRICT,
+    title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+    order_index INTEGER NOT NULL CHECK(order_index >= 0),
+    metadata TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(series_uid, project_uid)
+);
+
+CREATE TABLE IF NOT EXISTS writing_books (
+    book_uid TEXT PRIMARY KEY,
+    project_uid TEXT NOT NULL REFERENCES writing_projects(project_uid) ON DELETE RESTRICT,
+    series_uid TEXT,
+    title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+    order_index INTEGER NOT NULL CHECK(order_index >= 0),
+    status TEXT NOT NULL DEFAULT 'planned'
+        CHECK(status IN ('planned','drafting','review','accepted','archived')),
+    metadata TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(book_uid, project_uid),
+    FOREIGN KEY(series_uid, project_uid)
+        REFERENCES writing_series(series_uid, project_uid) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS writing_arcs (
+    arc_uid TEXT PRIMARY KEY,
+    book_uid TEXT NOT NULL REFERENCES writing_books(book_uid) ON DELETE RESTRICT,
+    title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+    order_index INTEGER NOT NULL CHECK(order_index >= 0),
+    status TEXT NOT NULL DEFAULT 'planned'
+        CHECK(status IN ('planned','drafting','review','accepted','archived')),
+    metadata TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(arc_uid, book_uid)
+);
+
+CREATE TABLE IF NOT EXISTS writing_chapters (
+    chapter_uid TEXT PRIMARY KEY,
+    book_uid TEXT NOT NULL REFERENCES writing_books(book_uid) ON DELETE RESTRICT,
+    arc_uid TEXT,
+    chapter_number INTEGER NOT NULL CHECK(chapter_number >= 1),
+    order_index INTEGER NOT NULL CHECK(order_index >= 0),
+    title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+    status TEXT NOT NULL DEFAULT 'planned'
+        CHECK(status IN ('planned','drafting','review','accepted','archived')),
+    pov_uid TEXT,
+    story_time_start TEXT,
+    story_time_end TEXT,
+    metadata TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(chapter_uid, book_uid),
+    FOREIGN KEY(arc_uid, book_uid)
+        REFERENCES writing_arcs(arc_uid, book_uid) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS writing_scenes (
+    scene_uid TEXT PRIMARY KEY,
+    chapter_uid TEXT NOT NULL REFERENCES writing_chapters(chapter_uid) ON DELETE RESTRICT,
+    scene_number INTEGER NOT NULL CHECK(scene_number >= 1),
+    order_index INTEGER NOT NULL CHECK(order_index >= 0),
+    title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+    status TEXT NOT NULL DEFAULT 'planned'
+        CHECK(status IN ('planned','drafting','review','accepted','archived')),
+    pov_uid TEXT,
+    location_uid TEXT,
+    story_time_anchor TEXT,
+    metadata TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_series_project_order ON writing_series(project_uid, order_index);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_books_series_order ON writing_books(series_uid, order_index) WHERE series_uid IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_books_standalone_order ON writing_books(project_uid, order_index) WHERE series_uid IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_arcs_book_order ON writing_arcs(book_uid, order_index);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_chapters_book_order ON writing_chapters(book_uid, order_index);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_chapters_book_number ON writing_chapters(book_uid, chapter_number);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_scenes_chapter_order ON writing_scenes(chapter_uid, order_index);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_scenes_chapter_number ON writing_scenes(chapter_uid, scene_number);
+CREATE INDEX IF NOT EXISTS idx_writing_books_project ON writing_books(project_uid);
+CREATE INDEX IF NOT EXISTS idx_writing_arcs_book ON writing_arcs(book_uid);
+CREATE INDEX IF NOT EXISTS idx_writing_chapters_book ON writing_chapters(book_uid, arc_uid);
+CREATE INDEX IF NOT EXISTS idx_writing_scenes_chapter ON writing_scenes(chapter_uid);

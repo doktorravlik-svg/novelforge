@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_6 import Adapter, SCHEMA_VERSION, StorageError
+from novelforge_adapter0_1_7 import Adapter, SCHEMA_VERSION, StorageError
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_SQL = ROOT / "tests" / "fixtures" / "novelforge_adapter_0.1.4.sql"
@@ -48,7 +48,7 @@ def test_fresh_schema():
     try:
         adapter = Adapter(path, REGISTRY)
         try:
-            check(SCHEMA_VERSION == "0.1.6", "adapter schema version is 0.1.6")
+            check(SCHEMA_VERSION == "0.1.7", "adapter schema version is 0.1.6")
             check(adapter.db.query(
                 "SELECT value FROM meta WHERE key='schema_version'"
             )[0]["value"] == "0.1.6", "fresh database version marker")
@@ -58,7 +58,7 @@ def test_fresh_schema():
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )}
             check("message_revisions" in tables and "scene_state" in tables,
-                  "source registry and scene_state exist")
+                  "source registry, scene_state and manuscript structure exist")
         finally:
             adapter.close()
     finally:
@@ -133,4 +133,4 @@ if __name__ == "__main__":
     test_fresh_schema()
     test_upgrade_014_preserves_rows()
     test_structure_fails_closed()
-    print("All Adapter 0.1.6 migration tests passed.")
+    print("All Adapter 0.1.7 migration tests passed.")

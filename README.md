@@ -1,4 +1,4 @@
-# NovelForge v2.2.4 + Adapter 0.1.6
+# NovelForge v2.2.4 + Adapter 0.1.7
 
 Комплект «мозга» для длинных форм интерактивной прозы (Gemma 4 26B-A4B MoE, KoboldCPP + SillyTavern):
 ядро-промпт, контракт вывода, машиночитаемая схема, реестр полей, runtime-адаптер с
@@ -86,7 +86,7 @@ python st_roundtrip.py
 
 ---
 
-## 5. Архитектура адаптера (0.1.6)
+## 5. Архитектура адаптера (0.1.7)
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
@@ -124,7 +124,11 @@ record_deps, wal, quarantine, summaries, init_cards, scene_state`. `PRAGMA journ
 
 Fork выполняется атомарно: фиксирует parent state_version, сохраняет immutable JSON snapshot + SHA-256, материализует независимые child projections и remaps Event/Ledger/Entity/dependency IDs. Parent lifecycle не меняет child copies; nested forks наследуют текущую проекцию child. Legacy branches без snapshot fail closed.
 
-Следующий этап Writing Engine: [Chapter / Scene Engine design](docs/ADAPTER_0.1.7_CHAPTER_SCENE_ENGINE_DESIGN.md). Это пока спецификация, не реализованная схема.
+#### 5.8 Writing hierarchy (0.1.7-A)
+
+Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. Drafts, notes, beats и accepted pointers пока не добавлены — они будут branch-scoped и войдут в контракт snapshot в следующих шагах.
+
+
 
 ## 6. Тесты
 
@@ -197,7 +201,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 ## 9. Версии
 
-- **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
+- **Adapter 0.1.7** — миграция общей структуры рукописи (P1.7-A); ветко-зависимые заметки, beats, drafts и acceptance пока не реализованы.\n- **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
 - **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
   (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.
 - **Compatibility Checker 0.2** — полная проверка Core↔Adapter↔Schema↔SQL.

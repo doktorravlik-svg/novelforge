@@ -1,11 +1,11 @@
-"""NovelForge Runtime Adapter 0.1.5.
+"""NovelForge Runtime Adapter 0.1.7.
 Реализует Этап 1 плана: 8 P0-исправлений + сохранение events/INIT/SUMMARY.
 Инфраструктурный гейт: run_infra_tests() == 100%. Интеграции: run_integration_tests().
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading
 
-SCHEMA_VERSION = "0.1.6"
-ADAPTER_RELEASE = "0.1.6.0-rc1"
+SCHEMA_VERSION = "0.1.7"
+ADAPTER_RELEASE = "0.1.7.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
 
@@ -474,6 +474,7 @@ class Adapter:
                 ("0.1.4", self._mig_014),
                 ("0.1.5", self._mig_015),
                 ("0.1.6", self._mig_016),
+                ("0.1.7", self._mig_017),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -582,11 +583,113 @@ class Adapter:
             "BEFORE DELETE ON branch_snapshots BEGIN "
             "SELECT RAISE(ABORT, 'branch snapshots are immutable'); END")
 
+
+    def _mig_017(self):
+        """Add the shared, branch-independent manuscript hierarchy."""
+        statements = [
+            """CREATE TABLE IF NOT EXISTS writing_projects (
+                project_uid TEXT PRIMARY KEY,
+                story_uid TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                description TEXT NOT NULL DEFAULT '',
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_series (
+                series_uid TEXT PRIMARY KEY,
+                project_uid TEXT NOT NULL REFERENCES writing_projects(project_uid) ON DELETE RESTRICT,
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(series_uid, project_uid)
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_books (
+                book_uid TEXT PRIMARY KEY,
+                project_uid TEXT NOT NULL REFERENCES writing_projects(project_uid) ON DELETE RESTRICT,
+                series_uid TEXT,
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK(status IN ('planned','drafting','review','accepted','archived')),
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(book_uid, project_uid),
+                FOREIGN KEY(series_uid, project_uid)
+                    REFERENCES writing_series(series_uid, project_uid) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_arcs (
+                arc_uid TEXT PRIMARY KEY,
+                book_uid TEXT NOT NULL REFERENCES writing_books(book_uid) ON DELETE RESTRICT,
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK(status IN ('planned','drafting','review','accepted','archived')),
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(arc_uid, book_uid)
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_chapters (
+                chapter_uid TEXT PRIMARY KEY,
+                book_uid TEXT NOT NULL REFERENCES writing_books(book_uid) ON DELETE RESTRICT,
+                arc_uid TEXT,
+                chapter_number INTEGER NOT NULL CHECK(chapter_number >= 1),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK(status IN ('planned','drafting','review','accepted','archived')),
+                pov_uid TEXT,
+                story_time_start TEXT,
+                story_time_end TEXT,
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(chapter_uid, book_uid),
+                FOREIGN KEY(arc_uid, book_uid)
+                    REFERENCES writing_arcs(arc_uid, book_uid) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_scenes (
+                scene_uid TEXT PRIMARY KEY,
+                chapter_uid TEXT NOT NULL REFERENCES writing_chapters(chapter_uid) ON DELETE RESTRICT,
+                scene_number INTEGER NOT NULL CHECK(scene_number >= 1),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK(status IN ('planned','drafting','review','accepted','archived')),
+                pov_uid TEXT,
+                location_uid TEXT,
+                story_time_anchor TEXT,
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_series_project_order ON writing_series(project_uid, order_index)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_books_series_order ON writing_books(series_uid, order_index) WHERE series_uid IS NOT NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_books_standalone_order ON writing_books(project_uid, order_index) WHERE series_uid IS NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_arcs_book_order ON writing_arcs(book_uid, order_index)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_chapters_book_order ON writing_chapters(book_uid, order_index)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_chapters_book_number ON writing_chapters(book_uid, chapter_number)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_scenes_chapter_order ON writing_scenes(chapter_uid, order_index)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_scenes_chapter_number ON writing_scenes(chapter_uid, scene_number)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_books_project ON writing_books(project_uid)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_arcs_book ON writing_arcs(book_uid)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_chapters_book ON writing_chapters(book_uid, arc_uid)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_scenes_chapter ON writing_scenes(chapter_uid)"
+        ]
+        for statement in statements:
+            self.db.exec(statement)
+
     def _verify_structure(self):
         """Проверяет наличие всех таблиц и ключевых колонок. Бросает StorageError."""
         required_tables = {"meta","branches","messages","entities","events","ledger",
                            "record_deps","wal","quarantine","summaries","init_cards",
-                           "scene_state","message_revisions","branch_snapshots"}
+                           "scene_state","message_revisions","branch_snapshots",
+                            "writing_projects","writing_series","writing_books","writing_arcs",
+                            "writing_chapters","writing_scenes"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
@@ -621,7 +724,13 @@ class Adapter:
             if miss:
                 raise StorageError("table %s missing cols: %s" % (table, ",".join(sorted(miss))))
         required_indexes = {"idx_message_revisions_branch","idx_events_source","idx_ledger_source",
-                            "idx_init_source","idx_summaries_source","idx_scene_source","idx_branch_snapshots_parent"}
+                            "idx_init_source","idx_summaries_source","idx_scene_source","idx_branch_snapshots_parent",
+                             "idx_writing_series_project_order","idx_writing_books_series_order",
+                             "idx_writing_books_standalone_order","idx_writing_arcs_book_order",
+                             "idx_writing_chapters_book_order","idx_writing_chapters_book_number",
+                             "idx_writing_scenes_chapter_order","idx_writing_scenes_chapter_number",
+                             "idx_writing_books_project","idx_writing_arcs_book",
+                             "idx_writing_chapters_book","idx_writing_scenes_chapter"}
         indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
         missing_indexes = required_indexes - indexes
         if missing_indexes:
