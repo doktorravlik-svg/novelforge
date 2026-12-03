@@ -4,8 +4,8 @@
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading
 
-SCHEMA_VERSION = "0.1.5"
-ADAPTER_RELEASE = "0.1.5.0-rc1"
+SCHEMA_VERSION = "0.1.6"
+ADAPTER_RELEASE = "0.1.6.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
 
@@ -473,6 +473,7 @@ class Adapter:
                 ("0.1.3", self._mig_013),
                 ("0.1.4", self._mig_014),
                 ("0.1.5", self._mig_015),
+                ("0.1.6", self._mig_016),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -563,18 +564,30 @@ class Adapter:
             self.db.exec("RELEASE SAVEPOINT nf_mig_015")
             raise
 
+    def _mig_016(self):
+        """Add immutable branch fork snapshot storage."""
+        self.db.exec(
+            "CREATE TABLE IF NOT EXISTS branch_snapshots ("
+            "snapshot_uid TEXT PRIMARY KEY, child_branch_uid TEXT NOT NULL UNIQUE REFERENCES branches(branch_uid), "
+            "parent_branch_uid TEXT NOT NULL REFERENCES branches(branch_uid), parent_state_version INTEGER NOT NULL, "
+            "payload TEXT NOT NULL, content_hash TEXT NOT NULL, created_at INTEGER NOT NULL)")
+        self.db.exec("CREATE INDEX IF NOT EXISTS idx_branch_snapshots_parent "
+                     "ON branch_snapshots(parent_branch_uid,parent_state_version)")
+
     def _verify_structure(self):
         """Проверяет наличие всех таблиц и ключевых колонок. Бросает StorageError."""
         required_tables = {"meta","branches","messages","entities","events","ledger",
                            "record_deps","wal","quarantine","summaries","init_cards",
-                           "scene_state","message_revisions"}
+                           "scene_state","message_revisions","branch_snapshots"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
             raise StorageError("missing tables: " + ",".join(sorted(missing)))
         required_cols = {
             "meta": {"key","value"},
-            "branches": {"branch_uid","story_uid","chat_uid","state_version"},
+            "branches": {"branch_uid","story_uid","chat_uid","parent_branch_uid","state_version"},
+            "branch_snapshots": {"snapshot_uid","child_branch_uid","parent_branch_uid","parent_state_version",
+                                 "payload","content_hash","created_at"},
             "messages": {"message_uid","branch_uid","current_revision","current_swipe_uid"},
             "message_revisions": {"message_uid","branch_uid","swipe_uid","revision","source_state_version",
                                   "content_hash","parsed_payload","lifecycle_state","created_at"},
@@ -600,7 +613,7 @@ class Adapter:
             if miss:
                 raise StorageError("table %s missing cols: %s" % (table, ",".join(sorted(miss))))
         required_indexes = {"idx_message_revisions_branch","idx_events_source","idx_ledger_source",
-                            "idx_init_source","idx_summaries_source","idx_scene_source"}
+                            "idx_init_source","idx_summaries_source","idx_scene_source","idx_branch_snapshots_parent"}
         indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
         missing_indexes = required_indexes - indexes
         if missing_indexes:
@@ -611,9 +624,156 @@ class Adapter:
 
     # ---------- ветки ----------
     def ensure_branch(self, branch_uid, story_uid, chat_uid, parent=None):
-        self.db.exec(
-            "INSERT OR IGNORE INTO branches (branch_uid, story_uid, chat_uid, parent_branch_uid, created_at, state_version) "
-            "VALUES (?,?,?,?,?,0)", (branch_uid, story_uid, chat_uid, parent, now_ts()))
+        """Create a root branch or an immutable, independently materialized fork."""
+        self.db.begin()
+        try:
+            existing = self.db.query("SELECT story_uid,chat_uid,parent_branch_uid FROM branches WHERE branch_uid=?",
+                                     (branch_uid,))
+            if existing:
+                row = existing[0]
+                if row["story_uid"] != story_uid or row["chat_uid"] != chat_uid:
+                    raise StorageError("branch identity mismatch")
+                if row["parent_branch_uid"] != parent:
+                    raise StorageError("branch parent mismatch")
+                if parent is not None:
+                    saved = self.db.query("SELECT payload,content_hash FROM branch_snapshots WHERE child_branch_uid=?",
+                                          (branch_uid,))
+                    if not saved:
+                        raise StorageError("existing child branch has no immutable fork snapshot")
+                    if saved[0]["content_hash"] != sha256(json.loads(saved[0]["payload"])):
+                        raise StorageError("existing fork snapshot hash mismatch")
+                self.db.commit()
+                return
+            if parent is None:
+                self.db.exec("INSERT INTO branches (branch_uid,story_uid,chat_uid,parent_branch_uid,created_at,state_version) "
+                             "VALUES (?,?,?,NULL,?,0)", (branch_uid,story_uid,chat_uid,now_ts()))
+                self.db.commit()
+                return
+            parent_rows = self.db.query("SELECT story_uid,state_version FROM branches WHERE branch_uid=?", (parent,))
+            if not parent_rows:
+                raise StorageError("unknown parent branch " + str(parent))
+            if parent_rows[0]["story_uid"] != story_uid:
+                raise StorageError("parent branch belongs to another story")
+            parent_version = parent_rows[0]["state_version"]
+            snapshot = self._capture_branch_snapshot(parent,parent_version)
+            payload = json.dumps(snapshot,ensure_ascii=False,sort_keys=True)
+            self.db.exec("INSERT INTO branches (branch_uid,story_uid,chat_uid,parent_branch_uid,created_at,state_version) "
+                         "VALUES (?,?,?,?,?,0)", (branch_uid,story_uid,chat_uid,parent,now_ts()))
+            self.db.exec("INSERT INTO branch_snapshots (snapshot_uid,child_branch_uid,parent_branch_uid,parent_state_version,"
+                         "payload,content_hash,created_at) VALUES (?,?,?,?,?,?,?)",
+                         ("bfs-"+uuid.uuid4().hex,branch_uid,parent,parent_version,payload,sha256(snapshot),now_ts()))
+            self._materialize_branch_snapshot(branch_uid,snapshot)
+            saved = self.db.query("SELECT payload,content_hash,parent_state_version FROM branch_snapshots WHERE child_branch_uid=?",
+                                  (branch_uid,))
+            if (len(saved) != 1 or saved[0]["content_hash"] != sha256(json.loads(saved[0]["payload"]))
+                    or saved[0]["parent_state_version"] != parent_version):
+                raise StorageError("fork snapshot read-back verification failed")
+            self._verify_materialized_snapshot(branch_uid,snapshot)
+            self.db.commit()
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
+
+    def _capture_branch_snapshot(self, branch_uid, state_version):
+        tables = {}
+        for table in ("entities","events","ledger","init_cards","summaries","scene_state"):
+            if table == "entities":
+                rows = self.db.query("SELECT * FROM entities WHERE branch_uid=? ORDER BY entity_uid",(branch_uid,))
+            else:
+                rows = self.db.query("SELECT * FROM %s WHERE branch_uid=? AND lifecycle_state='active' ORDER BY rowid" % table,
+                                     (branch_uid,))
+            tables[table] = [dict(row) for row in rows]
+        deps = self.db.query(
+            "SELECT d.* FROM record_deps d JOIN ledger p ON p.record_uid=d.parent_record_uid "
+            "JOIN ledger c ON c.record_uid=d.child_record_uid WHERE p.branch_uid=? AND c.branch_uid=? "
+            "AND p.lifecycle_state='active' AND c.lifecycle_state='active' ORDER BY d.parent_record_uid,d.child_record_uid",
+            (branch_uid,branch_uid))
+        tables["record_deps"] = [dict(row) for row in deps]
+        lineage = self.db.query("SELECT snapshot_uid,parent_branch_uid,parent_state_version "
+                                "FROM branch_snapshots WHERE child_branch_uid=?",(branch_uid,))
+        return {"format":1,"parent_branch_uid":branch_uid,"parent_state_version":state_version,
+                "parent_snapshot":dict(lineage[0]) if lineage else None,"tables":tables}
+
+    def _insert_copied_row(self, table, row, overrides):
+        copied = dict(row)
+        copied.update(overrides)
+        columns = list(copied.keys())
+        sql = "INSERT INTO %s (%s) VALUES (%s)" % (table,",".join(columns),",".join("?" for _ in columns))
+        self.db.exec(sql,tuple(copied[column] for column in columns))
+
+    def _materialize_branch_snapshot(self, child_uid, snapshot):
+        tables = snapshot["tables"]
+        entity_map, event_map, record_map = {}, {}, {}
+        for row in tables.get("entities",[]):
+            new_uid = "ent-" + uuid.uuid4().hex[:16]
+            entity_map[row["entity_uid"]] = new_uid
+            self._insert_copied_row("entities",row,{"entity_uid":new_uid,"branch_uid":child_uid})
+        for row in tables.get("events",[]):
+            new_uid = "evt-" + uuid.uuid4().hex[:16]
+            event_map[row["event_uid"]] = new_uid
+            self._insert_copied_row("events",row,{"event_uid":new_uid,"branch_uid":child_uid})
+        for row in tables.get("ledger",[]):
+            record_map[row["record_uid"]] = "rec-" + uuid.uuid4().hex[:16]
+        parent_uid = snapshot["parent_branch_uid"]
+        for row in tables.get("ledger",[]):
+            old_entity, old_event = row.get("entity_uid"), row.get("ref_event_uid")
+            if old_entity is not None and old_entity not in entity_map:
+                raise StorageError("fork snapshot has unresolved Ledger Entity reference")
+            if old_event is not None and old_event not in event_map:
+                raise StorageError("fork snapshot has unresolved Ledger Event reference")
+            old_key = str(row["idempotency_key"])
+            new_key = child_uid + old_key[len(parent_uid):] if old_key.startswith(parent_uid+"|") else child_uid+"|fork|"+old_key
+            self._insert_copied_row("ledger",row,{
+                "record_uid":record_map[row["record_uid"]],"branch_uid":child_uid,
+                "entity_uid":entity_map.get(old_entity),"ref_event_uid":event_map.get(old_event),
+                "idempotency_key":new_key})
+        for row in tables.get("record_deps",[]):
+            p, q = record_map.get(row["parent_record_uid"]), record_map.get(row["child_record_uid"])
+            if p is None or q is None:
+                raise StorageError("fork snapshot has unresolved Ledger dependency")
+            self._insert_copied_row("record_deps",row,{"parent_record_uid":p,"child_record_uid":q})
+        for table, uid_column, prefix in (("init_cards","card_uid","card"),
+                                          ("summaries","summary_uid","sum"),
+                                          ("scene_state","scene_uid","scn")):
+            for row in tables.get(table,[]):
+                self._insert_copied_row(table,row,{
+                    uid_column:prefix+"-"+uuid.uuid4().hex[:16],"branch_uid":child_uid})
+
+    def _verify_materialized_snapshot(self, child_uid, snapshot):
+        expected = snapshot["tables"]
+        for table in ("entities","events","ledger","init_cards","summaries","scene_state"):
+            count = self.db.query("SELECT COUNT(*) AS n FROM %s WHERE branch_uid=?" % table,(child_uid,))[0]["n"]
+            if count != len(expected.get(table,[])):
+                raise StorageError("fork materialization row-count mismatch: "+table)
+        record_uids = [r["record_uid"] for r in self.db.query("SELECT record_uid FROM ledger WHERE branch_uid=?",(child_uid,))]
+        if record_uids:
+            marks = ",".join("?" for _ in record_uids)
+            count = self.db.query("SELECT COUNT(*) AS n FROM record_deps WHERE parent_record_uid IN (%s) AND child_record_uid IN (%s)" % (marks,marks),
+                                  tuple(record_uids+record_uids))[0]["n"]
+        else:
+            count = 0
+        if count != len(expected.get("record_deps",[])):
+            raise StorageError("fork materialization row-count mismatch: record_deps")
+        dangling = self.db.query("SELECT COUNT(*) AS n FROM ledger l LEFT JOIN events e ON e.event_uid=l.ref_event_uid "
+                                 "WHERE l.branch_uid=? AND l.ref_event_uid IS NOT NULL AND (e.event_uid IS NULL OR e.branch_uid<>?)",
+                                 (child_uid,child_uid))[0]["n"]
+        if dangling:
+            raise StorageError("fork materialization contains cross-branch Event references")
+        dangling = self.db.query("SELECT COUNT(*) AS n FROM ledger l LEFT JOIN entities e ON e.entity_uid=l.entity_uid "
+                                 "WHERE l.branch_uid=? AND l.entity_uid IS NOT NULL AND (e.entity_uid IS NULL OR e.branch_uid<>?)",
+                                 (child_uid,child_uid))[0]["n"]
+        if dangling:
+            raise StorageError("fork materialization contains cross-branch Entity references")
+
+    def get_branch_snapshot(self, child_branch_uid):
+        rows = self.db.query("SELECT * FROM branch_snapshots WHERE child_branch_uid=?",(child_branch_uid,))
+        if not rows:
+            return None
+        row = dict(rows[0])
+        if row["content_hash"] != sha256(json.loads(row["payload"])):
+            raise StorageError("branch snapshot content hash mismatch")
+        return row
 
     def get_state_version(self, branch_uid):
         rows = self.db.query("SELECT state_version FROM branches WHERE branch_uid=?", (branch_uid,))
@@ -950,43 +1110,41 @@ class Adapter:
 
     # ---------- lifecycle (transactional across every source projection) ----------
     def on_swipe(self, message_uid, active_swipe_uid):
-        """Switch the active projection for one message without rewriting provenance."""
+        """Switch only projections owned by the message's branch."""
         active_swipe_uid = active_swipe_uid if active_swipe_uid is not None else "__default__"
-        msg = self.db.query("SELECT branch_uid FROM messages WHERE message_uid=?", (message_uid,))
+        msg = self.db.query("SELECT branch_uid FROM messages WHERE message_uid=?",(message_uid,))
         if not msg:
             return
         branch_uid = msg[0]["branch_uid"]
         self.db.begin()
         try:
-            affected = self.db.exec("UPDATE messages SET current_swipe_uid=?,content_hash=(SELECT content_hash "
-                                    "FROM message_revisions WHERE message_uid=? AND swipe_uid=? "
-                                    "AND revision=messages.current_revision) WHERE message_uid=? "
-                                    "AND current_swipe_uid IS NOT ?",
-                                    (active_swipe_uid, message_uid, active_swipe_uid, message_uid,
-                                     active_swipe_uid)).rowcount
+            affected = self.db.exec(
+                "UPDATE messages SET current_swipe_uid=?,content_hash=(SELECT content_hash FROM message_revisions "
+                "WHERE message_uid=? AND branch_uid=? AND swipe_uid=? AND revision=messages.current_revision) "
+                "WHERE message_uid=? AND branch_uid=? AND current_swipe_uid IS NOT ?",
+                (active_swipe_uid,message_uid,branch_uid,active_swipe_uid,message_uid,branch_uid,active_swipe_uid)).rowcount
             for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
                                       ("init_cards","source_message_uid"),("summaries","source_message_uid")):
                 cur = self.db.exec(
                     "UPDATE %s SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
-                    "WHERE %s=? AND lifecycle_state IN ('active','inactive') "
-                    "AND lifecycle_state != CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END" % (table, source_col),
-                    (active_swipe_uid, message_uid, active_swipe_uid))
+                    "WHERE %s=? AND branch_uid=? AND lifecycle_state IN ('active','inactive') "
+                    "AND lifecycle_state != CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END" % (table,source_col),
+                    (active_swipe_uid,message_uid,branch_uid,active_swipe_uid))
                 affected += cur.rowcount
             cur = self.db.exec(
                 "UPDATE scene_state SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
-                "WHERE message_uid=? AND lifecycle_state IN ('active','inactive') "
+                "WHERE message_uid=? AND branch_uid=? AND lifecycle_state IN ('active','inactive') "
                 "AND lifecycle_state != CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END",
-                (active_swipe_uid, message_uid, active_swipe_uid))
+                (active_swipe_uid,message_uid,branch_uid,active_swipe_uid))
             affected += cur.rowcount
             cur = self.db.exec(
                 "UPDATE message_revisions SET lifecycle_state=CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END "
-                "WHERE message_uid=? AND lifecycle_state IN ('active','inactive') "
+                "WHERE message_uid=? AND branch_uid=? AND lifecycle_state IN ('active','inactive') "
                 "AND lifecycle_state != CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END",
-                (active_swipe_uid, message_uid, active_swipe_uid))
+                (active_swipe_uid,message_uid,branch_uid,active_swipe_uid))
             affected += cur.rowcount
             if affected:
-                self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
-                             (branch_uid,))
+                self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",(branch_uid,))
             self.db.commit()
         except Exception:
             try: self.db.rollback()
@@ -994,39 +1152,35 @@ class Adapter:
             raise
 
     def on_delete(self, message_uid):
-        """Tombstone all records sourced from a deleted message in one transaction."""
-        msg = self.db.query("SELECT branch_uid FROM messages WHERE message_uid=?", (message_uid,))
+        """Tombstone only projections owned by the deleted message's branch."""
+        msg = self.db.query("SELECT branch_uid FROM messages WHERE message_uid=?",(message_uid,))
         if not msg:
             return
         branch_uid = msg[0]["branch_uid"]
         self.db.begin()
         try:
             affected = self.db.exec("UPDATE messages SET current_swipe_uid=NULL,content_hash=NULL "
-                                    "WHERE message_uid=? AND current_swipe_uid IS NOT NULL",
-                                    (message_uid,)).rowcount
+                                    "WHERE message_uid=? AND branch_uid=? AND current_swipe_uid IS NOT NULL",
+                                    (message_uid,branch_uid)).rowcount
             for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
                                       ("init_cards","source_message_uid"),("summaries","source_message_uid")):
                 cur = self.db.exec(
-                    "UPDATE %s SET lifecycle_state='tombstoned' WHERE %s=? "
-                    "AND lifecycle_state IN ('active','inactive')" % (table, source_col),
-                    (message_uid,))
+                    "UPDATE %s SET lifecycle_state='tombstoned' WHERE %s=? AND branch_uid=? "
+                    "AND lifecycle_state IN ('active','inactive')" % (table,source_col),(message_uid,branch_uid))
                 affected += cur.rowcount
-            cur = self.db.exec(
-                "UPDATE scene_state SET lifecycle_state='tombstoned' WHERE message_uid=? "
-                "AND lifecycle_state IN ('active','inactive')", (message_uid,))
+            cur = self.db.exec("UPDATE scene_state SET lifecycle_state='tombstoned' WHERE message_uid=? AND branch_uid=? "
+                               "AND lifecycle_state IN ('active','inactive')",(message_uid,branch_uid))
             affected += cur.rowcount
-            cur = self.db.exec(
-                "UPDATE message_revisions SET lifecycle_state='tombstoned' WHERE message_uid=? "
-                "AND lifecycle_state IN ('active','inactive')", (message_uid,))
+            cur = self.db.exec("UPDATE message_revisions SET lifecycle_state='tombstoned' WHERE message_uid=? AND branch_uid=? "
+                               "AND lifecycle_state IN ('active','inactive')",(message_uid,branch_uid))
             affected += cur.rowcount
-            self.db.exec(
-                "UPDATE ledger SET lifecycle_state='invalidated' WHERE lifecycle_state IN ('active','inactive') "
-                "AND record_uid IN (SELECT child_record_uid FROM record_deps WHERE parent_record_uid IN "
-                "(SELECT record_uid FROM ledger WHERE source_message_uid=? AND lifecycle_state='tombstoned'))",
-                (message_uid,))
+            self.db.exec("UPDATE ledger SET lifecycle_state='invalidated' WHERE branch_uid=? "
+                         "AND lifecycle_state IN ('active','inactive') AND record_uid IN "
+                         "(SELECT child_record_uid FROM record_deps WHERE parent_record_uid IN "
+                         "(SELECT record_uid FROM ledger WHERE branch_uid=? AND source_message_uid=? "
+                         "AND lifecycle_state='tombstoned'))",(branch_uid,branch_uid,message_uid))
             if affected:
-                self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
-                             (branch_uid,))
+                self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",(branch_uid,))
             self.db.commit()
         except Exception:
             try: self.db.rollback()
@@ -1034,41 +1188,35 @@ class Adapter:
             raise
 
     def on_edit(self, message_uid, new_revision):
-        """Invalidate prior projections while preserving the revision that created each row."""
-        if not isinstance(new_revision, int) or new_revision < 1:
+        """Invalidate old projections only inside the owning branch."""
+        if not isinstance(new_revision,int) or new_revision < 1:
             raise StorageError("new_revision must be a positive integer")
-        msg = self.db.query("SELECT branch_uid,current_revision FROM messages WHERE message_uid=?",
-                            (message_uid,))
+        msg = self.db.query("SELECT branch_uid,current_revision FROM messages WHERE message_uid=?",(message_uid,))
         if not msg:
             return
-        branch_uid, current_revision = msg[0]["branch_uid"], msg[0]["current_revision"]
+        branch_uid,current_revision = msg[0]["branch_uid"],msg[0]["current_revision"]
         if new_revision < current_revision:
             raise VersionConflict("cannot move message revision backwards")
         if new_revision == current_revision:
             return
         self.db.begin()
         try:
-            self.db.exec(
-                "UPDATE ledger SET lifecycle_state='invalidated' WHERE source_message_uid=? "
-                "AND (source_revision IS NULL OR source_revision < ?) AND lifecycle_state IN ('active','inactive')",
-                (message_uid, new_revision))
+            self.db.exec("UPDATE ledger SET lifecycle_state='invalidated' WHERE source_message_uid=? AND branch_uid=? "
+                         "AND (source_revision IS NULL OR source_revision < ?) "
+                         "AND lifecycle_state IN ('active','inactive')",(message_uid,branch_uid,new_revision))
             for table in ("events","init_cards","summaries"):
-                self.db.exec(
-                    "UPDATE %s SET lifecycle_state='invalidated' WHERE source_message_uid=? "
-                    "AND (source_revision IS NULL OR source_revision < ?) AND lifecycle_state IN ('active','inactive')" % table,
-                    (message_uid, new_revision))
-            self.db.exec(
-                "UPDATE scene_state SET lifecycle_state='invalidated' WHERE message_uid=? "
-                "AND (source_revision IS NULL OR source_revision < ?) AND lifecycle_state IN ('active','inactive')",
-                (message_uid, new_revision))
-            self.db.exec(
-                "UPDATE message_revisions SET lifecycle_state='invalidated' WHERE message_uid=? AND revision < ? "
-                "AND lifecycle_state IN ('active','inactive')",
-                (message_uid, new_revision))
-            self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=NULL,content_hash=NULL WHERE message_uid=?",
-                         (new_revision, message_uid))
-            self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
-                         (branch_uid,))
+                self.db.exec("UPDATE %s SET lifecycle_state='invalidated' WHERE source_message_uid=? AND branch_uid=? "
+                             "AND (source_revision IS NULL OR source_revision < ?) "
+                             "AND lifecycle_state IN ('active','inactive')" % table,(message_uid,branch_uid,new_revision))
+            self.db.exec("UPDATE scene_state SET lifecycle_state='invalidated' WHERE message_uid=? AND branch_uid=? "
+                         "AND (source_revision IS NULL OR source_revision < ?) "
+                         "AND lifecycle_state IN ('active','inactive')",(message_uid,branch_uid,new_revision))
+            self.db.exec("UPDATE message_revisions SET lifecycle_state='invalidated' WHERE message_uid=? AND branch_uid=? "
+                         "AND revision < ? AND lifecycle_state IN ('active','inactive')",
+                         (message_uid,branch_uid,new_revision))
+            self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=NULL,content_hash=NULL "
+                         "WHERE message_uid=? AND branch_uid=?",(new_revision,message_uid,branch_uid))
+            self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",(branch_uid,))
             self.db.commit()
         except Exception:
             try: self.db.rollback()
