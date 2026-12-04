@@ -144,12 +144,18 @@ class _Adapter:
 
 class _Client:
     provider_name = "mock-provider"
+    def __init__(self):
+        self.block = False
     def health(self):
         return {"model": "mock"}
     def chat(self, messages, model, profile=None, stream=False, on_update=None,
              cancel_event=None, request_uid=None):
         if on_update:
             on_update("Mock role report")
+        if self.block:
+            while cancel_event is not None and not cancel_event.is_set():
+                time.sleep(0.005)
+            raise RuntimeError("mock provider cancelled")
         return "Mock role report"
 
 
@@ -328,6 +334,23 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertFalse(report["mutates_canon"])
         self.assertEqual(report["report"], "Mock role report")
         self.assertGreaterEqual(job["progress_chars"], len("Mock role report"))
+
+    def test_agent_role_cancel_interrupts_background_job(self):
+        self.runtime.client.block = True
+        status, started = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+            "request_uid": "role-cancel-me", "stream": True})
+        self.assertEqual(status, 202)
+        _, cancelled = self.request("/api/agent-roles/cancel", {"request_uid": "role-cancel-me"})
+        self.assertTrue(cancelled["cancelled"])
+        job = None
+        for _ in range(30):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=role-cancel-me")
+            job = snapshot["job"]
+            if job["state"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "cancelled", job)
 
     def test_agent_role_api_rejects_unknown_role(self):
         with self.assertRaises(HTTPError) as caught:
