@@ -1,4 +1,4 @@
-# NovelForge v2.2.4 + Adapter 0.1.9
+# NovelForge v2.2.4 + Adapter 0.1.10
 
 Комплект «мозга» для длинных форм интерактивной прозы (Gemma 4 26B-A4B MoE, KoboldCPP + SillyTavern):
 ядро-промпт, контракт вывода, машиночитаемая схема, реестр полей, runtime-адаптер с
@@ -22,7 +22,7 @@
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, provenance, branch snapshots, manuscript hierarchy, branch-scoped notes/beats, immutable scene/chapter draft versions, accepted pointers и append-only audit). |
 | `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.10 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
 | `novelforge_adapter0_1_10.py` | Рекомендуемый shim для импорта Adapter 0.1.10; schema остаётся 0.1.9. Старые import aliases сохранены для совместимости. |
-| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance и Branch Manager тесты. |
+| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance, Branch Manager и Writing Context Builder тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
 | `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
@@ -52,6 +52,8 @@ pip install transformers sentencepiece protobuf requests
 ```bash
 # 1) Автотесты (инфраструктура + интеграция + совместимость) — 100%
 python test_novelforge_complete.py
+python tests/test_adapter_019_writing_drafts.py
+python tests/test_adapter_0110_writing_context.py
 
 # 2) Совместимость Core/Adapter/Schema/SQL
 python compat_check.py
@@ -140,6 +142,21 @@ Fork выполняется атомарно: фиксирует parent state_ve
 - Candidate creation, review и rejection не меняют accepted manuscript pointer. Acceptance не создаёт Canon/Events/INIT/SUMMARY и не вызывает LLM.
 - Fork snapshot format 3 включает всю историю drafts и audit, remaps draft/audit UIDs, parent-draft links и accepted pointers; исходная provenance остаётся ссылкой на источник. Child получает собственные копии и базовый state_version=0.
 - API детерминированный: create_draft, list_drafts, review_draft, reject_draft, accept_draft. Для каждой мутации обязателен expected_version.
+### 5.10 Writing Context Builder (0.1.10 / P1.7-D)
+
+`build_writing_context()` формирует ограниченный manuscript-aware Context Pack для Novel / Co-writer:
+- текущая Chapter/Scene identity и доступный outline;
+- активные Scene Notes;
+- Scene Beats только по явному запросу;
+- компактный индекс соседних сцен, без полного текста соседних сцен;
+- выбранный draft целиком только для явной задачи Revision;
+- существующий L1-L5 Canon/Knowledge контекст с единым повторным ранжированием и token budget;
+- source map: layer, source ID, причина включения и token cost; dropped entries содержат причину исключения.
+
+RP возвращает обычный L1-L5 context и не получает непрошенный manuscript context. Отсутствие outline/notes/beats не блокирует генерацию. Если обязательный target или выбранный revision draft не помещается в бюджет, операция fail-closed, без молчаливого усечения. Никаких LLM-вызовов и автоматических изменений Canon.
+
+Schema остаётся 0.1.9 (миграция не требуется); Adapter release — 0.1.10.0-rc1. P1.7-E (author-facing UI/API и end-to-end wiring) ещё не реализован.
+
 ## 6. Тесты
 
 ### 6.1. Автотесты (`test_novelforge_complete.py`) — 63/63 (актуальный CI)
@@ -182,11 +199,11 @@ Fork выполняется атомарно: фиксирует parent state_ve
 - Audit is append-only; stale version and cross-branch pointer attempts fail closed.
 - Fork snapshots remap draft IDs, parent links, audit IDs and accepted pointers; parent/child and nested-fork histories remain isolated.
 
-### 6.5. Round-trip (`st_roundtrip.py`)
+### 6.6. Round-trip (`st_roundtrip.py`)
 Сравнивает `identifiers/order/content` (жёсткий гейт). `enabled`-флаги — NOTE: ST сбрасывает
 `enabled:false`→`true` (известное ограничение).
 
-### 6.6. Бюджет (`budget_measure.py`)
+### 6.7. Бюджет (`budget_measure.py`)
 Реальный токенизатор Gemma → **5908 < 6000**. Компенсация: отключены
 `engine_theme_consistency`, `engine_chapter_structure` (в `prompts` и `prompt_order`).
 
@@ -223,24 +240,10 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 ## 9. Версии
 
+- **Adapter 0.1.10** — P1.7-D: bounded manuscript-aware Context Builder, Novel/Co-writer target context, optional Beats, explicit revision draft selection, RP isolation, source map and token budget (schema 0.1.9).
 - **Adapter 0.1.9** — P1.7-C: immutable Scene/Chapter candidate drafts, version history, patch links, explicit review/reject/accept, accepted pointer guards, append-only audit и fork snapshot format 3 с полной изоляцией draft history.
 - **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
 - **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
   (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.
 - **Compatibility Checker 0.2** — полная проверка Core↔Adapter↔Schema↔SQL.
 - Предыдущие: Core 2.2.2/2.2.3, Adapter 0.1.1/0.1.2 (в `old/`).
-
-### 5.10 Writing Context Builder (0.1.10 / P1.7-D)
-
-`build_writing_context()` формирует ограниченный manuscript-aware Context Pack для Novel / Co-writer:
-- текущая Chapter/Scene identity и доступный outline;
-- активные Scene Notes;
-- Scene Beats только по явному запросу;
-- компактный индекс соседних сцен, без полного текста соседних сцен;
-- выбранный draft целиком только для явной задачи Revision;
-- существующий L1-L5 Canon/Knowledge контекст с единым повторным ранжированием и token budget;
-- source map: layer, source ID, причина включения и token cost; dropped entries содержат причину исключения.
-
-RP возвращает обычный L1-L5 context и не получает непрошенный manuscript context. Отсутствие outline/notes/beats не блокирует генерацию. Если обязательный target или выбранный revision draft не помещается в бюджет, операция fail-closed, без молчаливого усечения. Никаких LLM-вызовов и автоматических изменений Canon.
-
-Schema остаётся 0.1.9 (миграция не требуется); Adapter release — 0.1.10.0-rc1. P1.7-E (author-facing UI/API и end-to-end wiring) ещё не реализован.
