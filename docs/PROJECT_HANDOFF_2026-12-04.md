@@ -502,3 +502,15 @@ See `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md`. Current candidat
 - No `state.js` runtime module has been added yet. This is intentional: the first step was to establish a safe boundary and avoid a broad mechanical rewrite.
 - Next: implement preference/session state helpers in a standalone native module, add default/normalization/storage tests, update the explicit static allowlist, then move shared navigation/request fields in a separate change.
 - CI must be checked on the implementation commit. Windows/browser/KoboldCPP verification remains a local gate.
+
+
+## UI state module implementation — 2026-12-04
+
+- Added `novelforge_runtime/web/modules/state.js` with a plain shared state object and DOM-free preference normalization/read/write helpers.
+- Migrated Inspector tab, pane widths, writing view and restored-session snapshot out of scalar declarations in `app.js`.
+- Added explicit `/modules/state.js` static serving; no wildcard static exposure and no CSP relaxation.
+- Added Node syntax coverage for the state module, plus preference normalization/storage tests and an HTTP static-asset/MIME assertion.
+- Navigation context, Candidate/editor collections, generation/Agent Role/Pipeline request lifecycle and mention interaction state are intentionally not yet migrated.
+- This is a source change, not a verified checkpoint until GitHub Actions runs for the final implementation HEAD are observed. No Windows browser or KoboldCPP test has been performed.
+
+Next: check CI on the implementation HEAD; if green, migrate shared navigation/request context in a separate slice. Keep feature-owned mention, command palette and pipeline collections in their eventual domain modules.
