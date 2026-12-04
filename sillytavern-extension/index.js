@@ -6,7 +6,8 @@ const streamSnapshots = new Map();
 const preRegexSnapshots = new Map();
 let knownMessageUids = new Set();
 let formatterHookInstalled = false;
-let storagePromise = null;
+let branchPromise = null;
+let documentPromise = null;
 let storageChatId = null;
 
 function uuid(prefix) {
@@ -50,27 +51,40 @@ function getChatIdentity(ctx = getContext()) {
     return meta;
 }
 
-async function ensureChatStorage() {
+async function ensureChatBranch() {
     const ctx = getContext();
     const identity = getChatIdentity(ctx);
     if (!identity) throw new Error('No active chat metadata is available');
-    if (storagePromise && storageChatId === identity.chat_id) return storagePromise;
-    storageChatId = identity.chat_id;
-    storagePromise = (async () => {
-        await rpc('ensure_branch', {
-            branch_uid: identity.branch_uid, story_uid: identity.story_uid, chat_uid: identity.chat_id,
-        });
-        await rpc('create_freeform_document', {
-            branch_uid: identity.branch_uid, document_uid: identity.document_uid,
-            title: `Freeform — ${identity.chat_id}`,
-        });
-        await ctx.saveMetadataDebounced?.();
-        return identity;
-    })();
-    try { return await storagePromise; }
-    catch (error) { storagePromise = null; storageChatId = null; throw error; }
+    if (storageChatId !== identity.chat_id) {
+        storageChatId = identity.chat_id;
+        branchPromise = null;
+        documentPromise = null;
+    }
+    if (!branchPromise) {
+        branchPromise = (async () => {
+            await rpc('ensure_branch', {
+                branch_uid: identity.branch_uid, story_uid: identity.story_uid, chat_uid: identity.chat_id,
+            });
+            await ctx.saveMetadataDebounced?.();
+            return identity;
+        })().catch(error => { branchPromise = null; throw error; });
+    }
+    return branchPromise;
 }
 
+async function ensureChatStorage() {
+    const identity = await ensureChatBranch();
+    if (!documentPromise) {
+        documentPromise = (async () => {
+            await rpc('create_freeform_document', {
+                branch_uid: identity.branch_uid, document_uid: identity.document_uid,
+                title: `Freeform — ${identity.chat_id}`,
+            });
+            return identity;
+        })().catch(error => { documentPromise = null; throw error; });
+    }
+    return documentPromise;
+}
 function ensureMessageIdentity(message) {
     message.extra ??= {};
     message.extra.novelforge ??= {};
@@ -191,7 +205,7 @@ async function actOnCandidate(action, draftUid) {
 }
 async function onMessageReceived(messageId, generationType) {
     const cfg = settings();
-    if (!cfg.enabled || cfg.mode === 'RP') {
+    if (!cfg.enabled) {
         streamSnapshots.delete(Number(messageId));
         preRegexSnapshots.delete(Number(messageId));
         return;
@@ -206,7 +220,7 @@ async function onMessageReceived(messageId, generationType) {
     }
     const message = ctx.chat?.[Number(messageId)];
     if (!message || message.is_user || message.is_system) return;
-    const identity = await ensureChatStorage();
+    const identity = await ensureChatBranch();
     const source = ensureMessageIdentity(message);
     if (generationType === 'continue') {
         source.swipe_meta.revision = Math.max(1, Number(source.swipe_meta.revision || 1)) + 1;
@@ -223,8 +237,18 @@ async function onMessageReceived(messageId, generationType) {
     preRegexSnapshots.delete(Number(messageId));
     await persistChatIdentity(ctx);
     if (!rawText.trim()) return;
+    if (cfg.mode === 'RP') {
+        const result = await rpc('orchestrate_strict', {
+            branch_uid: identity.branch_uid, message_uid: source.message_uid,
+            swipe_uid: source.swipe_uid, source_revision: source.revision,
+            raw_text: rawText, mode: 'RP', task: 'rp_turn', persist_state: true,
+        });
+        console.info('[NovelForge] RP state processing:', result.commit || result.status);
+        return;
+    }
+    const writingIdentity = await ensureChatStorage();
     const result = await rpc('create_candidate_from_raw', {
-        branch_uid: identity.branch_uid, object_type: 'freeform', object_uid: identity.document_uid,
+        branch_uid: writingIdentity.branch_uid, object_type: 'freeform', object_uid: writingIdentity.document_uid,
         raw_text: rawText, mode: cfg.mode, task: 'freeform_generation',
         source_message_uid: source.message_uid, source_swipe_uid: source.swipe_uid,
         source_revision: source.revision, capture_fidelity: captureFidelity,
@@ -237,7 +261,6 @@ async function onMessageReceived(messageId, generationType) {
         try { await refreshCandidates(); } catch (error) { console.warn('[NovelForge] Candidate list refresh failed:', error); }
     }
 }
-
 async function onMessageUpdated(messageId) {
     const cfg = settings();
     if (!cfg.enabled) return;
@@ -318,11 +341,14 @@ async function onChatChanged() {
     streamSnapshots.clear();
     preRegexSnapshots.clear();
     knownMessageUids = new Set((getContext().chat || []).map(message => message?.extra?.novelforge?.message_uid).filter(Boolean));
-    storagePromise = null;
+    branchPromise = null;
+    documentPromise = null;
     storageChatId = null;
-    if (settings().enabled && settings().mode !== 'RP') {
-        try { await ensureChatStorage(); await refreshCandidates(); }
-        catch (error) { console.warn('[NovelForge] Chat initialization failed:', error); }
+    if (settings().enabled) {
+        try {
+            await ensureChatBranch();
+            if (settings().mode !== 'RP') { await ensureChatStorage(); await refreshCandidates(); }
+        } catch (error) { console.warn('[NovelForge] Chat initialization failed:', error); }
     }
 }
 
@@ -342,7 +368,7 @@ async function renderSettings() {
                             <option value="Novel">Novel</option><option value="Co-writer">Co-writer</option>
                             <option value="Universal">Universal</option><option value="RP">RP (no manuscript Candidate)</option>
                         </select>
-                        <small>Freeform is used until a Scene/Chapter target selector is added. RP never creates manuscript Candidates.</small>
+                        <small>Freeform is used until a Scene/Chapter target selector is added. RP validates and persists allowed state updates without creating manuscript Candidates.</small>
                         <div class="novelforge-candidate-toolbar">
                             <b>Freeform Candidates</b>
                             <button id="novelforge-refresh-candidates" type="button" class="menu_button">Refresh</button>
@@ -355,11 +381,20 @@ async function renderSettings() {
     $('#novelforge-enabled').prop('checked', cfg.enabled).off('change').on('change', async function () {
         cfg.enabled = Boolean(this.checked);
         saveSettingsDebounced();
-        if (cfg.enabled && cfg.mode !== 'RP') { try { await ensureChatStorage(); } catch (error) { console.warn(error); } }
+        if (cfg.enabled) {
+            try { await ensureChatBranch(); if (cfg.mode !== 'RP') await ensureChatStorage(); }
+            catch (error) { console.warn(error); }
+        }
     });
     $('#novelforge-mode').val(cfg.mode).off('change').on('change', function () {
         cfg.mode = this.value;
         saveSettingsDebounced();
+        if (cfg.enabled) {
+            void (async () => {
+                await ensureChatBranch();
+                if (cfg.mode !== 'RP') await ensureChatStorage();
+            })().catch(error => console.warn('[NovelForge] Mode initialization failed:', error));
+        }
     });
     $('#novelforge-refresh-candidates').off('click').on('click', async () => {
         try { await refreshCandidates(); }
@@ -384,8 +419,10 @@ export async function init() {
     eventSource.on(event_types.MESSAGE_SWIPE_DELETED, (payload) => { void onSwipeDeleted(payload).catch(error => console.warn('[NovelForge] Swipe-delete handler failed:', error)); });
     eventSource.on(event_types.MESSAGE_DELETED, () => { void onMessagesDeleted().catch(error => console.warn('[NovelForge] Message-delete handler failed:', error)); });
     knownMessageUids = new Set((getContext().chat || []).map(message => message?.extra?.novelforge?.message_uid).filter(Boolean));
-    if (settings().enabled && settings().mode !== 'RP') {
-        try { await ensureChatStorage(); await refreshCandidates(); }
-        catch (error) { console.warn('[NovelForge] Startup failed:', error); }
+    if (settings().enabled) {
+        try {
+            await ensureChatBranch();
+            if (settings().mode !== 'RP') { await ensureChatStorage(); await refreshCandidates(); }
+        } catch (error) { console.warn('[NovelForge] Startup failed:', error); }
     }
 }
