@@ -11,7 +11,10 @@ import json
 import re
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-CONTRACT_VERSION = "2.2.4"
+VALIDATOR_VERSION = "0.1.0"
+CORE_VERSION = "2.2.4"
+SCHEMA_VERSION = "0.1.9"
+CONTRACT_VERSION = CORE_VERSION
 MAX_RAW_CHARS = 200_000
 TIME_RE = re.compile(r"^Day \d+, \d{2}:\d{2}$")
 FIELD_RE = re.compile(r"^[a-z_]+(?:\.[a-z0-9_]+)*$")
@@ -280,6 +283,9 @@ def validate_raw_output(
     """Return status=valid|valid_no_state_change|invalid and structured diagnostics."""
     registry = registry or {}
     result = {
+        "validator_version": VALIDATOR_VERSION,
+        "core_version": CORE_VERSION,
+        "schema_version": SCHEMA_VERSION,
         "contract_version": CONTRACT_VERSION,
         "context": {"mode": mode, "task": task, "allow_no_state_change": allow_no_state_change},
         "raw_sha256": hashlib.sha256(raw_text.encode("utf-8")).hexdigest() if isinstance(raw_text, str) else None,
