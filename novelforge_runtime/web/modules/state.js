@@ -1,0 +1,51 @@
+// Shared UI preference/session state. No DOM access and no browser globals.
+export const UI_STORAGE_KEY = "novelforge.ui.v1";
+
+export const state = {
+  inspectorTab: "scene",
+  navWidth: 260,
+  inspectorWidth: 340,
+  writingView: "editor",
+  restoredSession: {},
+};
+
+const THEMES = new Set(["obsidian", "paper", "sepia"]);
+const INSPECTOR_TABS = new Set(["scene", "agents", "candidates", "checks"]);
+const WRITING_VIEWS = new Set(["editor", "diff", "timeline"]);
+
+function boundedNumber(value, fallback, min, max) {
+  const number = Number(value);
+  return Number.isFinite(number) && number !== 0
+    ? Math.max(min, Math.min(max, number))
+    : fallback;
+}
+
+export function normalizeUIPreferences(value) {
+  const input = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  return {
+    nav: Boolean(input.nav),
+    inspector: Boolean(input.inspector),
+    zen: Boolean(input.zen),
+    theme: THEMES.has(input.theme) ? input.theme : "obsidian",
+    tab: INSPECTOR_TABS.has(input.tab) ? input.tab : "scene",
+    navWidth: boundedNumber(input.navWidth, 260, 200, 400),
+    inspectorWidth: boundedNumber(input.inspectorWidth, 340, 280, 480),
+    branchUid: typeof input.branchUid === "string" ? input.branchUid : "",
+    targetType: ["scene", "chapter", "freeform"].includes(input.targetType) ? input.targetType : "",
+    targetUid: typeof input.targetUid === "string" ? input.targetUid : "",
+    writingView: WRITING_VIEWS.has(input.writingView) ? input.writingView : "editor",
+  };
+}
+
+export function readUIPreferences(storage, key = UI_STORAGE_KEY) {
+  try {
+    return normalizeUIPreferences(JSON.parse(storage.getItem(key) || "{}"));
+  } catch (_error) {
+    return normalizeUIPreferences({});
+  }
+}
+
+export function writeUIPreferences(storage, key, value) {
+  const normalized = normalizeUIPreferences(value);
+  storage.setItem(key, JSON.stringify(normalized));
+}
