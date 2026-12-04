@@ -48,3 +48,26 @@ The original `novelforge_adapter0.1.4.py` implementation was 3,471 lines. Its im
 - Focused tests for the changed subsystem
 - Full Adapter regression, compatibility checker and contract smoke check
 - Confirm no schema/version change unless explicitly intended
+
+
+## Runtime package ownership
+
+The Runtime package is separate from Adapter storage and must remain provider-neutral.
+
+| Module | Owns | Must not own |
+|---|---|---|
+| runtime.py | One-call generation orchestration, context assembly, Candidate creation through public Adapter API | Provider-specific transport implementation |
+| providers.py | Provider config loading, environment-secret lookup, provider factory | API secret persistence |
+| koboldcpp_client.py | KoboldCPP transport and generic OpenAI-compatible Chat Completions transport | Agent role policy or Adapter persistence |
+| agent_roles.py | Explicit role registry and execution; Writer delegates to Runtime Candidate workflow; review roles return ephemeral reports | Direct DB writes, Canon mutation, Candidate acceptance, hidden role chains |
+| diagnostics.py | Bounded operational JSONL diagnostics with redaction/field allowlist | Prompt, manuscript, model output or secret logging |
+| profiles.py | Runtime sampling profiles | Provider credentials |
+| backup.py | Verified SQLite backup/restore | Model/provider API calls |
+| web.py | Loopback HTTP API and local UI integration | Direct SQL access outside Adapter public API |
+
+Agent Roles contract:
+- Roles use the configured Runtime client contract, never import a transport class.
+- Writer is the only role that creates a Candidate, by delegating to NovelForgeRuntime.generate().
+- Planner, Continuity Editor, Line Editor and Reader are report-only and currently return ephemeral results.
+- Role execution is explicit; no automatic sequence or hidden multi-call chain.
+- Persisting Agent Reports requires a separately designed schema, provenance, branch snapshot and lifecycle policy.
