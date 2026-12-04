@@ -17,6 +17,11 @@ assert "agentReportActionsMarkup" in html, "Both ephemeral and saved reports mus
 assert 'id="continuity-requires"' in html and 'id="continuity-arrivals"' in html, "Continuity editor must expose structured declaration groups"
 assert "function collectContinuityForm" in html, "Structured continuity declarations must serialize to the existing API payload"
 assert "function validateContinuityValue" in html, "Advanced JSON import must reject unsupported or malformed declarations"
+assert 'id="agentRoleProgressPreview"' in html and "agent-roles/status" in html, "Agent Roles must expose live progress polling"
+assert 'id="locationTimelineOutput"' in html and "/api/continuity/locations" in html, "Character Location Timeline must be available"
+assert 'id="eventLinksOutput"' in html and "/api/continuity/events" in html, "Event Linking must be available"
+assert 'id="impactOutput"' in html and "/api/impact" in html, "Impact / Stale Analysis must be available"
+assert 'data-continuity-add="event_links"' in html, "Event links must be editable as continuity declarations"
 assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available and importable"
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
     stream.write("\n".join(scripts))
