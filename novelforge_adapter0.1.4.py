@@ -804,7 +804,7 @@ class Adapter:
                            "record_deps","wal","quarantine","summaries","init_cards",
                            "scene_state","message_revisions","branch_snapshots",
                             "writing_projects","writing_series","writing_books","writing_arcs",
-                            "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats"}
+                            "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats",\n                            "writing_scene_drafts","writing_chapter_drafts","writing_audit"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
@@ -835,6 +835,9 @@ class Adapter:
             "writing_object_state": {"branch_uid","object_type","object_uid","status","outline_text","accepted_draft_uid","metadata","content_hash","lifecycle_state","updated_at"},
             "writing_scene_notes": {"note_uid","branch_uid","scene_uid","note_type","content","order_index","lifecycle_state","created_at","updated_at"},
             "writing_scene_beats": {"beat_uid","branch_uid","scene_uid","beat_order","beat_type","content","is_optional","status","lifecycle_state","created_at","updated_at"},
+            "writing_scene_drafts": {"draft_uid","branch_uid","scene_uid","version_no","content","content_hash","status","source_type","parent_draft_uid","created_at","accepted_at"},
+            "writing_chapter_drafts": {"draft_uid","branch_uid","chapter_uid","version_no","content","content_hash","status","source_type","parent_draft_uid","created_at","accepted_at"},
+            "writing_audit": {"audit_uid","branch_uid","object_type","object_uid","draft_uid","action","before_hash","after_hash","reason","actor","is_baseline","created_at"},
         }
         for table, need in required_cols.items():
             have = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
@@ -850,7 +853,7 @@ class Adapter:
                              "idx_writing_books_project","idx_writing_arcs_book",
                              "idx_writing_chapters_book","idx_writing_scenes_chapter",
                              "idx_writing_notes_scene_order","idx_writing_notes_branch_scene",
-                             "idx_writing_beats_scene_order","idx_writing_beats_branch_scene","idx_writing_object_state_lookup"}
+                             "idx_writing_beats_scene_order","idx_writing_beats_branch_scene","idx_writing_object_state_lookup",\n                            "idx_scene_drafts_version","idx_scene_drafts_branch_object","idx_chapter_drafts_version",\n                            "idx_chapter_drafts_branch_object","idx_writing_audit_branch_object"}
         indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
         missing_indexes = required_indexes - indexes
         if missing_indexes:
@@ -858,7 +861,7 @@ class Adapter:
         required_triggers = {"trg_writing_object_state_owner_insert","trg_writing_object_state_owner_update",
                              "trg_writing_scene_notes_owner_insert","trg_writing_scene_notes_owner_update",
                              "trg_writing_scene_beats_owner_insert","trg_writing_scene_beats_owner_update",
-                             "trg_wos_state_ai","trg_wos_state_au","trg_wos_state_ad","trg_wsn_state_ai","trg_wsn_state_au","trg_wsn_state_ad","trg_wsb_state_ai","trg_wsb_state_au","trg_wsb_state_ad"}
+                             "trg_wos_state_ai","trg_wos_state_au","trg_wos_state_ad","trg_wsn_state_ai","trg_wsn_state_au","trg_wsn_state_ad","trg_wsb_state_ai","trg_wsb_state_au","trg_wsb_state_ad",\n                             "trg_scene_draft_owner_insert","trg_chapter_draft_owner_insert",\n                             "trg_scene_draft_immutable","trg_chapter_draft_immutable",\n                             "trg_scene_draft_no_delete","trg_chapter_draft_no_delete",\n                             "trg_writing_accept_scene_insert","trg_writing_accept_chapter_insert",\n                             "trg_writing_accept_scene_update","trg_writing_accept_chapter_update",\n                             "trg_writing_audit_owner_insert","trg_writing_audit_immutable_update",\n                             "trg_writing_audit_immutable_delete"}
         triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
         if required_triggers - triggers:
             raise StorageError("missing writing ownership triggers: " + ",".join(sorted(required_triggers - triggers)))
@@ -926,9 +929,16 @@ class Adapter:
     def _capture_branch_snapshot(self, branch_uid, state_version):
         tables = {}
         for table in ("entities","events","ledger","init_cards","summaries","scene_state",
-                      "writing_object_state","writing_scene_notes","writing_scene_beats"):
+                      "writing_object_state","writing_scene_notes","writing_scene_beats",
+                      "writing_scene_drafts","writing_chapter_drafts","writing_audit"):
             if table == "entities":
                 rows = self.db.query("SELECT * FROM entities WHERE branch_uid=? ORDER BY entity_uid",(branch_uid,))
+            elif table == "writing_scene_drafts":
+                rows = self.db.query("SELECT * FROM writing_scene_drafts WHERE branch_uid=? ORDER BY scene_uid,version_no",(branch_uid,))
+            elif table == "writing_chapter_drafts":
+                rows = self.db.query("SELECT * FROM writing_chapter_drafts WHERE branch_uid=? ORDER BY chapter_uid,version_no",(branch_uid,))
+            elif table == "writing_audit":
+                rows = self.db.query("SELECT * FROM writing_audit WHERE branch_uid=? ORDER BY created_at,audit_uid",(branch_uid,))
             else:
                 rows = self.db.query("SELECT * FROM %s WHERE branch_uid=? AND lifecycle_state='active' ORDER BY rowid" % table,
                                      (branch_uid,))
@@ -941,7 +951,7 @@ class Adapter:
         tables["record_deps"] = [dict(row) for row in deps]
         lineage = self.db.query("SELECT snapshot_uid,parent_branch_uid,parent_state_version "
                                 "FROM branch_snapshots WHERE child_branch_uid=?",(branch_uid,))
-        return {"format":2,"schema_version":SCHEMA_VERSION,"parent_branch_uid":branch_uid,"parent_state_version":state_version,
+        return {"format":3,"schema_version":SCHEMA_VERSION,"parent_branch_uid":branch_uid,"parent_state_version":state_version,
                 "parent_snapshot":dict(lineage[0]) if lineage else None,"tables":tables}
 
     def _insert_copied_row(self, table, row, overrides):
@@ -982,8 +992,6 @@ class Adapter:
             if p is None or q is None:
                 raise StorageError("fork snapshot has unresolved Ledger dependency")
             self._insert_copied_row("record_deps",row,{"parent_record_uid":p,"child_record_uid":q})
-        for row in tables.get("writing_object_state",[]):
-            self._insert_copied_row("writing_object_state",row,{"branch_uid":child_uid})
         for table, uid_column, prefix in (("init_cards","card_uid","card"),
                                           ("summaries","summary_uid","sum"),
                                           ("scene_state","scene_uid","scn"),
@@ -993,10 +1001,41 @@ class Adapter:
                 self._insert_copied_row(table,row,{
                     uid_column:prefix+"-"+uuid.uuid4().hex[:16],"branch_uid":child_uid})
 
+        scene_draft_map = {r["draft_uid"]:"sdraft-"+uuid.uuid4().hex[:16]
+                           for r in tables.get("writing_scene_drafts",[])}
+        chapter_draft_map = {r["draft_uid"]:"cdraft-"+uuid.uuid4().hex[:16]
+                             for r in tables.get("writing_chapter_drafts",[])}
+        for table, mapping in (("writing_scene_drafts",scene_draft_map),
+                               ("writing_chapter_drafts",chapter_draft_map)):
+            for row in tables.get(table,[]):
+                old_parent = row.get("parent_draft_uid")
+                if old_parent is not None and old_parent not in mapping:
+                    raise StorageError("fork snapshot has unresolved parent draft reference")
+                self._insert_copied_row(table,row,{
+                    "draft_uid":mapping[row["draft_uid"]],"branch_uid":child_uid,
+                    "parent_draft_uid":mapping.get(old_parent)})
+
+        for row in tables.get("writing_audit",[]):
+            mapping = scene_draft_map if row["object_type"] == "scene" else chapter_draft_map
+            old_draft = row.get("draft_uid")
+            if old_draft is not None and old_draft not in mapping:
+                raise StorageError("fork snapshot has unresolved audit draft reference")
+            self._insert_copied_row("writing_audit",row,{
+                "audit_uid":"waudit-"+uuid.uuid4().hex[:16],
+                "branch_uid":child_uid,"draft_uid":mapping.get(old_draft),"is_baseline":1})
+
+        for row in tables.get("writing_object_state",[]):
+            mapping = scene_draft_map if row["object_type"] == "scene" else chapter_draft_map
+            old_accepted = row.get("accepted_draft_uid")
+            if old_accepted is not None and old_accepted not in mapping:
+                raise StorageError("fork snapshot has unresolved accepted draft pointer")
+            self._insert_copied_row("writing_object_state",row,{
+                "branch_uid":child_uid,"accepted_draft_uid":mapping.get(old_accepted)})
+
     def _verify_materialized_snapshot(self, child_uid, snapshot):
         expected = snapshot["tables"]
         for table in ("entities","events","ledger","init_cards","summaries","scene_state",
-                      "writing_object_state","writing_scene_notes","writing_scene_beats"):
+                      "writing_object_state","writing_scene_notes","writing_scene_beats","writing_scene_drafts","writing_chapter_drafts","writing_audit"):
             count = self.db.query("SELECT COUNT(*) AS n FROM %s WHERE branch_uid=?" % table,(child_uid,))[0]["n"]
             if count != len(expected.get(table,[])):
                 raise StorageError("fork materialization row-count mismatch: "+table)
@@ -1017,6 +1056,17 @@ class Adapter:
                                  (child_uid,child_uid))[0]["n"]
         if dangling:
             raise StorageError("fork materialization contains cross-branch Entity references")
+        dangling = self.db.query(
+            "SELECT COUNT(*) AS n FROM writing_object_state s "
+            "LEFT JOIN writing_scene_drafts d ON s.object_type='scene' AND d.branch_uid=s.branch_uid "
+            "AND d.scene_uid=s.object_uid AND d.draft_uid=s.accepted_draft_uid "
+            "LEFT JOIN writing_chapter_drafts c ON s.object_type='chapter' AND c.branch_uid=s.branch_uid "
+            "AND c.chapter_uid=s.object_uid AND c.draft_uid=s.accepted_draft_uid "
+            "WHERE s.branch_uid=? AND s.accepted_draft_uid IS NOT NULL "
+            "AND ((s.object_type='scene' AND d.draft_uid IS NULL) OR (s.object_type='chapter' AND c.draft_uid IS NULL))",
+            (child_uid,))[0]["n"]
+        if dangling:
+            raise StorageError("fork materialization contains dangling accepted draft pointers")
 
 
     # ---------- Writing Draft / Acceptance Manager ----------
