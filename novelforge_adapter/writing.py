@@ -164,3 +164,168 @@ class WritingMixin:
         if not rows:
             raise StorageError("created writing object could not be read back")
         return dict(rows[0])
+
+    def get_writing_target(self, branch_uid, object_type, object_uid):
+        """Return a branch-authorized writing target, its accepted pointer, outline, notes and beats."""
+        if object_type not in ("chapter", "scene"):
+            raise StorageError("object_type must be chapter or scene")
+        if not self._writing_object_belongs(branch_uid, object_type, object_uid):
+            raise StorageError("writing object does not belong to branch story")
+        table, key = (("writing_chapters", "chapter_uid") if object_type == "chapter"
+                      else ("writing_scenes", "scene_uid"))
+        rows = self.db.query("SELECT * FROM %s WHERE %s=?" % (table, key), (object_uid,))
+        if not rows:
+            raise StorageError("writing target not found")
+        state = self.db.query("SELECT * FROM writing_object_state WHERE branch_uid=? AND object_type=? "
+                              "AND object_uid=? AND lifecycle_state='active'",
+                              (branch_uid, object_type, object_uid))
+        result = {"object": dict(rows[0]), "state": dict(state[0]) if state else None,
+                  "notes": [], "beats": []}
+        if object_type == "scene":
+            result["notes"] = [dict(x) for x in self.db.query(
+                "SELECT * FROM writing_scene_notes WHERE branch_uid=? AND scene_uid=? "
+                "AND lifecycle_state='active' ORDER BY order_index,note_uid", (branch_uid, object_uid))]
+            result["beats"] = [dict(x) for x in self.db.query(
+                "SELECT * FROM writing_scene_beats WHERE branch_uid=? AND scene_uid=? "
+                "AND lifecycle_state='active' ORDER BY beat_order,beat_uid", (branch_uid, object_uid))]
+        return result
+
+    def save_writing_outline(self, branch_uid, object_type, object_uid, outline_text, expected_version):
+        if object_type not in ("chapter", "scene") or not isinstance(outline_text, str):
+            raise StorageError("valid chapter/scene and outline text are required")
+        if not self._writing_object_belongs(branch_uid, object_type, object_uid):
+            raise StorageError("writing object does not belong to branch story")
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            self.db.exec("INSERT INTO writing_object_state "
+                         "(branch_uid,object_type,object_uid,status,outline_text,metadata,updated_at) "
+                         "VALUES (?,?,?,'drafting',?,'{}',?) ON CONFLICT(branch_uid,object_type,object_uid) "
+                         "DO UPDATE SET outline_text=excluded.outline_text,updated_at=excluded.updated_at",
+                         (branch_uid, object_type, object_uid, outline_text, now_ts()))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid, expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed while saving outline")
+            result = self.get_writing_target(branch_uid, object_type, object_uid)
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def update_writing_metadata(self, branch_uid, object_type, object_uid, fields, expected_version):
+        allowed = ({"title", "pov_uid", "story_time_start", "story_time_end"}
+                   if object_type == "chapter" else
+                   {"title", "pov_uid", "location_uid", "story_time_anchor"})
+        if object_type not in ("chapter", "scene") or not isinstance(fields, dict):
+            raise StorageError("invalid writing metadata update")
+        changes = {k: v for k, v in fields.items() if k in allowed}
+        if not changes or any(v is not None and not isinstance(v, str) for v in changes.values()):
+            raise StorageError("no valid metadata fields supplied")
+        if "title" in changes and (not changes["title"] or not changes["title"].strip()):
+            raise StorageError("title must not be empty")
+        if not self._writing_object_belongs(branch_uid, object_type, object_uid):
+            raise StorageError("writing object does not belong to branch story")
+        table, key = (("writing_chapters", "chapter_uid") if object_type == "chapter"
+                      else ("writing_scenes", "scene_uid"))
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            assignments = ",".join(k + "=?" for k in changes)
+            values = [v.strip() if isinstance(v, str) else None for v in changes.values()]
+            values.extend([now_ts(), object_uid])
+            self.db.exec("UPDATE %s SET %s,updated_at=? WHERE %s=?" % (table, assignments, key), tuple(values))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid, expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed while saving metadata")
+            result = self.get_writing_target(branch_uid, object_type, object_uid)
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def add_scene_note(self, branch_uid, scene_uid, note_type, content, expected_version):
+        if not self._writing_object_belongs(branch_uid, "scene", scene_uid):
+            raise StorageError("scene does not belong to branch story")
+        if not isinstance(content, str) or not content.strip():
+            raise StorageError("note content must not be empty")
+        note_type = note_type.strip() if isinstance(note_type, str) else "general"
+        if not note_type:
+            note_type = "general"
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            order = self.db.query("SELECT COALESCE(MAX(order_index),-1)+1 AS n FROM writing_scene_notes "
+                                  "WHERE branch_uid=? AND scene_uid=? AND lifecycle_state='active'",
+                                  (branch_uid, scene_uid))[0]["n"]
+            uid = "wnote-" + uuid.uuid4().hex
+            now = now_ts()
+            self.db.exec("INSERT INTO writing_scene_notes VALUES(?,?,?,?,?,?, 'active',?,?)",
+                         (uid, branch_uid, scene_uid, note_type, content.strip(), order, now, now))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid, expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed while adding note")
+            result = dict(self.db.query("SELECT * FROM writing_scene_notes WHERE note_uid=?", (uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def add_scene_beat(self, branch_uid, scene_uid, beat_type, content, expected_version,
+                       is_optional=True):
+        if not self._writing_object_belongs(branch_uid, "scene", scene_uid):
+            raise StorageError("scene does not belong to branch story")
+        if not isinstance(content, str) or not content.strip():
+            raise StorageError("beat content must not be empty")
+        beat_type = beat_type.strip() if isinstance(beat_type, str) else "custom"
+        if not beat_type:
+            beat_type = "custom"
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            order = self.db.query("SELECT COALESCE(MAX(beat_order),-1)+1 AS n FROM writing_scene_beats "
+                                  "WHERE branch_uid=? AND scene_uid=? AND lifecycle_state='active'",
+                                  (branch_uid, scene_uid))[0]["n"]
+            uid = "wbeat-" + uuid.uuid4().hex
+            now = now_ts()
+            self.db.exec("INSERT INTO writing_scene_beats VALUES(?,?,?,?,?,?,?,'planned','active',?,?)",
+                         (uid, branch_uid, scene_uid, order, beat_type, content.strip(),
+                          1 if is_optional else 0, now, now))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid, expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed while adding beat")
+            result = dict(self.db.query("SELECT * FROM writing_scene_beats WHERE beat_uid=?", (uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def archive_scene_item(self, branch_uid, scene_uid, item_type, item_uid, expected_version):
+        if item_type not in ("note", "beat") or not self._writing_object_belongs(branch_uid, "scene", scene_uid):
+            raise StorageError("invalid scene item")
+        table, key = (("writing_scene_notes", "note_uid") if item_type == "note"
+                      else ("writing_scene_beats", "beat_uid"))
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            changed = self.db.exec("UPDATE %s SET lifecycle_state='tombstoned',updated_at=? "
+                                   "WHERE %s=? AND branch_uid=? AND scene_uid=? AND lifecycle_state='active'"
+                                   % (table, key), (now_ts(), item_uid, branch_uid, scene_uid)).rowcount
+            if changed != 1:
+                raise StorageError("active scene item not found")
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid, expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed while archiving item")
+            self.db.commit()
+            return {"archived": True, "item_uid": item_uid, "item_type": item_type}
+        except Exception:
+            self.db.rollback()
+            raise
