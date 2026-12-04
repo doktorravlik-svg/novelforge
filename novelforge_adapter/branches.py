@@ -240,4 +240,3 @@ class BranchMixin:
 
 
     # ---------- Writing Draft / Acceptance Manager ----------
-    @staticmethod
