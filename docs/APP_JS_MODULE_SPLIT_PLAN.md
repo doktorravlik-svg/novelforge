@@ -212,3 +212,10 @@ The first GitHub Actions run for the navigation/request migration failed at the 
 Extracted branch/document/tree navigation into `modules/navigator.js` with injected dependencies and no build step. The app composition root retains the cross-domain branch reset; Navigator owns hierarchy/document list operations, selection, and target rendering. Added explicit static serving and syntax/MIME test coverage. Candidate selection is reset on target switches through an injected callback.
 
 Next: verify the Navigator slice through the full CI run, then extract Editor/Candidate and Diff behavior as a separate domain.
+
+
+## 17. Editor/Candidate feature module — 2026-12-04
+
+Extracted Candidate state and workflows into `modules/editor.js`: Candidate list load/render, selection and lifecycle actions, manual revision save, and Diff rendering/comparison. Candidate collections and selected UID are now private to the Editor module. Navigator receives its reset callback; Canon extraction reads the selected UID through the Editor module API. Added explicit static allowlist and Node syntax/HTTP MIME test coverage.
+
+CI is running for this code slice. After it completes, continue with Agent Roles/Pipelines as their own module, then evaluate Markdown Preview and Fuse.js.
