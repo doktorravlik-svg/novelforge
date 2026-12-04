@@ -184,3 +184,10 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - Chapter Board consumes `/api/writing/timeline` plus the deterministic chapter editorial-review endpoint. Cards show scene order, story-time anchor, POV, location, branch status, Beats, notes and Candidate counts.
 - Continuity status distinguishes declared checks with findings, declarations checked without findings, and scenes with no declarations. It does not imply semantic prose validation.
 - Selecting a scene from the Board opens that scene through the existing branch-scoped hierarchy API.
+
+
+## 11. Command palette and keyboard actions
+
+- Ctrl/Cmd+K opens a searchable command palette with navigation to loaded scenes/chapters, writing views, Inspector tabs, Continuity/Audit, Canon proposal extraction, Zen and themes.
+- Ctrl/Cmd+S invokes the existing Save as new Candidate action; Ctrl/Cmd+Enter invokes Generate Candidate. These shortcuts do not accept a Candidate or modify Canon.
+- The palette is local UI state and does not persist manuscript text or prompt contents.

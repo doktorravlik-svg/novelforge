@@ -380,3 +380,9 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 - Added central Editor / Diff / Chapter Timeline tabs. Diff selectors and rendering moved out of the Inspector into the central Writing Surface.
 - Chapter Board uses existing `/api/writing/timeline` and deterministic chapter review results; displays story time, POV, location, status, Beats, notes and Candidate counts. Continuity badges distinguish findings, declared checks with no findings and no declarations.
 - Board navigation opens the selected scene using the existing hierarchy target flow. No automatic Canon updates or prose-derived facts are performed.
+
+
+### Command palette checkpoint — 2026-12-04
+
+- Added Ctrl/Cmd+K command palette with search over loaded scene/chapter targets and common authoring actions (Editor, Diff, Chapter Timeline, checks, Canon proposals, themes, Zen, Inspector tabs).
+- Ctrl/Cmd+S triggers the existing explicit Save as new Candidate flow. Ctrl/Cmd+Enter triggers generation. Neither shortcut accepts a Candidate or applies Canon.
