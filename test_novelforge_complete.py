@@ -335,7 +335,7 @@ def run_infrastructure():
     cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
     ver = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
     S.check("23 migration adds links + bumps version",
-            "links" in cols and ver == "0.1.10"); cleanup(a, f.name)
+            "links" in cols and ver == "0.1.11"); cleanup(a, f.name)
 
     # 24. full rollback restores every field of an existing record
     a, p = fresh_adapter(); a.ensure_branch("b1", "s1", "c1")
@@ -627,7 +627,7 @@ def run_integration():
         a = Adapter(f.name, _reg2)
         cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
         vv = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
-        all_mig = all_mig and ("links" in cols) and (vv == "0.1.10")
+        all_mig = all_mig and ("links" in cols) and (vv == "0.1.11")
         cleanup(a, f.name)
     S.check("O migrations from 0.1.1/0.1.2/0.1.3", all_mig)
 
