@@ -12,7 +12,7 @@ const dataRoot = globalThis.DATA_ROOT || process.cwd();
 const databasePath = process.env.NOVELFORGE_DB_PATH || path.join(dataRoot, 'novelforge', 'novelforge.sqlite3');
 const registryPath = process.env.NOVELFORGE_REGISTRY_PATH || path.join(repoRoot, 'novelforge_fields.registry.json');
 const allowedOperations = new Set([
-    'health', 'ensure_branch', 'get_state_version', 'validate_output_contract',
+    'health', 'ensure_branch', 'get_state_version', 'validate_output_contract', 'orchestrate_strict',
     'create_freeform_document', 'create_candidate_from_raw', 'list_freeform_drafts',
     'create_freeform_draft', 'review_freeform_draft', 'reject_freeform_draft',
     'accept_freeform_draft', 'on_swipe', 'on_swipe_delete', 'on_edit', 'on_delete',
