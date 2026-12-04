@@ -23,6 +23,24 @@ class RawOutputContractTests(unittest.TestCase):
     def validate(self, raw, **kwargs):
         return validate_raw_output(raw, registry=REGISTRY, **kwargs)
 
+    def test_result_includes_raw_hash_context_and_prose_ranges(self):
+        raw = "До блока.\n[EVENT|E1|Day 1, 10:00|chr_1|действие|результат|последствие|P1]\nПосле блока."
+        result = self.validate(raw, mode="Novel", task="scene")
+        self.assertEqual(result["raw_sha256"], hashlib.sha256(raw.encode("utf-8")).hexdigest())
+        self.assertEqual(result["context"], {"mode": "Novel", "task": "scene", "allow_no_state_change": True})
+        self.assertEqual(len(result["prose_ranges"]), 2)
+        first = result["prose_ranges"][0]
+        self.assertEqual(raw[first["start"]:first["end"]], "До блока.\n")
+
+    def test_no_state_change_can_be_disallowed_explicitly(self):
+        result = self.validate("Только проза.", allow_no_state_change=False)
+        self.assertEqual(result["status"], "invalid")
+        self.assertTrue(any(x["code"] == "no_state_change_disallowed" for x in result["diagnostics"]))
+
+    def test_tracker_update_whitespace_variant_is_detected(self):
+        result = self.validate("[TRACKER UPDATE]x[/TRACKER_UPDATE]")
+        self.assertTrue(result["diagnostics"])
+
     def test_prose_only_is_valid_no_state_change(self):
         result = self.validate("Она закрыла дверь и прислушалась к шагам за стеной.")
         self.assertEqual(result["status"], "valid_no_state_change")
