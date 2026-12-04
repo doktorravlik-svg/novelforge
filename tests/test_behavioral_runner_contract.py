@@ -27,7 +27,7 @@ class BehavioralRunnerRegistryTests(unittest.TestCase):
         roleplay = build_system_prompt(core_path, "RP")
         universal = build_system_prompt(core_path, "Universal")
         self.assertIn(prompts["mode_novel_pure"], novel)
-        self.assertTrue(novel.endswith(prompts["mode_novel_pure"]))
+        self.assertLess(novel.index(prompts["mode_novel_pure"]), novel.index(prompts["autonomy_balanced"]))
         self.assertEqual(novel.count(prompts["mode_novel_pure"]), 1)
         self.assertNotIn(prompts["mode_roleplay_strict"], novel)
         self.assertIn(prompts["mode_roleplay_strict"], roleplay)
