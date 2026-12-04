@@ -122,6 +122,24 @@ status: active
         self.assertEqual(result["validation"]["status"], "valid_no_state_change")
         self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
 
+    def test_strict_orchestration_parser_parity_for_init_scene_summary(self):
+        raw = """[INIT:LOCATION]
+identity: Старая башня
+appearance: каменная башня
+[/INIT:LOCATION]
+[SCENE]
+Север / старая башня / Day 1, 10:05 / туман
+present: герой у входа
+goal: осмотреть башню
+[/SCENE]
+[SUMMARY:GLOBAL|герой нашёл башню|выяснить её тайну|тайна башни|1]"""
+        result = self.adapter.orchestrate_strict("branch-a", "m-struct", "s1", 0, raw, mode="Novel", task="scene")
+        self.assertEqual(result["commit"], "committed", result.get("errors"))
+        self.assertTrue(result["validation"]["valid"])
+        self.assertEqual(result["inits"], 1)
+        self.assertEqual(result["scenes"], 1)
+        self.assertEqual(result["summaries"], 1)
+
     def test_strict_orchestration_persists_valid_event_and_delta(self):
         raw = """Он забрал ключ со стола.
 [EVENT|E2|Day 1, 10:05|chr_a|забрал ключ|ключ оказался у героя|герой получил доступ|P1]
