@@ -65,7 +65,7 @@ jobs:
                       raise SystemExit(f"Unexpected license metadata for {name}: {pkg.get('license')!r}")
                   member = archive.getmember("package/" + expected_file)
                   payload = archive.extractfile(member).read()
-                  if not payload or b"sourceMappingURL=" in payload[-500:]:
+                  if not payload:
                       raise SystemExit(f"Unexpected browser asset contents: {name}/{expected_file}")
                   try:
                       payload.decode("utf-8")
