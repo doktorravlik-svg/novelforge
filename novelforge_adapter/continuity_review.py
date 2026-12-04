@@ -15,6 +15,48 @@ class DeclaredContinuityMixin:
         return block if isinstance(block, dict) else {}
 
     @staticmethod
+    def _continuity_metadata_issue(raw):
+        """Diagnose malformed persisted declarations without guessing their meaning."""
+        if raw in (None, ""):
+            return None
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError):
+            return "scene metadata is not valid JSON"
+        if not isinstance(value, dict):
+            return "scene metadata root must be an object"
+        if "continuity_review" not in value:
+            return None
+        block = value.get("continuity_review")
+        if not isinstance(block, dict):
+            return "continuity_review must be an object"
+        allowed = {"requires", "establishes", "requires_presence", "establishes_presence",
+                   "arrivals", "departures", "requires_events", "establishes_events", "event_links"}
+        for category, items in block.items():
+            if category not in allowed:
+                return "unsupported continuity category: " + str(category)
+            if not isinstance(items, list):
+                return category + " must be a list"
+            for item in items:
+                if not isinstance(item, dict):
+                    return category + " entries must be objects"
+                field = ("event_id" if category in ("requires_events", "establishes_events", "event_links")
+                         else "fact_id" if category in ("requires", "establishes") else "location_uid")
+                if category not in ("requires_events", "establishes_events", "event_links"):
+                    character = item.get("character_uid")
+                    if not isinstance(character, str) or not character.strip():
+                        return category + " entry is missing character_uid"
+                required = item.get(field)
+                if not isinstance(required, str) or not required.strip():
+                    return category + " entry is missing " + field
+                if category == "event_links" and not any(
+                    isinstance(item.get(key), str) and item[key].strip()
+                    for key in ("character_uid", "location_uid", "story_time")
+                ):
+                    return "event_links entry must reference a character, location or story_time"
+        return None
+
+    @staticmethod
     def _knowledge_keys(items):
         keys = set()
         if not isinstance(items, list):
@@ -135,7 +177,11 @@ class DeclaredContinuityMixin:
         # This permits simultaneous/multi-location scenes without inventing travel.
         presence_state = {}
         presence_known = set()
+        metadata_issues = []
         for row in rows[:current_index]:
+            issue = self._continuity_metadata_issue(row["metadata"])
+            if issue:
+                metadata_issues.append({"scene_uid": row["scene_uid"], "message": issue})
             block = self._continuity_metadata(row["metadata"])
             for key in self._knowledge_keys(block.get("establishes")):
                 established_facts.add(key)
@@ -155,12 +201,28 @@ class DeclaredContinuityMixin:
                 presence_known.add(character_uid)
                 presence_state.setdefault(character_uid, set()).add(location_uid)
                 presence_sources[(character_uid, location_uid)] = row["scene_uid"]
-        current = self._continuity_metadata(rows[current_index]["metadata"])
-        findings = []
+        current_row = rows[current_index]
+        current_issue = self._continuity_metadata_issue(current_row["metadata"])
+        current = self._continuity_metadata(current_row["metadata"])
+        findings = [{
+            "severity": "warning", "code": "declared_continuity_metadata_malformed",
+            "message": issue["message"] + "; continuity checks using this scene's declarations may be incomplete.",
+            "source_refs": {"scene_uid": issue["scene_uid"]},
+            "evidence": {"scene_uid": issue["scene_uid"], "metadata_issue": issue["message"]},
+        } for issue in metadata_issues]
+        if current_issue:
+            findings.append({
+                "severity": "warning", "code": "declared_continuity_metadata_malformed",
+                "message": current_issue + "; declarations in this scene were not interpreted.",
+                "source_refs": {"scene_uid": scene_uid},
+                "evidence": {"scene_uid": scene_uid, "metadata_issue": current_issue},
+            })
+        history_incomplete = bool(metadata_issues)
         for character_uid, fact_id in sorted(self._knowledge_keys(current.get("requires"))):
             if (character_uid, fact_id) not in established_facts:
                 findings.append({
-                    "severity": "warning", "code": "declared_knowledge_prerequisite_unmet",
+                    "severity": "info" if history_incomplete else "warning",
+                    "code": "declared_knowledge_state_unknown_due_to_malformed_metadata" if history_incomplete else "declared_knowledge_prerequisite_unmet",
                     "message": "A scene requires character knowledge not established in an earlier scene in this book.",
                     "source_refs": {"scene_uid": scene_uid, "character_uid": character_uid,
                                     "fact_id": fact_id, "searched_scope": "earlier_scenes_in_same_book"},
@@ -178,6 +240,14 @@ class DeclaredContinuityMixin:
                     "evidence": {"requirement": {"character_uid": character_uid, "location_uid": location_uid},
                                  "known_locations": []},
                 })
+            elif location_uid not in known_locations and history_incomplete:
+                findings.append({
+                    "severity": "info", "code": "declared_presence_state_unknown_due_to_malformed_metadata",
+                    "message": "Earlier scene metadata is malformed, so the character's declared location cannot be verified.",
+                    "source_refs": {"scene_uid": scene_uid, "character_uid": character_uid,
+                                    "location_uid": location_uid, "searched_scope": "earlier_scenes_in_same_book"},
+                    "evidence": {"requirement": {"character_uid": character_uid, "location_uid": location_uid}},
+                })
             elif location_uid not in known_locations:
                 findings.append({
                     "severity": "warning", "code": "declared_presence_prerequisite_unmet",
@@ -192,7 +262,8 @@ class DeclaredContinuityMixin:
         for event_id in sorted(self._event_keys(current.get("requires_events"))):
             if event_id not in established_events:
                 findings.append({
-                    "severity": "warning", "code": "declared_event_prerequisite_unmet",
+                    "severity": "info" if history_incomplete else "warning",
+                    "code": "declared_event_state_unknown_due_to_malformed_metadata" if history_incomplete else "declared_event_prerequisite_unmet",
                     "message": "A scene requires an event not established in an earlier scene in this book.",
                     "source_refs": {"scene_uid": scene_uid, "event_id": event_id,
                                     "searched_scope": "earlier_scenes_in_same_book"},
@@ -205,6 +276,14 @@ class DeclaredContinuityMixin:
                 findings.append({
                     "severity": "info", "code": "declared_departure_state_unknown",
                     "message": "A departure is declared, but no earlier location state exists to validate it.",
+                    "source_refs": {"scene_uid": scene_uid, "character_uid": character_uid,
+                                    "location_uid": location_uid},
+                    "evidence": {"departure": {"character_uid": character_uid, "location_uid": location_uid}},
+                })
+            elif location_uid not in presence_state.get(character_uid, set()) and history_incomplete:
+                findings.append({
+                    "severity": "info", "code": "declared_departure_state_unknown_due_to_malformed_metadata",
+                    "message": "Earlier scene metadata is malformed, so this departure cannot be validated.",
                     "source_refs": {"scene_uid": scene_uid, "character_uid": character_uid,
                                     "location_uid": location_uid},
                     "evidence": {"departure": {"character_uid": character_uid, "location_uid": location_uid}},
