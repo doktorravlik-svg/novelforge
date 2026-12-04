@@ -78,11 +78,20 @@ class OpenAICompatibleClient:
             event, response = active
             event.set()
         if response is not None:
+            socket_interrupted = False
             try:
                 sock = response.fp.raw._sock
                 sock.shutdown(socket.SHUT_RDWR)
+                socket_interrupted = True
             except (AttributeError, OSError):
                 pass
+            # Custom/test response objects may not expose an underlying socket.
+            # Preserve their close-based cancellation hook as a compatibility fallback.
+            if not socket_interrupted:
+                try:
+                    response.close()
+                except Exception:
+                    pass
         return True
 
     @staticmethod
