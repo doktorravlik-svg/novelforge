@@ -40,6 +40,12 @@ jobs:
         run: PYTHONPATH=. python tests/test_standalone_backup.py
       - name: Test named Runtime profiles
         run: PYTHONPATH=. python tests/test_runtime_profiles.py
+      - name: Install isolated Markdown DOM test dependency
+        run: npm install --prefix "$RUNNER_TEMP/novelforge-markdown-test" --no-save --ignore-scripts --no-audit --no-fund jsdom@29.1.1
+      - name: Test Markdown preview DOM sanitizer
+        env:
+          NODE_PATH: ${{ runner.temp }}/novelforge-markdown-test/node_modules
+        run: node tests/test_markdown_preview_security.cjs
       - name: Test standalone Authoring UI JavaScript syntax
         run: PYTHONPATH=. python tests/test_authoring_ui_js.py
       - name: Test standalone Authoring UI and API
