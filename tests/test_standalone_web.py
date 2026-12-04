@@ -17,6 +17,19 @@ class _Adapter:
     def list_branches(self):
         return list(self.branches)
 
+    def get_writing_hierarchy(self, branch_uid):
+        return {"story_uid": "s1", "project": None, "series": [], "books": [],
+                "arcs": [], "chapters": [], "scenes": []}
+
+    def create_writing_object(self, branch_uid, object_type, title, parent_uid=None):
+        return {"object_type": object_type, "title": title, "parent_uid": parent_uid}
+
+    def list_drafts(self, branch_uid, object_type, object_uid):
+        return []
+
+    def create_draft(self, branch_uid, object_type, object_uid, content, expected_version, **kwargs):
+        return {"draft_uid": "scene-draft", "status": "candidate"}
+
     def list_freeform_documents(self, branch_uid):
         return [x for x in self.documents if x["branch_uid"] == branch_uid]
 
@@ -125,6 +138,22 @@ class AuthoringWebTests(unittest.TestCase):
             "branch_uid": "b1", "document_uid": document_uid})
         _, drafts = self.request("/api/drafts?branch_uid=b1&document_uid=" + document_uid)
         self.assertEqual(drafts["drafts"][0]["status"], "review")
+
+    def test_hierarchy_api_lists_and_creates_project(self):
+        self.adapter.ensure_branch("b1", "s1", "standalone")
+        _, result = self.request("/api/hierarchy?branch_uid=b1")
+        self.assertIsNone(result["hierarchy"]["project"])
+        status, created = self.request("/api/hierarchy", {
+            "branch_uid": "b1", "object_type": "project", "title": "Novel"})
+        self.assertEqual(status, 201)
+        self.assertEqual(created["object"]["title"], "Novel")
+
+    def test_generation_can_target_scene_or_chapter(self):
+        self.request("/api/generate", {"branch_uid": "b1", "target_type": "scene",
+            "target_uid": "scene-1", "prompt": "Write scene"})
+        call = self.runtime.calls[-1][2]
+        self.assertEqual(call["target_type"], "scene")
+        self.assertEqual(call["target_uid"], "scene-1")
 
     def test_generation_routes_through_runtime_and_revision_source(self):
         payload = {"branch_uid": "b1", "document_uid": "doc-1", "prompt": "Write a scene",
