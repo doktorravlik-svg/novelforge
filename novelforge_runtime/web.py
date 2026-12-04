@@ -436,13 +436,24 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                                 include_notes=bool(data.get("include_notes", True)),
                                 include_beats=bool(data.get("include_beats", False)),
                                 scene_window=int(data.get("scene_window", 1)))
-                            if result.get("kind") == "report":
-                                with agent_report_cache_lock:
-                                    agent_report_cache[request_uid] = (time.monotonic(), result)
-                                    while len(agent_report_cache) > 100:
-                                        agent_report_cache.pop(next(iter(agent_report_cache)))
+                            # Finalize under the same lock used by the cancel endpoint.
+                            # This makes completion vs. cancellation a single atomic decision:
+                            # either cancellation wins and no report is cached, or completion
+                            # wins and later cancel requests see a terminal job.
                             with agent_role_jobs_lock:
-                                current = agent_role_jobs[request_uid]
+                                current = agent_role_jobs.get(request_uid)
+                                if current is None:
+                                    return
+                                if job["cancel_event"].is_set():
+                                    current["state"] = "cancelled"
+                                    current["phase"] = "cancelled"
+                                    current["preview"] = ""
+                                    return
+                                if result.get("kind") == "report":
+                                    with agent_report_cache_lock:
+                                        agent_report_cache[request_uid] = (time.monotonic(), result)
+                                        while len(agent_report_cache) > 100:
+                                            agent_report_cache.pop(next(iter(agent_report_cache)))
                                 current["state"] = "completed"
                                 current["phase"] = "completed"
                                 current["result"] = result
