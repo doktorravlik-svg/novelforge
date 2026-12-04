@@ -256,3 +256,12 @@ No model call, cloud dependency, embedding provider, automatic outline, mandator
 Acceptance tests cover Novel context, optional Beats, explicit revision selection, no implicit draft injection, RP isolation, missing-outline behavior, branch isolation, invalid targets, and fail-closed budget handling.
 
 P1.7-E remains pending: author-facing workflow/API wiring, generation-to-candidate persistence, and end-to-end regression with SillyTavern/KoboldCPP.
+
+
+### P1.7-D review correction (2026-12-04)
+
+Source review found and corrected two defects before CI verification:
+1. The branch-local `writing_object_state` row was referenced in the target descriptor before it was loaded. The lookup now occurs before the target block is assembled.
+2. RP mode previously calculated an expanded internal budget; it now passes the caller's exact budget to the existing L1-L5 builder and does not perform manuscript lookup.
+
+Additional tests now cover RP budget forwarding and invalid `scene_window` values. These are source-level corrections; do not mark the tests as passed until a workflow run executes on the current PR head.
