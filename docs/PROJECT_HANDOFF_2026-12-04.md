@@ -557,3 +557,17 @@ Next engineering step after confirming CI: split Navigator functions from the co
 - CI run for the Navigator extraction completed successfully, including standalone UI syntax/API and full regression. A new run for the Editor extraction has started; its final result is pending.
 
 Next: confirm Editor CI, then extract Agent Roles/Pipeline orchestration while preserving server-side cancellation and request-context guards.
+
+
+## Editor module verification — 2026-12-04
+
+GitHub Actions run [#1295](https://github.com/doktorravlik-svg/novelforge/actions/runs/47379336653) completed with **success** for code/test commit `c5a52e747d7b3c2f5026689438e1543babcb55b4`. Confirmed steps include:
+- Python compilation and Windows launcher tests
+- standalone Authoring UI JavaScript syntax
+- standalone Authoring UI/API
+- all Agent/Canon/Provider/Continuity/Writing hierarchy, state, drafts, context and provenance tests
+- full regression suite
+- compatibility checker
+- contract smoke check
+
+The subsequent commits in this checkpoint only updated project documentation. Windows browser/KoboldCPP manual interaction tests have not been run and remain the local gate.
