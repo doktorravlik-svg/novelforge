@@ -94,7 +94,8 @@ Former E8.
 - Branch snapshots now copy Freeform drafts/state/audit, remap Candidate IDs and parent references, remap accepted pointers, and verify row counts and pointer integrity. The underlying Freeform document identity is story-shared, while its draft history and acceptance state are branch-local.
 - Historical adapter shims and regression expectations were updated for schema 0.1.10 / Adapter 0.1.11.0-rc1.
 - Verified CI run #378 at commit `47e728ae0fa97314632c96a3fefe5b8d544f4404` passed all 17 workflow checks: strict Output Contract, full Registry, Freeform generation/idempotency, accepted-pointer fork remapping, schema migration, all previous Adapter regressions, compatibility checker and contract smoke check. Live KoboldCPP quality is still unverified.
-- Still pending: full ST 1.19.1 raw-response interception audit, review UI, freeform document editing/review actions beyond creation/list/accept, separate Canon-proposal review, and live 12-scenario KoboldCPP verification.
+- Added an ST 1.19.1 source-level integration audit and a first backend bridge: an authenticated server-plugin route forwards to one persistent local Python worker; the worker exposes an allowlisted JSONL RPC into the Adapter. The worker has end-to-end smoke tests and Node syntax is checked in CI.
+- Still pending: browser-side extension, actual generation/message/swipe/edit/delete event wiring, runtime test inside ST 1.19.1, exact raw-stream capture proof, separate Canon-proposal review, and live 12-scenario KoboldCPP verification.
 - The 0/12 behavioral report remains unclassified until reproduced with the full Registry and case-level diagnostics; no production-readiness claim is made.
 
 ## Decision log
