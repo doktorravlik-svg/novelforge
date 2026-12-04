@@ -18,6 +18,8 @@ assert 'id="workspace"' in html and 'id="navigatorPane"' in html and 'id="writin
 assert all(x in html for x in ('data-inspector-tab="scene"', 'data-inspector-tab="agents"', 'data-inspector-tab="candidates"', 'data-inspector-tab="checks"')), "Inspector must expose all four tabs"
 assert "function setInspectorTab" in html and "ArrowRight" in html, "Inspector tabs must support keyboard navigation"
 assert "writeUIPreferences" in html and "readUIPreferences" in html and "novelforge.ui.v1" in scripts[4], "Workspace preferences must use shared state module"
+assert "captureNavigationContext" in scripts[0] and "isNavigationContextCurrent" in scripts[0], "Async UI work must guard against stale navigation context"
+assert "uiState.activeRequestUid" in scripts[0] and "uiState.activePipelineRequestUid" in scripts[0], "Generation and Pipeline request IDs must use shared state"
 assert all(x in scripts[4] for x in ("branch: null", "targetType: \"freeform\"", "activeRequestUid: null", "activeRoleRequestUid: null", "activePipelineRequestUid: null", "pipelineCancelRequested: false")), "Navigation and request lifecycle state must be centralized"
 assert "let branch=" not in scripts[0] and "let activePipelineRequestUid=" not in scripts[0], "Navigation and pipeline request state must not remain as local scalar declarations"
 assert 'id="themeSelect"' in html and all(x in html for x in ('value="obsidian"', 'value="paper"', 'value="sepia"')), "Three writing themes must be available"
@@ -97,6 +99,11 @@ state_source = scripts[4]
 with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
     stream.write(state_source + "\n" + """
 import assert from "node:assert/strict";
+const snapshot = captureNavigationContext(state);
+assert.equal(isNavigationContextCurrent(state, snapshot), true);
+state.targetUid = "different-target";
+assert.equal(isNavigationContextCurrent(state, snapshot), false);
+state.targetUid = null;
 const defaults = normalizeUIPreferences({});
 assert.equal(state.branch, null);
 assert.equal(state.targetType, "freeform");
