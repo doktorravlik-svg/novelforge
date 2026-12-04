@@ -52,7 +52,7 @@ NovelForge — авторская среда для написания рома�
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
 | CI | Проверять последний push/PR run для актуального HEAD |
 | PR CI | Проверять последний PR run для актуального HEAD |
-| Снимок PR | 374 commits, 89 changed files |
+| Снимок PR | 398 commits, 93 changed files (проверено на текущем цикле) |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
 
@@ -79,6 +79,7 @@ NovelForge — авторская среда для написания рома�
 - Hierarchy CRUD и Freeform documents.
 - Novel / Co-writer / Universal generation создаёт Candidate; RP использует отдельный strict state flow.
 - Candidate list, Review/Reject/Accept, manual edit как новая child Candidate, read-only comparison.
+- Agent Roles panel: Planner/Writer/Continuity Editor/Line Editor/Reader, explicit single-role run, Candidate source selector, cancel control, provider/model/source metadata. Review outputs are visibly marked ephemeral; Writer output creates Candidate.
 - Chapter/Scene details: POV, location, story time, outline, Notes, Beats, timeline.
 - Context Pack Inspector.
 - Canon Review UI: extraction from Candidate → pending → approve/reject → explicit apply.
@@ -154,9 +155,9 @@ Editorial Review агрегирует структурный Integrity Audit и 
 5. Проверить streaming и non-streaming raw capture; cancellation и таймауты; длинную сцену и context budget.
 6. Отдельно проверить реальный ST 1.19.1 bridge, если он используется. Это не блокирует standalone NovelForge.
 
-### P1 — Agent Roles (backend foundation added; integration continues)
+### P1 — Agent Roles (backend, CLI, HTTP API и UI реализованы; persistence остаётся)
 
-Backend MVP добавлен в novelforge_runtime/agent_roles.py и экспортирован как AgentRoleRunner. Он использует provider-neutral runtime.client.chat contract и не импортирует KoboldCPP client. Реализованы role registry, Writer delegation к существующему Candidate workflow и report-only вызовы Planner/Continuity Editor/Line Editor/Reader. Reports пока ephemeral: не сохраняются в БД и ещё не подключены к CLI/Authoring Desk UI. Продолжить интеграцию поверх уже добавленного backend, не переписывая его без необходимости.
+Реализованы novelforge_runtime/agent_roles.py, standalone CLI, GET /api/agent-roles, POST /api/agent-roles/run, POST /api/agent-roles/cancel и панель Agent Roles в Authoring Desk. Используется provider-neutral runtime.client.chat contract, без KoboldCPP-specific imports. Writer делегирует генерацию существующему Candidate workflow; Planner/Continuity Editor/Line Editor/Reader возвращают только отчёты. В UI можно выбрать роль, источник Candidate, запустить и отменить вызов. Reports пока ephemeral: не сохраняются в БД. Следующий этап — спроектировать отдельную неизменяемую Agent Reports persistence с branch/fork/backup semantics, затем подключить сохранение/историю.
 
 Роли:
 
@@ -171,9 +172,10 @@ Backend MVP добавлен в novelforge_runtime/agent_roles.py и экспо�
 - Последовательность ролей — отдельное явное действие автора.
 - Writer вызывает существующий generation/Candidate workflow и не пишет Canon.
 - Все review roles возвращают report-only результат.
-- У отчёта должны быть role ID, provider/model, timestamp, request UID, source branch/target/Candidate UID, source hash/version, context provenance.
+- У отчёта есть role ID, provider/model, timestamp, request UID, source branch/target/Candidate UID, source hash/version и context source refs.
 - Роли используют тот же client.chat() контракт; provider меняется конфигурацией, не кодом роли.
 - Per-role sampling/profile overrides допустимы, отдельная модель не обязательна.
+- Входные ограничения: prompt ≤20,000 chars, Candidate ≤500,000 chars, report ≤300,000 chars.
 - Отчёты не являются Canon и не изменяют рукопись. Персистентное хранение отчётов вводить отдельной схемой после проектирования lifecycle/branch snapshots.
 
 ### P1 — улучшение authoring и continuity
@@ -195,7 +197,7 @@ Backend MVP добавлен в novelforge_runtime/agent_roles.py и экспо�
 
 ## 8. Приёмочные критерии для Agent Roles
 
-- Базовые unit tests для registry, Writer delegation, report-only review, source hash mismatch, required Candidate, Planner without Candidate, RP rejection и unknown role уже добавлены в tests/test_agent_roles.py. Следующий шаг — расширить tests для timeout, cancellation, provider error, source version conflict и context boundary.
+- Unit tests покрывают registry, Writer delegation, report-only review, source hash mismatch, required Candidate, Planner without Candidate, RP rejection, unknown role, prompt/source/report size limits, provider errors, pre-call cancellation и stale branch detection. HTTP tests покрывают role list/run/cancel и unknown role; UI JS syntax входит в CI. Дополнительно нужны cancellation during real provider read/stream и live-provider checks.
 - Mock provider подтверждает, что роли используют общий client contract и не импортируют KoboldCPP client.
 - Writer создаёт Candidate через существующий workflow и не применяет предложенный Canon.
 - Reviewer roles не вызывают Candidate acceptance, не обновляют manuscript pointer, Canon, Events, INIT, SUMMARY или branch state.
@@ -203,6 +205,7 @@ Backend MVP добавлен в novelforge_runtime/agent_roles.py и экспо�
 - При source version conflict нет скрытого retry/regeneration; автору возвращается явная ошибка.
 - Default flow остаётся одним вызовом Writer. Дополнительные роли — opt-in.
 - CI PASS; live provider check помечается отдельно.
+- HTTP API/UI доступны только через существующий loopback-only server; не открывать на LAN.
 
 ## 9. Команды проверки и локальные gates
 
