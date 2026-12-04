@@ -128,5 +128,5 @@ def test_017_to_019_migration_and_idempotency():
 if __name__=="__main__":
     test_fork_copies_independent_writing_state()
     test_branch_story_ownership_and_optional_beats()
-    test_017_to_018_migration_and_idempotency()
+    test_017_to_019_migration_and_idempotency()
     print("All Adapter 0.1.9 writing state regression tests passed.")
