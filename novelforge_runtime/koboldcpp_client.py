@@ -66,7 +66,11 @@ class OpenAICompatibleClient:
             return {"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)}
 
     def cancel(self, request_uid):
-        """Signal cancellation and close an active response to interrupt a blocked read."""
+        """Signal cancellation and shut down the active socket to interrupt a blocked read.
+
+        The request-owning thread closes the HTTPResponse in its finally block. Closing
+        the response here as well can race with its iterator and produce AttributeError.
+        """
         with self._active_lock:
             active = self._active.get(request_uid)
             if active is None:
@@ -78,10 +82,6 @@ class OpenAICompatibleClient:
                 sock = response.fp.raw._sock
                 sock.shutdown(socket.SHUT_RDWR)
             except (AttributeError, OSError):
-                pass
-            try:
-                response.close()
-            except Exception:
                 pass
         return True
 
