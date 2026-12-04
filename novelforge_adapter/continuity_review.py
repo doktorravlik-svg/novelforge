@@ -22,42 +22,119 @@ class DeclaredContinuityMixin:
         for item in items:
             if not isinstance(item, dict):
                 continue
-            character = item.get("character_uid")
-            fact = item.get("fact_id")
+            character, fact = item.get("character_uid"), item.get("fact_id")
             if isinstance(character, str) and character.strip() and isinstance(fact, str) and fact.strip():
                 keys.add((character.strip(), fact.strip()))
         return keys
 
+    @staticmethod
+    def _presence_keys(items):
+        keys = set()
+        if not isinstance(items, list):
+            return keys
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            character, location = item.get("character_uid"), item.get("location_uid")
+            if isinstance(character, str) and character.strip() and isinstance(location, str) and location.strip():
+                keys.add((character.strip(), location.strip()))
+        return keys
+
+    def save_continuity_metadata(self, branch_uid, scene_uid, continuity, expected_version):
+        """Persist author-declared continuity metadata with optimistic concurrency."""
+        if not isinstance(continuity, dict):
+            raise StorageError("continuity metadata must be a JSON object")
+        allowed = {"requires", "establishes", "requires_presence", "establishes_presence"}
+        if set(continuity) - allowed:
+            raise StorageError("unsupported continuity metadata keys")
+        for key in allowed:
+            if key in continuity and not isinstance(continuity[key], list):
+                raise StorageError(key + " must be a list")
+        for key in ("requires", "establishes", "requires_presence", "establishes_presence"):
+            for item in continuity.get(key, []):
+                if not isinstance(item, dict) or not isinstance(item.get("character_uid"), str) or not item["character_uid"].strip():
+                    raise StorageError(key + " entries require character_uid")
+                field = "fact_id" if key in ("requires", "establishes") else "location_uid"
+                if not isinstance(item.get(field), str) or not item[field].strip():
+                    raise StorageError(key + " entries require " + field)
+        if not self._writing_object_belongs(branch_uid, "scene", scene_uid):
+            raise StorageError("scene does not belong to branch story")
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            rows = self.db.query(
+                "SELECT metadata FROM writing_object_state WHERE branch_uid=? AND object_type='scene' "
+                "AND object_uid=? AND lifecycle_state='active'", (branch_uid, scene_uid))
+            metadata = {}
+            if rows:
+                try:
+                    metadata = json.loads(rows[0]["metadata"] or "{}")
+                except (TypeError, ValueError):
+                    metadata = {}
+            if not isinstance(metadata, dict):
+                metadata = {}
+            metadata["continuity_review"] = continuity
+            self.db.exec(
+                "INSERT INTO writing_object_state "
+                "(branch_uid,object_type,object_uid,status,outline_text,metadata,updated_at) "
+                "VALUES (?,'scene',?,'drafting','',?,?) "
+                "ON CONFLICT(branch_uid,object_type,object_uid) DO UPDATE SET "
+                "metadata=excluded.metadata,updated_at=excluded.updated_at",
+                (branch_uid, scene_uid, json.dumps(metadata, ensure_ascii=False), now_ts()))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 "
+                            "WHERE branch_uid=? AND state_version=?",
+                            (branch_uid, expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed while saving continuity metadata")
+            result = self.get_writing_target(branch_uid, "scene", scene_uid)
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
     def review_declared_continuity(self, branch_uid, scene_uid):
-        """Compare explicit knowledge requirements with earlier scenes in the same chapter."""
+        """Compare declared knowledge/presence prerequisites with earlier scenes in the same book."""
         if not self._writing_object_belongs(branch_uid, "scene", scene_uid):
             raise StorageError("scene does not belong to branch story")
         rows = self.db.query(
             "SELECT s.scene_uid,s.order_index,s.scene_number,st.metadata "
-            "FROM writing_scenes s LEFT JOIN writing_object_state st "
-            "ON st.object_type='scene' AND st.object_uid=s.scene_uid AND st.branch_uid=? "
-            "AND st.lifecycle_state='active' "
-            "WHERE s.chapter_uid=(SELECT chapter_uid FROM writing_scenes WHERE scene_uid=?) "
-            "ORDER BY s.order_index,s.scene_uid",
+            "FROM writing_scenes s "
+            "JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid "
+            "JOIN writing_books b ON b.book_uid=c.book_uid "
+            "LEFT JOIN writing_object_state st ON st.object_type='scene' "
+            "AND st.object_uid=s.scene_uid AND st.branch_uid=? AND st.lifecycle_state='active' "
+            "WHERE b.book_uid=(SELECT c2.book_uid FROM writing_scenes s2 "
+            "JOIN writing_chapters c2 ON c2.chapter_uid=s2.chapter_uid WHERE s2.scene_uid=?) "
+            "ORDER BY c.order_index,c.chapter_number,s.order_index,s.scene_uid",
             (branch_uid, scene_uid))
         current_index = next((i for i, row in enumerate(rows) if row["scene_uid"] == scene_uid), None)
         if current_index is None:
-            raise StorageError("scene not found in its chapter")
-        established = set()
+            raise StorageError("scene not found in its book")
+        established_facts, established_presence = set(), set()
         for row in rows[:current_index]:
             block = self._continuity_metadata(row["metadata"])
-            established.update(self._knowledge_keys(block.get("establishes")))
+            established_facts.update(self._knowledge_keys(block.get("establishes")))
+            established_presence.update(self._presence_keys(block.get("establishes_presence")))
         current = self._continuity_metadata(rows[current_index]["metadata"])
         findings = []
         for character_uid, fact_id in sorted(self._knowledge_keys(current.get("requires"))):
-            if (character_uid, fact_id) not in established:
+            if (character_uid, fact_id) not in established_facts:
                 findings.append({
-                    "severity": "warning",
-                    "code": "declared_knowledge_prerequisite_unmet",
-                    "message": "A scene requires character knowledge not established in an earlier scene in this chapter.",
+                    "severity": "warning", "code": "declared_knowledge_prerequisite_unmet",
+                    "message": "A scene requires character knowledge not established in an earlier scene in this book.",
                     "source_refs": {"scene_uid": scene_uid, "character_uid": character_uid,
-                                    "fact_id": fact_id, "searched_scope": "earlier_scenes_in_same_chapter"},
+                                    "fact_id": fact_id, "searched_scope": "earlier_scenes_in_same_book"},
                     "evidence": {"requirement": {"character_uid": character_uid, "fact_id": fact_id}},
+                })
+        for character_uid, location_uid in sorted(self._presence_keys(current.get("requires_presence"))):
+            if (character_uid, location_uid) not in established_presence:
+                findings.append({
+                    "severity": "warning", "code": "declared_presence_prerequisite_unmet",
+                    "message": "A scene requires a character at a location not established in an earlier scene in this book.",
+                    "source_refs": {"scene_uid": scene_uid, "character_uid": character_uid,
+                                    "location_uid": location_uid, "searched_scope": "earlier_scenes_in_same_book"},
+                    "evidence": {"requirement": {"character_uid": character_uid, "location_uid": location_uid}},
                 })
         return {"scene_uid": scene_uid, "findings": findings,
                 "scope": "author_declared_metadata_only", "natural_language_inference": False,

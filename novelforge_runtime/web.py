@@ -233,6 +233,9 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     elif action == "metadata":
                         result = adapter.update_writing_metadata(branch_uid, target_type, target_uid,
                             data.get("fields", {}), expected)
+                    elif action == "continuity" and target_type == "scene":
+                        result = adapter.save_continuity_metadata(branch_uid, target_uid,
+                            data.get("continuity", {}), expected)
                     elif action == "note" and target_type == "scene":
                         result = adapter.add_scene_note(branch_uid, target_uid, data.get("note_type", "general"),
                             data.get("content", ""), expected)
