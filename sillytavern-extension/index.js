@@ -186,11 +186,13 @@ async function refreshTargets() {
     target.empty();
     if (meta.target_type === 'freeform') {
         target.append($('<option>').val(meta.document_uid).text('Current chat Freeform document'));
-        target.val(meta.document_uid).prop('disabled', true).closest('label').hide();
+        target.val(meta.document_uid).prop('disabled', true).hide();
+        $('label[for="novelforge-target-id"]').hide();
         meta.target_uid = meta.document_uid;
     } else {
         const rows = meta.target_type === 'scene' ? (result.scenes || []) : (result.chapters || []);
-        target.prop('disabled', false).closest('label').show();
+        target.prop('disabled', false).show();
+        $('label[for="novelforge-target-id"]').show();
         target.append($('<option>').val('').text(rows.length ? 'Select target…' : 'No targets available'));
         for (const row of rows) {
             const label = meta.target_type === 'scene'
@@ -211,7 +213,7 @@ async function refreshTargets() {
 function renderCandidates(drafts) {
     const root = $('#novelforge-candidate-list').empty();
     if (!drafts.length) {
-        root.append($('<small>').text('No Candidates in this Freeform document yet.'));
+        root.append($('<small>').text('No Candidates for the selected target yet.'));
         return;
     }
     for (const draft of drafts) {
@@ -308,7 +310,8 @@ async function onMessageReceived(messageId, generationType) {
     const target = await resolveSelectedTarget();
     const result = await rpc('create_candidate_from_raw', {
         branch_uid: target.branch_uid, object_type: target.object_type, object_uid: target.object_uid,
-        raw_text: rawText, mode: cfg.mode, task: 'freeform_generation',
+        raw_text: rawText, mode: cfg.mode,
+        task: target.object_type === 'freeform' ? 'freeform_generation' : target.object_type + '_generation',
         source_message_uid: source.message_uid, source_swipe_uid: source.swipe_uid,
         source_revision: source.revision, capture_fidelity: captureFidelity,
         reason: `SillyTavern generation (${generationType || 'unknown'})`,
@@ -436,8 +439,8 @@ async function renderSettings() {
                             <option value="Universal">Universal</option><option value="RP">RP (state updates, no manuscript Candidate)</option>
                         </select>
                         <small>Choose Freeform or an existing Chapter/Scene. RP validates and persists allowed state updates without creating manuscript Candidates.</small>
-                        <div class="novelforge-candidate-toolbar">
-                            <b>Freeform Candidates</b>
+                                        <div class="novelforge-candidate-toolbar">
+                            <b>Manuscript Candidates</b>
                             <button id="novelforge-refresh-candidates" type="button" class="menu_button">Refresh</button>
                         </div>
                         <div id="novelforge-candidate-list"></div>
@@ -469,16 +472,23 @@ async function renderSettings() {
         await getContext().saveMetadataDebounced?.();
         try { await refreshCandidates(); } catch (error) { console.warn(error); }
     });
+    const updateModeUI = () => {
+        const rp = cfg.mode === 'RP';
+        $('#novelforge-target-type, label[for="novelforge-target-type"], #novelforge-target-id, label[for="novelforge-target-id"]').toggle(!rp);
+        $('.novelforge-candidate-toolbar, #novelforge-candidate-list').toggle(!rp);
+    };
     $('#novelforge-mode').val(cfg.mode).off('change').on('change', function () {
         cfg.mode = this.value;
         saveSettingsDebounced();
+        updateModeUI();
         if (cfg.enabled) {
             void (async () => {
                 await ensureChatBranch();
-                if (cfg.mode !== 'RP') await ensureChatStorage();
+                if (cfg.mode !== 'RP') { await ensureChatStorage(); await refreshTargets(); await refreshCandidates(); }
             })().catch(error => console.warn('[NovelForge] Mode initialization failed:', error));
         }
     });
+    updateModeUI();
     $('#novelforge-refresh-candidates').off('click').on('click', async () => {
         try { await refreshTargets(); await refreshCandidates(); }
         catch (error) { console.warn('[NovelForge] Candidate refresh failed:', error); }
