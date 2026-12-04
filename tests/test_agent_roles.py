@@ -140,6 +140,17 @@ class AgentRoleTests(unittest.TestCase):
         with self.assertRaisesRegex(AgentRoleError, "branch changed"):
             self.runner.run("planner", "branch-1", "Plan.")
 
+    def test_streaming_progress_callback_and_mid_call_cancellation(self):
+        import threading
+        event = threading.Event()
+        progress = []
+        self.runtime.client.on_chat = event.set
+        with self.assertRaisesRegex(AgentRoleError, "role execution cancelled"):
+            self.runner.run("planner", "branch-1", "Plan.", stream=True,
+                            on_update=progress.append, cancel_event=event)
+        self.assertEqual(progress, ["partial report"])
+        self.assertTrue(self.runtime.client.calls[0][3])
+
     def test_cancellation_before_provider_call_fails_closed(self):
         import threading
         event = threading.Event()
