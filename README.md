@@ -200,9 +200,9 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
 - Fork snapshots remap draft IDs, parent links, audit IDs and accepted pointers; parent/child and nested-fork histories remain isolated.
 
 ### 6.5. Writing Context Builder (Adapter 0.1.10)
-- `tests/test_adapter_0110_writing_context.py` checks Novel context selection, optional Beats, explicit Revision draft injection, no implicit draft injection, RP isolation, missing-outline behavior, branch-local status, source map, and fail-closed budget handling.
+- `tests/test_adapter_0110_writing_context.py` checks Novel context selection, optional Beats, explicit Revision draft injection, no implicit draft injection, RP isolation, missing-outline behavior, branch-local status, source map, RP budget forwarding, scene-window validation, and fail-closed budget handling.
 - `tests/test_adapter_019_writing_drafts.py` also verifies append-only audit, atomic rollback on acceptance failure, invalid status transitions and stale competing acceptance.
-- Automated CI for the new Adapter 0.1.10 changes is pending; do not treat these new tests as passed until the updated workflow completes.
+- Source review found and fixed an early state lookup and RP budget-forwarding defect. Automated CI for the new Adapter 0.1.10 changes is still pending; do not treat these tests as passed until the updated workflow completes.
 
 ### 6.6. Round-trip (`st_roundtrip.py`)
 Сравнивает `identifiers/order/content` (жёсткий гейт). `enabled`-флаги — NOTE: ST сбрасывает
