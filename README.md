@@ -353,3 +353,8 @@ Provider-neutral Runtime не ограничен KoboldCPP: стандартны
 Canon Proposals, declared Continuity Review и Editorial Review уже реализованы. Editorial Review агрегирует детерминированные проверки и авторские декларации; это не семантический LLM-анализ прозы. Подробное текущее состояние, приоритеты, границы проверки и инструкция восстановления работы: docs/PROJECT_HANDOFF_2026-12-04.md.
 
 Последний подтверждённый CI для текущего HEAD: run 47315980434 (push) и 47315987716 (PR), оба success. CI/mock-тесты не заменяют запуск на локальном Windows, KoboldCPP/Gemma, других реальных provider endpoints или внутри SillyTavern 1.19.1.
+
+
+### Agent Roles (backend MVP)
+
+The provider-neutral Agent Roles backend is available in novelforge_runtime/agent_roles.py. It defines Planner, Writer, Continuity Editor, Line Editor and Reader. Writer delegates to the existing immutable Candidate workflow; the other roles return report-only results and do not mutate manuscript or Canon. Reports are currently ephemeral and role launch is not yet wired into the CLI or Authoring Desk UI. See docs/AGENT_ROLES.md and docs/PROJECT_HANDOFF_2026-12-04.md.
