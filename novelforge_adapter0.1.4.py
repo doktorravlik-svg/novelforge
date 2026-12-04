@@ -1,4 +1,4 @@
-"""NovelForge Runtime Adapter 0.1.8.
+"""NovelForge Runtime Adapter 0.1.9.
 Реализует Этап 1 плана: 8 P0-исправлений + сохранение events/INIT/SUMMARY.
 Инфраструктурный гейт: run_infra_tests() == 100%. Интеграции: run_integration_tests().
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
