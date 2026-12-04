@@ -87,7 +87,7 @@ Former E8.
 
 - Isolated branch remains based on frozen `main` commit `a90b7351b3fe1444639428a973be2f4856c04257`; no main changes, merge, cherry-pick or rebase.
 - Raw Output Contract validation, full Registry integration, strict orchestration and atomic persistence controls are implemented.
-- Novel/Co-writer/Universal manuscript generation is validation-only by default. Canon/state persistence requires explicit opt-in; Candidate generation never persists state proposals.
+- Novel/Co-writer/Universal manuscript generation is validation-only by default. Canon/state persistence requires explicit opt-in; Candidate generation never persists state proposals. RP mode instead uses explicit strict state persistence and never creates manuscript Candidates.
 - Backend Candidate workflow supports existing Scene/Chapter targets and now also standalone Freeform documents without Book/Chapter/Scene.
 - Schema bumped to 0.1.10; Adapter release is 0.1.11.0-rc1. Migration 0.1.10 adds story-owned Freeform documents, branch-local drafts/state/audit, immutable Candidate content and explicit acceptance.
 - Freeform Candidate creation preserves raw model response, prose ranges, hashes, versions, proposed state, source message/swipe/revision and parent ancestry. Explicit review, rejection and acceptance are transactional; rejection preserves the prior accepted pointer. Repeated document creation is idempotent.
