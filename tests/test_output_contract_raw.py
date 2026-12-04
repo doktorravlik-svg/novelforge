@@ -10,6 +10,7 @@ from novelforge_output_contract import validate_raw_output
 REGISTRY = {
     "fields": {
         "item.owner": "mutable",
+        "item.condition": "mutable",
         "character.current_location": "mutable",
         "secret.known_by": "mutable",
         "character.history.injury_event": "immutable",
@@ -131,6 +132,65 @@ known_by: chr_01, chr_02
     def test_rejects_duplicate_tracker_blocks(self):
         result = self.validate("[TRACKER_UPDATE]x[/TRACKER_UPDATE][TRACKER_UPDATE]y[/TRACKER_UPDATE]")
         self.assertTrue(any(x["code"] == "block_count" for x in result["diagnostics"]))
+
+    def test_valid_location_init(self):
+        raw = """[INIT:LOCATION]
+identity: Старая башня
+appearance: каменная башня с обрушенной крышей
+atmosphere: сыро и тихо
+[/INIT:LOCATION]"""
+        result = self.validate(raw)
+        self.assertEqual(result["status"], "valid")
+        self.assertEqual(result["blocks"]["inits"][0]["card_type"], "location")
+
+    def test_valid_offscreen_event(self):
+        raw = "[EVENT|E1|Day 1, 10:00|chr_1|услышал выстрел|выстрел подтверждён|герой узнал об угрозе|P2|offscreen|channel:свидетель сообщил]"
+        result = self.validate(raw)
+        self.assertEqual(result["status"], "valid", result["diagnostics"])
+        self.assertEqual(result["blocks"]["events"][0]["channel"], "свидетель сообщил")
+
+    def test_valid_chapter_and_arc_summaries(self):
+        raw = """[SUMMARY:CHAPTER|1|E1-E2|2|герой прибыл|получил ключ|долг аптекарю|тайна башни]
+[SUMMARY:ARC|Поиск ключа|главы 1-2|2|ключ найден|долг остаётся]"""
+        result = self.validate(raw, known_event_ids={"E1", "E2"}, last_event_seq=2)
+        self.assertEqual(result["status"], "valid", result["diagnostics"])
+        self.assertEqual([x["kind"] for x in result["blocks"]["summaries"]], ["chapter", "arc"])
+
+    def test_multiple_update_records_use_only_triple_hyphen_separator(self):
+        raw = """[TRACKER_UPDATE]
+type: item
+id: key_1
+field: owner
+scope: mutable
+ref: E1
+was: nobody
+now: chr_1
+cause: герой поднял ключ
+when: Day 1, 10:00
+certainty: confirmed
+status: active
+---
+type: item
+id: key_1
+field: condition
+scope: mutable
+ref: E1
+was: hidden
+now: visible
+cause: герой поднял ключ
+when: Day 1, 10:00
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.validate(raw, known_event_ids={"E1"})
+        self.assertEqual(result["status"], "valid", result["diagnostics"])
+        self.assertEqual(len(result["blocks"]["updates"]), 2)
+
+    def test_crossed_paired_tags_are_rejected(self):
+        raw = "[TRACKER_UPDATE][SCENE]North / Inn / Day 1, 10:00 / rain\npresent: hero\ngoal: leave[/TRACKER_UPDATE][/SCENE]"
+        result = self.validate(raw)
+        self.assertEqual(result["status"], "invalid")
+        self.assertTrue(any(x["code"] == "misnested_tag" for x in result["diagnostics"]))
 
     def test_valid_scene(self):
         raw = """[SCENE]
