@@ -2242,13 +2242,20 @@ class Adapter:
             raise StorageError("writing context budget must be a positive integer")
         if mode not in ("novel", "co_writer", "universal", "rp"):
             raise StorageError("unknown writing mode")
+        if not isinstance(scene_window, int) or scene_window < 0 or scene_window > 3:
+            raise StorageError("scene_window must be an integer from 0 to 3")
         base_budget = max(budget + 12000, budget * 3)
         base = self.build_context(branch_uid, pov_char, participants, budget=base_budget, tokenizer=tokenizer)
         if mode == "rp":
             return {**base, "mode": mode, "writing": None, "writing_context": False,
                     "sources": list(base.get("sources", [])),
                     "source_map": [{"source_id": x.get("source_id"), "layer": x.get("layer"),
-                                    "reason": "existing_narrative_context", "token_cost": None}
+                                    "reason": {"L1":"active_runtime_scene_state",
+                                               "L2":"recent_pov_relevant_event",
+                                               "L3":"pov_relevant_canon_or_init",
+                                               "L4":"knowledge_acl_approved",
+                                               "L5":"recent_summary"}.get(x.get("layer"), "existing_narrative_context"),
+                                    "token_cost": None}
                                    for x in base.get("sources", [])]}
         if object_type not in ("scene", "chapter") or not object_uid:
             return {"blocks": [], "fail_closed": True, "reason": "writing target is required",
@@ -2404,6 +2411,13 @@ class Adapter:
             add_writing_block("selected_draft", "revision_target", draft["content"], "W0", 1200,
                               selected_draft_uid, "explicitly_selected_revision_source", True)
 
+        base_reasons = {"L1":"active_runtime_scene_state",
+                        "L2":"recent_pov_relevant_event",
+                        "L3":"pov_relevant_canon_or_init",
+                        "L4":"knowledge_acl_approved",
+                        "L5":"recent_summary"}
+        for base_item in base.get("blocks", []):
+            base_item["_selection_reason"] = base_reasons.get(base_item.get("_layer"), "existing_narrative_context")
         candidates = list(base.get("blocks", [])) + blocks
         for item in candidates:
             item["_required"] = item.get("_required", False) or item.get("_layer") == "L1" or item.get("rec_type") in NEVER_DROP
