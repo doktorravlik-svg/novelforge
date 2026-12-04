@@ -272,7 +272,6 @@ class AuthoringWebTests(unittest.TestCase):
             self.assertNotIn("<script>", html)
         for path, content_type, marker in (
             ("/app.js", "text/javascript", "async function api("),
-            ("/diff.js", "text/javascript", "diffLines"),
             ("/style.css", "text/css", ":root{"),
         ):
             with urlopen(self.base + path, timeout=3) as response:

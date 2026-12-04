@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="utf-8")
 scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8")]
 assert scripts[0], "authoring UI app.js is empty"
-assert '<script src="/app.js" defer></script>' in html, "Authoring UI must load external app.js"
+assert '<script src="/app.js" defer></script>' in html and '<script src="/diff.js" defer></script>' in html, "Authoring UI must load external scripts"
 assert '<link rel="stylesheet" href="/style.css">' in html, "Authoring UI must load external style.css"
 assert "<style>" not in html and "<script>" not in html, "HTML must not embed CSS or JavaScript"
 html += "\\n" + scripts[0]  # UI behavior lives in app.js, markup remains in index.html
@@ -52,4 +52,27 @@ try:
         raise AssertionError(result.stderr or result.stdout or "Node syntax check failed")
 finally:
     Path(path).unlink(missing_ok=True)
+
+with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
+    stream.write(scripts[1] + "\\n" + """
+const assert = require("assert");
+const cases = [
+  ["opening\\nold paragraph\\nclosing", "opening\\nnew paragraph one\\nnew paragraph two\\nclosing"],
+  ["a\\nremove this middle paragraph\\nb\\nc", "a\\nb\\nc"],
+  ["same\\nsame\\nlast", "same\\ninserted\\nsame\\nlast"]
+];
+for (const [before, after] of cases) {
+  const edits = NovelForgeDiff.diffLines(before, after);
+  assert.strictEqual(edits.filter(x => x.type !== "insert").map(x => x.value).join("\\n"), before);
+  assert.strictEqual(edits.filter(x => x.type !== "delete").map(x => x.value).join("\\n"), after);
+}
+""")
+    diff_test_path = stream.name
+try:
+    result = subprocess.run(["node", diff_test_path], capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stderr or result.stdout or "Myers diff reconstruction test failed")
+finally:
+    Path(diff_test_path).unlink(missing_ok=True)
+
 print("Standalone authoring UI JavaScript syntax passed")

@@ -319,13 +319,3 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 - На узких экранах интерфейс перестраивается в адаптивную колонную компоновку. Реальные drag-resize handles, dropdown branch switcher, global search и rich editor остаются следующими улучшениями, не входят в эту первую UI foundation итерацию.
 - Добавлены UI syntax/structure assertions в tests/test_authoring_ui_js.py. Не считать Phase A полностью закрытой до зелёного CI на новом HEAD и ручного визуального прогона браузера.
 
-
-
-## Current continuation update — 2026-12-04
-
-- Candidate comparison: the old positional line loop was replaced with Myers line diff in `novelforge_runtime/web/diff.js`; Inline and Side-by-side modes are available. Comparison is read-only.
-- Workspace session persistence includes branch and target UID/type in addition to theme, Inspector tab and pane state. Startup restore is conditional on the saved branch still existing.
-- Audit and Editorial Review use severity-aware cards. Character Location and Event Link histories use a vertical evidence-linked timeline. Canon proposals render named fields and keep Raw JSON behind a disclosure; review and Canon apply remain separate actions.
-- `web.py` static allowlist includes `/diff.js`; CSP remains self-only for scripts/styles with no `unsafe-inline`.
-- Do not claim local Windows/KoboldCPP validation from CI. Wait for the latest push/PR workflow results before marking the current HEAD green.
-- UI libraries checked: no full framework is justified. Keep custom CSS and native HTML; use local JS only when a concrete interaction needs it. SortableJS remains a future candidate for validated hierarchy DnD; autoComplete.js is a candidate for @-mentions; jsdiff was evaluated but a dependency-free Myers implementation was chosen for offline simplicity.
