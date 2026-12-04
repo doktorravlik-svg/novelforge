@@ -1,6 +1,6 @@
 # NovelForge Agent Roles — backend MVP and integration contract
 
-Status: backend MVP added on 2026-12-04. CLI/UI integration and report persistence are not yet implemented.
+Status: backend MVP and standalone CLI added on 2026-12-04. Authoring Desk UI/API integration and report persistence are not yet implemented.
 
 ## Purpose
 
@@ -28,6 +28,7 @@ Agent Roles provide explicit, optional specialist calls on top of the configured
 - Report roles call the configured runtime.client.chat() interface, not a provider-specific transport.
 - A report includes role ID, request UID, branch, provider/model, timestamp, source Candidate UID/version/hash and context counts.
 - Reports are ephemeral in this MVP: they are returned to the caller and not stored in SQLite.
+- CLI supports `python -m novelforge_runtime role list` and explicit `role run` calls. There is no automatic multi-role workflow.
 - A source branch version change during report execution causes a stale-report error. The runner does not silently retry.
 - RP is not an Agent Role mode; it remains a separate Runtime flow.
 
@@ -42,7 +43,33 @@ Agent Roles provide explicit, optional specialist calls on top of the configured
 7. Reports do not become Canon or manuscript state.
 8. Provider choice remains configuration-driven. Do not import KoboldCPP classes into role logic.
 
-## Current API
+## CLI
+
+List roles:
+
+~~~bash
+python -m novelforge_runtime role list
+~~~
+
+Run a planning report:
+
+~~~bash
+python -m novelforge_runtime role run --role planner --branch BRANCH_UID --prompt "Propose three possible next-scene directions"
+~~~
+
+Run a report against a Candidate:
+
+~~~bash
+python -m novelforge_runtime role run --role continuity_editor --branch BRANCH_UID --target-type freeform --target DOCUMENT_UID --draft CANDIDATE_UID --prompt "Check continuity and cite exact evidence"
+~~~
+
+Generate a Candidate through Writer:
+
+~~~bash
+python -m novelforge_runtime role run --role writer --branch BRANCH_UID --target-type freeform --prompt "Write the next scene"
+~~~
+
+## Python API
 
 Python usage:
 
@@ -75,7 +102,7 @@ candidate = runner.run(
 ## Next implementation steps
 
 1. Add CLI role listing and explicit role execution.
-2. Add a local API endpoint and small Authoring Desk role panel; show provider/model, source Candidate and whether output is a Candidate or ephemeral report.
+2. Add a local HTTP API endpoint and small Authoring Desk role panel; show provider/model, source Candidate and whether output is a Candidate or ephemeral report.
 3. Add tests for timeout, cancellation, provider errors, source-version conflicts and maximum report/source size.
 4. Design Agent Report persistence only if needed. It must have immutable content/versioning, source provenance, branch identity, fork behavior, export/backup coverage and explicit retention policy. Do not store reports in Canon or manuscript draft tables.
 5. Only after those steps consider explicit multi-role sequences. Each step must be visible, cancellable and independently reviewable.
