@@ -608,3 +608,36 @@ The next planned slice is a safe Markdown Preview implementation using locally s
 - GitHub connector cannot fetch npm registry/CDN-hosted package artifacts; exact Marked UMD bytes have not yet been obtained from an official source. No guessed mirror or hand-built bundle will be committed. No runtime/UI code changed in this pass.
 - Next gate: acquire official `marked-18.4.0.tgz`, verify integrity and extract the exact UMD browser build; acquire exact DOMPurify minified file and license texts; compute/store checksums; then implement the Report-only Preview toggle with DOM-based XSS tests. See Section 7 of `docs/MARKDOWN_PREVIEW_SECURITY_PLAN_2026-12-04.md`.
 - Markdown Preview is **not implemented yet**. Manual Windows/browser/KoboldCPP checks remain outstanding.
+
+
+
+## Markdown vendor acquisition follow-up — 2026-12-05
+
+**Branch HEAD at this checkpoint:** `59a662c7b9fbfa5d4599196c02ba4f5da752c1f1`  
+**PR #3:** open, unmerged, base `main`; `main` remains frozen at `a90b7351b3fe1444639428a973be2f4856c04257`.
+
+### CI recheck
+
+All previously pending workflow runs are now complete and successful:
+
+- Push run #1323 — [47391620850](https://github.com/doktorravlik-svg/novelforge/actions/runs/47391620850), commit `54f4f83b43e348ff8904742bb70cd8a2e94ba17f`: success.
+- Push run #1324 — [47391629708](https://github.com/doktorravlik-svg/novelforge/actions/runs/47391629708), commit `59a662c7b9fbfa5d4599196c02ba4f5da752c1f1`: success.
+- PR run #1325 — [47391636173](https://github.com/doktorravlik-svg/novelforge/actions/runs/47391636173), PR head `59a662c7b9fbfa5d4599196c02ba4f5da752c1f1`: success. All 33 job steps completed successfully, including Python compilation, Windows launcher tests, KoboldCPP/provider compatibility, standalone UI syntax/API, full regression, compatibility checker and contract smoke check.
+
+These runs verify the existing branch baseline and documentation-only commits. They do **not** verify a Markdown Preview implementation.
+
+### Additional official artifact route investigation
+
+- Inspected the official Marked `v18.4.0` Git tree recursively: it contains source files under `src/` and the package manifest, but no generated `lib/marked.umd.js` or `lib/marked.esm.js`.
+- Inspected the official Marked GitHub release for `v18.4.0`: it has no attached release assets.
+- Inspected the latest available Marked upstream Actions run (`47303996481`): its workflow run has no downloadable artifacts. This does not provide a verified alternate route to the npm package tarball.
+- Inspected the official DOMPurify `3.5.1` tag: it contains `dist/purify.min.js` (31,296 bytes), `LICENSE` and `LICENSE-MPL`. The separate GitHub release asset has published provenance/checksum metadata; do not conflate its checksum with the source-tree file hash.
+- The connected GitHub retrieval path is restricted to GitHub-hosted resources and does not retrieve the npm registry tarball. No verified Marked UMD bytes are available in the current tool path.
+
+### Decision / next action
+
+- Keep the Markdown Preview implementation blocked until the exact official `marked-18.4.0.tgz` is obtained and its npm integrity metadata is verified. The package can be unpacked in a temporary staging directory; this does **not** require adding npm or a build step to NovelForge.
+- Do not use a guessed mirror, an unverified package copy, or a manually assembled Marked bundle.
+- Once the tarball is available, verify `package/lib/marked.umd.js`, package metadata, MIT license and hashes; then stage the pinned DOMPurify asset with both license texts and recorded hashes.
+- Only after that should implementation begin: Report-only Preview toggle, Marked raw-HTML escaping, DOMPurify strict allowlist, DOMFragment insertion, fail-closed plain-text fallback and real DOM XSS tests.
+- No runtime, UI, CSP or dependency files were changed in this checkpoint. Markdown Preview remains **not implemented**. Manual Windows/browser/KoboldCPP interaction checks remain outstanding.
