@@ -1,6 +1,6 @@
 # Standalone KoboldCPP Runtime — Implementation Plan
 
-Status: architecture approved for isolated implementation; runtime not yet implemented.
+Status: initial Runtime foundation implemented; live KoboldCPP verification and hardening remain.
 Target branch: `work/novelforge-output-contract-e1-e8`
 Core: 2.2.4 · Adapter: 0.1.11.0-rc1 · Schema: 0.1.10
 
@@ -117,6 +117,14 @@ No GUI is required for the first usable release. A local UI can follow after CLI
 6. Long-form tests for 2,500–5,000-token scenes, context recovery, continuity and prose quality.
 7. Verify standalone and ST use the same Adapter behavior and schema.
 8. No production-ready claim until live KoboldCPP and end-to-end workflow tests pass.
+
+## Current implementation status
+
+- Implemented: local OpenAI-compatible client, non-streaming Chat Completions, SSE streaming accumulation, HTTP/connection errors, Core prompt assembler, Runtime orchestration, Freeform and existing Scene/Chapter Candidate routing, RP state flow, local CLI and quick-start guide.
+- Implemented: raw model response is passed to strict Adapter validation without sanitization; Candidate metadata records model, generation profile, endpoint, streaming mode and capture fidelity.
+- Automated: mock client, SSE accumulation, Core mode selection, Candidate routing, RP separation and full Adapter regression are covered by CI.
+- Not yet verified: live KoboldCPP connection, actual Gemma 4 request parameter compatibility, live streaming, 2,500–5,000-token scene generation, long-context recovery and prose quality.
+- Not yet implemented: standalone GUI, richer project/Book/Chapter/Scene authoring UI, configuration/profile files and backup/restore commands.
 
 ## 9. Implementation order
 
