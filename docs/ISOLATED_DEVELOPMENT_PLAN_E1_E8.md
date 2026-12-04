@@ -95,7 +95,7 @@ Former E8.
 - Latest verified CI run #286 at commit `312420ce4aaed68deacc2219713f642cb6a135f5`: all 17 steps passed. This covers automated tests only; live KoboldCPP behavior and prose quality remain unverified.
 - Added backend create_candidate_from_raw(): validated prose-only Candidate creation for existing Scene/Chapter targets, full raw response and proposed state preserved in metadata, source provenance required, same-source retries idempotent, revisions retain parent ancestry, and Canon/Events/INIT/SUMMARY/Scene State/accepted pointer remain unchanged.
 - Candidate generation rejects RP mode and invalid raw output. It does not auto-accept. Freeform targets without hierarchy and the SillyTavern review UI remain pending.
-- Latest verified CI run #325 at commit a7c9d74136061a5b2e02a8f86ae098f6e61c2cfb: all 17 steps passed, including Candidate creation, idempotency, provenance, chapter support, parent ancestry, accepted-pointer isolation, prompt-order tests and full regression.
+- Latest verified CI run #329 at commit 3f234030adae6e1e927390bd2ef46fc2f684f358: all 17 steps passed, including Candidate creation, idempotency, strict source provenance, chapter support, parent ancestry, accepted-pointer isolation, prompt-order tests and full regression.
 - Current work is Phase 1 plus early Phase 2. Full ST raw-response interception audit and live 12-scenario KoboldCPP verification remain pending.
 
 ## Decision log
