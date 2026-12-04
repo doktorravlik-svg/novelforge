@@ -16,7 +16,9 @@ with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=Fal
     stream.write("\n".join(scripts))
     path = stream.name
 try:
-    subprocess.run(["node", "--check", path], check=True, capture_output=True, text=True)
+    result = subprocess.run(["node", "--check", path], capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stderr or result.stdout or "Node syntax check failed")
 finally:
     Path(path).unlink(missing_ok=True)
 print("Standalone authoring UI JavaScript syntax passed")
