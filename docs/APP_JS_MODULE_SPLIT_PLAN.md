@@ -205,3 +205,10 @@ See [`UI_STATE_INVENTORY_2026-12-04.md`](UI_STATE_INVENTORY_2026-12-04.md) for f
 ## 15. Verification follow-up — 2026-12-04
 
 The first GitHub Actions run for the navigation/request migration failed at the standalone UI syntax step because the continuity-index stale-response catch guard was missing one closing brace. That brace was added in a follow-up commit; the test was extended to assert stale branch responses and pipeline outputs are discarded. The final corrected source has not yet received a confirmed CI result. Do not mark this slice green until the current head's workflow is checked.
+
+
+## 16. Navigator feature module — 2026-12-04
+
+Extracted branch/document/tree navigation into `modules/navigator.js` with injected dependencies and no build step. The app composition root retains the cross-domain branch reset; Navigator owns hierarchy/document list operations, selection, and target rendering. Added explicit static serving and syntax/MIME test coverage. Candidate selection is reset on target switches through an injected callback.
+
+Next: verify the Navigator slice through the full CI run, then extract Editor/Candidate and Diff behavior as a separate domain.
