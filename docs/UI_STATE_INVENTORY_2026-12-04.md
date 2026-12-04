@@ -110,3 +110,10 @@ Added `novelforge_runtime/web/modules/navigator.js` as a native ES module. It no
 The app composition root retains the cross-feature branch transition (`selectBranch`) because it resets Candidate/editor, Agent and Inspector state. Navigator target changes call an injected Candidate-selection reset so a prior Candidate cannot remain selected across targets. The module is served through an explicit static allowlist and included in Node syntax and HTTP MIME tests.
 
 Navigator extraction is a first feature boundary, not a full app.js completion. Mention handling, Editor/Candidate operations, Agent Roles/Pipelines and Inspector rendering remain separate future slices.
+
+
+## Editor/Candidate module extraction — 2026-12-04
+
+Added `modules/editor.js` with private `drafts` and `selected` state. Moved Candidate list loading/rendering, Candidate select/review/accept/reject actions, manual Candidate save, and both Diff display modes into `createEditor(deps)`. The app now asks the Editor module for the selected Candidate UID when extracting Canon Proposals and resets the Editor-owned state on branch changes.
+
+This preserves the ownership boundary: navigation state remains in `state.js`; Candidate/editor state belongs to `editor.js`. The Editor module receives API, DOM helpers, state/context guards, word-count update and Diff implementation through dependency injection. It is self-hosted and uses no bundler or third-party UI framework.
