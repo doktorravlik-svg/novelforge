@@ -54,13 +54,13 @@ class DeclaredContinuityMixin:
             for item in continuity.get(key, []):
                 if not isinstance(item, dict):
                     raise StorageError(key + " entries must be objects")
-                if key in ("requires_events", "establishes_events"):
+                if key in ("requires_events", "establishes_events", "event_links"):
                     field = "event_id"
                 elif key in ("requires", "establishes"):
                     field = "fact_id"
                 else:
                     field = "location_uid"
-                if key not in ("requires_events", "establishes_events"):
+                if key not in ("requires_events", "establishes_events", "event_links"):
                     if not isinstance(item.get("character_uid"), str) or not item["character_uid"].strip():
                         raise StorageError(key + " entries require character_uid")
                 if not isinstance(item.get(field), str) or not item[field].strip():
