@@ -3,7 +3,7 @@
 Status: implementation in progress  
 Target branch: \`work/novelforge-output-contract-e1-e8\`  
 Frozen base: \`a90b7351b3fe1444639428a973be2f4856c04257\`  
-Core: 2.2.4 · Adapter baseline: 0.1.10.0-rc1 · Schema: 0.1.9
+Core: 2.2.4 · Adapter: 0.1.11.0-rc1 · Schema: 0.1.10
 
 ## Isolation policy
 
