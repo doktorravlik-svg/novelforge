@@ -33,6 +33,17 @@ def _dispatch(adapter, op, args):
             _required(args, "raw_text"), mode=args.get("mode", "Novel"),
             task=args.get("task", "scene_generation"),
             user_correction=bool(args.get("user_correction", False)))
+    if op == "orchestrate_strict":
+        branch_uid = _required(args, "branch_uid")
+        expected_version = args.get("expected_version")
+        if expected_version is None:
+            expected_version = adapter.get_state_version(branch_uid)
+        return adapter.orchestrate_strict(
+            branch_uid, _required(args, "message_uid"), _required(args, "swipe_uid"),
+            expected_version, _required(args, "raw_text"),
+            source_revision=args.get("source_revision"),
+            mode=args.get("mode", "RP"), task=args.get("task", "rp_turn"),
+            persist_state=bool(args.get("persist_state", True)))
     if op == "create_freeform_document":
         return adapter.create_freeform_document(_required(args, "branch_uid"),
             title=args.get("title", ""), document_uid=args.get("document_uid"),
