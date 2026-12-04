@@ -99,6 +99,13 @@ known_by: chr_01, chr_02
         self.assertEqual(result["status"], "invalid")
         self.assertTrue(result["diagnostics"])
 
+    def test_rejects_event_nested_inside_tracker_update(self):
+        raw = """[TRACKER_UPDATE]
+[EVENT|E1|Day 1, 10:00|chr_1|действие|результат|последствие|P1]
+[/TRACKER_UPDATE]"""
+        result = self.validate(raw)
+        self.assertTrue(any(x["code"] == "nested_control_block" for x in result["diagnostics"]))
+
     def test_rejects_duplicate_tracker_blocks(self):
         result = self.validate("[TRACKER_UPDATE]x[/TRACKER_UPDATE][TRACKER_UPDATE]y[/TRACKER_UPDATE]")
         self.assertTrue(any(x["code"] == "block_count" for x in result["diagnostics"]))
