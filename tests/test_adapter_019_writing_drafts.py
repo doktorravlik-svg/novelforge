@@ -116,7 +116,7 @@ def test_chapter_acceptance_and_pointer_guard():
         a.ensure_branch("child","story-1","chat-child",parent="parent")
         failed=False
         try:
-            a.db.exec("INSERT INTO writing_object_state (branch_uid,object_type,object_uid,status,accepted_draft_uid,updated_at) VALUES ('child','chapter','ch1','accepted',?,1)",
+            a.db.exec("UPDATE writing_object_state SET accepted_draft_uid=? WHERE branch_uid='child' AND object_type='chapter' AND object_uid='ch1'",
                       (d["draft_uid"],))
         except sqlite3.IntegrityError: failed=True
         assert failed
