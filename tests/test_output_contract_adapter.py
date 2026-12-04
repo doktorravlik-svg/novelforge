@@ -202,6 +202,7 @@ status: active
         self.assertEqual(self.adapter.get_state_version("branch-a"), 1)
         self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 1)
         self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_audit")[0]["n"], 1)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_object_state")[0]["n"], 0)
 
     def test_raw_generation_candidate_is_idempotent_for_same_source(self):
         self.seed_scene_target()
