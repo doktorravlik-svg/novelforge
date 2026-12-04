@@ -93,7 +93,10 @@ Former E8.
 - Fixed dynamic Registry placeholder matching for `<entity_id>` and `<fact_id>`.
 - Behavioral runner now loads the full Registry, uses strict orchestration, stores full raw responses and diagnostics in JSON, classifies failure families and selects the exact Core mode prompt for each scenario. Unknown modes fail closed.
 - Latest verified CI run #286 at commit `312420ce4aaed68deacc2219713f642cb6a135f5`: all 17 steps passed. This covers automated tests only; live KoboldCPP behavior and prose quality remain unverified.
-- Current work is still Phase 1 / early Phase 2. Candidate-generation workflow, full ST raw-response interception audit and live 12-scenario KoboldCPP verification remain pending.
+- Added backend create_candidate_from_raw(): validated prose-only Candidate creation for existing Scene/Chapter targets, full raw response and proposed state preserved in metadata, source provenance required, same-source retries idempotent, revisions retain parent ancestry, and Canon/Events/INIT/SUMMARY/Scene State/accepted pointer remain unchanged.
+- Candidate generation rejects RP mode and invalid raw output. It does not auto-accept. Freeform targets without hierarchy and the SillyTavern review UI remain pending.
+- Latest verified CI run #318 at commit e3b4c88531566cae9b43bbe96f0bcdd0ccc45bc9: all 17 steps passed, including Candidate creation, idempotency, provenance, chapter support, parent ancestry, accepted-pointer isolation and full regression.
+- Current work is Phase 1 plus early Phase 2. Full ST raw-response interception audit and live 12-scenario KoboldCPP verification remain pending.
 
 ## Decision log
 
