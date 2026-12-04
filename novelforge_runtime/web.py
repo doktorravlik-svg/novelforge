@@ -1,6 +1,7 @@
 """Loopback-only HTTP API and static authoring UI for NovelForge."""
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -296,15 +297,19 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     if not isinstance(request_uid, str) or not request_uid.strip():
                         raise ValueError("request_uid is required")
                     with agent_report_cache_lock:
-                        report = agent_report_cache.get(request_uid)
-                    if report is None:
-                        raise ValueError("no unsaved server-generated report for request_uid")
+                        cached = agent_report_cache.get(request_uid)
+                        if cached is not None and time.monotonic() - cached[0] > 1800:
+                            agent_report_cache.pop(request_uid, None)
+                            cached = None
+                    if cached is None:
+                        raise ValueError("no unexpired server-generated report for request_uid")
+                    report = cached[1]
                     saved = adapter.save_agent_report(report)
                     with agent_report_cache_lock:
                         cached = agent_report_cache.get(request_uid)
                         if cached is not None:
-                            cached["persisted"] = True
-                            cached["report_uid"] = saved["report_uid"]
+                            cached[1]["persisted"] = True
+                            cached[1]["report_uid"] = saved["report_uid"]
                     self._send(201, {"ok": True, "report": saved})
                 elif self.path == "/api/agent-roles/cancel":
                     request_uid = data.get("request_uid")
@@ -353,7 +358,9 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         scene_window=int(data.get("scene_window", 1)))
                     if result.get("kind") == "report":
                         with agent_report_cache_lock:
-                            agent_report_cache[result["request_uid"]] = result
+                            if result["request_uid"] in agent_report_cache:
+                                raise ValueError("request_uid already has a cached Agent Report")
+                            agent_report_cache[result["request_uid"]] = (time.monotonic(), result)
                             while len(agent_report_cache) > 100:
                                 agent_report_cache.pop(next(iter(agent_report_cache)))
                     self._send(200, {"ok": True, "agent_role": result})
