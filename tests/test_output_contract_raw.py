@@ -28,6 +28,9 @@ class RawOutputContractTests(unittest.TestCase):
         raw = "До блока.\n[EVENT|E1|Day 1, 10:00|chr_1|действие|результат|последствие|P1]\nПосле блока."
         result = self.validate(raw, mode="Novel", task="scene")
         self.assertEqual(result["raw_sha256"], hashlib.sha256(raw.encode("utf-8")).hexdigest())
+        self.assertEqual(result["core_version"], "2.2.4")
+        self.assertEqual(result["schema_version"], "0.1.9")
+        self.assertEqual(result["validator_version"], "0.1.0")
         self.assertEqual(result["context"], {"mode": "Novel", "task": "scene", "allow_no_state_change": True})
         self.assertEqual(len(result["prose_ranges"]), 2)
         first = result["prose_ranges"][0]
