@@ -88,3 +88,29 @@ No implicit repair, coercion, trimming of semantic values, or mutation is permit
 5. Add a strict orchestration facade that validates before opening a persistence transaction.
 6. Add tests proving invalid responses cause zero writes.
 7. Only after this gate is stable, proceed to generation-to-candidate wiring.
+
+## Implementation status — 2026-12-04
+
+Implemented on the isolated branch:
+
+- Added novelforge_output_contract.py, a side-effect-free raw validator.
+- Added raw tag discovery and diagnostics for malformed/unsupported tags, unclosed/misnested blocks, duplicate TRACKER_UPDATE blocks and unsupported variants.
+- Added strict parsers/validators for EVENT, TRACKER_UPDATE, INIT:CHARACTER, INIT:LOCATION, SCENE and SUMMARY:CHAPTER/ARC/GLOBAL.
+- Added Schema-aligned checks for required fields, enums, field/time patterns, arrays, secret metadata, summary spans and duplicate state-delta identities.
+- Added full Registry validation, including generic placeholder matching for both <entity_id> and <fact_id>. This also fixes the corresponding limitation in Adapter FieldRegistry.resolve().
+- Added branch-aware event reference and sequence checks. Existing event IDs are passed through to the persistence layer for its source/content idempotency check.
+- Added Adapter validate_output_contract() and orchestrate_strict(). The strict entry validates the untouched raw string before calling the existing transactional orchestrator. Invalid output returns rejected before message revisions, quarantine, events, ledger or branch version can be written. Prose-only valid output returns noop.
+- Added tests for valid/invalid raw responses, registry rules, immutable corrections, branch references, no-write rejection and valid event/state-delta persistence.
+
+Latest verified CI at a5b19244a1cf04a2acc2ff8ae517849bb6e40375: all 16 workflow steps passed, including both new strict-output test files and the complete pre-existing regression suite.
+
+### Remaining E1 work before sign-off
+
+- Add exhaustive paired/crossed/nested-tag fixtures and full valid examples for every supported block variant, including INIT:LOCATION, SUMMARY:CHAPTER/ARC and off-screen EVENT.
+- Add mode/task policy input so prose-only validity can be evaluated against the active task rather than treated as globally permitted.
+- Add raw SHA-256, explicit prose ranges and end offsets to the diagnostic contract.
+- Compare all parser/validator semantics against every active Core 2.2.4 prompt and the complete machine Schema, including edge cases not yet covered by fixtures.
+- Audit strict orchestration against every _stage() rejection path and add injected-failure rollback tests in Phase 2. Current CI proves the tested paths, not every persistence failure path.
+- Correct the behavioral runner to use the complete real Registry and classify the historical 0/12 result.
+
+The validator is an implemented first pass, not an E1 completion claim. Live KoboldCPP Output Contract compliance and narrative quality remain unverified.
