@@ -44,13 +44,13 @@ class DeclaredContinuityMixin:
         """Persist author-declared continuity metadata with optimistic concurrency."""
         if not isinstance(continuity, dict):
             raise StorageError("continuity metadata must be a JSON object")
-        allowed = {"requires", "establishes", "requires_presence", "establishes_presence", "arrivals", "departures", "requires_events", "establishes_events"}
+        allowed = {"requires", "establishes", "requires_presence", "establishes_presence", "arrivals", "departures", "requires_events", "establishes_events", "event_links"}
         if set(continuity) - allowed:
             raise StorageError("unsupported continuity metadata keys")
         for key in allowed:
             if key in continuity and not isinstance(continuity[key], list):
                 raise StorageError(key + " must be a list")
-        for key in ("requires", "establishes", "requires_presence", "establishes_presence", "arrivals", "departures", "requires_events", "establishes_events"):
+        for key in ("requires", "establishes", "requires_presence", "establishes_presence", "arrivals", "departures", "requires_events", "establishes_events", "event_links"):
             for item in continuity.get(key, []):
                 if not isinstance(item, dict):
                     raise StorageError(key + " entries must be objects")
@@ -65,6 +65,15 @@ class DeclaredContinuityMixin:
                         raise StorageError(key + " entries require character_uid")
                 if not isinstance(item.get(field), str) or not item[field].strip():
                     raise StorageError(key + " entries require " + field)
+                if key == "event_links":
+                    for optional in ("character_uid", "location_uid", "story_time", "relationship"):
+                        value = item.get(optional)
+                        if value is not None and (not isinstance(value, str) or not value.strip()):
+                            raise StorageError("event_links " + optional + " must be non-empty text when supplied")
+                    if not any(item.get(name) for name in ("character_uid", "location_uid", "story_time")):
+                        raise StorageError("event_links entries must link a character, location or story_time")
+                    if item.get("relationship") and item["relationship"] not in ("involves", "occurs_at", "time_anchor", "related_to"):
+                        raise StorageError("event_links relationship is unsupported")
         if not self._writing_object_belongs(branch_uid, "scene", scene_uid):
             raise StorageError("scene does not belong to branch story")
         self.db.begin()
@@ -233,3 +242,147 @@ class DeclaredContinuityMixin:
                 if isinstance(event_id, str) and event_id.strip():
                     keys.add(event_id.strip())
         return keys
+
+    def _branch_scene_rows(self, branch_uid, book_uid=None):
+        """Read ordered scene declarations for one branch; no prose or cross-branch inference."""
+        params = [branch_uid, branch_uid]
+        book_filter = ""
+        if book_uid:
+            book_filter = " AND b.book_uid=?"
+            params.append(book_uid)
+        return [dict(row) for row in self.db.query(
+            "SELECT s.scene_uid,s.title AS scene_title,s.scene_number,s.order_index AS scene_order,"
+            "s.story_time_anchor,c.chapter_uid,c.title AS chapter_title,c.chapter_number,"
+            "c.order_index AS chapter_order,b.book_uid,b.title AS book_title,b.order_index AS book_order,"
+            "st.metadata FROM writing_scenes s "
+            "JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid "
+            "JOIN writing_books b ON b.book_uid=c.book_uid "
+            "JOIN writing_projects p ON p.project_uid=b.project_uid "
+            "JOIN branches br ON br.story_uid=p.story_uid "
+            "LEFT JOIN writing_object_state st ON st.branch_uid=? AND st.object_type='scene' "
+            "AND st.object_uid=s.scene_uid AND st.lifecycle_state='active' "
+            "WHERE br.branch_uid=?" + book_filter +
+            " ORDER BY b.order_index,c.order_index,s.order_index,s.scene_uid", tuple(params))]
+
+    def get_character_location_timeline(self, branch_uid, character_uid, book_uid=None):
+        """Project author-declared arrivals, departures and presence with exact scene provenance."""
+        if not isinstance(character_uid, str) or not character_uid.strip():
+            raise StorageError("character_uid is required")
+        rows = self._branch_scene_rows(branch_uid, book_uid=book_uid)
+        state, known, timeline = set(), False, []
+        for row in rows:
+            block = self._continuity_metadata(row.get("metadata"))
+            evidence = []
+            for category, verb in (("establishes_presence", "presence_established"),
+                                   ("arrivals", "arrived"), ("departures", "departed")):
+                for char, location in sorted(self._presence_keys(block.get(category))):
+                    if char != character_uid:
+                        continue
+                    known = True
+                    if category == "departures":
+                        state.discard(location)
+                    else:
+                        state.add(location)
+                    evidence.append({"declaration": category, "action": verb, "location_uid": location})
+            if evidence:
+                timeline.append({
+                    "scene_uid": row["scene_uid"], "scene_title": row["scene_title"],
+                    "chapter_uid": row["chapter_uid"], "chapter_title": row["chapter_title"],
+                    "book_uid": row["book_uid"], "book_title": row["book_title"],
+                    "story_time_anchor": row.get("story_time_anchor"), "evidence": evidence,
+                    "locations_after_scene": sorted(state), "location_state_known": known,
+                    "source_ref": {"type": "scene_continuity_declaration", "scene_uid": row["scene_uid"]},
+                })
+        return {"branch_uid": branch_uid, "character_uid": character_uid, "book_uid": book_uid,
+                "scope": "explicit_scene_declarations_only", "natural_language_inference": False,
+                "current_locations": sorted(state), "location_state_known": known, "timeline": timeline}
+
+    def get_event_link_timeline(self, branch_uid, event_id=None):
+        """List explicit event-to-scene/character/location/story-time links in this branch."""
+        rows = self._branch_scene_rows(branch_uid)
+        links = []
+        for row in rows:
+            block = self._continuity_metadata(row.get("metadata"))
+            for category in ("requires_events", "establishes_events", "event_links"):
+                items = block.get(category, [])
+                if not isinstance(items, list):
+                    continue
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    current_id = item.get("event_id")
+                    if not isinstance(current_id, str) or not current_id.strip():
+                        continue
+                    if event_id and current_id != event_id:
+                        continue
+                    links.append({
+                        "event_id": current_id, "link_type": category,
+                        "character_uid": item.get("character_uid"), "location_uid": item.get("location_uid"),
+                        "story_time": item.get("story_time") or row.get("story_time_anchor"),
+                        "relationship": item.get("relationship"),
+                        "scene_uid": row["scene_uid"], "scene_title": row["scene_title"],
+                        "chapter_uid": row["chapter_uid"], "chapter_title": row["chapter_title"],
+                        "book_uid": row["book_uid"], "book_title": row["book_title"],
+                        "scene_story_time_anchor": row.get("story_time_anchor"),
+                        "source_ref": {"type": "scene_continuity_declaration", "scene_uid": row["scene_uid"]},
+                    })
+        return {"branch_uid": branch_uid, "event_id": event_id,
+                "scope": "explicit_event_declarations_only", "natural_language_inference": False,
+                "link_count": len(links), "links": links}
+
+    def analyze_writing_impact(self, branch_uid, target_type, target_uid):
+        """Read-only impact preview for continuity checks and saved reports after an earlier edit."""
+        if target_type not in ("scene", "chapter"):
+            raise StorageError("impact target_type must be scene or chapter")
+        if not self._writing_object_belongs(branch_uid, target_type, target_uid):
+            raise StorageError("impact target does not belong to branch story")
+        rows = self._branch_scene_rows(branch_uid)
+        target_rows = [r for r in rows if (r["scene_uid"] == target_uid if target_type == "scene"
+                                           else r["chapter_uid"] == target_uid)]
+        if not target_rows:
+            raise StorageError("impact target has no scenes in this branch")
+        first = target_rows[0]
+        book_rows = [r for r in rows if r["book_uid"] == first["book_uid"]]
+        first_index = next(i for i, r in enumerate(book_rows) if r["scene_uid"] == first["scene_uid"])
+        affected = book_rows[first_index:]
+        continuity = []
+        for row in affected:
+            review = self.review_declared_continuity(branch_uid, row["scene_uid"])
+            continuity.append({
+                "scene_uid": row["scene_uid"], "scene_title": row["scene_title"],
+                "chapter_uid": row["chapter_uid"], "chapter_title": row["chapter_title"],
+                "story_time_anchor": row.get("story_time_anchor"),
+                "finding_count": len(review["findings"]), "findings": review["findings"],
+                "recomputed_read_only": True,
+            })
+        reports = self.list_agent_reports(branch_uid, limit=200)
+        impacted_reports = []
+        affected_ids = {r["scene_uid"] for r in affected}
+        for report in reports:
+            direct = report.get("target_uid") == target_uid or (
+                bool(report.get("source_draft_uid")) and report.get("target_uid") in affected_ids)
+            refs_text = json.dumps(report.get("context_source_refs") or [], ensure_ascii=False, sort_keys=True)
+            referenced = any(scene_uid in refs_text for scene_uid in affected_ids)
+            stale = bool(report.get("stale"))
+            impact = ("direct_source" if direct else "context_reference" if referenced else
+                      "branch_scope_unknown" if stale else "not_stale")
+            impacted_reports.append({
+                "report_uid": report["report_uid"], "role_id": report["role_id"],
+                "created_at": report["created_at"], "stale": stale,
+                "stale_reasons": report.get("stale_reasons", []), "impact": impact,
+                "source_draft_uid": report.get("source_draft_uid"),
+                "target_type": report.get("target_type"), "target_uid": report.get("target_uid"),
+            })
+        return {
+            "branch_uid": branch_uid, "target_type": target_type, "target_uid": target_uid,
+            "scope": "same_book_from_target_scene_forward", "read_only": True,
+            "mutates_manuscript": False, "mutates_canon": False, "model_called": False,
+            "affected_scene_count": len(affected), "continuity": continuity, "reports": impacted_reports,
+            "report_counts": {
+                "direct_source": sum(1 for r in impacted_reports if r["impact"] == "direct_source"),
+                "context_reference": sum(1 for r in impacted_reports if r["impact"] == "context_reference"),
+                "branch_scope_unknown": sum(1 for r in impacted_reports if r["impact"] == "branch_scope_unknown"),
+                "not_stale": sum(1 for r in impacted_reports if r["impact"] == "not_stale"),
+            },
+        }
+
