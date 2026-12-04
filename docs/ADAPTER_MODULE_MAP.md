@@ -70,7 +70,6 @@ Agent Roles contract:
 - Writer is the only role that creates a Candidate, by delegating to NovelForgeRuntime.generate().
 - Planner, Continuity Editor, Line Editor and Reader are report-only and currently return ephemeral results.
 - Role execution is explicit; no automatic sequence or hidden multi-call chain.
-- Persisting Agent Reports requires a separately designed schema, provenance, branch snapshot and lifecycle policy.
 
 
 ## Agent Roles API and UI integration
