@@ -286,10 +286,11 @@ class DeclaredContinuityMixin:
                 for char, location in sorted(self._presence_keys(block.get(category))):
                     if char != character_uid:
                         continue
-                    known = True
                     if category == "departures":
-                        state.discard(location)
+                        if known:
+                            state.discard(location)
                     else:
+                        known = True
                         state.add(location)
                     evidence.append({"declaration": category, "action": verb, "location_uid": location})
             if evidence:
