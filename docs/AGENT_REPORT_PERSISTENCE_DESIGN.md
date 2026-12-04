@@ -105,7 +105,7 @@ Authoring Desk:
 11. Backup/restore round trip retains reports and passes FK/integrity checks.
 12. API refuses browser-supplied report text; only server-cached run results can be saved.
 
-## 9. Non-goals
+## 9. Export and retention policy (implemented UI behavior)\n\n- Ephemeral and saved review reports can be copied as Markdown or exported as a local `.md` file from the Authoring Desk. Export is client-side and does not add an upload, sync, or server-side file endpoint.\n- Export includes role, provider/model, creation time, branch and branch version, source Candidate identity when present, report/request UID, prompt and report body. The persisted report hash is included when available.\n- Export does not change the database, branch state_version, Candidate, accepted manuscript, Canon, or report immutability.\n- Saved reports have no automatic age-based or count-based deletion. The list endpoint is paginated/capped by its existing limit; this is not a retention limit.\n- Reports remain branch-scoped and are included in SQLite backup/restore. A report remains historical and readable when stale.\n- There is no delete UI/API. Do not add automatic pruning or destructive retention until an explicit archive/export confirmation and recovery policy is designed. Users should export important reports before moving/copying project databases.\n\n## 10. Non-goals
 
 - No vector database, embeddings or semantic search.
 - No automatic multi-agent orchestration.

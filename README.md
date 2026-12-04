@@ -363,7 +363,7 @@ The provider-neutral Agent Roles backend is available in novelforge_runtime/agen
 Agent Roles are available via standalone CLI and Authoring Desk. Review reports can be explicitly saved in the immutable `agent_reports` table and revisited in branch-scoped history. See docs/AGENT_ROLES.md and docs/AGENT_REPORT_PERSISTENCE_DESIGN.md.
 
 
-Agent Roles include a loopback HTTP API, Authoring Desk panel, explicit report save/history, and standalone CLI. Reports are separate immutable artifacts; no automatic role chain is implemented. See docs/AGENT_ROLES.md.
+Agent Roles include a loopback HTTP API, Authoring Desk panel, explicit report save/history, and standalone CLI. Reports are separate immutable artifacts; the Authoring Desk supports copy and local Markdown export for ephemeral and saved reports. Saved reports have no automatic expiry/deletion and are included in database backup/restore. No automatic role chain is implemented. See docs/AGENT_ROLES.md and docs/AGENT_REPORT_PERSISTENCE_DESIGN.md.
 
 
 ### Agent Reports (Adapter Schema 0.1.12)

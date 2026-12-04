@@ -106,7 +106,7 @@ candidate = runner.run(
 1. Add CLI role listing and explicit role execution.
 1. Add tests for timeout, cancellation during provider streaming, provider errors, source-version conflicts and maximum report/source size.
 2. Improve the role panel: show progress/streaming text, preserve report in current browser session, allow copying/exporting report, and clearly mark source version as stale after later edits.
-3. Keep Agent Report persistence covered by migration, immutability, stale-source, fork-isolation and backup/restore tests. Future work: report export/copy and explicit retention/export policy. Do not store reports in Canon or manuscript draft tables.
+3. Agent Reports support client-side Copy and Markdown export for both ephemeral and saved reports. Export is read-only and does not mutate project state. Saved reports have no automatic expiry or deletion; SQLite backup/restore is the retention mechanism. No delete endpoint/UI exists. Keep migration, immutability, stale-source, fork-isolation and backup/restore tests. Do not store reports in Canon or manuscript draft tables.
 5. Only after those steps consider explicit multi-role sequences. Each step must be visible, cancellable and independently reviewable.
 
 ## Verification

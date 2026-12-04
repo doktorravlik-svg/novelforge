@@ -157,7 +157,7 @@ Editorial Review агрегирует структурный Integrity Audit и 
 5. Проверить streaming и non-streaming raw capture; cancellation и таймауты; длинную сцену и context budget.
 6. Отдельно проверить реальный ST 1.19.1 bridge, если он используется. Это не блокирует standalone NovelForge.
 
-### P1 — Agent Roles (backend, CLI, HTTP API, UI и persistence реализованы)
+### P1 — Agent Roles (backend, CLI, HTTP API, UI, persistence и export реализованы)
 
 Реализованы novelforge_runtime/agent_roles.py, standalone CLI, GET /api/agent-roles, POST /api/agent-roles/run, POST /api/agent-roles/cancel и панель Agent Roles в Authoring Desk. Используется provider-neutral runtime.client.chat contract, без KoboldCPP-specific imports. Writer делегирует генерацию существующему Candidate workflow; Planner/Continuity Editor/Line Editor/Reader возвращают только отчёты. В UI можно выбрать роль, источник Candidate, запустить и отменить вызов. Agent Reports теперь сохраняются явно в отдельной immutable SQLite table schema 0.1.12; подключены GET/list/detail и POST/save API, серверный cache с TTL, UI Save report и Saved Reports history. Сохранение не меняет branch state_version. Fork не копирует reports; backup/restore сохраняет их.
 
@@ -234,4 +234,4 @@ python contract_smoke_check.py
 7. Сначала завершить один логический блок, добавить тесты и документацию, затем перейти к следующему.
 8. В отчёте фиксировать: что изменено, commit SHA, CI run IDs, какие тесты реально запущены, что осталось только для локальной проверки.
 
-**Следующая точка продолжения:** расширить тесты Agent Roles (timeout/cancellation/provider errors/source-version conflict/size limits), улучшить отображение streaming/progress и временное хранение/экспорт отчётов. Только после этого решать, нужна ли отдельная persistence schema. Backend MVP уже существует. Не начинать новый Adapter rewrite и не переписывать Canon/Continuity/Authoring Desk — они уже существуют.
+**Следующая точка продолжения:** improve Agent Roles progress/streaming UX and report comparison; then build structured Continuity Declarations UI (keep JSON advanced view), followed by character-location/event timeline projections with explicit evidence. Continue timeout/cancellation/provider-error/source-version/size-limit coverage. Report copy and Markdown export are implemented client-side; saved reports have no automatic deletion. Do not start an Adapter rewrite or redesign Canon/Continuity/Authoring Desk foundations.

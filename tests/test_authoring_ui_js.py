@@ -8,6 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="utf-8")
 scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.DOTALL)
 assert scripts, "authoring UI has no inline script"
+assert "function agentReportMarkdown" in html, "Agent Reports must have a portable Markdown export"
+assert "function copyAgentReport" in html, "Agent Reports must support copying"
+assert "function downloadAgentReport" in html, "Agent Reports must support Markdown download"
+assert "agentReportActionsMarkup" in html, "Both ephemeral and saved reports must expose export actions"
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
     stream.write("\n".join(scripts))
     path = stream.name
