@@ -51,7 +51,7 @@ def test_fork_copies_independent_writing_state():
         a.ensure_branch("child","story-1","chat-child",parent="parent")
         snap=a.get_branch_snapshot("child")
         payload=json.loads(snap["payload"])
-        assert payload["format"]==3 and payload["schema_version"]=="0.1.10"
+        assert payload["format"]==3 and payload["schema_version"]=="0.1.11"
         assert len(payload["tables"]["writing_object_state"])==2
         assert len(payload["tables"]["writing_scene_notes"])==1
         assert len(payload["tables"]["writing_scene_beats"])==1
@@ -116,8 +116,8 @@ def test_017_to_019_migration_and_idempotency():
         c.commit(); c.close()
         a=Adapter(f.name,REGISTRY)
         try:
-            assert SCHEMA_VERSION=="0.1.10"
-            assert a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]=="0.1.10"
+            assert SCHEMA_VERSION=="0.1.11"
+            assert a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]=="0.1.11"
             a._migrate(); a._verify_structure()
         finally: a.close()
     finally:
