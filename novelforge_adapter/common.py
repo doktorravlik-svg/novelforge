@@ -400,6 +400,7 @@ class SQLiteStore:
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.execute("PRAGMA busy_timeout=5000")
         self.lock = threading.RLock()
+        self._transaction_state = threading.local()
 
     def exec(self, sql, params=()):
         with self.lock:
@@ -421,21 +422,34 @@ class SQLiteStore:
         self.lock.acquire()
         try:
             self.conn.execute("BEGIN IMMEDIATE")
+            self._transaction_state.active = True
         except Exception:
             self.lock.release()
             raise
 
     def commit(self):
-        try:
-            self.conn.commit()
-        finally:
-            self.lock.release()
+        if getattr(self._transaction_state, "active", False):
+            try:
+                self.conn.commit()
+            finally:
+                self._transaction_state.active = False
+                self.lock.release()
+        else:
+            # Preserve compatibility with callers that commit an autocommit
+            # statement without having opened an explicit transaction.
+            with self.lock:
+                self.conn.commit()
 
     def rollback(self):
-        try:
-            self.conn.rollback()
-        finally:
-            self.lock.release()
+        if getattr(self._transaction_state, "active", False):
+            try:
+                self.conn.rollback()
+            finally:
+                self._transaction_state.active = False
+                self.lock.release()
+        else:
+            with self.lock:
+                self.conn.rollback()
 
     def close(self):
         with self.lock:
