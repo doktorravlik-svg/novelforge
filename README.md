@@ -26,7 +26,7 @@ KoboldCPP поддерживается напрямую, без обязател
 | `sillytavern-extension/` | Необязательное browser extension: выбор target, Candidate list, Review/Reject/Accept и lifecycle hooks. |
 | `sillytavern-server-plugin/` | Необязательный локальный RPC bridge с постоянным Python worker. |
 | `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance, Branch Manager и Writing Context Builder тесты. |
-| `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
+| `run_behavioral_tests.py` | Однопроходный прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, полный активный Core prompt). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
 | `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
 | `compat_check.py` | Compatibility Checker 0.2 (Core ↔ Adapter ↔ Schema ↔ Registry ↔ SQL). |
