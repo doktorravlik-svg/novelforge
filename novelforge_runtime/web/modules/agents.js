@@ -32,7 +32,10 @@ export function createAgentFeature(deps) {
         return;
       }
       try {
-        body.replaceChildren(renderMarkdownFragment(source));
+        const preview = document.createElement("div");
+        preview.className = "agent-report-markdown";
+        preview.append(renderMarkdownFragment(source));
+        body.replaceChildren(preview);
         body.dataset.mode = "preview";
         button.textContent = "Plain text";
       } catch (error) {
