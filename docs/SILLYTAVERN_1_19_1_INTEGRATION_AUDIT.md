@@ -42,11 +42,9 @@ Audit target: official SillyTavern tag 1.19.1. This is a source-level audit, not
 
 The current repository contains a Python Adapter and SQLite backend, but no SillyTavern browser extension or local HTTP bridge. Browser JavaScript cannot import the Python Adapter module directly.
 
-Before implementation, choose and test one local bridge:
-- a small local Python HTTP sidecar that owns the Adapter/SQLite connection, with a narrow authenticated localhost API; or
-- a SillyTavern server-side extension route that forwards to a persistent Python worker.
+Implemented first bridge option: a SillyTavern server-side plugin route forwards to one persistent Python JSON-lines worker, which owns the Adapter/SQLite connection. ST 1.19.1 mounts server-plugin routes under /api/plugins/<plugin-id> after its login middleware. The plugin remains opt-in because server plugins are disabled by default. The worker is local, persistent and model-free.
 
-Do not create one Python process or one model call per message. The bridge must be persistent, local-only, version-checked, and transaction-aware. Do not expose the SQLite database directly to browser JavaScript.
+Do not create one Python process or one model call per message. The bridge must be persistent, local-only, version-checked, and transaction-aware. Do not expose the SQLite database directly to browser JavaScript. The browser-side extension and actual generation/event wiring are still pending.
 
 ## Official source files reviewed
 
@@ -67,3 +65,12 @@ Do not create one Python process or one model call per message. The bridge must 
 - async Adapter writes occur only after finalized event and are all-or-nothing;
 - RP never creates a manuscript Candidate implicitly;
 - bridge remains localhost-only and does not call cloud APIs or invoke extra LLM requests.
+
+## Implemented local bridge files
+
+- `sillytavern-server-plugin/index.mjs`: authenticated ST server-plugin routes and persistent worker lifecycle.
+- `sillytavern-server-plugin/worker.py`: allowlisted JSONL RPC into the Python Adapter.
+- `sillytavern-server-plugin/README.md`: installation, environment variables and security requirements.
+- `tests/test_sillytavern_worker.py`: persistent process, health, branch setup, Freeform Candidate and allowlist smoke tests.
+
+CI includes Python worker tests and Node syntax validation. This does not yet test the plugin inside a running SillyTavern instance.
