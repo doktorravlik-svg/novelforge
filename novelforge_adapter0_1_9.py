@@ -10,5 +10,5 @@ _spec.loader.exec_module(_mod)
 globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
 if globals().get("SCHEMA_VERSION") != "0.1.9":
     raise ImportError("0.1.9 shim loaded incompatible schema %r" % globals().get("SCHEMA_VERSION"))
-if globals().get("ADAPTER_RELEASE") != "0.1.9.0-rc1", "0.1.10.0-rc1":
+if globals().get("ADAPTER_RELEASE") not in ("0.1.9.0-rc1", "0.1.10.0-rc1"):
     raise ImportError("0.1.9 shim loaded unexpected release %r" % globals().get("ADAPTER_RELEASE"))
