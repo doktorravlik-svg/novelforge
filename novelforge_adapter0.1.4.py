@@ -2185,6 +2185,8 @@ class Adapter:
         """
         if mode not in ("Novel", "Co-writer", "Universal"):
             raise StorageError("manuscript candidates require Novel, Co-writer or Universal mode")
+        if not source_message_uid or not source_swipe_uid or not isinstance(source_revision, int) or source_revision < 1:
+            raise StorageError("generation Candidates require message_uid, swipe_uid and positive source_revision")
         validation_result = self.orchestrate_strict(
             branch_uid, source_message_uid, source_swipe_uid, expected_version, raw_text,
             mode=mode, task=task, persist_state=False,
