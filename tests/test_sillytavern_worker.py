@@ -61,6 +61,13 @@ class SillyTavernWorkerTests(unittest.TestCase):
         self.assertEqual(metadata["generation"]["capture_fidelity"], "stream_snapshot_pre_cleanup")
         drafts = self.call("list_freeform_drafts", {"branch_uid":"b1", "document_uid":"doc1"})
         self.assertEqual(len(drafts["drafts"]), 1)
+        draft_uid = drafts["drafts"][0]["draft_uid"]
+        reviewed = self.call("review_freeform_draft", {
+            "branch_uid":"b1", "document_uid":"doc1", "draft_uid":draft_uid})
+        self.assertEqual(reviewed["status"], "review")
+        accepted = self.call("accept_freeform_draft", {
+            "branch_uid":"b1", "document_uid":"doc1", "draft_uid":draft_uid})
+        self.assertEqual(accepted["status"], "accepted")
 
     def test_worker_rejects_unknown_operation(self):
         self.process.stdin.write(json.dumps({"id":99,"op":"shell","args":{}}) + "\n")
