@@ -261,5 +261,7 @@ python contract_smoke_check.py
 - Тест намеренно не обращается к внешнему провайдеру и не заменяет live KoboldCPP/LM Studio/Ollama/OpenRouter check.
 - Workflow `.github/workflows/adapter-tests.yml` теперь компилирует и запускает этот тест отдельным шагом.
 - Подробности добавлены в `docs/MODEL_PROVIDERS.md`.
+- При первом socket-level прогоне обнаружено, что `cancel()` закрывал `HTTPResponse` параллельно с потоком чтения. Исправлено: cancel теперь выставляет event и делает socket shutdown; владеющий запросом поток сам закрывает response в `finally`. Регрессионный тест проверяет, что blocked SSE read завершается как `GenerationCancelled`, а не случайной ошибкой.
+- API edge-case: превышение 2 MiB request-body теперь возвращает HTTP 413 (раньше ошибочно классифицировалось как 500); добавлен тест на oversized JSON body.
 - CI для нового HEAD должен подтвердить новый тест; до его завершения считать его добавленным, но не проверенным.
 
