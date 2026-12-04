@@ -338,7 +338,8 @@ def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
 
             # Strict gate validates untouched raw output before any persistence.
             contract_res = adapter.orchestrate_strict(
-                "b_test", f"m{run_idx}", f"s{run_idx}", 0, response
+                "b_test", f"m{run_idx}", f"s{run_idx}", 0, response,
+                mode=scenario.get("mode"), task=scenario.get("task"),
             )
             validation = contract_res.get("validation", {})
             quarantine_count = adapter.db.query("SELECT COUNT(*) c FROM quarantine")[0]["c"]
