@@ -187,6 +187,8 @@ status: active
         self.assertEqual(candidate["status"], "candidate")
         self.assertEqual(candidate["source_type"], "generation")
         self.assertEqual(candidate["source_message_uid"], "m-candidate")
+        self.assertEqual(candidate["source_swipe_uid"], "sw1")
+        self.assertEqual(candidate["source_revision"], 1)
         self.assertIn("Кай поднял ключ", candidate["content"])
         self.assertNotIn("[EVENT", candidate["content"])
         self.assertNotIn("[TRACKER_UPDATE", candidate["content"])
@@ -224,10 +226,31 @@ status: active
             "branch-a", "scene", "sc1",
             "[EVENT|E1|Day 1 10:00|chr_a|action|outcome|consequence|P1]",
             expected_version=0, mode="Novel",
+            source_message_uid="m-invalid", source_swipe_uid="sw1", source_revision=1,
         )
         self.assertEqual(result["status"], "rejected")
         self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 0)
         self.assertEqual(self.adapter.get_state_version("branch-a"), 0)
+
+    def test_generation_candidate_requires_source_provenance(self):
+        self.seed_scene_target()
+        with self.assertRaises(Exception):
+            self.adapter.create_candidate_from_raw(
+                "branch-a", "scene", "sc1", "Текст сцены.",
+                expected_version=0, mode="Novel",
+            )
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 0)
+
+    def test_chapter_candidate_creation_is_supported(self):
+        self.seed_scene_target()
+        result = self.adapter.create_candidate_from_raw(
+            "branch-a", "chapter", "c1", "Глава начинается с прибытия героя.",
+            expected_version=0, mode="Novel",
+            source_message_uid="m-chapter", source_swipe_uid="sw1", source_revision=1,
+        )
+        self.assertEqual(result["status"], "candidate_created")
+        self.assertEqual(result["candidate"]["object_type"], "chapter")
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_chapter_drafts")[0]["n"], 1)
 
     def test_rp_output_cannot_be_silently_stored_as_manuscript_candidate(self):
         self.seed_scene_target()
