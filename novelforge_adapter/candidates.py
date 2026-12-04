@@ -7,7 +7,7 @@ class CandidateMixin:
                                   source_message_uid=None, source_swipe_uid=None,
                                   source_revision=None, parent_draft_uid=None,
                                   reason="generated candidate", actor="assistant",
-                                  capture_fidelity="raw_input"):
+                                  capture_fidelity="raw_input", generation_metadata=None):
         """Validate raw generation and create an immutable prose-only Candidate.
 
         Service records remain proposals in metadata; this method never persists
@@ -64,6 +64,7 @@ class CandidateMixin:
                     "core_version":validation.get("core_version"),"schema_version":validation.get("schema_version"),
                     "mode":mode,"task":task,"source_state_version":expected_version,
                     "capture_fidelity":capture_fidelity},
+                "runtime": generation_metadata or {},
                 "proposed_state":validation["blocks"]}
             candidate = self.create_freeform_draft(
                 branch_uid, object_uid, prose, expected_version, source_type="generation",
@@ -105,6 +106,7 @@ class CandidateMixin:
                 "source_state_version": expected_version,
                 "capture_fidelity": capture_fidelity,
             },
+            "runtime": generation_metadata or {},
             "proposed_state": validation["blocks"],
         }
         candidate = self.create_draft(
