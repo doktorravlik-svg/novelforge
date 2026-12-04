@@ -309,7 +309,8 @@ def validate_raw_output(
     tokens = list(token_re.finditer(raw_text))
     spans = []
     parsed_blocks = []
-    counts = {"TRACKER_UPDATE": 0}
+    counts = {"TRACKER_UPDATE": 0, "SCENE": 0}
+    summary_counts = {}
     for match in tokens:
         closing, name, tail = match.group(1), re.sub(r"[\s-]+", "_", match.group(2).upper()), match.group(3)
         offset = match.start()
@@ -346,6 +347,10 @@ def validate_raw_output(
                 issues.append(_issue("tag_grammar", name, "unsupported or malformed control tag", offset, match.end()))
             elif name == "SUMMARY":
                 summary_kind = tail.split("|", 1)[0][1:]
+                summary_counts[summary_kind] = summary_counts.get(summary_kind, 0) + 1
+                if summary_counts[summary_kind] > 1:
+                    issues.append(_issue("block_count", "SUMMARY:" + summary_kind,
+                                         "Core permits at most one summary of each kind", offset, match.end()))
                 summary_body = tail.split("|", 1)[1] if "|" in tail else ""
                 parsed_blocks.append(("SUMMARY:" + summary_kind, summary_body, offset))
             spans.append((match.start(), match.end()))
@@ -360,6 +365,11 @@ def validate_raw_output(
     for match in paired.finditer(raw_text):
         is_close, tag = bool(match.group(1)), match.group(2).upper()
         if not is_close:
+            if tag == "SCENE":
+                counts["SCENE"] += 1
+                if counts["SCENE"] > 1:
+                    issues.append(_issue("block_count", "SCENE",
+                                         "Core permits at most one current SCENE block", match.start(), match.end()))
             stack.append((tag, match.start(), match.end()))
         else:
             if not stack:
