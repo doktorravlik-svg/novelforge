@@ -84,6 +84,9 @@ function ensureMessageIdentity(message) {
     const swipeMeta = message.swipe_info[swipeId].extra.novelforge;
     swipeMeta.swipe_uid ||= uuid('swipe');
     swipeMeta.revision ||= 1;
+    messageMeta.swipe_uid_map ??= [];
+    messageMeta.swipe_uid_map[swipeId] = swipeMeta.swipe_uid;
+    swipeMeta.swipe_uid_map = [...messageMeta.swipe_uid_map];
     messageMeta.active_swipe_uid = swipeMeta.swipe_uid;
     messageMeta.active_swipe_id = swipeId;
     return {
@@ -190,10 +193,29 @@ async function onSwipeDeleted(payload) {
     const ctx = getContext();
     const message = ctx.chat?.[Number(payload.messageId)];
     if (!message || message.is_user || message.is_system) return;
+    message.extra ??= {};
+    message.extra.novelforge ??= {};
+    const messageMeta = message.extra.novelforge;
+    const swipeMap = Array.isArray(messageMeta.swipe_uid_map) ? messageMeta.swipe_uid_map : [];
+    const deletedSwipeUid = swipeMap[Number(payload.swipeId)];
+    swipeMap.splice(Number(payload.swipeId), 1);
+    messageMeta.swipe_uid_map = swipeMap;
+    for (const info of (message.swipe_info || [])) {
+        info.extra ??= {};
+        info.extra.novelforge ??= {};
+        info.extra.novelforge.swipe_uid_map = [...swipeMap];
+    }
     const source = ensureMessageIdentity(message);
+    knownMessageUids.add(source.message_uid);
     await persistChatIdentity(ctx);
-    try { await rpc('on_swipe', { message_uid: source.message_uid, active_swipe_uid: source.swipe_uid }); }
-    catch (error) { console.warn('[NovelForge] Swipe-delete reconciliation failed:', error); }
+    try {
+        if (deletedSwipeUid) {
+            await rpc('on_swipe_delete', { message_uid: source.message_uid,
+                deleted_swipe_uid: deletedSwipeUid, active_swipe_uid: source.swipe_uid });
+        } else {
+            await rpc('on_swipe', { message_uid: source.message_uid, active_swipe_uid: source.swipe_uid });
+        }
+    } catch (error) { console.warn('[NovelForge] Swipe-delete reconciliation failed:', error); }
 }
 
 async function onMessagesDeleted() {
