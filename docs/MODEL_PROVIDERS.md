@@ -21,6 +21,12 @@ For other compatible services, set `base_url`, `model`, and optionally `api_key_
 
 Use the same sampling profile format across providers. Standard OpenAI-compatible parameters are sent by default. KoboldCPP-only parameters such as `top_k`, `min_p`, and DRY controls are sent only by the KoboldCPP transport, so they do not break hosted APIs that reject unknown fields.
 
+## KoboldCpp upstream compatibility note (checked 2026-12-04)
+
+The latest published KoboldCpp release checked for this project is **1.125.1** ([official release notes](https://github.com/LostRuins/koboldcpp/releases)). Its OpenAI-compatible Chat Completions endpoint remains `/v1/chat/completions`, with the base URL normally set to `http://127.0.0.1:5001/v1`. KoboldCpp's official connection guide documents this endpoint and Bearer-token handling for `--password` ([connect apps](https://koboldcpp.net/src/content/docs/docs/api/connect-apps.mdoc), [API endpoints](https://koboldcpp.net/src/content/docs/docs/api/endpoints.mdoc)).
+
+KoboldCpp also exposes an Anthropic-compatible `/v1/messages` endpoint in current releases. NovelForge does **not** yet implement that native protocol transport; the current KoboldCpp client uses Chat Completions. This is a future transport option, not a reason to make KoboldCpp or SillyTavern mandatory.
+
 ## Compatibility boundary
 
 This first provider-neutral milestone covers OpenAI-compatible Chat Completions endpoints and keeps KoboldCPP fully supported. Native Anthropic Messages, Google Generative Language, and other non-OpenAI protocols require dedicated transport adapters; they are not falsely treated as OpenAI-compatible. The Runtime contract is ready for those adapters, but they are not included in this milestone yet.
