@@ -73,6 +73,10 @@ def _dispatch(adapter, op, args):
     if op == "on_edit":
         adapter.on_edit(_required(args, "message_uid"), _required(args, "new_revision"))
         return {"status": "updated"}
+    if op == "on_swipe_delete":
+        adapter.on_swipe_delete(_required(args, "message_uid"),
+            _required(args, "deleted_swipe_uid"), _required(args, "active_swipe_uid"))
+        return {"status": "swipe_tombstoned"}
     if op == "on_delete":
         adapter.on_delete(_required(args, "message_uid"))
         return {"status": "tombstoned"}
