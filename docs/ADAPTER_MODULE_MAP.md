@@ -16,6 +16,9 @@ The original `novelforge_adapter0.1.4.py` implementation was 3,471 lines. Its im
 | `freeform.py` | Freeform document, draft, review/reject/accept and audit | Chapter/Scene hierarchy |
 | `candidates.py` | Raw response → validation → immutable prose Candidate | Direct model transport |
 | `context.py` | L1-L5 and manuscript-aware Context Builder | Prompt ownership or persistence |
+| `canon_proposals.py` | Candidate-proposed state → pending Canon Proposals, explicit approve/reject/apply, audit | Automatic Canon mutation or LLM calls |
+| `continuity_review.py` | Author-declared scene prerequisites/establishments for knowledge, events and presence/location transitions | Semantic inference from prose or automatic manuscript edits |
+| `editorial_review.py` | Evidence-backed read-only aggregation of integrity and declared-continuity findings | Prose rewriting, model calls, Candidate or Canon mutation |
 | `tests_compat.py` | Legacy `run_infra_tests` and `run_integration_tests` exports | Production runtime logic |
 | `__init__.py` | Public Adapter class composed from mixins and exports | New business logic |
 
