@@ -48,10 +48,10 @@ def test_fresh_schema():
     try:
         adapter = Adapter(path, REGISTRY)
         try:
-            check(SCHEMA_VERSION == "0.1.11", "adapter schema version is 0.1.11")
+            check(SCHEMA_VERSION == "0.1.12", "adapter schema version is 0.1.12")
             check(adapter.db.query(
                 "SELECT value FROM meta WHERE key='schema_version'"
-            )[0]["value"] == "0.1.11", "fresh database version marker")
+            )[0]["value"] == "0.1.12", "fresh database version marker")
             adapter._verify_structure()
             check(True, "fresh schema structural and foreign-key verification")
             tables = {r["name"] for r in adapter.db.query(
@@ -92,7 +92,7 @@ def test_upgrade_014_preserves_rows():
         try:
             check(adapter.db.query(
                 "SELECT value FROM meta WHERE key='schema_version'"
-            )[0]["value"] == "0.1.11", "0.1.4 database upgrades to 0.1.11")
+            )[0]["value"] == "0.1.12", "0.1.4 database upgrades to 0.1.12")
             event = adapter.db.query(
                 "SELECT event_uid,content_hash,source_swipe_uid,source_revision "
                 "FROM events WHERE event_uid='evt-legacy'"
@@ -136,4 +136,4 @@ if __name__ == "__main__":
     test_fresh_schema()
     test_upgrade_014_preserves_rows()
     test_structure_fails_closed()
-    print("All Adapter 0.1.11 migration tests passed.")
+    print("All Adapter 0.1.12 migration tests passed.")
