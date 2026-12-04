@@ -57,6 +57,14 @@ status: active
         self.assertEqual(result["status"], "valid")
         self.assertEqual(result["blocks"]["updates"][0]["ref"], "E1")
 
+    def test_mode_and_task_are_preserved_in_validation_context(self):
+        result = self.adapter.validate_output_contract(
+            "branch-a", "Обычный ответ.", mode="RP", task="reply"
+        )
+        self.assertEqual(result["context"]["mode"], "RP")
+        self.assertEqual(result["context"]["task"], "reply")
+        self.assertEqual(result["status"], "valid_no_state_change")
+
     def test_adapter_resolves_fact_id_dynamic_registry_rule(self):
         raw = """[TRACKER_UPDATE]
 type: character
