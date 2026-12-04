@@ -20,11 +20,11 @@ The document identity is story-shared; Candidate history, accepted pointer, and 
 ## Generation and Candidate lifecycle
 
 1. Create a Freeform document for a branch.
-2. Capture exact raw model output and validate it before parsing/persistence.
+2. Capture the source before custom Regex (stream snapshot before ST cleanup where available; otherwise record the lower-fidelity stored/pre-Regex fallback) and validate it before parsing/persistence.
 3. Extract manuscript prose from validator-provided ranges; do not silently rewrite it.
 4. Store service blocks as proposed state metadata, never as automatic Canon updates.
 5. Require message UID, swipe UID and positive source revision for generated Candidates.
-6. Store raw response/hash, prose ranges, Core/Schema/validator versions, mode/task, source state version and proposed state.
+6. Store captured response/hash, capture fidelity, prose ranges, Core/Schema/validator versions, mode/task, source state version and proposed state.
 7. Same source identity + identical content/raw hash is idempotent. Conflicting payload for that source identity fails closed.
 8. Revisions can reference a parent Candidate in the same branch/document.
 9. Candidate creation does not change accepted pointer. Acceptance is explicit and transactional.
@@ -52,6 +52,6 @@ The document identity is story-shared; Candidate history, accepted pointer, and 
 - No mandatory Book/Chapter/Scene is synthesized.
 - No implicit outline or beats are required.
 - No Canon, Events, Ledger, INIT, SUMMARY or Scene State writes occur during Candidate creation.
-- Review/reject operations and a full SillyTavern authoring UI remain pending.
+- Review/reject/accept operations and a first SillyTavern Candidate list UI are implemented. In-place editing and UI creation of the Project/Book/Chapter/Scene hierarchy remain pending.
 - A separate review/approval path for proposed Canon changes remains pending.
-- Live KoboldCPP behavior and prose quality are not verified by unit/CI tests alone.
+- Runtime behavior inside ST 1.19.1 and live KoboldCPP prose quality are not verified by unit/CI tests alone.
