@@ -1,6 +1,6 @@
 # Adapter 0.1.8 — Chapter / Scene Engine design
 
-Status: P1.7-A and P1.7-B implemented. Adapter 0.1.7 adds the shared structural hierarchy; Adapter 0.1.8 adds branch-scoped chapter/scene state, scene notes, optional beats, ownership guards and fork snapshot materialization. Drafts, acceptance, Context Builder integration and UI/API remain unimplemented.
+Status: P1.7-A/B/C implemented in Adapter 0.1.7/0.1.8/0.1.9. P1.7-C adds immutable candidate draft versions, explicit review/reject/accept, accepted-pointer integrity, append-only audit and draft-aware fork snapshot format 3. Context Builder integration and author-facing UI/API remain unimplemented.
 
 ## 1. Current-state audit
 
@@ -122,17 +122,32 @@ Use foreign keys for structural parents and branch ownership. Use validation tri
 
 The 0.1.8 implementation uses lifecycle-aware partial unique indexes for note/beat ordering, branch-story ownership triggers for polymorphic chapter/scene state, and branch-local scene ownership guards. Candidate draft tables remain for P1.7-C.
 
-## 6. Branch snapshot integration (implemented for 0.1.8 state/notes/beats)
+## 6. Branch snapshot integration (0.1.8 state/notes/beats; 0.1.9 drafts/audit)
 
 Adapter 0.1.6 snapshots only canonical narrative projections. Adapter 0.1.8 extends snapshots to branch-scoped writing tables:
-- include branch-local writing_object_state, writing_scene_notes and writing_scene_beats; scene/chapter drafts and audit will be added in P1.7-C.
+- include branch-local writing_object_state, writing_scene_notes and writing_scene_beats; scene/chapter drafts and audit were added in P1.7-C (Adapter 0.1.9).
 - preserve stable structural object UIDs (Project/Book/Chapter/Scene identity is shared, not remapped);
-- remap branch-owned draft/note/beat/audit UIDs if materializing independent child-owned rows;
-- remap accepted_draft_uid pointers;
+- remap branch-owned draft/note/beat/audit UIDs when materializing independent child-owned rows;
+- remap parent_draft_uid chains and accepted_draft_uid pointers;
+- copy historical audit rows as child baseline entries (is_baseline=1), retaining source provenance.
 - preserve source message/revision provenance;
 - verify object ownership and accepted-pointer integrity before commit.
 
 Do not silently add branch-scoped data to legacy 0.1.6 snapshots. The ordered 0.1.8 migration and tests ensure new forks capture and materialize the writing state that exists in this release.
+
+
+## 6.1. P1.7-C implementation contract (Adapter 0.1.9)
+
+- Draft text is stored in separate tables for scenes and chapters; version numbers are scoped to branch + manuscript object.
+- A draft row's text, hash, source/provenance, parent link and creation metadata are immutable. A revision creates a new row and may link to its parent draft.
+- Status transitions are explicit: candidate → review → accepted, or candidate/review → rejected. A previously accepted draft becomes archived when replaced.
+- Candidate creation, review and rejection never alter the accepted manuscript pointer. Acceptance is an explicit author action.
+- The accepted pointer remains on branch-scoped writing_object_state and is guarded by triggers: it must resolve to an accepted draft of the same branch, object type and object UID.
+- Acceptance validates expected branch version and SHA-256 content hash, updates draft status, writes audit and changes the pointer in one transaction. The writing_object_state trigger advances state_version once; the API verifies the exact +1 result and read-back.
+- writing_audit is append-only and stores action, before/after hashes, actor, reason and source message/swipe/revision provenance.
+- Acceptance does not mutate Canon, Events, INIT, summaries or Core memory. Canon extraction remains a separate proposal-first operation.
+- Snapshot format 3 includes all draft statuses and audit rows, remaps draft and audit UIDs, parent links and accepted pointers, and preserves original provenance references. Forked children own independent rows and reset state_version to zero.
+- Deterministic API: create_draft, list_drafts, review_draft, reject_draft, accept_draft. Mutating operations require expected_version; no auxiliary LLM calls are involved.
 
 ## 7. Context Builder integration
 
@@ -212,9 +227,8 @@ A later prompt-profile task may selectively activate chapter structure for Novel
 
 P1.7-A — migration and structural hierarchy.
 P1.7-B — branch-scoped chapter/scene state, notes, optional beats and Branch Snapshot extension (Adapter 0.1.8).
-P1.7-C — Scene/Chapter candidate drafts, versions and acceptance.
-P1.7-D — Extend Branch Snapshot for draft/version/audit tables introduced in P1.7-C, then add full nested-fork acceptance tests.
-P1.7-E — Context Builder integration, bounded retrieval and source map.
-P1.7-F — UI/API workflow and regression.
+P1.7-C — Scene/Chapter candidate drafts, immutable versions, explicit acceptance, audit and fork snapshot integration (Adapter 0.1.9; implemented).
+P1.7-D — Context Builder integration, bounded manuscript retrieval and source map.
+P1.7-E — Author-facing UI/API workflow and end-to-end regression.
 
 Do not implement the entire editor UI, full AI Director, mandatory Beats, auto-outline generation or automatic Canon mutation in this phase.
