@@ -12,7 +12,9 @@ from novelforge_adapter0_1_10 import Adapter
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
-    "dynamic_path_rules": [],
+    "dynamic_path_rules": [
+        {"pattern": "character.knows.<fact_id>", "scope": "mutable"},
+    ],
     "fields": {"item.owner": "mutable"},
 }
 
@@ -54,6 +56,23 @@ status: active
         result = self.adapter.validate_output_contract("branch-a", raw)
         self.assertEqual(result["status"], "valid")
         self.assertEqual(result["blocks"]["updates"][0]["ref"], "E1")
+
+    def test_adapter_resolves_fact_id_dynamic_registry_rule(self):
+        raw = """[TRACKER_UPDATE]
+type: character
+id: chr_a
+field: knows.fact_01
+scope: mutable
+ref: E1
+was: false
+now: true
+cause: прочитал записку
+when: Day 1, 10:00
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.adapter.validate_output_contract("branch-a", raw)
+        self.assertEqual(result["status"], "valid", result["diagnostics"])
 
     def test_rejects_reference_absent_from_branch(self):
         raw = """[TRACKER_UPDATE]
