@@ -145,6 +145,50 @@ function installCaptureHooks() {
     });
 }
 
+function renderCandidates(drafts) {
+    const root = $('#novelforge-candidate-list').empty();
+    if (!drafts.length) {
+        root.append($('<small>').text('No Candidates in this Freeform document yet.'));
+        return;
+    }
+    for (const draft of drafts) {
+        const card = $('<div class="novelforge-candidate-card">');
+        card.append($('<div class="novelforge-candidate-meta">').text(
+            'Version ' + draft.version_no + ' · ' + draft.status + ' · ' + draft.source_type));
+        card.append($('<pre class="novelforge-candidate-content">').text(draft.content));
+        if (['candidate', 'review'].includes(draft.status)) {
+            const actions = $('<div class="novelforge-candidate-actions">');
+            if (draft.status === 'candidate') {
+                actions.append($('<button type="button" class="menu_button">')
+                    .attr('data-action', 'review').attr('data-draft-uid', draft.draft_uid).text('Review'));
+            }
+            actions.append($('<button type="button" class="menu_button">')
+                .attr('data-action', 'reject').attr('data-draft-uid', draft.draft_uid).text('Reject'));
+            actions.append($('<button type="button" class="menu_button">')
+                .attr('data-action', 'accept').attr('data-draft-uid', draft.draft_uid).text('Accept'));
+            card.append(actions);
+        }
+        root.append(card);
+    }
+}
+
+async function refreshCandidates() {
+    const identity = await ensureChatStorage();
+    const result = await rpc('list_freeform_drafts', {
+        branch_uid: identity.branch_uid, document_uid: identity.document_uid,
+    });
+    renderCandidates(result.drafts || []);
+}
+
+async function actOnCandidate(action, draftUid) {
+    const identity = await ensureChatStorage();
+    const op = { review: 'review_freeform_draft', reject: 'reject_freeform_draft',
+        accept: 'accept_freeform_draft' }[action];
+    if (!op) return;
+    await rpc(op, { branch_uid: identity.branch_uid, document_uid: identity.document_uid,
+        draft_uid: draftUid, reason: 'SillyTavern Candidate ' + action, actor: 'user' });
+    await refreshCandidates();
+}
 async function onMessageReceived(messageId, generationType) {
     const cfg = settings();
     if (!cfg.enabled || cfg.mode === 'RP') {
@@ -190,6 +234,7 @@ async function onMessageReceived(messageId, generationType) {
         console.warn('[NovelForge] Generation was not saved as a Candidate:', result.errors);
     } else {
         console.info(`[NovelForge] Candidate ${result.status}:`, result.candidate?.draft_uid || 'existing');
+        try { await refreshCandidates(); } catch (error) { console.warn('[NovelForge] Candidate list refresh failed:', error); }
     }
 }
 
@@ -276,7 +321,8 @@ async function onChatChanged() {
     storagePromise = null;
     storageChatId = null;
     if (settings().enabled && settings().mode !== 'RP') {
-        try { await ensureChatStorage(); } catch (error) { console.warn('[NovelForge] Chat initialization failed:', error); }
+        try { await ensureChatStorage(); await refreshCandidates(); }
+        catch (error) { console.warn('[NovelForge] Chat initialization failed:', error); }
     }
 }
 
@@ -297,6 +343,11 @@ async function renderSettings() {
                             <option value="Universal">Universal</option><option value="RP">RP (no manuscript Candidate)</option>
                         </select>
                         <small>Freeform is used until a Scene/Chapter target selector is added. RP never creates manuscript Candidates.</small>
+                        <div class="novelforge-candidate-toolbar">
+                            <b>Freeform Candidates</b>
+                            <button id="novelforge-refresh-candidates" type="button" class="menu_button">Refresh</button>
+                        </div>
+                        <div id="novelforge-candidate-list"></div>
                     </div>
                 </div>
             </div>`);
@@ -309,6 +360,16 @@ async function renderSettings() {
     $('#novelforge-mode').val(cfg.mode).off('change').on('change', function () {
         cfg.mode = this.value;
         saveSettingsDebounced();
+    });
+    $('#novelforge-refresh-candidates').off('click').on('click', async () => {
+        try { await refreshCandidates(); }
+        catch (error) { console.warn('[NovelForge] Candidate refresh failed:', error); }
+    });
+    $('#novelforge-candidate-list').off('click', 'button[data-action]').on('click', 'button[data-action]', async function () {
+        const button = $(this).prop('disabled', true);
+        try { await actOnCandidate(button.attr('data-action'), button.attr('data-draft-uid')); }
+        catch (error) { console.warn('[NovelForge] Candidate action failed:', error); }
+        finally { button.prop('disabled', false); }
     });
 }
 
@@ -324,6 +385,7 @@ export async function init() {
     eventSource.on(event_types.MESSAGE_DELETED, () => { void onMessagesDeleted().catch(error => console.warn('[NovelForge] Message-delete handler failed:', error)); });
     knownMessageUids = new Set((getContext().chat || []).map(message => message?.extra?.novelforge?.message_uid).filter(Boolean));
     if (settings().enabled && settings().mode !== 'RP') {
-        try { await ensureChatStorage(); } catch (error) { console.warn('[NovelForge] Startup failed:', error); }
+        try { await ensureChatStorage(); await refreshCandidates(); }
+        catch (error) { console.warn('[NovelForge] Startup failed:', error); }
     }
 }
