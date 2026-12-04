@@ -107,7 +107,7 @@ function installCaptureHooks() {
                 preRegexSnapshots.set(Number(meta.messageId), message);
             }
             return message;
-        }, { stage: ctx.messageFormatter.stage.BEFORE_REGEX, order: ctx.messageFormatter.hook_order?.EARLIEST ?? 0 });
+        }, { stage: ctx.messageFormatter.stage.BEFORE_REGEX, order: ctx.messageFormatter.order?.EARLIEST ?? 0 });
         formatterHookInstalled = true;
     }
     eventSource.on(event_types.STREAM_TOKEN_RECEIVED, (text) => {
@@ -128,6 +128,11 @@ async function onMessageReceived(messageId, generationType) {
     if (!message || message.is_user || message.is_system) return;
     const identity = await ensureChatStorage();
     const source = ensureMessageIdentity(message);
+    if (generationType === 'continue') {
+        source.swipe_meta.revision = Math.max(1, Number(source.swipe_meta.revision || 1)) + 1;
+        source.revision = source.swipe_meta.revision;
+    }
+    knownMessageUids.add(source.message_uid);
     const stream = streamSnapshots.get(Number(messageId));
     const preRegex = preRegexSnapshots.get(Number(messageId));
     const useStream = stream && generationType !== 'continue';
@@ -139,7 +144,7 @@ async function onMessageReceived(messageId, generationType) {
     if (!rawText.trim()) return;
     const result = await rpc('create_candidate_from_raw', {
         branch_uid: identity.branch_uid, object_type: 'freeform', object_uid: identity.document_uid,
-        raw_text: rawText, mode: cfg.mode, task: 'scene_generation',
+        raw_text: rawText, mode: cfg.mode, task: 'freeform_generation',
         source_message_uid: source.message_uid, source_swipe_uid: source.swipe_uid,
         source_revision: source.revision, capture_fidelity: captureFidelity,
         reason: `SillyTavern generation (${generationType || 'unknown'})`,
@@ -158,6 +163,7 @@ async function onMessageUpdated(messageId) {
     const message = ctx.chat?.[Number(messageId)];
     if (!message || message.is_user || message.is_system) return;
     const source = ensureMessageIdentity(message);
+    knownMessageUids.add(source.message_uid);
     source.swipe_meta.revision = Math.max(1, Number(source.swipe_meta.revision || 1)) + 1;
     source.revision = source.swipe_meta.revision;
     await persistChatIdentity(ctx);
@@ -172,6 +178,7 @@ async function onMessageSwiped(messageId) {
     const message = ctx.chat?.[Number(messageId)];
     if (!message || message.is_user || message.is_system) return;
     const source = ensureMessageIdentity(message);
+    knownMessageUids.add(source.message_uid);
     await persistChatIdentity(ctx);
     try { await rpc('on_swipe', { message_uid: source.message_uid, active_swipe_uid: source.swipe_uid }); }
     catch (error) { console.warn('[NovelForge] Swipe lifecycle notification failed:', error); }
