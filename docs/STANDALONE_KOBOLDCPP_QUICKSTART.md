@@ -1,11 +1,11 @@
 # Standalone NovelForge + KoboldCPP — Quick Start
 
-This initial CLI runs locally and does not require SillyTavern.
+NovelForge now includes a standalone CLI and a loopback-only Authoring Desk UI. Neither requires SillyTavern. KoboldCPP remains the default local provider, while the same Runtime can also use configured OpenAI-compatible endpoints.
 
 ## Requirements
 
 - Python 3.10 or newer.
-- KoboldCPP running with its OpenAI-compatible API enabled.
+- KoboldCPP running with its OpenAI-compatible Chat Completions API enabled (the current upstream release checked on 2026-12-04 is 1.125.1; see [official releases](https://github.com/LostRuins/koboldcpp/releases)).
 - NovelForge Core JSON and full `novelforge_fields.registry.json`.
 - Repository root as the working directory.
 
@@ -78,7 +78,20 @@ To make a manual revision, save the edited text as UTF-8 and create a child Cand
 python -m novelforge_runtime edit --branch my-story-main --target-type freeform --document YOUR_DOCUMENT_UID --draft PARENT_DRAFT_UID --content-file .\\revision.txt --reason "manual author revision"
 ```
 
-## 6. RP
+
+## Standalone Authoring Desk UI
+
+Start the local authoring interface from the repository root:
+
+```powershell
+python -m novelforge_runtime serve
+```
+
+Open `http://127.0.0.1:8765`. The UI works without SillyTavern and uses the configured Runtime provider. It includes project/series/book/arc/chapter/scene hierarchy, Freeform writing, Novel/Co-writer/Universal generation, Candidate review/reject/accept, manual child revisions, Context Pack Inspector, Canon Proposal Review, Continuity declarations and timelines, Event Linking, Impact/Stale Analysis, Agent Roles, Integrity Audit, Diagnostics and Runtime Profiles.
+
+On Windows, run `setup_novelforge.bat` once, then use `novelforge_menu.bat` for the menu-driven setup, provider selection and launch workflow. Machine-specific settings belong in the local `novelforge.local.bat` file created from the example; do not put API keys in committed files.
+
+## 7. RP
 
 ```powershell
 python -m novelforge_runtime generate --branch my-story-main --mode RP --prompt "Continue the current roleplay turn."
@@ -86,11 +99,13 @@ python -m novelforge_runtime generate --branch my-story-main --mode RP --prompt 
 
 RP uses the RP context and strict state-persistence path. It does not create a manuscript Candidate.
 
-## Important limitations of this initial Runtime
+## Current verification boundaries
 
-- The first interface is a CLI; there is no standalone GUI yet.
-- The implementation has mock-server/unit CI coverage, not a live connection test against the user's KoboldCPP instance.
+- GitHub CI covers the standalone Runtime, Authoring Desk/API, provider transport, Candidate workflow, backup/restore and compatibility. It does not prove a live connection to the user's KoboldCPP instance.
+- Run the separate live behavioral gate in `docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md` against the local model before treating prose quality and Output Contract behavior as production-verified.
+- SillyTavern remains optional. The extension/bridge has source-level and worker tests, but still requires a separate runtime check inside the installed SillyTavern version.
+- Native Anthropic Messages and Google Generative Language transports are not implemented; use an OpenAI-compatible endpoint or a supported provider.
 - The Core prompt is assembled from Core JSON; the user still controls task-specific prompt text.
 - Freeform is the default target. Existing Chapter/Scene targets can be passed with `--target-type chapter|scene --target UID`.
-- If the ST plugin and standalone CLI point at the same SQLite database, they share branch state. Do not generate concurrently on the same branch; optimistic state-version checks protect writes.
+- If the SillyTavern bridge and standalone Runtime point at the same SQLite database, they share branch state. Optimistic state-version checks protect writes; concurrent edits can return a version conflict that must be resolved explicitly.
 - No cloud service or extra model call is required.
