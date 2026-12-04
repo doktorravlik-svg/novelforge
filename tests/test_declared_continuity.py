@@ -51,6 +51,8 @@ class DeclaredContinuityTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["code"], "declared_knowledge_prerequisite_unmet")
 
     def test_reports_unmet_presence_requirement(self):
+        self._set_metadata(self.first["scene_uid"], {"continuity_review": {
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_tavern"}]}})
         self._set_metadata(self.second["scene_uid"], {"continuity_review": {
             "requires_presence": [{"character_uid": "char_a", "location_uid": "loc_castle"}]}})
         result = self.adapter.review_declared_continuity("b1", self.second["scene_uid"])
