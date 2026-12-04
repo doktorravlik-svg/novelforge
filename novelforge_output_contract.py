@@ -205,13 +205,19 @@ def _validate_update(rec: dict, registry: dict, issues: list, offset: int, user_
         full = rec_type + "." + field_path
         scope = fields.get(full)
         if scope is None:
-            parts = field_path.split(".")
-            if len(parts) == 2:
-                dynamic_key = f"{rec_type}.{parts[0]}.<entity_id>"
-                for rule in registry.get("dynamic_path_rules", []):
-                    if rule.get("pattern") == dynamic_key:
-                        scope = rule.get("scope")
-                        break
+            actual_parts = full.split(".")
+            for rule in registry.get("dynamic_path_rules", []):
+                pattern_parts = str(rule.get("pattern", "")).split(".")
+                if len(pattern_parts) != len(actual_parts):
+                    continue
+                matches = all(
+                    (part == actual or
+                     (part.startswith("<") and part.endswith(">") and bool(actual)))
+                    for part, actual in zip(pattern_parts, actual_parts)
+                )
+                if matches:
+                    scope = rule.get("scope")
+                    break
         if scope is None:
             issues.append(_issue("registry", "TRACKER_UPDATE", f"field path not registered: {full}", offset))
         elif rec.get("scope") and scope != rec["scope"]:
