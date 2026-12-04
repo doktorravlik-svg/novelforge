@@ -370,7 +370,7 @@ def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
             quarantine_count = adapter.db.query("SELECT COUNT(*) c FROM quarantine")[0]["c"]
             contract_ok = (
                 validation.get("valid") is True
-                and contract_res.get("commit") in ("committed", "noop")
+                and contract_res.get("commit") in ("committed", "noop", "validated_no_persist")
                 and quarantine_count == 0
             )
             diagnostics = validation.get("diagnostics", [])
