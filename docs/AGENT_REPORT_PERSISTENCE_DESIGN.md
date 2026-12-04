@@ -112,7 +112,7 @@ Authoring Desk:
 - Export does not change the database, branch state_version, Candidate, accepted manuscript, Canon, or report immutability.
 - Saved reports have no automatic age-based or count-based deletion. The list endpoint is paginated/capped by its existing limit; this is not a retention limit.
 - Reports remain branch-scoped and are included in SQLite backup/restore. A report remains historical and readable when stale.
-- There is no delete UI/API. Do not add automatic pruning or destructive retention until an explicit archive/export confirmation and recovery policy is designed. Users should export important reports before moving/copying project databases.
+- Saved reports can be selected in pairs and viewed side by side in the Authoring Desk. Comparison fetches the selected branch-scoped reports, does not call a model, and does not mutate either report or project state.\n- There is no delete UI/API. Do not add automatic pruning or destructive retention until an explicit archive/export confirmation and recovery policy is designed. Users should export important reports before moving/copying project databases.
 
 ## 10. Non-goals
 

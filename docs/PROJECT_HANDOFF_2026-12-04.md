@@ -80,7 +80,7 @@ NovelForge — авторская среда для написания рома�
 - Hierarchy CRUD и Freeform documents.
 - Novel / Co-writer / Universal generation создаёт Candidate; RP использует отдельный strict state flow.
 - Candidate list, Review/Reject/Accept, manual edit как новая child Candidate, read-only comparison.
-- Agent Roles panel: Planner/Writer/Continuity Editor/Line Editor/Reader, explicit single-role run, Candidate source selector, cancel control, provider/model/source metadata. Review outputs are initially ephemeral and can be explicitly saved; saved reports have branch-scoped history, stale indicators, Copy and local Markdown export. Writer output creates Candidate.
+- Agent Roles panel: Planner/Writer/Continuity Editor/Line Editor/Reader, explicit single-role run, Candidate source selector, cancel control, provider/model/source metadata. Review outputs are initially ephemeral and can be explicitly saved; saved reports have branch-scoped history, stale indicators, Copy, local Markdown export and side-by-side comparison. Writer output creates Candidate.
 - Chapter/Scene details: POV, location, story time, outline, Notes, Beats, timeline.
 - Context Pack Inspector.
 - Canon Review UI: extraction from Candidate → pending → approve/reject → explicit apply.

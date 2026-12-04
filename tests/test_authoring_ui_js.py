@@ -11,6 +11,8 @@ assert scripts, "authoring UI has no inline script"
 assert "function agentReportMarkdown" in html, "Agent Reports must have a portable Markdown export"
 assert "function copyAgentReport" in html, "Agent Reports must support copying"
 assert "function downloadAgentReport" in html, "Agent Reports must support Markdown download"
+assert "agentReportCompareA" in html and "agentReportCompareB" in html, "Saved reports must have two comparison selectors"
+assert "async function compareAgentReports" in html, "Saved reports must support side-by-side comparison"
 assert "agentReportActionsMarkup" in html, "Both ephemeral and saved reports must expose export actions"
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
     stream.write("\n".join(scripts))
