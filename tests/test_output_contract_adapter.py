@@ -220,6 +220,24 @@ status: active
         self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 1)
         self.assertEqual(self.adapter.get_state_version("branch-a"), 1)
 
+    def test_candidate_revision_keeps_parent_ancestry(self):
+        self.seed_scene_target()
+        first = self.adapter.create_candidate_from_raw(
+            "branch-a", "scene", "sc1", "Первая версия сцены.",
+            expected_version=0, mode="Novel",
+            source_message_uid="m-revision", source_swipe_uid="sw1", source_revision=1,
+        )
+        second = self.adapter.create_candidate_from_raw(
+            "branch-a", "scene", "sc1", "Вторая версия сцены.",
+            expected_version=1, mode="Novel",
+            source_message_uid="m-revision", source_swipe_uid="sw2", source_revision=2,
+            parent_draft_uid=first["candidate"]["draft_uid"],
+        )
+        self.assertEqual(second["status"], "candidate_created")
+        self.assertEqual(second["candidate"]["parent_draft_uid"], first["candidate"]["draft_uid"])
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 2)
+        self.assertEqual(self.adapter.get_state_version("branch-a"), 2)
+
     def test_invalid_raw_generation_creates_no_candidate(self):
         self.seed_scene_target()
         result = self.adapter.create_candidate_from_raw(
