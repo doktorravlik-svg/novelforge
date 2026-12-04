@@ -59,6 +59,9 @@ def test_fresh_schema():
             )}
             check("message_revisions" in tables and "scene_state" in tables,
                   "source registry, scene_state and manuscript structure exist")
+            check({"writing_freeform_documents","writing_freeform_drafts","writing_freeform_state",
+                   "writing_freeform_audit"}.issubset(tables),
+                  "freeform manuscript schema migrated")
         finally:
             adapter.close()
     finally:
