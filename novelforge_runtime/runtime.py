@@ -1,4 +1,4 @@
-"""Single-call NovelForge orchestration over the modular Adapter and KoboldCPP."""
+"""Provider-neutral generation orchestration over the modular Adapter."""
 import json
 import uuid
 
@@ -115,7 +115,8 @@ class NovelForgeRuntime:
         if not raw_response or not raw_response.strip():
             raise RuntimeError("KoboldCPP returned an empty response")
 
-        capture_fidelity = capture_fidelity or ("koboldcpp_sse" if stream else "koboldcpp_chat_completions")
+        provider_name = getattr(self.client, "provider_name", "custom")
+        capture_fidelity = capture_fidelity or (provider_name + ("_sse" if stream else "_chat_completions"))
         if mode == "RP":
             result = self.adapter.orchestrate_strict(branch_uid, request_uid, swipe_uid,
                 expected_version, raw_response, source_revision=1, mode="RP",
@@ -125,8 +126,8 @@ class NovelForgeRuntime:
                 raw_response, expected_version, mode=mode, task=task,
                 source_message_uid=request_uid, source_swipe_uid=swipe_uid, source_revision=1,
                 parent_draft_uid=parent_draft_uid or selected_draft_uid,
-                reason="standalone KoboldCPP generation", capture_fidelity=capture_fidelity,
-                generation_metadata={"provider":"koboldcpp","model":self.model,
+                reason="NovelForge Runtime generation", capture_fidelity=capture_fidelity,
+                generation_metadata={"provider":provider_name,"model":self.model,
                     "profile":self.profile,"stream":bool(stream),
                     "api_base":getattr(self.client,"base_url",None),
                     "selected_draft_uid":selected_draft_uid})
@@ -137,4 +138,4 @@ class NovelForgeRuntime:
                 "estimated_tokens":context.get("est_tokens",0),
                 "dropped":len(context.get("dropped",[])),
                 "selected_draft_uid":selected_draft_uid},
-            "raw_response":raw_response,"result":result}
+            "raw_response":raw_response,"result":result,"provider":provider_name}

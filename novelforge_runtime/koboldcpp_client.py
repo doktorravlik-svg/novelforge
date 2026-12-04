@@ -1,4 +1,4 @@
-"""Local KoboldCPP OpenAI-compatible Chat Completions client with cancellation."""
+"""Provider-neutral OpenAI-compatible Chat Completions client with cancellation."""
 import json
 import socket
 import threading
@@ -7,19 +7,32 @@ import urllib.error
 import urllib.request
 
 
-class KoboldCPPError(RuntimeError):
-    pass
+class ProviderError(RuntimeError):
+    """Provider transport or response error."""
 
 
-class GenerationCancelled(KoboldCPPError):
+KoboldCPPError = ProviderError  # backwards-compatible exception alias
+
+
+class GenerationCancelled(ProviderError):
     """Raised when a generation is cancelled by its caller."""
     pass
 
 
-class KoboldCPPClient:
-    def __init__(self, base_url="http://127.0.0.1:5001/v1", timeout=600,
-                 connect_timeout=10, read_timeout=180, diagnostics=None):
+class OpenAICompatibleClient:
+    def __init__(self, base_url, timeout=600, connect_timeout=10, read_timeout=180,
+                 diagnostics=None, provider_name="openai_compatible", api_key=None,
+                 extra_headers=None, native_parameters=False, chat_path="/chat/completions",
+                 models_path="/models"):
+        if not isinstance(base_url, str) or not base_url.startswith(("http://", "https://")):
+            raise ValueError("provider base_url must be an HTTP(S) URL")
         self.base_url = base_url.rstrip("/")
+        self.provider_name = str(provider_name)
+        self.api_key = api_key
+        self.extra_headers = dict(extra_headers or {})
+        self.native_parameters = bool(native_parameters)
+        self.chat_path = "/" + str(chat_path).lstrip("/")
+        self.models_path = "/" + str(models_path).lstrip("/")
         self.timeout = float(timeout)
         self.connect_timeout = max(0.1, float(connect_timeout))
         self.read_timeout = max(0.1, float(read_timeout))
@@ -32,16 +45,19 @@ class KoboldCPPClient:
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise KoboldCPPError("KoboldCPP response has no choices[0].message.content") from exc
+            raise ProviderError("%s response has no choices[0].message.content" % self.provider_name) from exc
         if isinstance(content, str):
             return content
         if isinstance(content, list):
             return "".join(part.get("text", "") for part in content
                            if isinstance(part, dict) and part.get("type") in ("text", "output_text"))
-        raise KoboldCPPError("Unsupported Chat Completions content type")
+        raise ProviderError("Unsupported Chat Completions content type")
 
     def health(self):
-        request = urllib.request.Request(self.base_url + "/models", method="GET")
+        headers = dict(self.extra_headers)
+        if self.api_key:
+            headers["Authorization"] = "Bearer " + self.api_key
+        request = urllib.request.Request(self.base_url + self.models_path, headers=headers, method="GET")
         try:
             with urllib.request.urlopen(request, timeout=min(self.connect_timeout, 15)) as response:
                 data = json.loads(response.read().decode("utf-8"))
@@ -79,7 +95,7 @@ class KoboldCPPClient:
         chunks = []
         reader = getattr(response, "read1", None)
         if reader is None:
-            KoboldCPPClient._check_cancel(cancel_event)
+            OpenAICompatibleClient._check_cancel(cancel_event)
             return response.read()
         while True:
             KoboldCPPClient._check_cancel(cancel_event)
@@ -104,18 +120,21 @@ class KoboldCPPClient:
         profile = dict(profile or {})
         payload = {"model": model, "messages": messages, "stream": bool(stream)}
         allowed = {
-            "temperature", "top_p", "top_k", "min_p", "max_tokens",
-            "presence_penalty", "frequency_penalty", "repetition_penalty",
-            "rep_pen", "rep_pen_range", "dry_multiplier", "dry_base",
-            "dry_allowed_length", "dry_penalty_last_n", "reasoning_effort", "stop", "seed",
+            "temperature", "top_p", "max_tokens", "presence_penalty",
+            "frequency_penalty", "stop", "seed",
         }
+        if self.native_parameters:
+            allowed.update({"top_k", "min_p", "repetition_penalty", "rep_pen", "rep_pen_range",
+                "dry_multiplier", "dry_base", "dry_allowed_length", "dry_penalty_last_n", "reasoning_effort"})
         payload.update({key: value for key, value in profile.items()
                         if key in allowed and value is not None})
         request = urllib.request.Request(
-            self.base_url + "/chat/completions",
+            self.base_url + self.chat_path,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={"Content-Type": "application/json",
-                     "Accept": "text/event-stream" if stream else "application/json"},
+                     "Accept": "text/event-stream" if stream else "application/json",
+                     **self.extra_headers,
+                     **({"Authorization": "Bearer " + self.api_key} if self.api_key else {})},
             method="POST")
         event = cancel_event or threading.Event()
         if request_uid is not None:
@@ -141,8 +160,8 @@ class KoboldCPPClient:
                 try:
                     raw = self._read_response(response, event)
                 except socket.timeout as exc:
-                    raise KoboldCPPError("KoboldCPP response stalled (read timeout: %s seconds)" %
-                                         self.read_timeout) from exc
+                    raise ProviderError("%s response stalled (read timeout: %s seconds)" %
+                                         (self.provider_name, self.read_timeout)) from exc
                 result = self._content(json.loads(raw.decode("utf-8")))
                 diagnostic("generation_completed")
                 return result
@@ -159,7 +178,7 @@ class KoboldCPPClient:
                     try:
                         chunk = json.loads(data_text)
                     except json.JSONDecodeError as exc:
-                        raise KoboldCPPError("Invalid SSE JSON chunk: %s" % exc) from exc
+                        raise ProviderError("Invalid SSE JSON chunk: %s" % exc) from exc
                     choices = chunk.get("choices") or []
                     if not choices:
                         continue
@@ -174,8 +193,8 @@ class KoboldCPPClient:
             except socket.timeout as exc:
                 if event.is_set():
                     raise GenerationCancelled("generation cancelled by caller") from exc
-                raise KoboldCPPError("KoboldCPP stream stalled (read timeout: %s seconds)" %
-                                     self.read_timeout) from exc
+                raise ProviderError("%s stream stalled (read timeout: %s seconds)" %
+                                     (self.provider_name, self.read_timeout)) from exc
             self._check_cancel(event)
             result = "".join(accumulated)
             diagnostic("generation_completed")
@@ -189,22 +208,22 @@ class KoboldCPPClient:
                 detail = exc.read().decode("utf-8", errors="replace")[:2000]
             except Exception:
                 detail = str(exc)
-            raise KoboldCPPError("KoboldCPP HTTP %s: %s" % (exc.code, detail)) from exc
+            raise ProviderError("%s HTTP %s: %s" % (self.provider_name, exc.code, detail)) from exc
         except urllib.error.URLError as exc:
             diagnostic("generation_failed", error_type="URLError", cancelled=event.is_set())
             if event.is_set():
                 raise GenerationCancelled("generation cancelled while connecting") from exc
-            raise KoboldCPPError("Cannot connect to KoboldCPP at %s: %s" % (self.base_url, exc)) from exc
+            raise ProviderError("Cannot connect to %s at %s: %s" % (self.provider_name, self.base_url, exc)) from exc
         except socket.timeout as exc:
             diagnostic("generation_failed", error_type="TimeoutError", cancelled=event.is_set())
             if event.is_set():
                 raise GenerationCancelled("generation cancelled by caller") from exc
-            raise KoboldCPPError("KoboldCPP connection/read timed out") from exc
+            raise ProviderError("%s connection/read timed out" % self.provider_name) from exc
         except (OSError, ValueError) as exc:
             diagnostic("generation_failed", error_type=type(exc).__name__, cancelled=event.is_set())
             if event.is_set():
                 raise GenerationCancelled("generation cancelled by caller") from exc
-            raise KoboldCPPError("KoboldCPP response failed: %s" % exc) from exc
+            raise ProviderError("%s response failed: %s" % (self.provider_name, exc)) from exc
         finally:
             if response is not None:
                 try:
@@ -214,3 +233,12 @@ class KoboldCPPClient:
             if request_uid is not None:
                 with self._active_lock:
                     self._active.pop(request_uid, None)
+
+
+class KoboldCPPClient(OpenAICompatibleClient):
+    """Legacy-compatible KoboldCPP client with its extended sampling options."""
+    def __init__(self, base_url="http://127.0.0.1:5001/v1", timeout=600,
+                 connect_timeout=10, read_timeout=180, diagnostics=None):
+        super().__init__(base_url, timeout=timeout, connect_timeout=connect_timeout,
+            read_timeout=read_timeout, diagnostics=diagnostics, provider_name="koboldcpp",
+            native_parameters=True)

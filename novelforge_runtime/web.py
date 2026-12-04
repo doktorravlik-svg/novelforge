@@ -90,17 +90,18 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
             try:
                 if parsed.path == "/api/health":
                     try:
-                        kobold = runtime.client.health()
-                        kobold_status = {"ok": True, "details": kobold}
+                        provider_health = runtime.client.health()
+                        provider_status = {"ok": bool(provider_health.get("ok")), "details": provider_health}
                     except Exception as exc:
-                        kobold_status = {"ok": False, "error": str(exc)}
+                        provider_status = {"ok": False, "error": str(exc)}
+                    provider_name = getattr(runtime.client, "provider_name", "custom")
                     diagnostics = getattr(runtime.client, "diagnostics", None)
                     diagnostic_state = diagnostics.snapshot(12) if diagnostics else {"events": []}
-                    self._send(200, {"ok": True, "adapter": "ready",
-                        "branches": len(adapter.list_branches()),
-                        "koboldcpp": kobold_status, "model": runtime.model,
-                        "profile": getattr(runtime, "profile_name", "custom"),
-                        "diagnostics": diagnostic_state})
+                    payload = {"ok": True, "adapter": "ready", "branches": len(adapter.list_branches()),
+                        "provider": {"id": provider_name, **provider_status}, "model": runtime.model,
+                        "profile": getattr(runtime, "profile_name", "custom"), "diagnostics": diagnostic_state}
+                    if provider_name == "koboldcpp": payload["koboldcpp"] = provider_status
+                    self._send(200, payload)
                 elif parsed.path == "/api/profiles":
                     profiles = getattr(runtime, "profiles", {})
                     self._send(200, {"ok": True, "active": getattr(runtime, "profile_name", "custom"),

@@ -1,11 +1,11 @@
-"""Minimal local CLI for the standalone KoboldCPP Runtime."""
+"""Standalone NovelForge Runtime CLI with configurable model providers."""
 import argparse
 import json
 import os
 from pathlib import Path
 
 from novelforge_adapter import Adapter
-from .koboldcpp_client import KoboldCPPClient
+from .providers import load_provider_config, create_provider
 from .diagnostics import RuntimeDiagnostics
 from .runtime import NovelForgeRuntime
 from .web import create_server
@@ -23,11 +23,11 @@ def _settings(args):
         "db": args.db or os.environ.get("NOVELFORGE_DB_PATH", str(root / "data" / "novelforge.db")),
         "registry": args.registry or os.environ.get("NOVELFORGE_REGISTRY_PATH", str(root / "novelforge_fields.registry.json")),
         "core": args.core or os.environ.get("NOVELFORGE_CORE_PATH", str(root / "NovelForge_v2.2.4.json")),
-        "api": args.api or os.environ.get("KOBOLDCPP_API", "http://127.0.0.1:5001/v1"),
-        "model": args.model or os.environ.get("KOBOLDCPP_MODEL", "koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS"),
+        "provider": args.provider or os.environ.get("NOVELFORGE_PROVIDER", ""),
+        "providers": args.providers or os.environ.get("NOVELFORGE_PROVIDERS_PATH", str(root / "data" / "providers.json")),
+        "api": args.api, "model": args.model,
         "profiles": args.profiles or os.environ.get("NOVELFORGE_PROFILES_PATH", str(root / "data" / "runtime_profiles.json")),
-        "connect_timeout": args.connect_timeout or float(os.environ.get("KOBOLDCPP_CONNECT_TIMEOUT", "10")),
-        "read_timeout": args.read_timeout or float(os.environ.get("KOBOLDCPP_READ_TIMEOUT", "180")),
+        "connect_timeout": args.connect_timeout, "read_timeout": args.read_timeout,
         "diagnostics": args.diagnostics or os.environ.get("NOVELFORGE_DIAGNOSTICS_PATH", str(root / "data" / "runtime_diagnostics.jsonl")),
     }
 
@@ -66,11 +66,13 @@ def main(argv=None):
     parser.add_argument("--db")
     parser.add_argument("--registry")
     parser.add_argument("--core")
-    parser.add_argument("--api")
-    parser.add_argument("--model")
+    parser.add_argument("--api", help="override selected provider base URL")
+    parser.add_argument("--model", help="override selected provider model")
+    parser.add_argument("--provider", help="provider id from providers.json")
+    parser.add_argument("--providers", help="path to provider configuration JSON")
     parser.add_argument("--profiles", help="path to the named Runtime profiles JSON file")
-    parser.add_argument("--connect-timeout", type=float, help="KoboldCPP connection timeout in seconds")
-    parser.add_argument("--read-timeout", type=float, help="KoboldCPP socket inactivity timeout in seconds")
+    parser.add_argument("--connect-timeout", type=float, help="provider connection timeout in seconds")
+    parser.add_argument("--read-timeout", type=float, help="provider socket inactivity timeout in seconds")
     parser.add_argument("--diagnostics", help="privacy-preserving JSONL diagnostics path")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -80,7 +82,7 @@ def main(argv=None):
     init.add_argument("--chat", default="standalone")
     init.add_argument("--title", default="Untitled NovelForge Draft")
 
-    sub.add_parser("health", help="check local KoboldCPP and Adapter storage")
+    sub.add_parser("health", help="check selected model provider and Adapter storage")
 
     profile_cmd = sub.add_parser("profile", help="list, inspect, import or delete Runtime profiles")
     profile_cmd.add_argument("action", choices=["list", "show", "import", "delete"])
@@ -147,13 +149,17 @@ def main(argv=None):
     args = parser.parse_args(argv)
     cfg = _settings(args)
     def make_client():
+        pcfg = load_provider_config(cfg["providers"], cfg["provider"] or None)
+        if cfg["api"]: pcfg["base_url"] = cfg["api"]
+        if cfg["model"]: pcfg["model"] = cfg["model"]
+        if cfg["connect_timeout"]: pcfg["connect_timeout"] = cfg["connect_timeout"]
+        if cfg["read_timeout"]: pcfg["read_timeout"] = cfg["read_timeout"]
         diagnostics = RuntimeDiagnostics(cfg["diagnostics"])
-        return KoboldCPPClient(cfg["api"], connect_timeout=cfg["connect_timeout"],
-                               read_timeout=cfg["read_timeout"], diagnostics=diagnostics)
+        return pcfg, create_provider(pcfg, diagnostics=diagnostics)
 
     if args.command == "health":
-        client = make_client()
-        print(json.dumps({"koboldcpp": client.health(), "database": cfg["db"],
+        pcfg, client = make_client()
+        print(json.dumps({"provider": {"id": pcfg["id"], "type": pcfg["type"], "model": pcfg["model"], "health": client.health()}, "database": cfg["db"],
                           "core_exists": Path(cfg["core"]).is_file(),
                           "registry_exists": Path(cfg["registry"]).is_file()}, ensure_ascii=False, indent=2))
         return 0
@@ -211,8 +217,8 @@ def main(argv=None):
                     adapter.get_state_version(args.branch), reason=args.reason, actor="standalone_cli")
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "serve":
-            client = make_client()
-            runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"],
+            pcfg, client = make_client()
+            runtime = NovelForgeRuntime(adapter, client, cfg["core"], pcfg["model"],
                                         profile=get_profile(cfg["profiles"], args.profile_name))
             runtime.profile_name = args.profile_name
             runtime.profiles = load_profiles(cfg["profiles"])
@@ -230,8 +236,8 @@ def main(argv=None):
             document = adapter.create_freeform_document(args.branch, title=args.title)
             print(json.dumps({"branch_uid": args.branch, "document": document}, ensure_ascii=False, indent=2))
         elif args.command == "generate":
-            client = KoboldCPPClient(cfg["api"])
-            runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"],
+            pcfg, client = make_client()
+            runtime = NovelForgeRuntime(adapter, client, cfg["core"], pcfg["model"],
                                         profile=get_profile(cfg["profiles"], args.profile_name))
             runtime.profile_name = args.profile_name
             result = runtime.generate(args.branch, args.prompt, mode=args.mode, task=args.task,
