@@ -3,6 +3,9 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from pathlib import Path
+
+from novelforge_runtime.backup import create_backup, restore_backup
 
 from novelforge_adapter import Adapter, StorageError, VersionConflict
 
@@ -114,6 +117,38 @@ class AgentReportPersistenceTests(unittest.TestCase):
         self.adapter.ensure_branch("branch-child", "story-1", "child-chat", parent="branch-1")
         self.assertEqual(len(self.adapter.list_agent_reports("branch-1")), 1)
         self.assertEqual(self.adapter.list_agent_reports("branch-child"), [])
+
+    def test_0111_database_upgrades_additively_to_0112(self):
+        self.adapter.close()
+        connection = sqlite3.connect(self.path)
+        connection.execute("DROP TRIGGER trg_agent_reports_immutable_update")
+        connection.execute("DROP TRIGGER trg_agent_reports_immutable_delete")
+        connection.execute("DROP INDEX idx_agent_reports_branch_created")
+        connection.execute("DROP INDEX idx_agent_reports_branch_role_created")
+        connection.execute("DROP TABLE agent_reports")
+        connection.execute("UPDATE meta SET value='0.1.11' WHERE key='schema_version'")
+        connection.commit()
+        connection.close()
+        self.adapter = Adapter(self.path, REGISTRY)
+        self.assertEqual(self.adapter.db.query(
+            "SELECT value FROM meta WHERE key='schema_version'")[0]["value"], "0.1.12")
+        self.assertIn("agent_reports", {row["name"] for row in self.adapter.db.query(
+            "SELECT name FROM sqlite_master WHERE type='table'")})
+
+    def test_backup_restore_retains_agent_reports(self):
+        self.adapter.save_agent_report(make_report(self.adapter))
+        with tempfile.TemporaryDirectory() as folder:
+            backup = str(Path(folder) / "backup.db")
+            restored = str(Path(folder) / "restored.db")
+            create_backup(self.path, backup)
+            restore_backup(restored, backup, keep_current=False)
+            other = Adapter(restored, REGISTRY)
+            try:
+                reports = other.list_agent_reports("branch-1")
+                self.assertEqual(len(reports), 1)
+                self.assertEqual(reports[0]["report"], "Evidence-backed review.")
+            finally:
+                other.close()
 
     def test_list_limit_is_bounded(self):
         with self.assertRaises(StorageError):
