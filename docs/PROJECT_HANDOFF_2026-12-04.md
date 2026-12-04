@@ -464,3 +464,29 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 ### Remaining local validation
 
 CI does not replace browser verification under the real Windows/KoboldCPP environment. Verify module loading, MIME types, CSP console output, command palette, Diff, @mentions, branch switching and Agent Role cancellation in a real browser. KoboldCPP provider behavior remains a separate local gate.
+
+
+## Native UI module split — second verified slice — 2026-12-04
+
+**Verified code HEAD:** `c56d15c631648960c703ceb8de7cd78235bca8dc`
+
+### Completed
+- HTTP helper extracted to `novelforge_runtime/web/modules/api.js`.
+- Pure DOM helpers extracted to `novelforge_runtime/web/modules/dom.js`: element lookup, HTML escaping, status rendering, finding severity/rendering, and Canon record rendering.
+- `app.js` is loaded as a native ES module and imports local `api.js`, `dom.js` and `diff.js`.
+- Python static asset allowlist explicitly exposes `/modules/api.js` and `/modules/dom.js`; no directory-wide static serving.
+- CSP remains self-only with no `unsafe-inline` or `unsafe-eval`.
+- No third-party UI libraries or build tools were introduced.
+
+### CI
+- Push CI PASS: [47373247009](https://github.com/doktorravlik-svg/novelforge/actions/runs/47373247009)
+- PR CI PASS: [47373237168](https://github.com/doktorravlik-svg/novelforge/actions/runs/47373237168)
+
+### UI research decision
+See `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md`. Current candidates remain Marked + DOMPurify, Fuse.js, Tom Select for large selectors, and Hotkeys.js only if shortcut management grows. No UI library has been installed. ArrowJS/Kasper/Dagger/Qite remain architecture studies, not replacements.
+
+### Next work
+1. Build an explicit state inventory from the remaining `app.js`: navigation, editor/Candidate selection, active request IDs, mention state, pipeline state, command palette state, Inspector tab, pane sizes, theme and restored session.
+2. Extract state/session preferences in a separate slice without moving business workflows.
+3. After state boundaries are explicit, extract navigator/editor/inspector/continuity/agent modules one at a time.
+4. Run actual Windows browser/CSP checks and KoboldCPP generation separately; CI does not exercise the local provider.

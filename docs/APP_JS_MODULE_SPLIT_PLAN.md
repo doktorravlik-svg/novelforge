@@ -146,3 +146,21 @@ No new UI library is required to split app.js. Keep third-party assets out of th
 This slice changes only the transport helper boundary and script loading mode. The remaining application logic is still in `app.js`. No third-party UI dependency has been added.
 
 **Next slice:** extract pure DOM helpers (`$`, `esc`, status/finding/Canon markup helpers) into a small `dom.js`, update the static allowlist and module syntax tests, then re-run both CI workflows. Do not extract shared state or workflow functions in the same commit.
+
+
+## 11. Execution checkpoint — pure DOM helper slice complete
+
+**Verified code HEAD:** `c56d15c631648960c703ceb8de7cd78235bca8dc`
+
+- Extracted `$`, `esc`, `status`, `findingTone`, `findingCards` and `canonRecordMarkup` into `web/modules/dom.js`.
+- `app.js` imports these helpers from the new module.
+- Added the explicit `/modules/dom.js` static allowlist entry.
+- Updated static-asset and UI behavior tests to include the imported module and syntax-check each module independently.
+- The self-only CSP and the no-build/no-CDN constraints remain unchanged.
+- Both CI checks passed:
+  - Push: [47373247009](https://github.com/doktorravlik-svg/novelforge/actions/runs/47373247009)
+  - PR: [47373237168](https://github.com/doktorravlik-svg/novelforge/actions/runs/47373237168)
+
+The app entry remains mostly a monolith. This slice deliberately moved only pure DOM/formatting helpers; it did not move shared state, API workflow orchestration, Agent Roles or editor behavior.
+
+**Next slice:** map and extract UI state/session preferences separately from domain behavior. Before moving state, document all fields and cross-domain dependencies; do not mix state migration with navigator/editor extraction.
