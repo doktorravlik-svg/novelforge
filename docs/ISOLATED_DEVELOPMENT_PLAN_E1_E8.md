@@ -86,12 +86,14 @@ Former E8.
 ## Current progress
 
 - Isolated branch created from the frozen base; main remains untouched.
-- Initial source audit completed for Core 2.2.4 prompts, machine Schema, Registry, parser and lenient orchestration.
-- Added \`novelforge_output_contract.py\`: side-effect-free raw validator for supported blocks, registry rules, event references and no-state-change turns.
-- Added Adapter \`validate_output_contract()\` and \`orchestrate_strict()\`; strict entry rejects invalid raw output before the legacy persistence path.
-- Added raw and Adapter-level tests, including zero-write rejection and valid event/state-delta persistence.
-- Fixed dynamic Registry placeholder matching so both \`<entity_id>\` and \`<fact_id>\` rules resolve.
-- Latest verified CI run at commit \`a5b19244a1cf04d2acc2ff8ae517849bb6e40375\`: all 16 steps passed, including strict contract tests and full existing regression. This does not yet prove live KoboldCPP quality.
+- Initial source audit completed for Core 2.2.4 prompts, machine Schema, full Registry, parser, orchestration and behavioral runner.
+- Added `novelforge_output_contract.py`: side-effect-free raw validator for supported blocks, Registry rules, branch event references, raw SHA-256, prose ranges, offsets, version stamps and explicit no-state-change policy.
+- Added Adapter `validate_output_contract()` and `orchestrate_strict()`; strict path validates raw text, requires legacy-parser parity, and rejects invalid responses before any persistence.
+- Tests prove zero writes for invalid mixed responses containing otherwise-valid EVENT/INIT/SCENE/SUMMARY blocks; injected ledger failure rolls back events, ledger, message revisions, quarantine and branch version.
+- Fixed dynamic Registry placeholder matching for `<entity_id>` and `<fact_id>`.
+- Behavioral runner now loads the full Registry, uses strict orchestration, stores full raw responses and diagnostics in JSON, classifies failure families and selects the exact Core mode prompt for each scenario. Unknown modes fail closed.
+- Latest verified CI run #286 at commit `312420ce4aaed68deacc2219713f642cb6a135f5`: all 17 steps passed. This covers automated tests only; live KoboldCPP behavior and prose quality remain unverified.
+- Current work is still Phase 1 / early Phase 2. Candidate-generation workflow, full ST raw-response interception audit and live 12-scenario KoboldCPP verification remain pending.
 
 ## Decision log
 
