@@ -37,8 +37,8 @@ Adapter method: `analyze_writing_impact(branch_uid, target_type, target_uid)`.
 For a Scene, the scope starts at that scene. For a Chapter, it starts at the first scene in that chapter. It is limited to the same Book and proceeds in manuscript hierarchy order. It:
 1. Re-runs the deterministic declared-continuity review for each downstream scene.
 2. Lists saved Agent Reports and classifies them as:
-   - `direct_source`: report source target matches the selected target or affected scene;
-   - `context_reference`: stored context provenance explicitly references a scene in the edited target (the selected Scene, or scenes in the selected Chapter);
+   - `direct_source`: report source target is the selected Scene, or the selected Chapter / a Scene inside that Chapter;
+   - `context_reference`: stored context provenance explicitly references the edited Scene, or a Scene inside the edited Chapter;
    - `downstream_source`: report was generated from a Candidate in a later affected Scene, but does not explicitly reference the edited target;
    - `branch_scope_unknown`: report is stale due to branch version change, but provenance cannot prove a direct/context/downstream relationship;
    - `not_stale`: no stale marker is currently present.
