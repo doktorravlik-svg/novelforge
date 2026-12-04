@@ -1,0 +1,115 @@
+// Editor/Candidate feature module. Candidate state is private to this domain.
+export function createEditor(deps) {
+  const { api, $, esc, status, state, captureNavigationContext, isNavigationContextCurrent, updateEditorWordCount, diff } = deps;
+  let drafts = [];
+  let selected = null;
+
+  async function loadDrafts() {
+    if (!state.branch || !state.targetUid) return;
+    const context = captureNavigationContext(state);
+    const d = await api("/api/drafts?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid));
+    if (!isNavigationContextCurrent(state, context)) return;
+    drafts = d.drafts || [];
+    $("draftCount").textContent = drafts.length + " versions";
+    $("agentSourceDraft").innerHTML = '<option value="">Select source Candidate…</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
+    if (selected) $("agentSourceDraft").value = selected;
+    $("revision").innerHTML = '<option value="">New generation (no revision source)</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
+    $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
+    $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
+    if (drafts.length > 1) {
+      $("compareA").value = drafts[0].draft_uid;
+      $("compareB").value = drafts[drafts.length - 1].draft_uid;
+    }
+    $("drafts").innerHTML = drafts.length
+      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.source_type) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · root Candidate') + '</p><pre>' + esc(x.content) + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">Edit / inspect</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">Review</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">Reject</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">Accept</button>' : "") + '</div></div>').join("")
+      : '<div class="empty">No Candidates yet. Write an instruction above and generate, or create a manual revision.</div>';
+    document.querySelectorAll("[data-action]").forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id));
+  }
+
+  async function draftAction(action, uid) {
+    try {
+      if (action === "select") {
+        selected = uid;
+        const d = drafts.find(x => x.draft_uid === uid);
+        $("editor").value = d?.content || "";
+        updateEditorWordCount();
+        $("revision").value = uid;
+        await loadDrafts();
+        return;
+      }
+      const reason = action === "accept" ? "Author accepted Candidate" : action === "reject" ? "Author rejected Candidate" : "Author sent Candidate to review";
+      const context = captureNavigationContext(state);
+      await api("/api/drafts/" + encodeURIComponent(uid) + "/" + action, { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, reason });
+      if (!isNavigationContextCurrent(state, context)) return;
+      status("genStatus", "Candidate " + action + " completed");
+      await loadDrafts();
+    } catch (e) {
+      status("genStatus", e.message, true);
+    }
+  }
+
+  function renderCandidateDiff(a, b) {
+    const edits = diff.diffLines(a.content, b.content);
+    if ($("diffMode").value === "side-by-side") {
+      let rows = [], left = [], right = [];
+      const flush = () => {
+        for (let i = 0; i < Math.max(left.length, right.length); i++) {
+          const l = left[i] === undefined ? "" : esc(left[i]);
+          const r = right[i] === undefined ? "" : esc(right[i]);
+          rows.push("<tr><td>" + l + "</td><td>" + r + "</td></tr>");
+        }
+        left = []; right = [];
+      };
+      for (const e of edits) {
+        if (e.type === "equal") {
+          flush();
+          const v = esc(e.value);
+          rows.push("<tr><td>" + v + "</td><td>" + v + "</td></tr>");
+        } else if (e.type === "delete") left.push(e.value);
+        else right.push(e.value);
+      }
+      flush();
+      $("diffOutput").innerHTML = "<table class=diff-table><thead><tr><th>Version A</th><th>Version B</th></tr></thead><tbody>" + rows.join("") + "</tbody></table>";
+    } else {
+      $("diffOutput").innerHTML = edits.map(e => '<div class="diff-' + e.type + '">' + esc(e.value) + '</div>').join("");
+    }
+  }
+
+  function compareCandidates() {
+    const a = drafts.find(x => x.draft_uid === $("compareA").value);
+    const b = drafts.find(x => x.draft_uid === $("compareB").value);
+    if (!a || !b) { $("diffOutput").textContent = "Select two versions"; return; }
+    renderCandidateDiff(a, b);
+  }
+
+  async function saveRevision() {
+    try {
+      if (!state.branch || !state.targetUid) throw new Error("Select a branch and writing target first");
+      const content = $("editor").value;
+      if (!content.trim()) throw new Error("Candidate text is empty");
+      const context = captureNavigationContext(state);
+      const d = await api("/api/drafts/manual", { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, content, parent_draft_uid: selected, reason: $("editReason").value });
+      if (!isNavigationContextCurrent(state, context)) return;
+      selected = d.draft.draft_uid;
+      status("genStatus", "New immutable Candidate saved");
+      await loadDrafts();
+      const created = drafts.find(x => x.draft_uid === selected);
+      $("editor").value = created?.content || content;
+      updateEditorWordCount();
+    } catch (e) {
+      status("genStatus", e.message, true);
+    }
+  }
+
+  function bind() {
+    $("compare").onclick = compareCandidates;
+    $("diffMode").onchange = compareCandidates;
+    $("saveRevision").onclick = saveRevision;
+  }
+
+  function clearSelection() { selected = null; }
+  function resetForBranch() { drafts = []; selected = null; }
+  function getSelected() { return selected; }
+
+  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected };
+}
