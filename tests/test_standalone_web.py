@@ -238,6 +238,11 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(errors, [])
         store.close()
 
+    def test_oversized_request_body_returns_payload_too_large(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/branches", {"oversized": "x" * (2 * 1024 * 1024 + 1)})
+        self.assertEqual(caught.exception.code, 413)
+
     def test_serves_ui_and_lists_empty_branches(self):
         with urlopen(self.base + "/", timeout=3) as response:
             self.assertEqual(response.status, 200)
