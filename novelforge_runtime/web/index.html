@@ -92,7 +92,7 @@
 </section><section class="panel stack">
 <div class="topline"><h2>Candidate comparison</h2><span class="muted">Read-only comparison</span></div>
 <div class="split"><div><label>Version A</label><select id="compareA"></select></div><div><label>Version B</label><select id="compareB"></select></div></div>
-<button class="secondary" id="compare">Compare versions</button><pre id="diffOutput" class="draft"></pre>
+<div class="row"><label for="diffMode">Diff mode</label><select id="diffMode"><option value="inline">Inline</option><option value="side-by-side">Side-by-side</option></select><button class="secondary" id="compare">Compare versions</button></div><div id="diffOutput" class="draft diff-output"></div>
 </section></section><section id="panelChecks" class="inspector-panel" role="tabpanel" data-inspector-panel="checks" hidden><section class="panel stack">
 <div class="topline"><h2>Chapter scene timeline</h2><button class="secondary" id="refreshTimeline">Refresh</button></div>
 <div class="muted">Ordered scene list with branch status, story-time anchor, notes, Beats and Candidate counts.</div>
@@ -130,5 +130,5 @@
 <button class="secondary" id="runAudit">Check selected Chapter / Scene</button>
 <div id="auditOutput" class="stack"></div>
 </section></section></aside></main><footer class="workspace-status"><span id="workspaceStatus">Database: local SQLite · checking inference provider…</span><span>Candidate-first authoring</span></footer>
-<script src="/app.js" defer></script>
+<script src="/diff.js" defer></script><script src="/app.js" defer></script>
 </body></html>
