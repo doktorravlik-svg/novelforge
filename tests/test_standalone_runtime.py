@@ -68,8 +68,8 @@ class StandaloneRuntimeTests(unittest.TestCase):
         }
 
     def test_core_prompt_selects_one_mode(self):
-        self.assertEqual(build_core_prompt(self.core, "Universal"), "BASE\\n\\nUNIVERSAL")
-        self.assertEqual(build_core_prompt(self.core, "RP"), "BASE\\n\\nRP")
+        self.assertEqual(build_core_prompt(self.core, "Universal"), "BASE\n\nUNIVERSAL")
+        self.assertEqual(build_core_prompt(self.core, "RP"), "BASE\n\nRP")
 
     def test_non_streaming_koboldcpp_response(self):
         payload = json.dumps({"choices": [{"message": {"content": "raw model text"}}]}).encode()
@@ -84,9 +84,9 @@ class StandaloneRuntimeTests(unittest.TestCase):
 
     def test_streaming_sse_accumulates_raw_text(self):
         lines = [
-            b'data: {"choices":[{"delta":{"content":"Hello "}}]}\\n',
-            b'data: {"choices":[{"delta":{"content":"world"}}]}\\n',
-            b'data: [DONE]\\n',
+            b'data: {"choices":[{"delta":{"content":"Hello "}}]}\n',
+            b'data: {"choices":[{"delta":{"content":"world"}}]}\n',
+            b'data: [DONE]\n',
         ]
         class StreamResponse(_Response):
             def __iter__(self):

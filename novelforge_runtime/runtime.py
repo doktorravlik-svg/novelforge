@@ -30,7 +30,7 @@ class NovelForgeRuntime:
         compact = [{"layer": block.get("_layer"), "type": block.get("rec_type"),
                     "field": block.get("field_path"), "value": block.get("now_value")}
                    for block in blocks]
-        return "NovelForge context records (use as continuity facts; do not quote this wrapper):\\n" + json.dumps(
+        return "NovelForge context records (use as continuity facts; do not quote this wrapper):\n" + json.dumps(
             compact, ensure_ascii=False, separators=(",", ":"))
 
     def _build_context(self, branch_uid, mode, task, target_type, target_uid,
