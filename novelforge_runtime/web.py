@@ -401,9 +401,45 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         not isinstance(item, str) or not item.strip() for item in participants
                     ):
                         raise ValueError("participants must be an array of non-empty strings")
+                    target_uid = data.get("target_uid")
+                    source_draft_uid = data.get("source_draft_uid")
+                    if target_uid is not None and (not isinstance(target_uid, str) or not target_uid.strip()):
+                        raise ValueError("target_uid must be non-empty text when supplied")
+                    if source_draft_uid is not None and (
+                        not isinstance(source_draft_uid, str) or not source_draft_uid.strip()
+                    ):
+                        raise ValueError("source_draft_uid must be non-empty text when supplied")
+                    if source_draft_uid and not target_uid:
+                        raise ValueError("source_draft_uid requires target_uid")
+                    mode = data.get("mode", "Novel")
+                    if mode not in ("Novel", "Co-writer", "Universal"):
+                        raise ValueError("mode must be Novel, Co-writer or Universal")
+                    context_budget = data.get("context_budget")
+                    if context_budget is not None and (
+                        isinstance(context_budget, bool) or not isinstance(context_budget, int)
+                        or not 1 <= context_budget <= 100000
+                    ):
+                        raise ValueError("context_budget must be an integer between 1 and 100000")
+                    scene_window = data.get("scene_window", 1)
+                    if isinstance(scene_window, bool) or not isinstance(scene_window, int) or not 1 <= scene_window <= 8:
+                        raise ValueError("scene_window must be an integer between 1 and 8")
+                    for flag in ("stream", "include_notes", "include_beats"):
+                        if flag in data and not isinstance(data[flag], bool):
+                            raise ValueError(flag + " must be a boolean")
+                    for field in ("title", "task", "pov_char"):
+                        value = data.get(field)
+                        if value is not None and not isinstance(value, str):
+                            raise ValueError(field + " must be text")
                     profile_override = data.get("profile_override")
                     if profile_override is not None and not isinstance(profile_override, dict):
                         raise ValueError("profile_override must be an object")
+                    allowed_profile_keys = {
+                        "temperature", "top_p", "top_k", "min_p", "max_tokens", "rep_pen",
+                        "rep_pen_range", "dry_multiplier", "dry_base", "dry_allowed_length",
+                        "dry_penalty_last_n", "reasoning_effort",
+                    }
+                    if profile_override is not None and set(profile_override) - allowed_profile_keys:
+                        raise ValueError("profile_override contains unsupported keys")
                     runner = AgentRoleRunner(runtime)
                     job = {
                         "request_uid": request_uid, "role_id": role_id, "branch_uid": branch_uid,
@@ -449,10 +485,10 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                                 agent_role_jobs[request_uid]["phase"] = "preparing_context"
                             result = runner.run(
                                 role_id, branch_uid, prompt, target_type=target_type,
-                                target_uid=data.get("target_uid") or None,
-                                source_draft_uid=data.get("source_draft_uid") or None,
-                                mode=data.get("mode", "Novel"), pov_char=data.get("pov_char") or None,
-                                participants=participants, context_budget=data.get("context_budget"),
+                                target_uid=target_uid or None,
+                                source_draft_uid=source_draft_uid or None,
+                                mode=mode, pov_char=data.get("pov_char") or None,
+                                participants=participants, context_budget=context_budget,
                                 profile_override=profile_override, request_uid=request_uid,
                                 stream=bool(data.get("stream", True)), on_update=progress_update,
                                 cancel_event=job["cancel_event"],
@@ -460,7 +496,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                                 task=data.get("task", "scene_generation"),
                                 include_notes=bool(data.get("include_notes", True)),
                                 include_beats=bool(data.get("include_beats", False)),
-                                scene_window=int(data.get("scene_window", 1)))
+                                scene_window=scene_window)
                             # Finalize under the same lock used by the cancel endpoint.
                             # This makes completion vs. cancellation a single atomic decision:
                             # either cancellation wins and no report is cached, or completion

@@ -425,6 +425,40 @@ class AuthoringWebTests(unittest.TestCase):
                 "request_uid": "not-generated-here", "report": "forged content"})
         self.assertEqual(caught.exception.code, 400)
 
+    def test_agent_role_run_rejects_malformed_typed_fields_before_queueing(self):
+        bad_payloads = [
+            {"scene_window": "not-an-integer"},
+            {"target_uid": {"unexpected": "object"}},
+            {"stream": "false"},
+            {"context_budget": True},
+        ]
+        for index, extra in enumerate(bad_payloads):
+            payload = {"role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                       "request_uid": "malformed-" + str(index)}
+            payload.update(extra)
+            with self.assertRaises(HTTPError) as caught:
+                self.request("/api/agent-roles/run", payload)
+            self.assertEqual(caught.exception.code, 400)
+
+    def test_saved_agent_report_is_not_visible_from_another_branch(self):
+        status, _ = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1",
+            "prompt": "Suggest a scene direction", "request_uid": "branch-private"})
+        self.assertEqual(status, 202)
+        job = None
+        for _ in range(50):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=branch-private")
+            job = snapshot["job"]
+            if job["state"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "completed", job)
+        _, saved = self.request("/api/agent-reports/save", {"request_uid": "branch-private"})
+        report_uid = saved["report"]["report_uid"]
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-reports/" + report_uid + "?branch_uid=another-branch")
+        self.assertEqual(caught.exception.code, 404)
+
     def test_missing_saved_agent_report_returns_404(self):
         with self.assertRaises(HTTPError) as caught:
             self.request("/api/agent-reports/not-a-report?branch_uid=b1")
