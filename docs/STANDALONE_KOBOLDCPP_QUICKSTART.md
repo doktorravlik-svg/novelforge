@@ -45,7 +45,30 @@ python -m novelforge_runtime accept --branch my-story-main --document YOUR_DOCUM
 
 Acceptance is explicit. Generation does not auto-accept a Candidate and does not silently persist proposed Canon/Events/INIT/SUMMARY/Scene State.
 
-## 5. RP
+## 5. Revise a Scene or Chapter Candidate
+
+List candidates for a manuscript target:
+
+```powershell
+python -m novelforge_runtime drafts --branch my-story-main --target-type scene --target YOUR_SCENE_UID
+```
+
+Generate a revision from a selected Candidate. The selected draft is injected by the Adapter's bounded Writing Context Builder, and the new Candidate is linked to its parent; the original remains immutable:
+
+```powershell
+python -m novelforge_runtime generate --branch my-story-main --target-type scene --target YOUR_SCENE_UID --task revision --selected-draft YOUR_DRAFT_UID --prompt "Revise for stronger tension while preserving established facts."
+```
+
+Review or accept/reject the resulting Candidate with the same target identity:
+
+```powershell
+python -m novelforge_runtime review --branch my-story-main --target-type scene --target YOUR_SCENE_UID --draft NEW_DRAFT_UID
+python -m novelforge_runtime accept --branch my-story-main --target-type scene --target YOUR_SCENE_UID --draft NEW_DRAFT_UID
+```
+
+Use `--target-type chapter` for Chapter drafts. For Freeform documents, keep using `--document YOUR_DOCUMENT_UID` (an alias of `--target`).
+
+## 6. RP
 
 ```powershell
 python -m novelforge_runtime generate --branch my-story-main --mode RP --prompt "Continue the current roleplay turn."
