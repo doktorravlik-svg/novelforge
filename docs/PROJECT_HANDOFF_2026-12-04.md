@@ -156,9 +156,9 @@ Editorial Review агрегирует структурный Integrity Audit и 
 5. Проверить streaming и non-streaming raw capture; cancellation и таймауты; длинную сцену и context budget.
 6. Отдельно проверить реальный ST 1.19.1 bridge, если он используется. Это не блокирует standalone NovelForge.
 
-### P1 — Agent Roles (backend, CLI, HTTP API и UI реализованы; persistence остаётся)
+### P1 — Agent Roles (backend, CLI, HTTP API, UI и persistence реализованы)
 
-Реализованы novelforge_runtime/agent_roles.py, standalone CLI, GET /api/agent-roles, POST /api/agent-roles/run, POST /api/agent-roles/cancel и панель Agent Roles в Authoring Desk. Используется provider-neutral runtime.client.chat contract, без KoboldCPP-specific imports. Writer делегирует генерацию существующему Candidate workflow; Planner/Continuity Editor/Line Editor/Reader возвращают только отчёты. В UI можно выбрать роль, источник Candidate, запустить и отменить вызов. Reports пока ephemeral: не сохраняются в БД. Следующий этап — реализовать по документу docs/AGENT_REPORT_PERSISTENCE_DESIGN.md отдельную неизменяемую Agent Reports persistence с branch/fork/backup semantics, затем подключить сохранение/историю.
+Реализованы novelforge_runtime/agent_roles.py, standalone CLI, GET /api/agent-roles, POST /api/agent-roles/run, POST /api/agent-roles/cancel и панель Agent Roles в Authoring Desk. Используется provider-neutral runtime.client.chat contract, без KoboldCPP-specific imports. Writer делегирует генерацию существующему Candidate workflow; Planner/Continuity Editor/Line Editor/Reader возвращают только отчёты. В UI можно выбрать роль, источник Candidate, запустить и отменить вызов. Agent Reports теперь сохраняются явно в отдельной immutable SQLite table schema 0.1.12; подключены GET/list/detail и POST/save API, серверный cache с TTL, UI Save report и Saved Reports history. Сохранение не меняет branch state_version. Fork не копирует reports; backup/restore сохраняет их.
 
 Роли:
 
@@ -198,7 +198,7 @@ Editorial Review агрегирует структурный Integrity Audit и 
 
 ## 8. Приёмочные критерии для Agent Roles
 
-- Unit tests покрывают registry, Writer delegation, report-only review, source hash mismatch, required Candidate, Planner without Candidate, RP rejection, unknown role, prompt/source/report size limits, provider errors, pre-call cancellation и stale branch detection. HTTP tests покрывают role list/run/cancel и unknown role; UI JS syntax входит в CI. Дополнительно нужны cancellation during real provider read/stream и live-provider checks.
+- Unit tests покрывают registry, Writer delegation, report-only review, source hash mismatch, required Candidate, Planner without Candidate, RP rejection, unknown role, size limits, provider errors, pre-call cancellation и stale branch detection. tests/test_agent_reports.py покрывает migration 0.1.11→0.1.12, immutable storage, idempotency, source validation, fork isolation и backup/restore. HTTP tests покрывают list/run/cancel/save/history и browser-payload rejection. Дополнительно нужны cancellation during real provider read/stream и live-provider checks.
 - Mock provider подтверждает, что роли используют общий client contract и не импортируют KoboldCPP client.
 - Writer создаёт Candidate через существующий workflow и не применяет предложенный Canon.
 - Reviewer roles не вызывают Candidate acceptance, не обновляют manuscript pointer, Canon, Events, INIT, SUMMARY или branch state.
