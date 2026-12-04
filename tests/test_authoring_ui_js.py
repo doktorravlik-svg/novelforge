@@ -89,3 +89,35 @@ finally:
     Path(diff_test_path).unlink(missing_ok=True)
 
 print("Standalone authoring UI JavaScript syntax passed")
+
+
+state_source = scripts[4]
+with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
+    stream.write(state_source + "\n" + """
+import assert from "node:assert/strict";
+const defaults = normalizeUIPreferences({});
+assert.equal(defaults.theme, "obsidian");
+assert.equal(defaults.tab, "scene");
+assert.equal(defaults.writingView, "editor");
+assert.equal(defaults.navWidth, 260);
+const bounded = normalizeUIPreferences({navWidth: 999, inspectorWidth: 1, theme: "bad", tab: "bad", writingView: "bad"});
+assert.equal(bounded.navWidth, 400);
+assert.equal(bounded.inspectorWidth, 280);
+assert.equal(bounded.theme, "obsidian");
+assert.equal(bounded.tab, "scene");
+assert.equal(bounded.writingView, "editor");
+const memory = {value: "{broken", getItem() { return this.value; }, setItem(_key, value) { this.value = value; }};
+assert.equal(readUIPreferences(memory).writingView, "editor");
+writeUIPreferences(memory, UI_STORAGE_KEY, {theme: "paper", branchUid: "b1", activeRequestUid: "transient"});
+const saved = JSON.parse(memory.value);
+assert.equal(saved.theme, "paper");
+assert.equal(saved.branchUid, "b1");
+assert.equal("activeRequestUid" in saved, false);
+""")
+    state_test_path = stream.name
+try:
+    result = subprocess.run(["node", state_test_path], capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stderr or result.stdout or "UI state preference tests failed")
+finally:
+    Path(state_test_path).unlink(missing_ok=True)
