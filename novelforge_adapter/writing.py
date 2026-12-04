@@ -529,6 +529,5 @@ class WritingMixin:
                 "checks": ["target_ownership", "metadata_json", "candidate_hashes",
                            "candidate_parent_chain", "accepted_pointer", "scene_numbering",
                            "parseable_story_time_order", "pov_and_location_metadata",
-                           "author_declared_knowledge_dependencies",
-                           "author_declared_arrivals_departures", "event_prerequisites",
-                           "scene_timeline_order_and_authoring_progress"]}
+                           "author_declared_knowledge_event_dependencies",
+                           "author_declared_arrivals_departures"]}

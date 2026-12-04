@@ -17,7 +17,7 @@ class GenerationCancelled(KoboldCPPError):
 
 class KoboldCPPClient:
     def __init__(self, base_url="http://127.0.0.1:5001/v1", timeout=600,
-                 connect_timeout=10, read_timeout=30):
+                 connect_timeout=10, read_timeout=180):
         self.base_url = base_url.rstrip("/")
         self.timeout = float(timeout)
         self.connect_timeout = max(0.1, float(connect_timeout))
