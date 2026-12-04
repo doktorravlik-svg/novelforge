@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -16,7 +17,8 @@ class SillyTavernWorkerTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         env = os.environ.copy()
-        env["NOVELFORGE_DB_PATH"] = str(Path(self.temp.name) / "worker.sqlite3")
+        self.db_path = Path(self.temp.name) / "worker.sqlite3"
+        env["NOVELFORGE_DB_PATH"] = str(self.db_path)
         env["NOVELFORGE_REGISTRY_PATH"] = str(REGISTRY)
         self.next_id = 1
         self.process = subprocess.Popen(
@@ -92,6 +94,10 @@ status: active
             "persist_state":True})
         self.assertEqual(result["commit"], "committed")
         self.assertEqual(result["validation"]["status"], "valid")
+        with sqlite3.connect(self.db_path) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM events WHERE branch_uid='rp-branch'").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM ledger WHERE branch_uid='rp-branch'").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM writing_freeform_drafts WHERE branch_uid='rp-branch'").fetchone()[0], 0)
         self.assertEqual(self.process.poll(), None)
 
     def test_worker_rejects_unknown_operation(self):
