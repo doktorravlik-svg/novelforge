@@ -362,11 +362,11 @@ async function renderSettings() {
                         <b>NovelForge</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down"></div>
                     </div>
                     <div class="inline-drawer-content">
-                        <label class="checkbox_label"><input id="novelforge-enabled" type="checkbox"> Capture writing generations as Candidates</label>
+                        <label class="checkbox_label"><input id="novelforge-enabled" type="checkbox"> Enable NovelForge processing for this chat</label>
                         <label for="novelforge-mode">Writing mode</label>
                         <select id="novelforge-mode" class="text_pole">
                             <option value="Novel">Novel</option><option value="Co-writer">Co-writer</option>
-                            <option value="Universal">Universal</option><option value="RP">RP (no manuscript Candidate)</option>
+                            <option value="Universal">Universal</option><option value="RP">RP (state updates, no manuscript Candidate)</option>
                         </select>
                         <small>Freeform is used until a Scene/Chapter target selector is added. RP validates and persists allowed state updates without creating manuscript Candidates.</small>
                         <div class="novelforge-candidate-toolbar">
