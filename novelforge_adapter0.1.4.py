@@ -2370,6 +2370,12 @@ class Adapter:
 
 
     # ---------- Freeform manuscript manager ----------
+    def _freeform_audit_timestamp(self, branch_uid, document_uid):
+        rows = self.db.query(
+            "SELECT COALESCE(MAX(created_at),0) AS latest FROM writing_freeform_audit "
+            "WHERE branch_uid=? AND document_uid=?", (branch_uid,document_uid))
+        return max(now_ts(), rows[0]["latest"] + 1)
+
     def create_freeform_document(self, branch_uid, title="", document_uid=None, metadata=None, actor="user"):
         """Create a stable story-level freeform document and its branch-local state."""
         if not self.db.query("SELECT 1 FROM branches WHERE branch_uid=?", (branch_uid,)):
@@ -2402,7 +2408,8 @@ class Adapter:
             self.db.exec("INSERT INTO writing_freeform_audit "
                          "(audit_uid,branch_uid,document_uid,action,reason,actor,created_at) "
                          "VALUES (?,?,?,'document_created','',?,?)",
-                         ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,actor,now_ts()))
+                         ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,actor,
+                           self._freeform_audit_timestamp(branch_uid,document_uid)))
             self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
                          (branch_uid,))
             result = dict(self.db.query("SELECT * FROM writing_freeform_documents WHERE document_uid=?",
@@ -2458,7 +2465,8 @@ class Adapter:
                 "VALUES (?,?,?,? ,?,?, ?,?,?,?,?,?)",
                 ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,draft_uid,
                  "patch_created" if parent_draft_uid else "candidate_created",content_hash,reason,actor,
-                 source_message_uid,source_swipe_uid,source_revision,now_ts()))
+                 source_message_uid,source_swipe_uid,source_revision,
+                  self._freeform_audit_timestamp(branch_uid,document_uid)))
             if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
                             (branch_uid,expected_version)).rowcount != 1:
                 raise VersionConflict("branch state changed during freeform Candidate creation")
@@ -2490,7 +2498,8 @@ class Adapter:
                 "(audit_uid,branch_uid,document_uid,draft_uid,action,after_hash,reason,actor,created_at) "
                 "VALUES (?,?,?,?, 'reviewed',?,?,?,?)",
                 ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,draft_uid,
-                 draft["content_hash"],reason,actor,now_ts()))
+                 draft["content_hash"],reason,actor,
+                  self._freeform_audit_timestamp(branch_uid,document_uid)))
             if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
                             (branch_uid,expected_version)).rowcount != 1:
                 raise VersionConflict("branch state changed during Freeform review")
@@ -2515,15 +2524,18 @@ class Adapter:
                 raise StorageError("only candidate/review Freeform drafts can be rejected")
             draft = dict(rows[0])
             self.db.exec("UPDATE writing_freeform_drafts SET status='rejected' WHERE draft_uid=?",(draft_uid,))
-            self.db.exec("UPDATE writing_freeform_state SET status=CASE WHEN accepted_draft_uid IS NULL "
-                         "THEN 'drafting' ELSE 'accepted' END,updated_at=? "
+            self.db.exec("UPDATE writing_freeform_state SET status=CASE "
+                         "WHEN EXISTS (SELECT 1 FROM writing_freeform_drafts WHERE branch_uid=? "
+                         "AND document_uid=? AND status='review') THEN 'review' "
+                         "WHEN accepted_draft_uid IS NULL THEN 'drafting' ELSE 'accepted' END,updated_at=? "
                          "WHERE branch_uid=? AND document_uid=?",
-                         (now_ts(),branch_uid,document_uid))
+                         (branch_uid,document_uid,now_ts(),branch_uid,document_uid))
             self.db.exec("INSERT INTO writing_freeform_audit "
                 "(audit_uid,branch_uid,document_uid,draft_uid,action,before_hash,reason,actor,created_at) "
                 "VALUES (?,?,?,?, 'rejected',?,?,?,?)",
                 ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,draft_uid,
-                 draft["content_hash"],reason,actor,now_ts()))
+                 draft["content_hash"],reason,actor,
+                  self._freeform_audit_timestamp(branch_uid,document_uid)))
             if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
                             (branch_uid,expected_version)).rowcount != 1:
                 raise VersionConflict("branch state changed during Freeform rejection")
@@ -2579,7 +2591,8 @@ class Adapter:
                 "VALUES (?,?,?,?, 'accepted',?,?,?,?,?,?,?,?)",
                 ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,draft_uid,old_hash,draft["content_hash"],
                  reason,actor,draft.get("source_message_uid"),draft.get("source_swipe_uid"),
-                 draft.get("source_revision"),now_ts()))
+                 draft.get("source_revision"),
+                  self._freeform_audit_timestamp(branch_uid,document_uid)))
             if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
                             (branch_uid,expected_version)).rowcount != 1:
                 raise VersionConflict("branch state changed during freeform acceptance")
