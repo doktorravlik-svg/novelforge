@@ -55,3 +55,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .scene-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .scene-card{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);display:flex;flex-direction:column;gap:6px}
 .scene-card p{margin:0;font-size:13px}.check-status{font-size:12px;font-weight:700}.check-good{color:var(--good)}.check-warning{color:#d6a34a}.check-neutral{color:var(--muted)}
+
+.command-palette{position:fixed;inset:0;z-index:2000;background:#0009;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
+.command-palette[hidden]{display:none}.command-palette-inner{width:min(620px,100%);max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 18px 60px #0008}
+.command-palette-inner input{width:100%;margin-bottom:8px}.command-palette-inner [role=listbox]{display:grid;gap:4px}
+.command-palette-inner [role=option]{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:9px;background:transparent;border-color:transparent}
+.command-palette-inner [role=option][aria-selected=true],.command-palette-inner [role=option]:hover{background:var(--panel2);border-color:var(--accent)}
+.command-palette-inner p{margin:8px 2px 0;font-size:11px}

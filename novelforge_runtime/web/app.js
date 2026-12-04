@@ -32,6 +32,28 @@ async function selectHierarchyTarget(type,uid){if(uid!==targetUid)await cancelAc
 async function loadDocuments(){if(!branch)return;const d=await api("/api/documents?branch_uid="+encodeURIComponent(branch));$("documents").innerHTML=d.documents.length?d.documents.map(x=>'<div class="item '+(documentUid===x.document_uid?'active':'')+'" data-doc="'+esc(x.document_uid)+'"><b>'+esc(x.title||"Untitled document")+'</b><p class="muted">'+esc(x.document_uid)+' · '+esc(x.status)+'</p></div>').join(""):'<div class="empty">No Freeform documents in this branch.</div>';document.querySelectorAll("[data-doc]").forEach(n=>n.onclick=()=>selectDocument(n.dataset.doc));if(documentUid&&!d.documents.some(x=>x.document_uid===documentUid))documentUid=null;renderTarget();if(documentUid)await loadDrafts();else{$("drafts").innerHTML='<div class="empty">Select a document.</div>'}}
 async function selectDocument(uid){if(uid!==targetUid)await cancelActiveRoleForNavigation();documentUid=uid;targetType="freeform";targetUid=uid;saveUIPrefs();selected=null;clearTargetDetails();$("editor").value="";updateEditorWordCount();await loadDocuments();await loadDrafts();$("detailsStatus").textContent="Freeform target — structural metadata is not applicable";$("notesList").innerHTML="";$("beatsList").innerHTML=""}
 let writingView="editor";
+let commandItems=[],commandIndex=0;
+function buildCommandItems(){commandItems=[
+ {label:"Open Editor",hint:"Writing Surface",run:()=>setWritingView("editor")},
+ {label:"Open Diff",hint:"Compare Candidates",run:()=>setWritingView("diff")},
+ {label:"Open Chapter Timeline",hint:"Scene Board",run:()=>setWritingView("timeline")},
+ {label:"Run Continuity / Audit Check",hint:"Deterministic · read-only",run:()=>{setInspectorTab("checks");$("runAudit").click()}},
+ {label:"Extract Canon Proposals",hint:"From selected Candidate",run:()=>{setInspectorTab("scene");$("extractCanon").click()}},
+ {label:"Switch Theme",hint:"Obsidian → Paper → Sepia",run:()=>{const v=["obsidian","paper","sepia"],i=v.indexOf($("themeSelect").value);$("themeSelect").value=v[(i+1)%v.length];$("themeSelect").dispatchEvent(new Event("change"))}},
+ {label:"Toggle Zen Mode",hint:"Writing Surface",run:()=>$("zenToggle").click()},
+ {label:"Open Agents Inspector",hint:"Agent Roles and Pipelines",run:()=>setInspectorTab("agents")},
+ {label:"Open Candidates Inspector",hint:"Candidate versions",run:()=>setInspectorTab("candidates")},
+ {label:"Open Checks Inspector",hint:"Audit and continuity",run:()=>setInspectorTab("checks")}
+ ];
+ document.querySelectorAll("#hierarchy [data-target]").forEach(b=>{const label=b.closest(".item")?.querySelector("b")?.textContent||b.dataset.id;commandItems.push({label:"Open "+label,hint:"Scene / Chapter",run:()=>selectHierarchyTarget(b.dataset.target,b.dataset.id)})})
+}
+function renderCommandResults(){const q=$("commandSearch").value.trim().toLowerCase(),items=commandItems.filter(x=>(x.label+" "+x.hint).toLowerCase().includes(q));commandIndex=Math.min(commandIndex,Math.max(0,items.length-1));$("commandResults").innerHTML=items.length?items.map((x,i)=>'<button type="button" role="option" aria-selected="'+(i===commandIndex?'true':'false')+'" data-command-index="'+i+'"><b>'+esc(x.label)+'</b><span class="muted">'+esc(x.hint)+'</span></button>').join(""):'<div class="empty">No matching command or scene.</div>';document.querySelectorAll("[data-command-index]").forEach(b=>b.onclick=()=>{const item=items[Number(b.dataset.commandIndex)];closeCommandPalette();item?.run()});return items}
+function openCommandPalette(){buildCommandItems();$("commandPalette").hidden=false;$("commandSearch").value="";commandIndex=0;renderCommandResults();$("commandSearch").focus()}
+function closeCommandPalette(){$("commandPalette").hidden=true}
+$("commandSearch").addEventListener("input",()=>{commandIndex=0;renderCommandResults()});
+$("commandSearch").addEventListener("keydown",e=>{const options=[...$("commandResults").querySelectorAll("[data-command-index]")];if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();commandIndex=(commandIndex+(e.key==="ArrowDown"?1:-1)+options.length)%options.length;options.forEach((x,i)=>x.setAttribute("aria-selected",String(i===commandIndex)));options[commandIndex]?.scrollIntoView({block:"nearest"})}else if(e.key==="Enter"&&options[commandIndex]){e.preventDefault();options[commandIndex].click()}else if(e.key==="Escape")closeCommandPalette()});
+document.addEventListener("keydown",e=>{const mod=e.ctrlKey||e.metaKey;if(mod&&e.key.toLowerCase()==="k"){e.preventDefault();openCommandPalette();return}if(mod&&e.key.toLowerCase()==="s"){e.preventDefault();$("saveRevision").click();return}if(mod&&e.key==="Enter"){e.preventDefault();$("generate").click();return}if(e.key==="Escape"&&!$("commandPalette").hidden)closeCommandPalette()});
+$("commandPalette").addEventListener("click",e=>{if(e.target===$("commandPalette"))closeCommandPalette()});
 function applyWritingView(){const views={editor:$("writingViewEditor"),diff:$("writingViewDiff"),timeline:$("writingViewTimeline")};for(const [name,node] of Object.entries(views)){node.hidden=name!==writingView;const tab=$("view"+name[0].toUpperCase()+name.slice(1));if(tab)tab.setAttribute("aria-selected",String(name===writingView))}}
 function setWritingView(name){if(!["editor","diff","timeline"].includes(name))return;writingView=name;applyWritingView();saveUIPrefs();if(name==="timeline")loadChapterBoard()}
 $("viewEditor").onclick=()=>setWritingView("editor");$("viewDiff").onclick=()=>setWritingView("diff");$("viewTimeline").onclick=()=>setWritingView("timeline");
