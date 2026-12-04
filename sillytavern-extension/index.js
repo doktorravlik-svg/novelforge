@@ -452,8 +452,10 @@ async function renderSettings() {
         cfg.enabled = Boolean(this.checked);
         saveSettingsDebounced();
         if (cfg.enabled) {
-            try { await ensureChatBranch(); if (cfg.mode !== 'RP') await ensureChatStorage(); }
-            catch (error) { console.warn(error); }
+            try {
+                await ensureChatBranch();
+                if (cfg.mode !== 'RP') { await ensureChatStorage(); await refreshTargets(); await refreshCandidates(); }
+            } catch (error) { console.warn(error); }
         }
     });
     $('#novelforge-target-type').off('change').on('change', async function () {
