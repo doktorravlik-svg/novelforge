@@ -178,6 +178,45 @@ status: active
             "SELECT accepted_draft_uid FROM writing_freeform_state WHERE branch_uid='branch-a' "
             "AND document_uid='freeform-a'")[0]["accepted_draft_uid"], None)
 
+    def test_freeform_document_creation_is_idempotent_within_branch(self):
+        first = self.adapter.create_freeform_document(
+            "branch-a", title="One document", document_uid="freeform-idempotent")
+        version = self.adapter.get_state_version("branch-a")
+        second = self.adapter.create_freeform_document(
+            "branch-a", title="Ignored replacement title", document_uid="freeform-idempotent")
+        self.assertEqual(first["document_uid"], second["document_uid"])
+        self.assertEqual(second["title"], "One document")
+        self.assertEqual(self.adapter.get_state_version("branch-a"), version)
+        self.assertEqual(self.adapter.db.query(
+            "SELECT COUNT(*) AS n FROM writing_freeform_audit WHERE branch_uid='branch-a' "
+            "AND document_uid='freeform-idempotent'")[0]["n"], 1)
+
+    def test_freeform_review_and_reject_preserve_accepted_pointer(self):
+        doc = self.adapter.create_freeform_document("branch-a", title="Review")
+        first = self.adapter.create_freeform_draft(
+            "branch-a", doc["document_uid"], "Accepted baseline.",
+            expected_version=self.adapter.get_state_version("branch-a"))
+        self.adapter.accept_freeform_draft(
+            "branch-a", doc["document_uid"], first["draft_uid"],
+            expected_version=self.adapter.get_state_version("branch-a"))
+        candidate = self.adapter.create_freeform_draft(
+            "branch-a", doc["document_uid"], "Alternative version.",
+            expected_version=self.adapter.get_state_version("branch-a"))
+        reviewed = self.adapter.review_freeform_draft(
+            "branch-a", doc["document_uid"], candidate["draft_uid"],
+            expected_version=self.adapter.get_state_version("branch-a"))
+        self.assertEqual(reviewed["status"], "review")
+        rejected = self.adapter.reject_freeform_draft(
+            "branch-a", doc["document_uid"], candidate["draft_uid"],
+            expected_version=self.adapter.get_state_version("branch-a"),
+            reason="not selected")
+        self.assertEqual(rejected["status"], "rejected")
+        state = self.adapter.db.query(
+            "SELECT accepted_draft_uid,status FROM writing_freeform_state "
+            "WHERE branch_uid='branch-a' AND document_uid=?",(doc["document_uid"],))[0]
+        self.assertEqual(state["accepted_draft_uid"], first["draft_uid"])
+        self.assertEqual(state["status"], "accepted")
+
     def test_freeform_candidate_can_be_explicitly_accepted(self):
         doc = self.adapter.create_freeform_document("branch-a", title="Freeform")
         expected = self.adapter.get_state_version("branch-a")
