@@ -414,3 +414,22 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 - The Chapter Board's continuity status is a deterministic declared-metadata check, not semantic validation of prose.
 - Pipeline outputs remain reports and Candidates. No automatic Candidate acceptance, Canon mutation or Agent Report persistence.
 - Actual provider pipeline execution, visual browser interaction, Windows local runtime and KoboldCPP 1.125.1 remain local validation gates.
+
+
+## Latest verified code checkpoint — 2026-12-04
+
+**Code HEAD:** `dafd8149a93ac48598ee6f336360cf057433501c`
+
+- Push CI PASS: [47367498043](https://github.com/doktorravlik-svg/novelforge/actions/runs/47367498043)
+- PR CI PASS: [47367484056](https://github.com/doktorravlik-svg/novelforge/actions/runs/47367484056)
+- Both workflows checked the same code HEAD.
+- The @-mention menu uses static CSS positioning; no new inline style positioning was introduced. Mention data is cleared before each branch reload to prevent stale cross-branch suggestions.
+- PR #3 remains open and unmerged. `main` remains unchanged.
+
+### Next priority
+
+1. Finish a focused API audit: parallel Agent Roles, cancellation/shutdown races, malformed metadata, branch isolation, 404/409/400/422/413/500 semantics, and Impact/Stale classification with saved reports.
+2. Verify pipeline behavior with real providers locally (including cancellation during Planner, Writer and review roles); GitHub CI does not run provider-backed generation.
+3. Complete a visual/browser pass of Editor / Diff / Chapter Board / command palette and the @ menu under the actual CSP.
+4. Design per-role provider/model routing as a Runtime-level request-scoped feature. Do not implement it by mutating shared Runtime client/model because Agent Roles can run in parallel.
+5. Local Windows + KoboldCPP 1.125.1 validation remains separate from CI.
