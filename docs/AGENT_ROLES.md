@@ -1,6 +1,6 @@
 # NovelForge Agent Roles — backend MVP and integration contract
 
-Status: backend, standalone CLI, local HTTP API, Authoring Desk UI, immutable SQLite Agent Reports and report history implemented on 2026-12-04.
+Status: backend, standalone CLI, local HTTP API, Authoring Desk UI, immutable SQLite Agent Reports, report history, background execution, streaming progress polling and in-flight cancellation implemented on 2026-12-04.
 
 ## Purpose
 
@@ -28,8 +28,8 @@ Agent Roles provide explicit, optional specialist calls on top of the configured
 - Report roles call the configured runtime.client.chat() interface, not a provider-specific transport.
 - A report includes role ID, request UID, branch, provider/model, timestamp, source Candidate UID/version/hash and context counts.
 - Review reports are first returned ephemerally; the author can explicitly save them to the dedicated immutable `agent_reports` table. Saving does not change branch state_version or manuscript/Canon state.
-- CLI supports `python -m novelforge_runtime role list` and explicit `role run` calls. The loopback Authoring Desk exposes `GET /api/agent-roles`, `POST /api/agent-roles/run`, `POST /api/agent-roles/cancel`, `POST /api/agent-reports/save`, `GET /api/agent-reports` and `GET /api/agent-reports/{report_uid}`.
-- Authoring Desk panel allows explicit role selection, Candidate source selection for review roles, request cancellation, and displays provider/model/source/provenance metadata. Writer results are shown as Candidate creation; review role results are initially ephemeral and can be explicitly saved. Saved reports have branch-scoped history and derived stale indicators.
+- CLI supports `python -m novelforge_runtime role list` and explicit `role run` calls. The loopback Authoring Desk exposes `GET /api/agent-roles`, `POST /api/agent-roles/run` (202 background job), `GET /api/agent-roles/status?request_uid=...`, `POST /api/agent-roles/cancel`, `POST /api/agent-reports/save`, `GET /api/agent-reports` and `GET /api/agent-reports/{report_uid}`.
+- Authoring Desk panel allows explicit role selection, Candidate source selection for review roles, request cancellation, and displays provider/model/source/provenance metadata. Role execution runs in a background thread; the UI polls status and shows phase, cumulative generated-character count and a bounded preview. Provider streaming callbacks update progress without persisting partial reports. Cancellation sets a per-job event and also invokes provider cancellation when available. Writer results are shown as Candidate creation; review role results are initially ephemeral and can be explicitly saved. Saved reports have branch-scoped history and derived stale indicators.
 - Role API validates role ID, branch, prompt size, target type, request UID and participant list. The runner enforces a 20,000-character prompt limit, 500,000-character source Candidate limit and 300,000-character report limit. Context provenance/source refs are included in report metadata. It uses the existing loopback-only HTTP server and does not add external network exposure.
 - A source branch version change during report execution causes a stale-report error. The runner does not silently retry.
 - RP is not an Agent Role mode; it remains a separate Runtime flow.
@@ -101,14 +101,13 @@ candidate = runner.run(
 )
 ~~~
 
-## Next implementation steps
+## Remaining work
 
-1. Add CLI role listing and explicit role execution.
-1. Add tests for timeout, cancellation during provider streaming, provider errors, source-version conflicts and maximum report/source size.
-2. Improve the role panel: show progress/streaming text, preserve report in current browser session, allow copying/exporting report, and clearly mark source version as stale after later edits.
-3. Agent Reports support client-side Copy and Markdown export for both ephemeral and saved reports. Export is read-only and does not mutate project state. Saved reports have no automatic expiry or deletion; SQLite backup/restore is the retention mechanism. No delete endpoint/UI exists. The Authoring Desk can compare two saved reports side by side without a model call or project-state mutation. Keep migration, immutability, stale-source, fork-isolation and backup/restore tests. Do not store reports in Canon or manuscript draft tables.
-5. Only after those steps consider explicit multi-role sequences. Each step must be visible, cancellable and independently reviewable.
+1. Add a real-provider streaming/cancellation check; CI uses deterministic mock providers and does not prove live endpoint behavior.
+2. Consider bounded per-token progress throttling for providers that emit extremely frequent chunks.
+3. Keep explicit role invocation and single-role execution as the default. Multi-role sequences require a separately approved, visible and independently cancellable design.
+4. Saved Agent Reports remain immutable and branch-scoped. Copy/export/compare are read-only; no automatic expiry or delete endpoint/UI exists. SQLite backup/restore is the retention mechanism.
 
 ## Verification
 
-Backend tests cover limits, provider errors, pre-call cancellation and stale branch detection in tests/test_agent_roles.py; HTTP API tests are in tests/test_standalone_web.py; UI JavaScript syntax is checked by tests/test_authoring_ui_js.py. CI success does not prove live provider behavior. CI success does not prove live provider behavior; test real endpoints separately and do not require KoboldCPP specifically.
+Backend tests cover limits, provider errors, pre-call and in-flight cancellation, streaming progress callback and stale branch detection in tests/test_agent_roles.py. HTTP API tests cover 202 background jobs, status polling, progress and cancellation in tests/test_standalone_web.py. UI JavaScript syntax and progress controls are checked by tests/test_authoring_ui_js.py. CI success does not prove live provider behavior; test real endpoints separately and do not require KoboldCPP specifically.
