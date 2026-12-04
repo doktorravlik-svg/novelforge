@@ -4,10 +4,7 @@ NovelForge предназначен прежде всего для написа�
 Adapter хранит канон и состояние, строит контекст и управляет Candidate/Accepted Manuscript.
 KoboldCPP поддерживается напрямую, без обязательного SillyTavern; SillyTavern остаётся дополнительным интерфейсом.
 
-> Статус на 2026-12-04: модульный Adapter 0.1.11 / Schema 0.1.10, Freeform/Scene/Chapter Candidate workflow and manuscript hierarchy API,
-> Standalone KoboldCPP Runtime/CLI и SillyTavern bridge проходят CI. Последний успешный полный CI для hierarchy API и Authoring UI — run 47282581080; более поздний commit содержит только документационные обновления.
-> Live-проверка на локальном KoboldCPP/Gemma и свежий behavioral gate Output Contract ещё не выполнены;
-> старый отчёт 0/12 не считается актуальным подтверждением текущей версии.
+> Актуальный статус на 2026-12-04: рабочая ветка work/novelforge-output-contract-e1-e8, HEAD 6d48ae25201045690caafb62a1281a54b0ccb0fa, PR #3 открыт, main не изменён. CI для текущего HEAD PASS (runs 47315980434 и 47315987716). Реализованы модульный Adapter, Standalone Runtime с KoboldCPP и OpenAI-compatible provider transports, Authoring Desk, Canon Proposals/Review, declared Continuity Review, Editorial Review, Integrity Audit, Diagnostics, Profiles и Backup/Restore. Live-проверки локальных/внешних провайдеров, свежий behavioral gate и запуск внутри реального SillyTavern остаются отдельными проверками; см. docs/PROJECT_HANDOFF_2026-12-04.md.
 
 ---
 
@@ -22,7 +19,7 @@ KoboldCPP поддерживается напрямую, без обязател
 | `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context, Writing hierarchy и common infrastructure. |
 | `novelforge_adapter0.1.4.py` | Совместимый фасад исторического имени; основная реализация находится в `novelforge_adapter/`. |
 | `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта Adapter 0.1.11; Schema 0.1.10. Старые import aliases сохранены. |
-| `novelforge_runtime/` | Standalone Runtime для KoboldCPP: Core Prompt Builder, Chat Completions/SSE client, Candidate/RP orchestration, CLI и loopback-only Authoring UI/API. |
+| `novelforge_runtime/` | Provider-neutral Standalone Runtime: KoboldCPP и OpenAI-compatible Chat Completions, Core Prompt Builder, streaming/cancellation, Candidate/RP orchestration, CLI, Diagnostics и loopback-only Authoring UI/API. |
 | `sillytavern-extension/` | Необязательное browser extension: выбор target, Candidate list, Review/Reject/Accept и lifecycle hooks. |
 | `sillytavern-server-plugin/` | Необязательный локальный RPC bridge с постоянным Python worker. |
 | `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance, Branch Manager и Writing Context Builder тесты. |
@@ -81,7 +78,7 @@ python st_roundtrip.py
 python -m novelforge_runtime serve
 ```
 
-UI поддерживает создание branch/Freeform document, дерево Project/Series/Book/Arc/Chapter/Scene, Novel/Co-writer/Universal generation через KoboldCPP в Freeform, Chapter и Scene, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. Редактор Chapter/Scene, поля POV/location/story-time, outline, Scene Notes/Beats, сравнение Candidate, Context Pack Inspector и детерминированный integrity audit теперь входят в Authoring Desk. Canon proposal review, semantic continuity review и backup/restore остаются следующими блоками.
+UI работает без SillyTavern и использует выбранный Runtime provider. Authoring Desk включает ветки и Freeform, Project/Series/Book/Arc/Chapter/Scene hierarchy, Novel/Co-writer/Universal generation, Candidate review/reject/accept, ручную редакцию в виде новой immutable child Candidate, сравнение версий, Chapter/Scene metadata, outline, Scene Notes/Beats, Timeline, Context Pack Inspector, Canon Review (proposal → approve/reject → explicit apply), declared Continuity Review, Editorial Review, Integrity Audit, Runtime Diagnostics и управление профилями. Сервер использует Adapter и SQLite, привязывается только к loopback; SillyTavern не требуется.
 
 Дополнительный анализ похожих систем и решений для дальнейшего развития: [REFERENCE_PROJECTS_REVIEW_2026-12-04.md](docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md).
 
@@ -143,7 +140,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 #### 5.8 Writing hierarchy (0.1.7-A)
 
-Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. В 0.1.9 добавлены immutable draft versions, explicit acceptance, audit и draft-aware snapshot format 3. Context Builder (P1.7-D) реализован в Adapter 0.1.10. P1.7-E реализован частично: есть ST Candidate UI/API, standalone CLI, generation-to-candidate wiring и Freeform-first Standalone Authoring UI; остаются полноценное редактирование Project/Book/Chapter/Scene hierarchy, Canon proposal review UI и расширенные инструменты рукописи.
+Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. В 0.1.9 добавлены immutable draft versions, explicit acceptance, audit и draft-aware snapshot format 3. Context Builder (P1.7-D) реализован в Adapter 0.1.10. Authoring Desk теперь предоставляет hierarchy CRUD, Scene/Chapter authoring, Candidate comparison/manual child revisions, Context Pack Inspector, Canon Proposal Review UI, declared Continuity editor/review, Editorial Review и Integrity Audit. См. актуальную матрицу в docs/PROJECT_HANDOFF_2026-12-04.md.
 
 
 
@@ -347,3 +344,12 @@ python -m novelforge_runtime canon apply --branch main --proposal PROPOSAL_UID -
 ```
 
 The local API exposes `GET/POST /api/canon-proposals` for the same workflow. No Candidate acceptance or generation action invokes proposal extraction or Canon application implicitly.
+
+
+## Актуальное состояние разработки (2026-12-04)
+
+Provider-neutral Runtime не ограничен KoboldCPP: стандартный интерфейс использует KoboldCPP transport либо OpenAI-compatible Chat Completions transport. OpenAI, OpenRouter, LM Studio, llama.cpp server, vLLM и Ollama OpenAI-compatible endpoint задаются через data/providers.json; секреты поступают только из переменных окружения. Native Anthropic Messages и Google Gemini API пока не реализованы.
+
+Canon Proposals, declared Continuity Review и Editorial Review уже реализованы. Editorial Review агрегирует детерминированные проверки и авторские декларации; это не семантический LLM-анализ прозы. Подробное текущее состояние, приоритеты, границы проверки и инструкция восстановления работы: docs/PROJECT_HANDOFF_2026-12-04.md.
+
+Последний подтверждённый CI для текущего HEAD: run 47315980434 (push) и 47315987716 (PR), оба success. CI/mock-тесты не заменяют запуск на локальном Windows, KoboldCPP/Gemma, других реальных provider endpoints или внутри SillyTavern 1.19.1.
