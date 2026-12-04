@@ -52,8 +52,8 @@ def test_fresh_hierarchy_and_optional_levels():
     try:
         adapter = Adapter(path, REGISTRY)
         try:
-            check(SCHEMA_VERSION == "0.1.9", "adapter schema version is 0.1.9")
-            check(adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"] == "0.1.9",
+            check(SCHEMA_VERSION == "0.1.10", "adapter schema version is 0.1.9")
+            check(adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"] == "0.1.10",
                   "fresh database version marker is 0.1.9")
             adapter._verify_structure()
             conn = adapter.db.conn
@@ -148,7 +148,7 @@ def test_016_to_017_migration_and_idempotency():
 
         adapter = Adapter(path, REGISTRY)
         try:
-            check(adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"] == "0.1.9",
+            check(adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"] == "0.1.10",
                   "0.1.6 database upgrades to 0.1.9")
             adapter._migrate()
             adapter._verify_structure()
