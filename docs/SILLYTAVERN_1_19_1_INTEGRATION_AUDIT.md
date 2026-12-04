@@ -44,7 +44,7 @@ The current repository contains a Python Adapter and SQLite backend, but no Sill
 
 Implemented first bridge option: a SillyTavern server-side plugin route forwards to one persistent Python JSON-lines worker, which owns the Adapter/SQLite connection. ST 1.19.1 mounts server-plugin routes under /api/plugins/<plugin-id> after its login middleware. The plugin remains opt-in because server plugins are disabled by default. The worker is local, persistent and model-free.
 
-Do not create one Python process or one model call per message. The bridge must be persistent, local-only, version-checked, and transaction-aware. Do not expose the SQLite database directly to browser JavaScript. The browser-side extension and actual generation/event wiring are still pending.
+Do not create one Python process or one model call per message. The bridge must be persistent, local-only, version-checked, and transaction-aware. Do not expose the SQLite database directly to browser JavaScript. The browser-side extension skeleton is now implemented: opt-in settings, stream/pre-regex capture, per-chat branch and Freeform identity, Candidate creation, and edit/swipe/swipe-delete/message-delete notifications. It still needs runtime testing inside ST 1.19.1 and hardening around non-streaming and unusual generation paths.
 
 ## Official source files reviewed
 
@@ -74,3 +74,11 @@ Do not create one Python process or one model call per message. The bridge must 
 - `tests/test_sillytavern_worker.py`: persistent process, health, branch setup, Freeform Candidate and allowlist smoke tests.
 
 CI includes Python worker tests and Node syntax validation. This does not yet test the plugin inside a running SillyTavern instance.
+
+
+## Frontend extension files
+
+- `sillytavern-extension/manifest.json` and `index.js`: opt-in third-party extension, chat identity, capture and lifecycle hooks.
+- `sillytavern-extension/README.md`: installation and capture fidelity notes.
+- Candidate metadata now stores `capture_fidelity`; the Adapter does not claim every source is byte-identical provider output.
+- Streaming capture uses ST 1.19.1's cumulative STREAM_TOKEN_RECEIVED text snapshot. The fallback is explicitly tagged `stored_pre_regex` or `stored_message_fallback`.
