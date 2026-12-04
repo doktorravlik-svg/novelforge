@@ -361,3 +361,6 @@ The provider-neutral Agent Roles backend is available in novelforge_runtime/agen
 
 
 Agent Roles also have a standalone CLI: `python -m novelforge_runtime role list` and `python -m novelforge_runtime role run --role ...`. The Authoring Desk UI/API integration and persisted Agent Reports remain future work; reports are currently ephemeral. See docs/AGENT_ROLES.md.
+
+
+Agent Roles now include a loopback HTTP API and an Authoring Desk panel in addition to the standalone CLI. Reports remain ephemeral; no Agent Report database persistence or automatic role chain is implemented. See docs/AGENT_ROLES.md.
