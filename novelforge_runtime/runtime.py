@@ -59,7 +59,7 @@ class NovelForgeRuntime:
                  pov_char=None, participants=None, context_budget=None, stream=False,
                  on_update=None, request_uid=None, capture_fidelity=None,
                  selected_draft_uid=None, parent_draft_uid=None,
-                 include_notes=True, include_beats=False, scene_window=1):
+                 include_notes=True, include_beats=False, scene_window=1, cancel_event=None):
         if mode not in ("Novel", "Co-writer", "Universal", "RP"):
             raise ValueError("mode must be Novel, Co-writer, Universal or RP")
         if not isinstance(prompt, str) or not prompt.strip():
