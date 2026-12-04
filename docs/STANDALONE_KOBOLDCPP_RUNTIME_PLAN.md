@@ -106,7 +106,7 @@ Initial command surface:
 - `python -m novelforge_runtime review` / `reject` / `accept` — explicit Candidate lifecycle.
 - `python -m novelforge_runtime rp` — dedicated RP turn without manuscript Candidate creation.
 
-An initial Freeform-first local Authoring UI/API is implemented on top of the existing Adapter and Runtime. Project/Book/Chapter/Scene hierarchy editing, richer manuscript navigation, Canon proposal review and live KoboldCPP behavioral verification remain follow-up milestones.
+A Freeform-first local Authoring UI/API is implemented on top of the existing Adapter and Runtime. The shared Project/Series/Book/Arc/Chapter/Scene hierarchy is now exposed through a public Adapter API and the UI can create hierarchy nodes and target Chapter/Scene Candidates. Full manuscript editing, Candidate comparison, Canon proposal review and live KoboldCPP behavioral verification remain follow-up milestones.
 
 ## 8. Test and release gates
 
@@ -126,7 +126,8 @@ An initial Freeform-first local Authoring UI/API is implemented on top of the ex
 - Implemented in the isolated follow-up: Freeform/Scene/Chapter revision generation can explicitly select a source Candidate; the Adapter injects that draft through the bounded revision context and the new Candidate is linked to its parent. The CLI can list, review, reject and accept all three target types. `edit --content-file` creates a new immutable manual-revision Candidate linked to its parent; it never overwrites the original. Co-writer mode is normalized to the Adapter's `co_writer` context token.
 - Automated: mock client, SSE accumulation, Core mode selection, generated and manual Candidate revision routing, RP separation and full Adapter regression are covered by CI.
 - Not yet verified: live KoboldCPP connection, actual Gemma 4 request parameter compatibility, live streaming, 2,500–5,000-token scene generation, long-context recovery and prose quality.
-- Not yet implemented: richer Project/Book/Chapter/Scene authoring UI, Canon proposal review UI, configuration/profile files and backup/restore commands.
+- Implemented in the hierarchy follow-up: public Adapter API for Project/Series/Book/Arc/Chapter/Scene listing and creation; local UI tree navigation; Scene/Chapter Candidate generation, revision, review, reject and accept routes.
+- Not yet implemented: full Chapter/Scene manuscript editor, Candidate diff/comparison UI, Canon proposal review UI, configuration/profile files and backup/restore commands.
 
 ## 9. Implementation order
 
