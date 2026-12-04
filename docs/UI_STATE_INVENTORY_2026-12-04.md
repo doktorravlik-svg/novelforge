@@ -101,3 +101,12 @@ Remaining: browser/KoboldCPP runtime checks are still a separate local gate. CI 
 ## Verification note — 2026-12-04
 
 The first CI run after the migration found a JavaScript syntax error in the new stale-mention-index catch guard (missing closing brace). The source was corrected immediately and the test assertion was extended. The corrected app has balanced block braces by source scan, but the GitHub Actions result for the corrected final source has not yet been returned. Treat this slice as **implemented, CI recheck pending**, not verified.
+
+
+## Navigator module extraction — 2026-12-04
+
+Added `novelforge_runtime/web/modules/navigator.js` as a native ES module. It now owns branch list loading, hierarchy rendering/creation, branch-scoped document loading, Chapter/Scene selection, Freeform document selection and target rendering. Dependencies are injected by `createNavigator(...)`; it does not create a global or introduce a framework.
+
+The app composition root retains the cross-feature branch transition (`selectBranch`) because it resets Candidate/editor, Agent and Inspector state. Navigator target changes call an injected Candidate-selection reset so a prior Candidate cannot remain selected across targets. The module is served through an explicit static allowlist and included in Node syntax and HTTP MIME tests.
+
+Navigator extraction is a first feature boundary, not a full app.js completion. Mention handling, Editor/Candidate operations, Agent Roles/Pipelines and Inspector rendering remain separate future slices.
