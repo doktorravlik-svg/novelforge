@@ -254,5 +254,36 @@ class StandaloneRuntimeTests(unittest.TestCase):
         self.assertEqual(adapter.strict[0][1]["task"], "rp_turn")
 
 
+
+    def test_runtime_diagnostics_record_metadata_without_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "runtime.jsonl"
+            diagnostics = RuntimeDiagnostics(path)
+            diagnostics.record("generation_completed", request_uid="req-1",
+                endpoint="http://user:secret@127.0.0.1:5001/v1?token=SECRET",
+                model="local-model", elapsed_ms=123,
+                prompt="SECRET PROMPT", output="SECRET MANUSCRIPT")
+            raw = path.read_text(encoding="utf-8")
+            self.assertNotIn("SECRET", raw)
+            self.assertNotIn("prompt", raw)
+            self.assertNotIn("secret", raw)
+            self.assertNotIn("token", raw)
+            snapshot = diagnostics.snapshot()
+            self.assertEqual(len(snapshot["events"]), 1)
+            self.assertEqual(snapshot["events"][0]["request_uid"], "req-1")
+            self.assertEqual(snapshot["events"][0]["elapsed_ms"], 123)
+
+    def test_koboldcpp_client_emits_content_free_diagnostics(self):
+        payload = json.dumps({"choices": [{"message": {"content": "PRIVATE STORY TEXT"}}]}).encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            diagnostics = RuntimeDiagnostics(Path(tmp) / "runtime.jsonl")
+            client = KoboldCPPClient(diagnostics=diagnostics)
+            with patch("urllib.request.urlopen", return_value=_Response(payload)):
+                self.assertEqual(client.chat([], "local-model", request_uid="diag-req"), "PRIVATE STORY TEXT")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertIn("generation_started", raw)
+            self.assertIn("generation_completed", raw)
+            self.assertNotIn("PRIVATE STORY TEXT", raw)
+
 if __name__ == "__main__":
     unittest.main()

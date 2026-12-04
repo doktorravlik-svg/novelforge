@@ -6,7 +6,9 @@ model output, API keys and response bodies are never accepted by this interface.
 import json
 import threading
 import time
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 class RuntimeDiagnostics:
@@ -34,6 +36,18 @@ class RuntimeDiagnostics:
                 value = bool(value)
             else:
                 value = str(value)[:160]
+                if key == "request_uid":
+                    if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,96}", value):
+                        continue
+                elif key == "endpoint":
+                    try:
+                        parsed = urlsplit(value)
+                        host = parsed.hostname or ""
+                        if parsed.port:
+                            host += ":" + str(parsed.port)
+                        value = parsed.scheme + "://" + host + parsed.path
+                    except ValueError:
+                        value = "invalid-endpoint"
             row[key] = value
         encoded = (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._lock:
