@@ -7,6 +7,16 @@ export const state = {
   inspectorWidth: 340,
   writingView: "editor",
   restoredSession: {},
+  branch: null,
+  documentUid: null,
+  targetType: "freeform",
+  targetUid: null,
+  details: null,
+  activeRequestUid: null,
+  activeRoleRequestUid: null,
+  currentAgentRequestUid: null,
+  activePipelineRequestUid: null,
+  pipelineCancelRequested: false,
 };
 
 const THEMES = new Set(["obsidian", "paper", "sepia"]);
