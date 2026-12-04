@@ -315,6 +315,7 @@ status: active
         self.assertNotIn("[TRACKER_UPDATE", candidate["content"])
         metadata = __import__("json").loads(candidate["metadata"])
         self.assertEqual(metadata["generation"]["raw_response"], raw)
+        self.assertEqual(metadata["generation"]["capture_fidelity"], "raw_input")
         self.assertEqual(len(metadata["proposed_state"]["events"]), 1)
         self.assertEqual(len(metadata["proposed_state"]["updates"]), 1)
         after = {table: self.adapter.db.query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"]
