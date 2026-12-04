@@ -2449,6 +2449,10 @@ class Adapter:
                 raise StorageError("only candidate/review Freeform drafts can be rejected")
             draft = dict(rows[0])
             self.db.exec("UPDATE writing_freeform_drafts SET status='rejected' WHERE draft_uid=?",(draft_uid,))
+            self.db.exec("UPDATE writing_freeform_state SET status=CASE WHEN accepted_draft_uid IS NULL "
+                         "THEN 'drafting' ELSE 'accepted' END,updated_at=? "
+                         "WHERE branch_uid=? AND document_uid=?",
+                         (now_ts(),branch_uid,document_uid))
             self.db.exec("INSERT INTO writing_freeform_audit "
                 "(audit_uid,branch_uid,document_uid,draft_uid,action,before_hash,reason,actor,created_at) "
                 "VALUES (?,?,?,?, 'rejected',?,?,?,?)",
