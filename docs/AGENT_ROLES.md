@@ -1,6 +1,6 @@
 # NovelForge Agent Roles — backend MVP and integration contract
 
-Status: backend MVP and standalone CLI added on 2026-12-04. Authoring Desk UI/API integration and report persistence are not yet implemented.
+Status: backend MVP, standalone CLI, local HTTP API and Authoring Desk UI panel implemented on 2026-12-04. Report persistence is not implemented.
 
 ## Purpose
 
@@ -28,7 +28,9 @@ Agent Roles provide explicit, optional specialist calls on top of the configured
 - Report roles call the configured runtime.client.chat() interface, not a provider-specific transport.
 - A report includes role ID, request UID, branch, provider/model, timestamp, source Candidate UID/version/hash and context counts.
 - Reports are ephemeral in this MVP: they are returned to the caller and not stored in SQLite.
-- CLI supports `python -m novelforge_runtime role list` and explicit `role run` calls. There is no automatic multi-role workflow.
+- CLI supports `python -m novelforge_runtime role list` and explicit `role run` calls. The loopback Authoring Desk exposes `GET /api/agent-roles`, `POST /api/agent-roles/run` and `POST /api/agent-roles/cancel`.
+- Authoring Desk panel allows explicit role selection, Candidate source selection for review roles, request cancellation, and displays provider/model/source/provenance metadata. Writer results are shown as Candidate creation; review role results are shown as ephemeral reports.
+- Role API validates role ID, branch, prompt size, target type, request UID and participant list. It uses the existing loopback-only HTTP server and does not add external network exposure.
 - A source branch version change during report execution causes a stale-report error. The runner does not silently retry.
 - RP is not an Agent Role mode; it remains a separate Runtime flow.
 
@@ -102,11 +104,11 @@ candidate = runner.run(
 ## Next implementation steps
 
 1. Add CLI role listing and explicit role execution.
-2. Add a local HTTP API endpoint and small Authoring Desk role panel; show provider/model, source Candidate and whether output is a Candidate or ephemeral report.
-3. Add tests for timeout, cancellation, provider errors, source-version conflicts and maximum report/source size.
-4. Design Agent Report persistence only if needed. It must have immutable content/versioning, source provenance, branch identity, fork behavior, export/backup coverage and explicit retention policy. Do not store reports in Canon or manuscript draft tables.
+1. Add tests for timeout, cancellation during provider streaming, provider errors, source-version conflicts and maximum report/source size.
+2. Improve the role panel: show progress/streaming text, preserve report in current browser session, allow copying/exporting report, and clearly mark source version as stale after later edits.
+3. Design Agent Report persistence only if needed. It must have immutable content/versioning, source provenance, branch identity, fork behavior, export/backup coverage and explicit retention policy. Do not store reports in Canon or manuscript draft tables.
 5. Only after those steps consider explicit multi-role sequences. Each step must be visible, cancellable and independently reviewable.
 
 ## Verification
 
-Current automated tests are in tests/test_agent_roles.py. CI compiles the module and runs that test file. CI success does not prove live provider behavior; test real endpoints separately and do not require KoboldCPP specifically.
+Backend tests are in tests/test_agent_roles.py; HTTP API tests are in tests/test_standalone_web.py; UI JavaScript syntax is checked by tests/test_authoring_ui_js.py. CI success does not prove live provider behavior. CI success does not prove live provider behavior; test real endpoints separately and do not require KoboldCPP specifically.
