@@ -42,6 +42,11 @@ class _Adapter:
         return {"finding_count": 0, "findings": [], "scope": "deterministic_structure_and_candidate_integrity",
                 "semantic_continuity_checked": False}
 
+    def review_writing_target(self, branch_uid, object_type, object_uid):
+        return {"target_type": object_type, "target_uid": object_uid, "finding_count": 0,
+                "findings": [], "semantic_prose_review": False, "model_called": False,
+                "mutates_manuscript": False, "mutates_candidates": False, "mutates_canon": False}
+
     def save_writing_outline(self, branch_uid, object_type, object_uid, outline_text, expected_version):
         self.version += 1
         return {"state": {"outline_text": outline_text}}
@@ -187,6 +192,15 @@ class AuthoringWebTests(unittest.TestCase):
         _, context = self.request("/api/context?branch_uid=b1&target_type=scene&target_uid=sc1")
         self.assertEqual(context["context"]["estimated_tokens"], 42)
         self.assertEqual(context["context"]["blocks"][0]["now_value"], "Preview")
+
+    def test_editorial_review_route_is_read_only(self):
+        self.adapter.ensure_branch("b1", "s1", "standalone")
+        _, result = self.request("/api/editorial-review?branch_uid=b1&target_type=scene&target_uid=sc1")
+        self.assertFalse(result["review"]["semantic_prose_review"])
+        self.assertFalse(result["review"]["model_called"])
+        self.assertFalse(result["review"]["mutates_manuscript"])
+        self.assertFalse(result["review"]["mutates_candidates"])
+        self.assertFalse(result["review"]["mutates_canon"])
 
     def test_writing_save_route_uses_optimistic_version(self):
         self.adapter.ensure_branch("b1", "s1", "standalone")
