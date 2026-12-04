@@ -153,9 +153,11 @@ Editorial Review агрегирует структурный Integrity Audit и 
 5. Проверить streaming и non-streaming raw capture; cancellation и таймауты; длинную сцену и context budget.
 6. Отдельно проверить реальный ST 1.19.1 bridge, если он используется. Это не блокирует standalone NovelForge.
 
-### P1 — Agent Roles (следующий блок разработки)
+### P1 — Agent Roles (backend foundation added; integration continues)
 
-Сделать роли поверх provider-neutral Runtime, без KoboldCPP-specific imports:
+Backend MVP добавлен в novelforge_runtime/agent_roles.py и экспортирован как AgentRoleRunner. Он использует provider-neutral runtime.client.chat contract и не импортирует KoboldCPP client. Реализованы role registry, Writer delegation к существующему Candidate workflow и report-only вызовы Planner/Continuity Editor/Line Editor/Reader. Reports пока ephemeral: не сохраняются в БД и ещё не подключены к CLI/Authoring Desk UI. Продолжить интеграцию поверх уже добавленного backend, не переписывая его без необходимости.
+
+Роли:
 
 - planner — варианты структуры/плана, без изменения outline автоматически;
 - writer — единственная роль, создающая manuscript Candidate через текущий Candidate API;
@@ -192,7 +194,7 @@ Editorial Review агрегирует структурный Integrity Audit и 
 
 ## 8. Приёмочные критерии для Agent Roles
 
-- Unit tests для каждого role ID, unknown role, malformed output, timeout, cancellation и provider error.
+- Базовые unit tests для registry, Writer delegation, report-only review, source hash mismatch, required Candidate, Planner without Candidate, RP rejection и unknown role уже добавлены в tests/test_agent_roles.py. Следующий шаг — расширить tests для timeout, cancellation, provider error, source version conflict и context boundary.
 - Mock provider подтверждает, что роли используют общий client contract и не импортируют KoboldCPP client.
 - Writer создаёт Candidate через существующий workflow и не применяет предложенный Canon.
 - Reviewer roles не вызывают Candidate acceptance, не обновляют manuscript pointer, Canon, Events, INIT, SUMMARY или branch state.
@@ -226,4 +228,4 @@ python contract_smoke_check.py
 7. Сначала завершить один логический блок, добавить тесты и документацию, затем перейти к следующему.
 8. В отчёте фиксировать: что изменено, commit SHA, CI run IDs, какие тесты реально запущены, что осталось только для локальной проверки.
 
-**Следующая точка продолжения:** Agent Roles design/implementation поверх provider-neutral Runtime. Не начинать новый Adapter rewrite и не переписывать Canon/Continuity/Authoring Desk — они уже существуют.
+**Следующая точка продолжения:** завершить Agent Roles integration: проверить текущий CI, добавить CLI/API и Authoring Desk entry point для явного запуска ролей, затем решить отдельный schema/lifecycle для сохранения отчётов. Backend MVP уже существует. Не начинать новый Adapter rewrite и не переписывать Canon/Continuity/Authoring Desk — они уже существуют.
