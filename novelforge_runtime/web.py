@@ -2,6 +2,7 @@
 import json
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -25,6 +26,8 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
 
     agent_report_cache = {}
     agent_report_cache_lock = threading.Lock()
+    agent_role_jobs = {}
+    agent_role_jobs_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "NovelForgeAuthoring/0.1"
@@ -152,6 +155,43 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     drafts = (adapter.list_freeform_drafts(branch_uid, target_uid) if target_type == "freeform"
                               else adapter.list_drafts(branch_uid, target_type, target_uid))
                     self._send(200, {"ok": True, "drafts": drafts})
+                elif parsed.path == "/api/agent-roles/status":
+                    request_uid = (query.get("request_uid") or [""])[0]
+                    if not request_uid:
+                        raise ValueError("request_uid is required")
+                    with agent_role_jobs_lock:
+                        job = agent_role_jobs.get(request_uid)
+                        if job is None:
+                            self._send(404, {"ok": False, "error": "unknown Agent Role request"})
+                            return
+                        snapshot = {key: value for key, value in job.items()
+                                    if key not in ("cancel_event", "result")}
+                        if job.get("state") == "completed":
+                            snapshot["agent_role"] = job.get("result")
+                    self._send(200, {"ok": True, "job": snapshot})
+                elif parsed.path == "/api/continuity/locations":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    character_uid = (query.get("character_uid") or [""])[0]
+                    book_uid = (query.get("book_uid") or [""])[0] or None
+                    if not branch_uid or not character_uid:
+                        raise ValueError("branch_uid and character_uid are required")
+                    self._send(200, {"ok": True, "timeline": adapter.get_character_location_timeline(
+                        branch_uid, character_uid, book_uid=book_uid)})
+                elif parsed.path == "/api/continuity/events":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    event_id = (query.get("event_id") or [""])[0] or None
+                    if not branch_uid:
+                        raise ValueError("branch_uid is required")
+                    self._send(200, {"ok": True, "timeline": adapter.get_event_link_timeline(
+                        branch_uid, event_id=event_id)})
+                elif parsed.path == "/api/impact":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    target_type = (query.get("target_type") or [""])[0]
+                    target_uid = (query.get("target_uid") or [""])[0]
+                    if not branch_uid or not target_uid or target_type not in ("scene", "chapter"):
+                        raise ValueError("branch_uid, target_type (scene/chapter) and target_uid are required")
+                    self._send(200, {"ok": True, "impact": adapter.analyze_writing_impact(
+                        branch_uid, target_type, target_uid)})
                 elif parsed.path == "/api/writing/timeline":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     chapter_uid = (query.get("chapter_uid") or [""])[0]
@@ -315,14 +355,22 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     request_uid = data.get("request_uid")
                     if not isinstance(request_uid, str) or not request_uid.strip():
                         raise ValueError("request_uid is required")
+                    with agent_role_jobs_lock:
+                        job = agent_role_jobs.get(request_uid)
+                        if job is not None and job.get("state") not in ("completed", "failed", "cancelled"):
+                            job["cancel_event"].set()
+                            job["cancel_requested"] = True
                     cancelled = runtime.cancel_generation(request_uid)
-                    self._send(200, {"ok": True, "request_uid": request_uid, "cancelled": cancelled})
+                    self._send(200, {"ok": True, "request_uid": request_uid,
+                                     "cancelled": bool(cancelled or job is not None)})
                 elif self.path == "/api/agent-roles/run":
                     role_id = data.get("role_id")
                     branch_uid = data.get("branch_uid")
                     prompt = data.get("prompt")
                     if not isinstance(role_id, str) or not role_id:
                         raise ValueError("role_id is required")
+                    if role_id not in {item["role_id"] for item in AgentRoleRunner.list_roles()}:
+                        raise ValueError("unknown role_id")
                     if not isinstance(branch_uid, str) or not branch_uid.strip():
                         raise ValueError("branch_uid is required")
                     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 20000:
@@ -330,10 +378,8 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     target_type = data.get("target_type", "freeform")
                     if target_type not in ("freeform", "scene", "chapter"):
                         raise ValueError("target_type must be freeform, scene or chapter")
-                    request_uid = data.get("request_uid")
-                    if request_uid is not None and (
-                        not isinstance(request_uid, str) or not request_uid.strip() or len(request_uid) > 128
-                    ):
+                    request_uid = data.get("request_uid") or ("nfrole-" + uuid.uuid4().hex)
+                    if not isinstance(request_uid, str) or not request_uid.strip() or len(request_uid) > 128:
                         raise ValueError("request_uid must be 1-128 characters")
                     participants = data.get("participants", [])
                     if not isinstance(participants, list) or any(
@@ -344,26 +390,76 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     if profile_override is not None and not isinstance(profile_override, dict):
                         raise ValueError("profile_override must be an object")
                     runner = AgentRoleRunner(runtime)
-                    result = runner.run(
-                        role_id, branch_uid, prompt, target_type=target_type,
-                        target_uid=data.get("target_uid") or None,
-                        source_draft_uid=data.get("source_draft_uid") or None,
-                        mode=data.get("mode", "Novel"), pov_char=data.get("pov_char") or None,
-                        participants=participants, context_budget=data.get("context_budget"),
-                        profile_override=profile_override, request_uid=request_uid,
-                        stream=bool(data.get("stream", False)), title=data.get("title", "Untitled NovelForge Draft"),
-                        task=data.get("task", "scene_generation"),
-                        include_notes=bool(data.get("include_notes", True)),
-                        include_beats=bool(data.get("include_beats", False)),
-                        scene_window=int(data.get("scene_window", 1)))
-                    if result.get("kind") == "report":
-                        with agent_report_cache_lock:
-                            if result["request_uid"] in agent_report_cache:
-                                raise ValueError("request_uid already has a cached Agent Report")
-                            agent_report_cache[result["request_uid"]] = (time.monotonic(), result)
-                            while len(agent_report_cache) > 100:
-                                agent_report_cache.pop(next(iter(agent_report_cache)))
-                    self._send(200, {"ok": True, "agent_role": result})
+                    job = {
+                        "request_uid": request_uid, "role_id": role_id, "branch_uid": branch_uid,
+                        "state": "queued", "phase": "queued", "progress_chars": 0,
+                        "preview": "", "created_at": time.time(), "cancel_requested": False,
+                        "cancel_event": threading.Event(), "result": None, "error": None,
+                    }
+                    with agent_role_jobs_lock:
+                        if request_uid in agent_role_jobs or request_uid in agent_report_cache:
+                            raise ValueError("request_uid is already in use")
+                        agent_role_jobs[request_uid] = job
+                        while len(agent_role_jobs) > 100:
+                            oldest = next(iter(agent_role_jobs))
+                            if agent_role_jobs[oldest].get("state") not in ("completed", "failed", "cancelled"):
+                                break
+                            agent_role_jobs.pop(oldest)
+
+                    def run_role_job():
+                        def progress_update(accumulated):
+                            value = accumulated if isinstance(accumulated, str) else str(accumulated)
+                            with agent_role_jobs_lock:
+                                current = agent_role_jobs.get(request_uid)
+                                if current is not None:
+                                    current["state"] = "running"
+                                    current["phase"] = "generating"
+                                    current["progress_chars"] = len(value)
+                                    current["preview"] = value[-1600:]
+                        try:
+                            with agent_role_jobs_lock:
+                                agent_role_jobs[request_uid]["state"] = "running"
+                                agent_role_jobs[request_uid]["phase"] = "preparing_context"
+                            result = runner.run(
+                                role_id, branch_uid, prompt, target_type=target_type,
+                                target_uid=data.get("target_uid") or None,
+                                source_draft_uid=data.get("source_draft_uid") or None,
+                                mode=data.get("mode", "Novel"), pov_char=data.get("pov_char") or None,
+                                participants=participants, context_budget=data.get("context_budget"),
+                                profile_override=profile_override, request_uid=request_uid,
+                                stream=bool(data.get("stream", True)), on_update=progress_update,
+                                cancel_event=job["cancel_event"],
+                                title=data.get("title", "Untitled NovelForge Draft"),
+                                task=data.get("task", "scene_generation"),
+                                include_notes=bool(data.get("include_notes", True)),
+                                include_beats=bool(data.get("include_beats", False)),
+                                scene_window=int(data.get("scene_window", 1)))
+                            if result.get("kind") == "report":
+                                with agent_report_cache_lock:
+                                    agent_report_cache[request_uid] = (time.monotonic(), result)
+                                    while len(agent_report_cache) > 100:
+                                        agent_report_cache.pop(next(iter(agent_report_cache)))
+                            with agent_role_jobs_lock:
+                                current = agent_role_jobs[request_uid]
+                                current["state"] = "completed"
+                                current["phase"] = "completed"
+                                current["result"] = result
+                                current["progress_chars"] = max(current["progress_chars"], len(
+                                    result.get("report", "") if result.get("kind") == "report" else ""))
+                                current["preview"] = ""
+                        except Exception as exc:
+                            with agent_role_jobs_lock:
+                                current = agent_role_jobs.get(request_uid)
+                                if current is not None:
+                                    current["state"] = "cancelled" if job["cancel_event"].is_set() else "failed"
+                                    current["phase"] = current["state"]
+                                    current["error"] = {"type": type(exc).__name__, "message": str(exc)}
+                                    current["preview"] = ""
+
+                    threading.Thread(target=run_role_job, name="NovelForgeRole-" + request_uid[:24],
+                                     daemon=True).start()
+                    self._send(202, {"ok": True, "request_uid": request_uid,
+                                     "job": {"state": "queued", "phase": "queued"}})
                 elif self.path == "/api/generate/cancel":
                     request_uid = data.get("request_uid")
                     if not isinstance(request_uid, str) or not request_uid.strip():
