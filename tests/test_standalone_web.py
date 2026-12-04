@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from novelforge_runtime.web import create_server
-from novelforge_adapter.common import SQLiteStore
+from novelforge_adapter.common import SQLiteStore, NotFoundError
 
 
 class _Adapter:
@@ -123,7 +123,7 @@ class _Adapter:
         for item in self.agent_reports:
             if item["branch_uid"] == branch_uid and item["report_uid"] == report_uid:
                 return item
-        raise ValueError("unknown Agent Report")
+        raise NotFoundError("unknown Agent Report for this branch")
 
     def review_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version, **kwargs):
         return self._change(draft_uid, "review")
