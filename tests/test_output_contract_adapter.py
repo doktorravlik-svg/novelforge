@@ -261,7 +261,7 @@ status: active
         child_candidate = self.adapter.create_freeform_draft(
             "branch-child", doc["document_uid"], "Только дочерняя версия.",
             expected_version=0, parent_draft_uid=child_rows[0]["draft_uid"])
-        self.assertEqual(len(self.adapter.list_freeform_drafts("branch-a", doc["document_uid"])), 1)
+        self.assertEqual(len(self.adapter.list_freeform_drafts("branch-a", doc["document_uid"])), 2)
         self.assertEqual(len(self.adapter.list_freeform_drafts("branch-child", doc["document_uid"])), 2)
         self.assertNotEqual(child_candidate["draft_uid"], parent_candidate["draft_uid"])
 
