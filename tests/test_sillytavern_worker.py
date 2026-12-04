@@ -53,9 +53,12 @@ class SillyTavernWorkerTests(unittest.TestCase):
             "branch_uid":"b1", "object_type":"freeform", "object_uid":"doc1",
             "raw_text":"Дождь застучал по крыше. Путник вошёл в дом.",
             "expected_version":1, "mode":"Novel", "task":"freeform_generation",
-            "source_message_uid":"m1", "source_swipe_uid":"sw1", "source_revision":1})
+            "source_message_uid":"m1", "source_swipe_uid":"sw1", "source_revision":1,
+            "capture_fidelity":"stream_snapshot_pre_cleanup"})
         self.assertEqual(result["status"], "candidate_created")
         self.assertEqual(result["candidate"]["document_uid"], "doc1")
+        metadata = json.loads(result["candidate"]["metadata"])
+        self.assertEqual(metadata["generation"]["capture_fidelity"], "stream_snapshot_pre_cleanup")
         drafts = self.call("list_freeform_drafts", {"branch_uid":"b1", "document_uid":"doc1"})
         self.assertEqual(len(drafts["drafts"]), 1)
 
