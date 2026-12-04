@@ -386,3 +386,31 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 
 - Added Ctrl/Cmd+K command palette with search over loaded scene/chapter targets and common authoring actions (Editor, Diff, Chapter Timeline, checks, Canon proposals, themes, Zen, Inspector tabs).
 - Ctrl/Cmd+S triggers the existing explicit Save as new Candidate flow. Ctrl/Cmd+Enter triggers generation. Neither shortcut accepts a Candidate or applies Canon.
+
+
+## Verified UI + authoring workflow checkpoint — 2026-12-04
+
+**Verified branch HEAD:** `4c596e635f20276453e5c2f6ec5d52da9bef0446`
+
+- Push CI PASS: [47366954030](https://github.com/doktorravlik-svg/novelforge/actions/runs/47366954030)
+- PR CI PASS: [47366941741](https://github.com/doktorravlik-svg/novelforge/actions/runs/47366941741)
+- Both runs checked the same branch HEAD.
+- PR #3 OPEN, base `main`, not merged.
+- `main` remains at `a90b7351b3fe1444639428a973be2f4856c04257`.
+
+### Newly verified implementation
+
+- Branch-scoped continuity mention index API `GET /api/continuity/index`: explicit scene metadata + POV/location fields only, with source refs and malformed metadata diagnostics.
+- @ mention suggestions in generation prompt, agent prompt and scene note input; keyboard selection inserts exact IDs.
+- Agent Pipelines: Planner → Writer → Continuity Editor; Line Editor → Reader. Sequential background role jobs, progress stepper, cancellation, safe Candidate UID detection and bounded Planner prompt.
+- Chapter Board view alongside Editor and Diff; deterministic declared-continuity status, story time, POV, location, beats, notes and Candidate counts.
+- Ctrl/Cmd+K command palette; Ctrl/Cmd+S explicit new Candidate save; Ctrl/Cmd+Enter generation.
+- Candidate Diff, session restoration, structured Audit/Editorial cards, Location/Event timelines and Canon proposal cards from the preceding checkpoint remain present in the same tree.
+
+### Explicit limitations / next architecture work
+
+- Persistent role-to-model mixing is NOT implemented. Existing Runtime profiles are sampling profiles; `profile_override` does not switch provider/model. Proper implementation requires per-request provider/model routing with isolated clients and concurrency-safe request context. Never fake this by changing global Runtime model/client or storing credentials in localStorage.
+- The @-mention index is deterministic and limited to explicit scene metadata/POV/location. It does not infer facts or names from prose. Expand only when a corresponding authoritative Adapter source exists.
+- The Chapter Board's continuity status is a deterministic declared-metadata check, not semantic validation of prose.
+- Pipeline outputs remain reports and Candidates. No automatic Candidate acceptance, Canon mutation or Agent Report persistence.
+- Actual provider pipeline execution, visual browser interaction, Windows local runtime and KoboldCPP 1.125.1 remain local validation gates.
