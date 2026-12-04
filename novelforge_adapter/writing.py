@@ -204,9 +204,6 @@ class WritingMixin:
                          "VALUES (?,?,?,'drafting',?,'{}',?) ON CONFLICT(branch_uid,object_type,object_uid) "
                          "DO UPDATE SET outline_text=excluded.outline_text,updated_at=excluded.updated_at",
                          (branch_uid, object_type, object_uid, outline_text, now_ts()))
-            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
-                            (branch_uid, expected_version)).rowcount != 1:
-                raise VersionConflict("branch state changed while saving outline")
             result = self.get_writing_target(branch_uid, object_type, object_uid)
             self.db.commit()
             return result
@@ -266,9 +263,6 @@ class WritingMixin:
             now = now_ts()
             self.db.exec("INSERT INTO writing_scene_notes VALUES(?,?,?,?,?,?, 'active',?,?)",
                          (uid, branch_uid, scene_uid, note_type, content.strip(), order, now, now))
-            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
-                            (branch_uid, expected_version)).rowcount != 1:
-                raise VersionConflict("branch state changed while adding note")
             result = dict(self.db.query("SELECT * FROM writing_scene_notes WHERE note_uid=?", (uid,))[0])
             self.db.commit()
             return result
@@ -297,9 +291,6 @@ class WritingMixin:
             self.db.exec("INSERT INTO writing_scene_beats VALUES(?,?,?,?,?,?,?,'planned','active',?,?)",
                          (uid, branch_uid, scene_uid, order, beat_type, content.strip(),
                           1 if is_optional else 0, now, now))
-            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
-                            (branch_uid, expected_version)).rowcount != 1:
-                raise VersionConflict("branch state changed while adding beat")
             result = dict(self.db.query("SELECT * FROM writing_scene_beats WHERE beat_uid=?", (uid,))[0])
             self.db.commit()
             return result
@@ -321,9 +312,6 @@ class WritingMixin:
                                    % (table, key), (now_ts(), item_uid, branch_uid, scene_uid)).rowcount
             if changed != 1:
                 raise StorageError("active scene item not found")
-            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
-                            (branch_uid, expected_version)).rowcount != 1:
-                raise VersionConflict("branch state changed while archiving item")
             self.db.commit()
             return {"archived": True, "item_uid": item_uid, "item_type": item_type}
         except Exception:
