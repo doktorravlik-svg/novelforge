@@ -106,7 +106,8 @@ function installCaptureHooks() {
     const ctx = getContext();
     if (!formatterHookInstalled && ctx.messageFormatter?.addHook) {
         ctx.messageFormatter.addHook((message, meta) => {
-            if (meta.messageId >= 0 && !meta.isSystem && !meta.isUser && !meta.isReasoning) {
+            if (settings().enabled && settings().mode !== 'RP'
+                    && meta.messageId >= 0 && !meta.isSystem && !meta.isUser && !meta.isReasoning) {
                 preRegexSnapshots.set(Number(meta.messageId), message);
             }
             return message;
@@ -114,6 +115,7 @@ function installCaptureHooks() {
         formatterHookInstalled = true;
     }
     eventSource.on(event_types.STREAM_TOKEN_RECEIVED, (text) => {
+        if (!settings().enabled || settings().mode === 'RP') return;
         const processor = getContext().streamingProcessor;
         const messageId = Number(processor?.messageId);
         if (Number.isInteger(messageId) && messageId >= 0 && typeof text === 'string') {
@@ -125,7 +127,11 @@ function installCaptureHooks() {
 
 async function onMessageReceived(messageId, generationType) {
     const cfg = settings();
-    if (!cfg.enabled || cfg.mode === 'RP') return;
+    if (!cfg.enabled || cfg.mode === 'RP') {
+        streamSnapshots.delete(Number(messageId));
+        preRegexSnapshots.delete(Number(messageId));
+        return;
+    }
     const ctx = getContext();
     const message = ctx.chat?.[Number(messageId)];
     if (!message || message.is_user || message.is_system) return;
