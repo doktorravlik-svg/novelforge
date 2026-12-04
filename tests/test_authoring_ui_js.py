@@ -15,6 +15,8 @@ assert "novelforge.ui.v1" in html and "localStorage" in html, "Workspace prefere
 assert 'id="themeSelect"' in html and all(x in html for x in ('value="obsidian"', 'value="paper"', 'value="sepia"')), "Three writing themes must be available"
 assert 'id="workspaceStatus"' in html and "endpoint locality depends on configuration" in html, "Status bar must distinguish local storage from provider locality"
 assert 'id="branchSelector"' in html and "async function loadBranches" in html, "Project Navigator must expose the active branch selector"
+assert 'id="editorWordCount"' in html and "updateEditorWordCount" in html, "Writing Surface must show the current editor buffer word count"
+assert "cancelActiveRoleForNavigation" in html and "runBranch" in html, "Branch/target changes must not leak Agent Role output across selections"
 assert 'id="navResize"' in html and 'id="inspectorResize"' in html and "function wireResize" in html, "Workspace panes must be resizable with keyboard support"
 assert "function agentReportMarkdown" in html, "Agent Reports must have a portable Markdown export"
 assert "function copyAgentReport" in html, "Agent Reports must support copying"
