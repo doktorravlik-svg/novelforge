@@ -43,7 +43,8 @@ class WritingMixin:
                                      "JOIN writing_books b ON b.book_uid=c.book_uid WHERE b.project_uid=? "
                                      "ORDER BY b.order_index,c.order_index,s.order_index,s.scene_uid",
                                      (project["project_uid"],))
-            result[key] = [dict(row) for row in rows]
+            plural_key = {"series": "series", "book": "books", "arc": "arcs", "chapter": "chapters", "scene": "scenes"}[key]
+            result[plural_key] = [dict(row) for row in rows]
         return result
 
     def create_writing_object(self, branch_uid, object_type, title, parent_uid=None, object_uid=None):
