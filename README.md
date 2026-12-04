@@ -5,7 +5,7 @@ Adapter хранит канон и состояние, строит контек
 KoboldCPP поддерживается напрямую, без обязательного SillyTavern; SillyTavern остаётся дополнительным интерфейсом.
 
 > Статус на 2026-12-04: модульный Adapter 0.1.11 / Schema 0.1.10, Freeform/Scene/Chapter Candidate workflow and manuscript hierarchy API,
-> Standalone KoboldCPP Runtime/CLI и SillyTavern bridge проходят CI. Последний проверенный Authoring UI/API CI run 47281342965 — PASS.
+> Standalone KoboldCPP Runtime/CLI и SillyTavern bridge проходят CI. Последний успешный полный CI для hierarchy API и Authoring UI — run 47282581080; более поздний commit содержит только документационные обновления.
 > Live-проверка на локальном KoboldCPP/Gemma и свежий behavioral gate Output Contract ещё не выполнены;
 > старый отчёт 0/12 не считается актуальным подтверждением текущей версии.
 
@@ -81,7 +81,9 @@ python st_roundtrip.py
 python -m novelforge_runtime serve
 ```
 
-UI поддерживает создание branch/Freeform document, Novel/Co-writer/Universal generation через KoboldCPP, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. UI остаётся Freeform-first, но дополнен деревом Project/Series/Book/Arc/Chapter/Scene и выбором Chapter/Scene как Candidate target. Полный manuscript editor, сравнение Candidate и Canon proposal review остаются следующими этапами.
+UI поддерживает создание branch/Freeform document, дерево Project/Series/Book/Arc/Chapter/Scene, Novel/Co-writer/Universal generation через KoboldCPP в Freeform, Chapter и Scene, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. Полный редактор рукописи, сравнение Candidates и Canon proposal review остаются следующими этапами.
+
+Дополнительный анализ похожих систем и решений для дальнейшего развития: [REFERENCE_PROJECTS_REVIEW_2026-12-04.md](docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md).
 
 ## 4. Контракт вывода (Core 2.2.4)
 
