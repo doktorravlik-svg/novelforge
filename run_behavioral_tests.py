@@ -200,30 +200,33 @@ MODE_PROMPT_IDS = {
 }
 
 def build_system_prompt(core_json_path, mode=None):
-    """Build the active Core plus exactly one explicitly selected mode module."""
+    """Build active Core prompts in prompt_order with exactly one selected mode."""
     with open(core_json_path, encoding="utf-8") as f:
         core = json.load(f)
-    prompts = core["prompts"]
+    prompts = {p["identifier"]: p for p in core["prompts"]}
     if mode is not None and mode not in MODE_PROMPT_IDS:
         raise ValueError(f"Unsupported behavioral mode: {mode}")
     selected_id = MODE_PROMPT_IDS.get(mode) if mode else None
+    order = core.get("prompt_order") or [
+        {"identifier": p["identifier"], "enabled": p["enabled"]}
+        for p in core["prompts"]
+    ]
     parts = []
-    for prompt in prompts:
-        # Mode modules are mutually exclusive; never inherit another mode by accident.
-        if prompt["identifier"].startswith("mode_"):
+    for entry in order:
+        prompt_id = entry["identifier"]
+        prompt = prompts.get(prompt_id)
+        if prompt is None:
+            raise ValueError(f"Prompt order references missing module: {prompt_id}")
+        if prompt_id.startswith("mode_"):
+            if selected_id == prompt_id or (selected_id is None and entry.get("enabled", prompt["enabled"])):
+                parts.append(prompt["content"])
             continue
-        if prompt["enabled"]:
+        if entry.get("enabled", prompt["enabled"]) and prompt["enabled"]:
             parts.append(prompt["content"])
-    if selected_id:
-        selected = next((p for p in prompts if p["identifier"] == selected_id), None)
-        if selected is None:
-            raise ValueError(f"Core mode prompt not found: {selected_id}")
-        # Disabled in the base Core means opt-in: an explicit behavioral case must
-        # exercise the prompt for its selected mode.
-        parts.append(selected["content"])
-    else:
-        parts.extend(p["content"] for p in prompts
-                     if p["enabled"] and p["identifier"].startswith("mode_"))
+    if selected_id and not any(
+        p["identifier"] == selected_id for p in order
+    ):
+        raise ValueError(f"Core mode prompt missing from prompt_order: {selected_id}")
     return "\n\n".join(parts)
 
 # --------------------- санитайзинг ответа ---------------------
