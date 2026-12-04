@@ -193,3 +193,10 @@ The inventory is complete; runtime state extraction has **not** yet been impleme
 - Updated Node syntax coverage and static asset/MIME regression assertions; added normalization/storage assertions for defaults, invalid values, width bounds, malformed JSON and exclusion of transient request IDs.
 
 The change is still a focused workspace-preference slice. Navigation, Candidate, Agent Role and Pipeline lifecycle state remain in the composition root for later isolated migrations. Do not claim CI or browser/KoboldCPP validation until the current implementation HEAD has been checked.
+
+
+## 14. Navigation/request state extraction — 2026-12-04
+
+Completed the shared navigation/request state slice. The state object now owns branch/document/target/details and active generation, Agent Role and Pipeline request lifecycle fields. Context snapshot helpers are used to reject stale asynchronous results; navigation also explicitly cancels active generation/Agent Role/Pipeline work. Pipeline steps stop when their captured context is no longer current. New branch/document creation reuses the same selection lifecycle.
+
+See [`UI_STATE_INVENTORY_2026-12-04.md`](UI_STATE_INVENTORY_2026-12-04.md) for field ownership and invariants. Next: inspect CI for this exact branch head; then move to Navigator module extraction. Keep Candidate/editor collections and mention/command palette feature state out of this shared state module.
