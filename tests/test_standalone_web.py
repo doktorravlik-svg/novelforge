@@ -429,7 +429,8 @@ class AuthoringWebTests(unittest.TestCase):
 
             @staticmethod
             def list_roles():
-                return AgentRoleRunner.list_roles()
+                return [{"role_id": "planner", "label": "Planner", "kind": "report",
+                         "requires_candidate": False}]
 
             def run(self, *args, **kwargs):
                 provider_returned.set()
