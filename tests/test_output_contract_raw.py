@@ -122,6 +122,40 @@ voice: тихий, сдержанный
         result = self.validate(raw)
         self.assertEqual(result["status"], "valid")
 
+    def test_dynamic_fact_id_registry_placeholder_is_resolved(self):
+        raw = """[TRACKER_UPDATE]
+type: character
+id: chr_01
+field: knows.fact_01
+scope: mutable
+ref: E1
+was: false
+now: true
+cause: прочитал записку
+when: Day 1, 10:00
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.validate(raw, known_event_ids={"E1"})
+        self.assertEqual(result["status"], "valid", result["diagnostics"])
+
+    def test_immutable_field_requires_explicit_user_correction(self):
+        raw = """[TRACKER_UPDATE]
+type: character
+id: chr_01
+field: history.injury_event
+scope: immutable
+ref: E1
+was: none
+now: E1
+cause: correction
+when: Day 1, 10:00
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        self.assertEqual(self.validate(raw, known_event_ids={"E1"})["status"], "invalid")
+        self.assertEqual(self.validate(raw, known_event_ids={"E1"}, user_correction=True)["status"], "valid")
+
     def test_rejects_unresolved_branch_event_reference(self):
         raw = """[TRACKER_UPDATE]
 type: item
