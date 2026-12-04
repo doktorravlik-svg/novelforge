@@ -1,0 +1,437 @@
+"""Strict, side-effect-free validator for NovelForge Core 2.2.4 raw output.
+
+This module deliberately validates the untouched model response. It never repairs,
+normalizes, sanitizes, or persists source text. The caller decides whether a valid
+no-state-change response is permitted for the current task/mode.
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+CONTRACT_VERSION = "2.2.4"
+MAX_RAW_CHARS = 200_000
+TIME_RE = re.compile(r"^Day \d+, \d{2}:\d{2}$")
+FIELD_RE = re.compile(r"^[a-z_]+(?:\.[a-z0-9_]+)*$")
+EVENT_ID_RE = re.compile(r"^E\d+$")
+
+REC_TYPES = {
+    "character", "location", "item", "relationship", "secret", "knowledge",
+    "clue", "quest", "faction", "wound", "resource", "promise", "thread",
+    "seed", "timeline", "parallel",
+}
+SCOPES = {"immutable", "mutable", "transient"}
+CERTAINTIES = {"confirmed", "inferred", "rumor", "unknown", "disputed", "disproved"}
+STATUSES = {"active", "superseded", "retracted"}
+
+INIT_FIELDS = {
+    "character": {
+        "identity", "appearance", "personality", "voice", "motives", "goals",
+        "relationships", "knowledge", "skills_and_limits", "history", "current_state",
+    },
+    "location": {
+        "identity", "appearance", "atmosphere", "connections", "history", "current_state",
+    },
+}
+SCENE_FIELDS = {
+    "region", "location", "when", "weather", "present", "goal",
+    "unfinished", "intents", "hooks",
+}
+UPDATE_FIELDS = {
+    "type", "id", "entity", "field", "scope", "ref", "was", "now", "cause",
+    "when", "certainty", "status", "links", "source", "reveal_condition", "known_by",
+}
+SUMMARY_ARITY = {"CHAPTER": 7, "ARC": 5, "GLOBAL": 4}
+
+def _issue(code: str, block: str, message: str, offset: Optional[int] = None) -> dict:
+    item = {"code": code, "block": block, "message": message}
+    if offset is not None:
+        item["offset"] = offset
+    return item
+
+def _split_pipe(value: str) -> List[str]:
+    out, buf, i = [], [], 0
+    while i < len(value):
+        ch = value[i]
+        if ch == "\\":
+            if i + 1 >= len(value) or value[i + 1] not in ("\\", "|"):
+                raise ValueError("invalid pipe escape")
+            buf.append(value[i + 1])
+            i += 2
+        elif ch == "|":
+            out.append("".join(buf).strip())
+            buf = []
+            i += 1
+        else:
+            buf.append(ch)
+            i += 1
+    out.append("".join(buf).strip())
+    return out
+
+def _parse_array(value: str, field: str) -> List[str]:
+    """Core's bracketed entity-id list; supports [a, b] and JSON ["a", "b"]."""
+    raw = value.strip()
+    if not (raw.startswith("[") and raw.endswith("]")):
+        raise ValueError(f"{field} must use bracketed array syntax")
+    inner = raw[1:-1].strip()
+    if not inner:
+        return []
+    if inner.startswith('"') or inner.startswith("'"):
+        try:
+            parsed = json.loads(raw)
+        except (ValueError, TypeError):
+            raise ValueError(f"{field} quoted array must be valid JSON")
+        if not isinstance(parsed, list) or any(not isinstance(x, str) for x in parsed):
+            raise ValueError(f"{field} must be an array of strings")
+        values = [x.strip() for x in parsed]
+    else:
+        values = [x.strip() for x in inner.split(",")]
+    if any(not x for x in values):
+        raise ValueError(f"{field} contains an empty item")
+    if len(values) != len(set(values)):
+        raise ValueError(f"{field} contains duplicate items")
+    return values
+
+def _parse_kv_lines(body: str, allowed: set, required: set, block: str,
+                    issues: list, offset: int) -> dict:
+    fields = {}
+    for line_no, raw in enumerate(body.splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if ":" not in line:
+            issues.append(_issue("syntax", block, f"line {line_no}: expected key: value", offset))
+            continue
+        key, value = line.split(":", 1)
+        key, value = key.strip(), value.strip()
+        if not key or not re.fullmatch(r"[a-z_]+", key):
+            issues.append(_issue("syntax", block, f"line {line_no}: invalid field name {key!r}", offset))
+            continue
+        if key in fields:
+            issues.append(_issue("duplicate_field", block, f"duplicate field {key}", offset))
+            continue
+        if key not in allowed:
+            issues.append(_issue("unknown_field", block, f"unknown field {key}", offset))
+            continue
+        fields[key] = value
+    for key in sorted(required - set(fields)):
+        issues.append(_issue("required_field", block, f"missing required field {key}", offset))
+    for key, value in fields.items():
+        if not value:
+            issues.append(_issue("empty_value", block, f"field {key} must not be empty", offset))
+    return fields
+
+def _parse_update(body: str, issues: list, offset: int) -> List[dict]:
+    records, current = [], {}
+    for line_no, raw in enumerate(body.splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if line == "---":
+            if not current:
+                issues.append(_issue("empty_record", "TRACKER_UPDATE", f"empty record before separator at line {line_no}", offset))
+            else:
+                records.append(current)
+                current = {}
+            continue
+        if ":" not in line:
+            issues.append(_issue("syntax", "TRACKER_UPDATE", f"line {line_no}: expected key: value", offset))
+            continue
+        key, value = line.split(":", 1)
+        key, value = key.strip(), value.strip()
+        if not re.fullmatch(r"[a-z_]+", key):
+            issues.append(_issue("syntax", "TRACKER_UPDATE", f"line {line_no}: invalid key {key!r}", offset))
+            continue
+        if key not in UPDATE_FIELDS:
+            issues.append(_issue("unknown_field", "TRACKER_UPDATE", f"unknown field {key}", offset))
+            continue
+        if key in current:
+            issues.append(_issue("duplicate_field", "TRACKER_UPDATE", f"duplicate field {key}", offset))
+            continue
+        current[key] = value
+    if current:
+        records.append(current)
+    elif body.strip().endswith("---"):
+        issues.append(_issue("empty_record", "TRACKER_UPDATE", "empty final record", offset))
+    if not records:
+        issues.append(_issue("empty_block", "TRACKER_UPDATE", "block contains no records", offset))
+    return records
+
+def _validate_update(rec: dict, registry: dict, issues: list, offset: int) -> None:
+    required = {
+        "type", "id", "field", "scope", "ref", "was", "now",
+        "cause", "when", "certainty", "status",
+    }
+    for key in sorted(required - set(rec)):
+        issues.append(_issue("required_field", "TRACKER_UPDATE", f"missing required field {key}", offset))
+    for key in required & set(rec):
+        if not rec[key]:
+            issues.append(_issue("empty_value", "TRACKER_UPDATE", f"field {key} must not be empty", offset))
+    if rec.get("type") and rec["type"] not in REC_TYPES:
+        issues.append(_issue("enum", "TRACKER_UPDATE", f"invalid type {rec['type']}", offset))
+    if rec.get("scope") and rec["scope"] not in SCOPES:
+        issues.append(_issue("enum", "TRACKER_UPDATE", f"invalid scope {rec['scope']}", offset))
+    if rec.get("certainty") and rec["certainty"] not in CERTAINTIES:
+        issues.append(_issue("enum", "TRACKER_UPDATE", f"invalid certainty {rec['certainty']}", offset))
+    if rec.get("status") and rec["status"] not in STATUSES:
+        issues.append(_issue("enum", "TRACKER_UPDATE", f"invalid status {rec['status']}", offset))
+    if rec.get("ref") and not EVENT_ID_RE.fullmatch(rec["ref"]):
+        issues.append(_issue("pattern", "TRACKER_UPDATE", "ref must match E followed by digits", offset))
+    if rec.get("when") and not TIME_RE.fullmatch(rec["when"]):
+        issues.append(_issue("pattern", "TRACKER_UPDATE", "when must match Day N, HH:MM", offset))
+    if rec.get("field") and not FIELD_RE.fullmatch(rec["field"]):
+        issues.append(_issue("pattern", "TRACKER_UPDATE", "field path does not match Core schema", offset))
+    for key in ("was", "now", "cause"):
+        if key in rec and len(rec[key]) > 2000:
+            issues.append(_issue("length", "TRACKER_UPDATE", f"{key} exceeds 2000 characters", offset))
+    for key in ("links", "known_by"):
+        if key in rec:
+            try:
+                rec[key] = _parse_array(rec[key], key)
+            except ValueError as exc:
+                issues.append(_issue("array", "TRACKER_UPDATE", str(exc), offset))
+    rec_type = rec.get("type")
+    if rec_type in {"secret", "knowledge", "clue"} and not rec.get("source"):
+        issues.append(_issue("required_field", "TRACKER_UPDATE", f"{rec_type} requires source", offset))
+    if rec_type == "secret":
+        if not rec.get("reveal_condition"):
+            issues.append(_issue("required_field", "TRACKER_UPDATE", "secret requires reveal_condition", offset))
+        if not rec.get("known_by"):
+            issues.append(_issue("required_field", "TRACKER_UPDATE", "secret requires non-empty known_by", offset))
+    field_path = rec.get("field", "")
+    if rec_type and field_path:
+        fields = registry.get("fields", {})
+        full = rec_type + "." + field_path
+        scope = fields.get(full)
+        if scope is None:
+            parts = field_path.split(".")
+            if len(parts) == 2:
+                dynamic_key = f"{rec_type}.{parts[0]}.<entity_id>"
+                for rule in registry.get("dynamic_path_rules", []):
+                    if rule.get("pattern") == dynamic_key:
+                        scope = rule.get("scope")
+                        break
+        if scope is None:
+            issues.append(_issue("registry", "TRACKER_UPDATE", f"field path not registered: {full}", offset))
+        elif rec.get("scope") and scope != rec["scope"]:
+            issues.append(_issue("registry_scope", "TRACKER_UPDATE", f"scope {rec['scope']} conflicts with registry scope {scope} for {full}", offset))
+
+def _parse_event(payload: str, issues: list, offset: int) -> Optional[dict]:
+    try:
+        parts = _split_pipe(payload)
+    except ValueError as exc:
+        issues.append(_issue("syntax", "EVENT", str(exc), offset))
+        return None
+    if len(parts) not in (7, 9):
+        issues.append(_issue("arity", "EVENT", f"expected 7 or 9 fields, got {len(parts)}", offset))
+        return None
+    seq, when, actors, action, outcome, consequence, priority = parts[:7]
+    if not re.fullmatch(r"E\d+", seq) or int(seq[1:]) < 1:
+        issues.append(_issue("pattern", "EVENT", "event id must be E followed by a positive integer", offset))
+    if not TIME_RE.fullmatch(when):
+        issues.append(_issue("pattern", "EVENT", "when must match Day N, HH:MM", offset))
+    actor_list = [x.strip() for x in actors.split(",") if x.strip()]
+    if not actor_list:
+        issues.append(_issue("required_field", "EVENT", "actors must contain at least one actor", offset))
+    for name, value in (("action", action), ("outcome", outcome), ("consequence", consequence)):
+        if not value:
+            issues.append(_issue("required_field", "EVENT", f"{name} must not be empty", offset))
+    if priority not in {"P1", "P2", "P3"}:
+        issues.append(_issue("enum", "EVENT", f"invalid priority {priority}", offset))
+    event = {
+        "seq": int(seq[1:]) if re.fullmatch(r"E\d+", seq) else None,
+        "event_id": seq, "when": when, "actors": actor_list, "action": action,
+        "outcome": outcome, "consequence": consequence, "priority": priority,
+    }
+    if len(parts) == 9:
+        if parts[7] != "offscreen":
+            issues.append(_issue("syntax", "EVENT", "off-screen variant requires literal offscreen marker", offset))
+        if not parts[8].startswith("channel:") or not parts[8][len("channel:"):].strip():
+            issues.append(_issue("required_field", "EVENT", "off-screen variant requires non-empty channel", offset))
+        event["offscreen"] = True
+        event["channel"] = parts[8][len("channel:"):].strip() if parts[8].startswith("channel:") else ""
+    return event
+
+def validate_raw_output(
+    raw_text: str,
+    registry: Optional[dict] = None,
+    known_event_ids: Optional[Iterable[str]] = None,
+    last_event_seq: Optional[int] = None,
+    max_chars: int = MAX_RAW_CHARS,
+) -> dict:
+    """Return status=valid|valid_no_state_change|invalid and structured diagnostics."""
+    registry = registry or {}
+    result = {
+        "contract_version": CONTRACT_VERSION,
+        "status": "invalid",
+        "valid": False,
+        "raw_text": raw_text if isinstance(raw_text, str) else None,
+        "blocks": {"events": [], "updates": [], "inits": [], "summaries": [], "scenes": []},
+        "diagnostics": [],
+    }
+    issues = result["diagnostics"]
+    if not isinstance(raw_text, str):
+        issues.append(_issue("input_type", "message", "raw output must be a string"))
+        return result
+    if len(raw_text) > max_chars:
+        issues.append(_issue("size_limit", "message", f"raw output exceeds {max_chars} characters"))
+        return result
+
+    # Catch control-like tags including malformed whitespace/casing before the legacy parser sees them.
+    token_re = re.compile(r"\[(/?)(EVENT|TRACKER_UPDATE|INIT|SUMMARY|SCENE)\b([^\]]*)(?:\]|$)", re.I)
+    tokens = list(token_re.finditer(raw_text))
+    spans = []
+    counts = {"TRACKER_UPDATE": 0}
+    for match in tokens:
+        closing, name, tail = match.group(1), match.group(2).upper(), match.group(3)
+        offset = match.start()
+        token = match.group(0)
+        if not token.endswith("]"):
+            issues.append(_issue("unclosed_tag", name, "control tag is missing closing ]", offset))
+            continue
+        if name == "EVENT":
+            if closing or not tail.startswith("|") or token != "[EVENT" + tail + "]":
+                issues.append(_issue("tag_grammar", "EVENT", "expected exact [EVENT|... ] opening record", offset))
+                continue
+            event = _parse_event(tail[1:], issues, offset)
+            if event:
+                result["blocks"]["events"].append(event)
+            spans.append((match.start(), match.end()))
+            continue
+        if name == "TRACKER_UPDATE":
+            expected = "[/TRACKER_UPDATE]" if closing else "[TRACKER_UPDATE]"
+            if token != expected:
+                issues.append(_issue("tag_grammar", name, f"expected exact {expected}", offset))
+            if not closing:
+                counts[name] += 1
+            spans.append((match.start(), match.end()))
+        elif name in {"INIT", "SUMMARY", "SCENE"}:
+            spans.append((match.start(), match.end()))
+
+    if counts["TRACKER_UPDATE"] > 1:
+        issues.append(_issue("block_count", "TRACKER_UPDATE", "Core permits at most one TRACKER_UPDATE block"))
+
+    # Pair and parse all paired block families with a single ordered stack.
+    paired = re.compile(r"\[(/)?(TRACKER_UPDATE|INIT:(?:CHARACTER|LOCATION)|SUMMARY:(?:CHAPTER|ARC|GLOBAL)|SCENE)\]", re.I)
+    stack = []
+    parsed_blocks = []
+    for match in paired.finditer(raw_text):
+        is_close, tag = bool(match.group(1)), match.group(2).upper()
+        if not is_close:
+            stack.append((tag, match.start(), match.end()))
+        else:
+            if not stack:
+                issues.append(_issue("unexpected_close", tag, "closing tag without matching opening tag", match.start()))
+                continue
+            open_tag, start, body_start = stack.pop()
+            if open_tag != tag:
+                issues.append(_issue("misnested_tag", tag, f"closing {tag} while {open_tag} is open", match.start()))
+                continue
+            parsed_blocks.append((tag, raw_text[body_start:match.start()], start))
+    for tag, start, _ in stack:
+        issues.append(_issue("unclosed_block", tag, "opening tag has no matching close", start))
+
+    for tag, body, offset in parsed_blocks:
+        if tag == "TRACKER_UPDATE":
+            records = _parse_update(body, issues, offset)
+            for rec in records:
+                _validate_update(rec, registry, issues, offset)
+            result["blocks"]["updates"].extend(records)
+        elif tag.startswith("INIT:"):
+            kind = tag.split(":", 1)[1].lower()
+            fields = _parse_kv_lines(body, INIT_FIELDS[kind], {"identity"}, tag, issues, offset)
+            if fields:
+                result["blocks"]["inits"].append({"card_type": kind, "fields": fields})
+        elif tag == "SCENE":
+            lines = [line for line in body.splitlines() if line.strip()]
+            if not lines:
+                issues.append(_issue("empty_block", tag, "scene block is empty", offset))
+                continue
+            head = [part.strip() for part in lines[0].split(" / ")]
+            if len(head) != 4:
+                issues.append(_issue("scene_header", tag, "expected region / location / Day N, HH:MM / weather", offset))
+                continue
+            scene = dict(zip(("region", "location", "when", "weather"), head))
+            tail = "\n".join(lines[1:])
+            extra = _parse_kv_lines(tail, SCENE_FIELDS, {"present", "goal"}, tag, issues, offset)
+            for key in scene:
+                if not scene[key]:
+                    issues.append(_issue("empty_value", tag, f"header field {key} must not be empty", offset))
+            if not TIME_RE.fullmatch(scene["when"]):
+                issues.append(_issue("pattern", tag, "when must match Day N, HH:MM", offset))
+            if "present" in extra:
+                scene["present"] = extra["present"]
+            if "goal" in extra:
+                scene["goal"] = extra["goal"]
+            scene.update({k: v for k, v in extra.items() if k not in {"present", "goal"}})
+            result["blocks"]["scenes"].append(scene)
+        elif tag.startswith("SUMMARY:"):
+            kind = tag.split(":", 1)[1]
+            try:
+                parts = _split_pipe(body.strip().lstrip("|"))
+                if len(parts) != SUMMARY_ARITY[kind]:
+                    raise ValueError(f"expected {SUMMARY_ARITY[kind]} fields, got {len(parts)}")
+                if kind == "CHAPTER":
+                    n, span, last, *rest = parts
+                    if not n.isdigit() or int(n) < 1 or not re.fullmatch(r"E\d+-E\d+", span) or not last.isdigit():
+                        raise ValueError("invalid chapter number, event span, or last_event_id")
+                    start_seq, end_seq = [int(x[1:]) for x in span.split("-")]
+                    if start_seq < 1 or end_seq < start_seq:
+                        raise ValueError("chapter event span must be ascending and positive")
+                    if any(not x for x in rest):
+                        raise ValueError("chapter summary fields must not be empty")
+                    summary = {"kind": "chapter", "n": int(n), "span": span,
+                               "last_event_id": int(last), "key_events": rest[0],
+                               "state_delta": rest[1], "open_threads": rest[2], "unpaid_seeds": rest[3]}
+                elif kind == "ARC":
+                    if not parts[0] or not parts[1] or not parts[2].isdigit() or any(not x for x in parts[3:]):
+                        raise ValueError("arc fields must be non-empty and last_event_id numeric")
+                    summary = {"kind": "arc", "name": parts[0], "chapters": parts[1],
+                               "last_event_id": int(parts[2]), "resolved": parts[3], "unresolved": parts[4]}
+                else:
+                    if any(not x for x in parts[:3]) or not parts[3].isdigit():
+                        raise ValueError("global fields must be non-empty and last_event_id numeric")
+                    summary = {"kind": "global", "synopsis": parts[0], "current_stakes": parts[1],
+                               "active_threads": parts[2], "last_event_id": int(parts[3])}
+                result["blocks"]["summaries"].append(summary)
+            except ValueError as exc:
+                issues.append(_issue("summary_schema", tag, str(exc), offset))
+
+    # Duplicate event IDs and monotonicity.
+    event_ids = [e["event_id"] for e in result["blocks"]["events"] if e.get("event_id")]
+    if len(event_ids) != len(set(event_ids)):
+        issues.append(_issue("duplicate_event", "EVENT", "duplicate event id in one response"))
+    if last_event_seq is not None:
+        previous = last_event_seq
+        for event in result["blocks"]["events"]:
+            seq = event.get("seq")
+            if seq is not None:
+                if seq <= previous:
+                    issues.append(_issue("event_sequence", "EVENT", f"E{seq} is not newer than current E{previous}"))
+                previous = seq
+    known = set(known_event_ids or [])
+    if known_event_ids is not None:
+        known.update(event_ids)
+        for rec in result["blocks"]["updates"]:
+            ref = rec.get("ref")
+            if ref and ref not in known:
+                issues.append(_issue("unresolved_event_ref", "TRACKER_UPDATE", f"ref {ref} does not exist in this branch"))
+    all_event_seq = {e["seq"] for e in result["blocks"]["events"] if e.get("seq") is not None}
+    for summary in result["blocks"]["summaries"]:
+        last = summary.get("last_event_id")
+        if last_event_seq is not None and last is not None and last > max([last_event_seq, *all_event_seq]):
+            issues.append(_issue("summary_event_ref", "SUMMARY", f"last_event_id {last} exceeds known branch event sequence"))
+        if summary.get("kind") == "chapter":
+            lo, hi = [int(x[1:]) for x in summary["span"].split("-")]
+            if last is not None and last < hi:
+                issues.append(_issue("summary_event_span", "SUMMARY:CHAPTER", "last_event_id precedes chapter span end"))
+
+    if issues:
+        result["status"] = "invalid"
+        result["valid"] = False
+    else:
+        has_blocks = any(result["blocks"].values())
+        result["status"] = "valid" if has_blocks else "valid_no_state_change"
+        result["valid"] = True
+    return result
