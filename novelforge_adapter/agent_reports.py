@@ -65,16 +65,17 @@ class AgentReportMixin:
             raise StorageError("Agent Report branch_state_version must be an integer")
         self.db.begin()
         try:
-            if self.get_state_version(branch_uid) != branch_version:
-                raise VersionConflict("branch changed after Agent Report generation")
-            self._agent_report_source(branch_uid, source)
             existing = self.db.query("SELECT * FROM agent_reports WHERE request_uid=?", (request_uid,))
             if existing:
                 row = dict(existing[0])
                 if row["branch_uid"] != branch_uid or row["report_hash"] != report_hash or row["prompt_hash"] != prompt_hash:
                     raise VersionConflict("request_uid already belongs to a different Agent Report")
+                reasons = self._agent_report_stale_reasons(branch_uid, row)
                 self.db.commit()
-                return self._decode_agent_report(row, stale=False, stale_reasons=[])
+                return self._decode_agent_report(row, stale=bool(reasons), stale_reasons=reasons)
+            if self.get_state_version(branch_uid) != branch_version:
+                raise VersionConflict("branch changed after Agent Report generation")
+            self._agent_report_source(branch_uid, source)
             report_uid = "areport-" + uuid.uuid4().hex
             source = source or {}
             self.db.exec(
