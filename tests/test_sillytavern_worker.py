@@ -48,6 +48,18 @@ class SillyTavernWorkerTests(unittest.TestCase):
 
     def test_persistent_worker_creates_freeform_candidate(self):
         self.call("ensure_branch", {"branch_uid":"b1", "story_uid":"s1", "chat_uid":"c1"})
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("INSERT INTO writing_projects VALUES(?,?,?,?,?,?,?)",
+                       ("p1","s1","Project","","{}",1,1))
+            db.execute("INSERT INTO writing_books VALUES(?,?,?,?,?,?,?,?,?)",
+                       ("book1","p1",None,"Book",0,"planned","{}",1,1))
+            db.execute("INSERT INTO writing_chapters VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       ("chapter1","book1",None,1,0,"Chapter","planned",None,None,None,"{}",1,1))
+            db.execute("INSERT INTO writing_scenes VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                       ("scene1","chapter1",1,0,"Scene","planned",None,None,None,"{}",1,1))
+        targets = self.call("list_writing_targets", {"branch_uid":"b1"})
+        self.assertEqual([row["chapter_uid"] for row in targets["chapters"]], ["chapter1"])
+        self.assertEqual([row["scene_uid"] for row in targets["scenes"]], ["scene1"])
         document = self.call("create_freeform_document", {
             "branch_uid":"b1", "document_uid":"doc1", "title":"Standalone"})
         self.assertEqual(document["document_uid"], "doc1")
@@ -70,6 +82,31 @@ class SillyTavernWorkerTests(unittest.TestCase):
         accepted = self.call("accept_freeform_draft", {
             "branch_uid":"b1", "document_uid":"doc1", "draft_uid":draft_uid})
         self.assertEqual(accepted["status"], "accepted")
+
+    def test_worker_creates_and_reviews_scene_candidate(self):
+        self.call("ensure_branch", {"branch_uid":"scene-branch", "story_uid":"scene-story", "chat_uid":"scene-chat"})
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("INSERT INTO writing_projects VALUES(?,?,?,?,?,?,?)",
+                       ("scene-project","scene-story","Project","","{}",1,1))
+            db.execute("INSERT INTO writing_books VALUES(?,?,?,?,?,?,?,?,?)",
+                       ("scene-book","scene-project",None,"Book",0,"planned","{}",1,1))
+            db.execute("INSERT INTO writing_chapters VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       ("scene-chapter","scene-book",None,1,0,"Chapter","planned",None,None,None,"{}",1,1))
+            db.execute("INSERT INTO writing_scenes VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                       ("scene-target","scene-chapter",1,0,"Scene","planned",None,None,None,"{}",1,1))
+        result = self.call("create_candidate_from_raw", {
+            "branch_uid":"scene-branch", "object_type":"scene", "object_uid":"scene-target",
+            "raw_text":"Герой остановился у ворот.",
+            "mode":"Novel", "task":"scene_generation",
+            "source_message_uid":"scene-message", "source_swipe_uid":"scene-swipe", "source_revision":1})
+        self.assertEqual(result["status"], "candidate_created")
+        drafts = self.call("list_drafts", {
+            "branch_uid":"scene-branch", "object_type":"scene", "object_uid":"scene-target"})
+        self.assertEqual(len(drafts["drafts"]), 1)
+        reviewed = self.call("review_draft", {
+            "branch_uid":"scene-branch", "object_type":"scene", "object_uid":"scene-target",
+            "draft_uid":drafts["drafts"][0]["draft_uid"]})
+        self.assertEqual(reviewed["status"], "review")
 
     def test_rp_turn_persists_state_without_creating_manuscript_candidate(self):
         self.call("ensure_branch", {"branch_uid":"rp-branch", "story_uid":"rp-story", "chat_uid":"rp-chat"})
