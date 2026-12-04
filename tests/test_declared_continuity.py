@@ -234,5 +234,46 @@ class DeclaredContinuityTests(unittest.TestCase):
         self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM ledger")[0]["n"], 0)
 
 
+    def test_impact_classifies_saved_reports_by_exact_source_and_context(self):
+        import hashlib
+        def save_report(request_uid, target_uid=None, draft_uid=None, refs=None):
+            prompt = "Review this."
+            report_text = "Report " + request_uid
+            source = None
+            if draft_uid:
+                draft = next(item for item in self.adapter.list_drafts("b1", "scene", target_uid)
+                             if item["draft_uid"] == draft_uid)
+                source = {"target_type": "scene", "target_uid": target_uid,
+                          "draft_uid": draft_uid, "version_no": draft["version_no"],
+                          "content_hash": draft["content_hash"]}
+            report = {"kind": "report", "role_id": "reader", "branch_uid": "b1",
+                "branch_state_version": self.adapter.get_state_version("b1"),
+                "provider": "mock", "model": "test", "request_uid": request_uid,
+                "created_at": "2026-12-04T00:00:00+00:00", "source": source,
+                "context": {"block_count": 0, "estimated_tokens": 0, "dropped_count": 0,
+                            "source_refs": refs or []},
+                "prompt": prompt, "prompt_hash": hashlib.sha256(prompt.encode()).hexdigest(),
+                "report": report_text, "report_hash": hashlib.sha256(report_text.encode()).hexdigest()}
+            self.adapter.save_agent_report(report)
+        first_version = self.adapter.get_state_version("b1")
+        self.adapter.create_draft("b1", "scene", self.first["scene_uid"], "First candidate", first_version)
+        second_version = self.adapter.get_state_version("b1")
+        self.adapter.create_draft("b1", "scene", self.second["scene_uid"], "Second candidate", second_version)
+        first_draft = self.adapter.list_drafts("b1", "scene", self.first["scene_uid"])[0]
+        second_draft = self.adapter.list_drafts("b1", "scene", self.second["scene_uid"])[0]
+        save_report("direct", self.first["scene_uid"], first_draft["draft_uid"])
+        save_report("context", self.second["scene_uid"], second_draft["draft_uid"],
+                    [{"scene_uid": self.first["scene_uid"]}])
+        save_report("downstream", self.second["scene_uid"], second_draft["draft_uid"])
+        save_report("unrelated")
+        impact = self.adapter.analyze_writing_impact("b1", "scene", self.first["scene_uid"])
+        by_id = {item["report_uid"]: item["impact"] for item in impact["reports"]}
+        stored = {item["request_uid"]: item["report_uid"] for item in self.adapter.list_agent_reports("b1")}
+        self.assertEqual(by_id[stored["direct"]], "direct_source")
+        self.assertEqual(by_id[stored["context"]], "context_reference")
+        self.assertEqual(by_id[stored["downstream"]], "downstream_source")
+        self.assertEqual(by_id[stored["unrelated"]], "not_stale")
+        self.assertEqual(impact["report_counts"]["downstream_source"], 1)
+
 if __name__ == "__main__":
     unittest.main()
