@@ -15,7 +15,7 @@ const allowedOperations = new Set([
     'health', 'ensure_branch', 'get_state_version', 'validate_output_contract',
     'create_freeform_document', 'create_candidate_from_raw', 'list_freeform_drafts',
     'create_freeform_draft', 'review_freeform_draft', 'reject_freeform_draft',
-    'accept_freeform_draft', 'on_swipe', 'on_edit', 'on_delete',
+    'accept_freeform_draft', 'on_swipe', 'on_swipe_delete', 'on_edit', 'on_delete',
 ]);
 
 export const info = {
