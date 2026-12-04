@@ -156,7 +156,7 @@ This addendum supersedes earlier Current progress statements where they conflict
 | Backup/Restore | Implemented | Automated tests; real user DB restore drill still required |
 | Runtime Profiles/Diagnostics/Cancel | Implemented | Automated tests; real provider cancellation varies by endpoint |
 | SillyTavern bridge | Implemented, optional | Source/worker CI; running ST 1.19.1 validation pending |
-| Agent Roles | Backend MVP + CLI implemented | API/UI integration and report persistence remain |
+| Agent Roles | Backend + CLI + API + UI implemented | Immutable report persistence remains |
 | Live 12-scenario behavior gate | Not run on current HEAD | docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md |
 
 ### Resume protocol after interruption
