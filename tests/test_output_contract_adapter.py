@@ -260,6 +260,16 @@ status: active
             )
         self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 0)
 
+    def test_generation_candidate_rejects_boolean_revision_number(self):
+        self.seed_scene_target()
+        with self.assertRaises(Exception):
+            self.adapter.create_candidate_from_raw(
+                "branch-a", "scene", "sc1", "Текст сцены.",
+                expected_version=0, mode="Novel",
+                source_message_uid="m-bool", source_swipe_uid="sw1", source_revision=True,
+            )
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 0)
+
     def test_chapter_candidate_creation_is_supported(self):
         self.seed_scene_target()
         result = self.adapter.create_candidate_from_raw(
