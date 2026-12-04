@@ -43,6 +43,8 @@ assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available 
 assert "function renderCandidateDiff" in html and "diffMode" in html, "Candidate Diff must support two display modes"
 assert "function loadContinuityIndex" in html and "/api/continuity/index" in html, "Mention suggestions must use the branch-scoped continuity index"
 assert "async function runPipelineStep" in html and "async function runPipeline()" in html, "Agent Pipelines must run specialist steps sequentially"
+assert "function loadChapterBoard" in html and "writingViewTimeline" in html, "Chapter Board view must use the writing timeline API"
+assert 'id="viewEditor"' in html and 'id="viewDiff"' in html and 'id="viewTimeline"' in html, "Writing Surface must expose Editor, Diff and Timeline views"
 assert 'id="pipelinePreset"' in html and 'id="cancelPipeline"' in html, "Pipeline UI must expose presets and cancellation"
 assert 'bindMentionInput("agentPrompt")' in html and 'bindMentionInput("noteContent")' in html, "@ mentions must work in agent prompts and scene notes"
 assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"

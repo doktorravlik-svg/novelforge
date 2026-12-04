@@ -176,3 +176,11 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - Writer output is a Candidate only. The next step receives its exact newly-created Candidate UID; if the UID cannot be identified unambiguously, the pipeline stops rather than guessing. No Candidate is accepted and no Canon Proposal is applied automatically.
 - Planner output is passed into the Writer prompt with a bounded prompt length. Review reports remain ephemeral until the author explicitly saves them.
 - Named model/provider mixing is not yet supported by this UI: current `profile_override` controls sampling fields, not model/provider selection. Do not present localStorage role labels as actual model switching.
+
+
+## 10. Chapter Board and central writing views
+
+- Writing Surface now has top-level Editor, Diff and Chapter Timeline views. Candidate selectors and Diff output live in the central workspace rather than the Inspector.
+- Chapter Board consumes `/api/writing/timeline` plus the deterministic chapter editorial-review endpoint. Cards show scene order, story-time anchor, POV, location, branch status, Beats, notes and Candidate counts.
+- Continuity status distinguishes declared checks with findings, declarations checked without findings, and scenes with no declarations. It does not imply semantic prose validation.
+- Selecting a scene from the Board opens that scene through the existing branch-scoped hierarchy API.

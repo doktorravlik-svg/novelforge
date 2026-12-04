@@ -373,3 +373,10 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 - Pipeline steps have visible states and cancellation. Navigation changes request cancellation. Writer produces an immutable Candidate; downstream Continuity Editor receives the exact new Candidate UID. Candidate acceptance, Canon changes and report persistence remain explicit author actions.
 - If Writer finishes but a new Candidate cannot be identified safely, the pipeline stops rather than guessing. Planner output is bounded before forwarding to Writer.
 - Role-to-model mixing is deliberately not claimed as implemented: backend `profile_override` currently supports sampling overrides only. Model/provider routing per role needs a Runtime-level profile selection contract.
+
+
+### Chapter Board checkpoint — 2026-12-04
+
+- Added central Editor / Diff / Chapter Timeline tabs. Diff selectors and rendering moved out of the Inspector into the central Writing Surface.
+- Chapter Board uses existing `/api/writing/timeline` and deterministic chapter review results; displays story time, POV, location, status, Beats, notes and Candidate counts. Continuity badges distinguish findings, declared checks with no findings and no declarations.
+- Board navigation opens the selected scene using the existing hierarchy target flow. No automatic Canon updates or prose-derived facts are performed.
