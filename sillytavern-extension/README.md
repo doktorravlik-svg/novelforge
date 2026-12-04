@@ -1,0 +1,23 @@
+# SillyTavern NovelForge frontend extension
+
+Install this folder as `public/scripts/extensions/third-party/novelforge` in SillyTavern 1.19.1. The local server bridge in `plugins/novelforge/sillytavern-server-plugin` must also be installed and enabled.
+
+After restarting ST, open Extensions → NovelForge and enable “Capture writing generations as Candidates”. Choose Novel, Co-writer or Universal. RP mode deliberately creates no manuscript Candidates.
+
+When enabled, the extension:
+- creates a stable NovelForge story/branch/Freeform document identity in the current chat metadata;
+- captures streaming output snapshots before ST cleanup when available;
+- captures the supported BEFORE_REGEX message text as a fallback and records its lower capture fidelity;
+- assigns persistent message and per-swipe UIDs and a per-swipe revision number;
+- creates a Freeform Candidate after finalized assistant message receipt;
+- forwards edit, swipe, swipe-delete and message-delete lifecycle events to the local Adapter;
+- never accepts a Candidate automatically and makes no Canon changes during Candidate creation.
+
+Capture fidelity is stored in Candidate metadata:
+- stream_snapshot_pre_cleanup: ST's current cumulative stream text before cleanUpMessage/Regex;
+- stored_pre_regex: the BEFORE_REGEX formatting-hook text, after ST cleanup but before custom Regex;
+- stored_message_fallback: the chat message text if no BEFORE_REGEX snapshot was observed.
+
+The extension does not yet provide a Candidate browser/review editor, a Book/Chapter/Scene target selector, or a Canon-proposal review UI. It currently writes to one Freeform document per chat.
+
+All API calls are same-origin to /api/plugins/novelforge and use ST request headers. No cloud service or extra model call is used.
