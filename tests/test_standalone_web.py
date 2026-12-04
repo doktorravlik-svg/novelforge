@@ -1,5 +1,6 @@
 import json
 import threading
+import time
 import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -34,6 +35,28 @@ class _Adapter:
     def get_scene_timeline(self, branch_uid, chapter_uid):
         return {"branch_uid": branch_uid, "chapter_uid": chapter_uid,
                 "scene_count": 1, "scenes": [{"scene_uid": "scene-1"}]}
+
+    def get_character_location_timeline(self, branch_uid, character_uid, book_uid=None):
+        return {"branch_uid": branch_uid, "character_uid": character_uid,
+                "scope": "explicit_scene_declarations_only", "natural_language_inference": False,
+                "current_locations": ["loc-1"], "location_state_known": True,
+                "timeline": [{"scene_uid": "scene-1", "scene_title": "Scene",
+                              "evidence": [{"action": "arrived", "location_uid": "loc-1"}]}]}
+
+    def get_event_link_timeline(self, branch_uid, event_id=None):
+        return {"branch_uid": branch_uid, "event_id": event_id,
+                "scope": "explicit_event_declarations_only", "natural_language_inference": False,
+                "link_count": 1, "links": [{"event_id": event_id or "evt-1",
+                    "character_uid": "char-1", "location_uid": "loc-1",
+                    "story_time": "day-1", "scene_uid": "scene-1"}]}
+
+    def analyze_writing_impact(self, branch_uid, target_type, target_uid):
+        return {"branch_uid": branch_uid, "target_type": target_type, "target_uid": target_uid,
+                "read_only": True, "model_called": False, "mutates_manuscript": False,
+                "mutates_canon": False, "affected_scene_count": 1, "continuity": [],
+                "reports": [], "report_counts": {"direct_source": 0, "context_reference": 0,
+                    "branch_scope_unknown": 0, "not_stale": 0}}
+
 
     def get_writing_target(self, branch_uid, object_type, object_uid):
         return {"object": {"title": "Scene"}, "state": {"outline_text": "Goal"},
@@ -241,6 +264,20 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(result["state_version"], 2)
 
+    def test_character_location_timeline_route(self):
+        _, result = self.request("/api/continuity/locations?branch_uid=b1&character_uid=char-1")
+        self.assertEqual(result["timeline"]["current_locations"], ["loc-1"])
+        self.assertFalse(result["timeline"]["natural_language_inference"])
+
+    def test_event_link_timeline_route(self):
+        _, result = self.request("/api/continuity/events?branch_uid=b1&event_id=evt-1")
+        self.assertEqual(result["timeline"]["links"][0]["event_id"], "evt-1")
+
+    def test_impact_analysis_route_is_read_only(self):
+        _, result = self.request("/api/impact?branch_uid=b1&target_type=scene&target_uid=scene-1")
+        self.assertTrue(result["impact"]["read_only"])
+        self.assertFalse(result["impact"]["model_called"])
+
     def test_scene_timeline_route(self):
         _, result = self.request("/api/writing/timeline?branch_uid=b1&chapter_uid=chapter-1")
         self.assertEqual(result["timeline"]["scene_count"], 1)
@@ -266,21 +303,31 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(self.runtime.calls[0][2]["task"], "revision")
         self.assertEqual(self.runtime.calls[0][2]["selected_draft_uid"], "draft-parent")
 
-    def test_agent_roles_list_and_planner_report_api(self):
+    def test_agent_roles_list_and_planner_report_api_with_progress(self):
         _, roles = self.request("/api/agent-roles")
         self.assertEqual({item["role_id"] for item in roles["roles"]},
                          {"planner", "writer", "continuity_editor", "line_editor", "reader"})
         status, result = self.request("/api/agent-roles/run", {
             "role_id": "planner", "branch_uid": "b1",
-            "prompt": "Suggest three scene directions", "request_uid": "role-123"})
-        self.assertEqual(status, 200)
-        report = result["agent_role"]
+            "prompt": "Suggest three scene directions", "request_uid": "role-123", "stream": True})
+        self.assertEqual(status, 202)
+        self.assertEqual(result["request_uid"], "role-123")
+        job = None
+        for _ in range(30):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=role-123")
+            job = snapshot["job"]
+            if job["state"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "completed", job)
+        report = job["agent_role"]
         self.assertEqual(report["kind"], "report")
         self.assertEqual(report["provider"], "mock-provider")
         self.assertEqual(report["request_uid"], "role-123")
         self.assertFalse(report["mutates_manuscript"])
         self.assertFalse(report["mutates_canon"])
         self.assertEqual(report["report"], "Mock role report")
+        self.assertGreaterEqual(job["progress_chars"], len("Mock role report"))
 
     def test_agent_role_api_rejects_unknown_role(self):
         with self.assertRaises(HTTPError) as caught:
