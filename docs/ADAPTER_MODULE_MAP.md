@@ -79,3 +79,6 @@ Agent Roles contract:
 - `web/index.html` contains the Authoring Desk Agent Roles panel.
 - Role execution is synchronous per HTTP request but the ThreadingHTTPServer permits a separate cancellation request; provider cancellation is keyed by request UID.
 - Reports remain ephemeral and are not persisted by the UI/API.
+
+
+Agent Report persistence is planned as a separate Adapter subsystem and schema migration 0.1.12; it is not implemented yet. See docs/AGENT_REPORT_PERSISTENCE_DESIGN.md. Do not store reports in manuscript drafts, Canon, Ledger or branch snapshots.
