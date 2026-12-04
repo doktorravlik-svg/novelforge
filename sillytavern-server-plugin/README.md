@@ -27,8 +27,8 @@ The route is mounted by the ST server plugin loader after its login middleware. 
 - Requests use newline-delimited JSON over stdin/stdout; stderr is reserved for diagnostics.
 - The worker serializes operations and never starts a model or makes cloud requests.
 - Only explicitly allowlisted operations are accepted.
-- The browser must never access the SQLite file directly.
+- The browser must never access the SQLite file directly. The allowlisted operations include strict RP orchestration, Freeform and Scene/Chapter Candidate creation, target discovery, Candidate listing/review/rejection/acceptance, and message/swipe lifecycle notifications.
 
 ## Current limitation
 
-This is only the local backend bridge. The browser-side NovelForge extension, UI, chat/swipe identity tagging and event wiring are not included yet. The bridge should not be treated as a complete ST integration until the capture lifecycle acceptance tests in docs/SILLYTAVERN_1_19_1_INTEGRATION_AUDIT.md pass.
+This is the local backend bridge. The opt-in browser extension lives in the sibling sillytavern-extension folder and provides target selection, Candidate list/review controls, chat/swipe identity tagging and event wiring. Neither part has yet been runtime-tested inside a running ST 1.19.1 instance; the integration is not considered production-verified until the capture lifecycle acceptance tests in docs/SILLYTAVERN_1_19_1_INTEGRATION_AUDIT.md pass.
