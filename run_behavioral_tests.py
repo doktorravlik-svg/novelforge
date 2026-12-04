@@ -392,7 +392,13 @@ def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
             adapter.close()
         except Exception as e:
             print(f"ERROR: {e}")
-            results.append({"run": run_idx, "verdict": "ERROR", "notes": [str(e)]})
+            results.append({
+                "run": run_idx, "verdict": "ERROR", "notes": [str(e)],
+                "mode": scenario.get("mode", "unspecified"),
+                "task": scenario.get("task", "unspecified"),
+                "contract_ok": False, "contract_failure_class": "harness",
+                "contract_status": "unavailable", "commit_status": "error",
+            })
         finally:
             try: os.unlink(tmp_db.name)
             except OSError: pass
@@ -524,7 +530,7 @@ def main():
     args = parser.parse_args()
 
     print("=" * 70)
-    print("NovelForge Behavioral Test Runner v2.2.4 + Adapter 0.1.4")
+    print(f"NovelForge Behavioral Test Runner v2.2.4 + Adapter {ADAPTER_VERSION}")
     print("=" * 70)
     print(f"Profile: {args.profile}")
     print(f"Core: {args.core}")
