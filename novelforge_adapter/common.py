@@ -67,6 +67,7 @@ def dump_known(items):
 class ParseError(Exception): pass
 class ValidationError(Exception): pass
 class StorageError(Exception): pass
+class NotFoundError(StorageError): pass
 class VersionConflict(Exception): pass
 
 # ---------- строгий разделитель полей ----------

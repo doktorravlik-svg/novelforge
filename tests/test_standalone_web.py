@@ -425,6 +425,66 @@ class AuthoringWebTests(unittest.TestCase):
                 "request_uid": "not-generated-here", "report": "forged content"})
         self.assertEqual(caught.exception.code, 400)
 
+    def test_missing_saved_agent_report_returns_404(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-reports/not-a-report?branch_uid=b1")
+        self.assertEqual(caught.exception.code, 404)
+
+    def test_agent_roles_can_run_in_parallel(self):
+        from threading import Barrier
+        class ParallelClient(_Client):
+            def __init__(self):
+                super().__init__()
+                self.barrier = Barrier(2)
+            def chat(self, messages, model, profile=None, stream=False, on_update=None,
+                     cancel_event=None, request_uid=None):
+                self.barrier.wait(timeout=2)
+                return "Parallel report"
+        self.runtime.client = ParallelClient()
+        for uid in ("parallel-a", "parallel-b"):
+            status, _ = self.request("/api/agent-roles/run", {
+                "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                "request_uid": uid, "stream": False})
+            self.assertEqual(status, 202)
+        terminal = {}
+        for _ in range(100):
+            for uid in ("parallel-a", "parallel-b"):
+                if uid not in terminal:
+                    _, snapshot = self.request("/api/agent-roles/status?request_uid=" + uid)
+                    state = snapshot["job"]["state"]
+                    if state in ("completed", "failed", "cancelled"):
+                        terminal[uid] = state
+            if len(terminal) == 2:
+                break
+            time.sleep(0.02)
+        self.assertEqual(terminal, {"parallel-a": "completed", "parallel-b": "completed"})
+
+    def test_shutdown_cancels_active_agent_roles(self):
+        self.runtime.client.block = True
+        status, _ = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+            "request_uid": "shutdown-role", "stream": True})
+        self.assertEqual(status, 202)
+        for _ in range(50):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=shutdown-role")
+            if snapshot["job"]["state"] == "running":
+                break
+            time.sleep(0.01)
+        self.server.shutdown()
+        self.assertTrue(self.runtime.client.block)
+
+    def test_version_conflict_maps_to_409_and_unexpected_error_to_500(self):
+        from novelforge_adapter.common import VersionConflict
+        self.adapter.save_writing_outline = lambda *args: (_ for _ in ()).throw(VersionConflict("changed"))
+        with self.assertRaises(HTTPError) as conflict:
+            self.request("/api/writing/save", {"branch_uid": "b1", "target_type": "chapter",
+                "target_uid": "ch1", "expected_version": 1, "action": "outline", "outline_text": "x"})
+        self.assertEqual(conflict.exception.code, 409)
+        self.adapter.list_branches = lambda: (_ for _ in ()).throw(RuntimeError("unexpected"))
+        with self.assertRaises(HTTPError) as failure:
+            self.request("/api/branches")
+        self.assertEqual(failure.exception.code, 500)
+
     def test_agent_role_cancel_wins_race_after_provider_returns(self):
         from threading import Event
         from unittest.mock import patch

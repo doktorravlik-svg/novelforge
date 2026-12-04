@@ -8,15 +8,22 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .agent_roles import AgentRoleRunner
+from novelforge_adapter.common import NotFoundError
 
 _MAX_BODY = 2 * 1024 * 1024
 _UI_FILE = Path(__file__).resolve().parent / "web" / "index.html"
+MAX_AGENT_ROLE_JOBS = 100
+MAX_CONCURRENT_AGENT_ROLE_JOBS = 8
 
 
 def _json_default(value):
     if isinstance(value, bytes):
         return value.decode("utf-8", errors="replace")
     return str(value)
+
+
+class AgentRoleCapacityError(RuntimeError):
+    """Raised when the bounded background Agent Role executor is saturated."""
 
 
 def create_server(adapter, runtime, host="127.0.0.1", port=8765):
@@ -27,6 +34,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
     agent_report_cache = {}
     agent_report_cache_lock = threading.Lock()
     agent_role_jobs = {}
+    agent_role_threads = {}
     agent_role_jobs_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -83,8 +91,10 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
 
         def _error(self, exc):
             name = type(exc).__name__
-            status = (409 if name == "VersionConflict" else
+            status = (404 if isinstance(exc, NotFoundError) else
+                      409 if name == "VersionConflict" else
                       422 if name in ("StorageError", "ValidationError") else
+                      429 if isinstance(exc, AgentRoleCapacityError) else
                       413 if isinstance(exc, OverflowError) else
                       400 if isinstance(exc, (ValueError, KeyError)) else 500)
             self._send(status, {"ok": False, "error": {"type": name, "message": str(exc)}})
@@ -402,14 +412,26 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         "cancel_event": threading.Event(), "result": None, "error": None,
                     }
                     with agent_role_jobs_lock:
-                        if request_uid in agent_role_jobs or request_uid in agent_report_cache:
+                        for old_uid in list(agent_role_jobs):
+                            old_job = agent_role_jobs[old_uid]
+                            if old_job.get("state") in ("completed", "failed", "cancelled") and len(agent_role_jobs) >= MAX_AGENT_ROLE_JOBS:
+                                agent_role_jobs.pop(old_uid, None)
+                        active_count = sum(1 for item in agent_role_jobs.values()
+                                           if item.get("state") not in ("completed", "failed", "cancelled"))
+                        if active_count >= MAX_CONCURRENT_AGENT_ROLE_JOBS:
+                            raise AgentRoleCapacityError("maximum concurrent Agent Role jobs reached")
+                        if request_uid in agent_role_jobs:
                             raise ValueError("request_uid is already in use")
+                        with agent_report_cache_lock:
+                            cached = agent_report_cache.get(request_uid)
+                            if cached is not None and time.monotonic() - cached[0] > 1800:
+                                agent_report_cache.pop(request_uid, None)
+                                cached = None
+                            if cached is not None:
+                                raise ValueError("request_uid is already in use")
+                        if len(agent_role_jobs) >= MAX_AGENT_ROLE_JOBS:
+                            raise AgentRoleCapacityError("Agent Role job history is full; retry after terminal jobs are pruned")
                         agent_role_jobs[request_uid] = job
-                        while len(agent_role_jobs) > 100:
-                            oldest = next(iter(agent_role_jobs))
-                            if agent_role_jobs[oldest].get("state") not in ("completed", "failed", "cancelled"):
-                                break
-                            agent_role_jobs.pop(oldest)
 
                     def run_role_job():
                         def progress_update(accumulated):
@@ -472,8 +494,11 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                                     current["error"] = {"type": type(exc).__name__, "message": str(exc)}
                                     current["preview"] = ""
 
-                    threading.Thread(target=run_role_job, name="NovelForgeRole-" + request_uid[:24],
-                                     daemon=True).start()
+                    worker = threading.Thread(target=run_role_job, name="NovelForgeRole-" + request_uid[:24],
+                                               daemon=True)
+                    with agent_role_jobs_lock:
+                        agent_role_threads[request_uid] = worker
+                    worker.start()
                     self._send(202, {"ok": True, "request_uid": request_uid,
                                      "job": {"state": "queued", "phase": "queued"}})
                 elif self.path == "/api/generate/cancel":
@@ -548,6 +573,26 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
             except Exception as exc:
                 self._error(exc)
 
-    server = ThreadingHTTPServer((host, int(port)), Handler)
+    class NovelForgeHTTPServer(ThreadingHTTPServer):
+        def shutdown(self):
+            with agent_role_jobs_lock:
+                active = [(uid, job) for uid, job in agent_role_jobs.items()
+                          if job.get("state") not in ("completed", "failed", "cancelled")]
+                for _uid, job in active:
+                    job["cancel_requested"] = True
+                    job["cancel_event"].set()
+            for uid, _job in active:
+                try:
+                    runtime.cancel_generation(uid)
+                except Exception:
+                    pass
+            super().shutdown()
+            with agent_role_jobs_lock:
+                workers = list(agent_role_threads.values())
+            for worker in workers:
+                if worker is not threading.current_thread():
+                    worker.join(timeout=2.0)
+
+    server = NovelForgeHTTPServer((host, int(port)), Handler)
     server.daemon_threads = True
     return server

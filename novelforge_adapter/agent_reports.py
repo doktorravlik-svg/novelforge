@@ -114,7 +114,7 @@ class AgentReportMixin:
         rows = self.db.query("SELECT * FROM agent_reports WHERE branch_uid=? AND report_uid=?",
                              (branch_uid, report_uid))
         if not rows:
-            raise StorageError("unknown Agent Report for this branch")
+            raise NotFoundError("unknown Agent Report for this branch")
         row = dict(rows[0])
         reasons = self._agent_report_stale_reasons(branch_uid, row)
         return self._decode_agent_report(row, stale=bool(reasons), stale_reasons=reasons)
