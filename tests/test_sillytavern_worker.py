@@ -18,6 +18,7 @@ class SillyTavernWorkerTests(unittest.TestCase):
         env = os.environ.copy()
         env["NOVELFORGE_DB_PATH"] = str(Path(self.temp.name) / "worker.sqlite3")
         env["NOVELFORGE_REGISTRY_PATH"] = str(REGISTRY)
+        self.next_id = 1
         self.process = subprocess.Popen(
             [sys.executable, str(WORKER)], cwd=ROOT, env=env,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -33,7 +34,8 @@ class SillyTavernWorkerTests(unittest.TestCase):
         self.temp.cleanup()
 
     def call(self, op, args=None):
-        request_id = id(args) ^ hash(op)
+        request_id = self.next_id
+        self.next_id += 1
         self.process.stdin.write(json.dumps({"id": request_id, "op": op, "args": args or {}}, ensure_ascii=False) + "\n")
         self.process.stdin.flush()
         response = json.loads(self.process.stdout.readline())
