@@ -69,6 +69,31 @@ class SillyTavernWorkerTests(unittest.TestCase):
             "branch_uid":"b1", "document_uid":"doc1", "draft_uid":draft_uid})
         self.assertEqual(accepted["status"], "accepted")
 
+    def test_rp_turn_persists_state_without_creating_manuscript_candidate(self):
+        self.call("ensure_branch", {"branch_uid":"rp-branch", "story_uid":"rp-story", "chat_uid":"rp-chat"})
+        raw = """Кай открыл дверь и вошёл в зал.
+[EVENT|E1|Day 1, 10:05|chr_a|открыл дверь|дверь открыта|Кай вошёл в зал|P1]
+[TRACKER_UPDATE]
+type: item
+id: key_a
+field: owner
+scope: mutable
+ref: E1
+was: nobody
+now: chr_a
+cause: Кай открыл дверь
+when: Day 1, 10:05
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.call("orchestrate_strict", {
+            "branch_uid":"rp-branch", "message_uid":"rp-message", "swipe_uid":"rp-swipe",
+            "source_revision":1, "raw_text":raw, "mode":"RP", "task":"rp_turn",
+            "persist_state":True})
+        self.assertEqual(result["commit"], "committed")
+        self.assertEqual(result["validation"]["status"], "valid")
+        self.assertEqual(self.process.poll(), None)
+
     def test_worker_rejects_unknown_operation(self):
         self.process.stdin.write(json.dumps({"id":99,"op":"shell","args":{}}) + "\n")
         self.process.stdin.flush()
