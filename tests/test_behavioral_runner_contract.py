@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from run_behavioral_tests import load_registry, ADAPTER_VERSION, build_report, build_system_prompt
+from run_behavioral_tests import load_registry, load_scenarios, ADAPTER_VERSION, build_report, build_system_prompt
 
 class BehavioralRunnerRegistryTests(unittest.TestCase):
     def test_loads_full_repository_registry(self):
@@ -35,6 +35,14 @@ class BehavioralRunnerRegistryTests(unittest.TestCase):
     def test_unknown_mode_is_not_silently_mapped_to_universal(self):
         with self.assertRaises(ValueError):
             build_system_prompt(str(ROOT / "NovelForge_v2.2.4.json"), "Unknown")
+
+    def test_scenarios_define_task_and_state_persistence_policy(self):
+        scenarios = load_scenarios(str(ROOT / "behavioral_scenarios.json"))
+        by_id = {item["id"]: item for item in scenarios}
+        self.assertTrue(by_id["B01_user_agency"]["persist_state"])
+        self.assertEqual(by_id["B01_user_agency"]["task"], "rp_turn")
+        self.assertFalse(by_id["B02_canon_integrity"]["persist_state"])
+        self.assertEqual(by_id["B02_canon_integrity"]["task"], "scene_generation")
 
     def test_runner_uses_current_adapter_release(self):
         self.assertEqual(ADAPTER_VERSION, "0.1.10.0-rc1")
