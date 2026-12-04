@@ -13,7 +13,7 @@ from novelforge_adapter.common import NotFoundError
 _MAX_BODY = 2 * 1024 * 1024
 _WEB_DIR = Path(__file__).resolve().parent / "web"
 _UI_FILE = _WEB_DIR / "index.html"
-_STATIC_FILES = {"/app.js": ("app.js", "text/javascript; charset=utf-8"), "/modules/api.js": ("modules/api.js", "text/javascript; charset=utf-8"), "/diff.js": ("diff.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
+_STATIC_FILES = {"/app.js": ("app.js", "text/javascript; charset=utf-8"), "/modules/api.js": ("modules/api.js", "text/javascript; charset=utf-8"), "/modules/dom.js": ("modules/dom.js", "text/javascript; charset=utf-8"), "/diff.js": ("diff.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
 MAX_AGENT_ROLE_JOBS = 100
 MAX_CONCURRENT_AGENT_ROLE_JOBS = 8
 

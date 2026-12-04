@@ -286,6 +286,7 @@ class AuthoringWebTests(unittest.TestCase):
         for path, content_type, marker in (
             ("/app.js", "text/javascript", 'import { api }'),
             ("/modules/api.js", "text/javascript", "export async function api("),
+            ("/modules/dom.js", "text/javascript", "export const $"),
             ("/diff.js", "text/javascript", "diffLines"),
             ("/style.css", "text/css", ":root{"),
         ):
