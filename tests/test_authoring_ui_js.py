@@ -42,6 +42,7 @@ assert 'data-continuity-add="event_links"' in html, "Event links must be editabl
 assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available and importable"
 assert "function renderCandidateDiff" in html and "diffMode" in html, "Candidate Diff must support two display modes"
 assert "function loadContinuityIndex" in html and "/api/continuity/index" in html, "Mention suggestions must use the branch-scoped continuity index"
+assert "menu.style.left" not in html and "menu.style.top" not in html, "Mention menu must not rely on inline styles under strict CSP"
 assert "async function runPipelineStep" in html and "async function runPipeline()" in html, "Agent Pipelines must run specialist steps sequentially"
 assert "function loadChapterBoard" in html and "writingViewTimeline" in html, "Chapter Board view must use the writing timeline API"
 assert 'id="viewEditor"' in html and 'id="viewDiff"' in html and 'id="viewTimeline"' in html, "Writing Surface must expose Editor, Diff and Timeline views"
