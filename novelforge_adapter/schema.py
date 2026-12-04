@@ -57,6 +57,7 @@ class SchemaMixin:
                 ("0.1.9", self._mig_019),
                 ("0.1.10", self._mig_0110),
                 ("0.1.11", self._mig_0111),
+                ("0.1.12", self._mig_0112),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -409,7 +410,7 @@ class SchemaMixin:
                            "scene_state","message_revisions","branch_snapshots",
                             "writing_projects","writing_series","writing_books","writing_arcs",
                             "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats",
-                            "writing_scene_drafts","writing_chapter_drafts","writing_audit","writing_canon_proposals","writing_canon_proposal_audit"}
+                            "writing_scene_drafts","writing_chapter_drafts","writing_audit","writing_canon_proposals","writing_canon_proposal_audit","agent_reports"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
@@ -445,6 +446,7 @@ class SchemaMixin:
             "writing_audit": {"audit_uid","branch_uid","object_type","object_uid","draft_uid","action","before_hash","after_hash","reason","actor","is_baseline","created_at"},
             "writing_canon_proposals": {"proposal_uid","branch_uid","target_type","target_uid","source_draft_uid","source_hash","proposed_record","rationale","status","created_by","created_at","reviewed_by","review_reason","reviewed_at","applied_record_uid","applied_at"},
             "writing_canon_proposal_audit": {"audit_uid","proposal_uid","branch_uid","action","actor","reason","created_at"},
+            "agent_reports": {"report_uid","branch_uid","role_id","provider","model","request_uid","branch_state_version","target_type","target_uid","source_draft_uid","source_version_no","source_content_hash","prompt_text","prompt_hash","context_source_refs","context_stats","report_text","report_hash","created_at"},
         }
         for table, need in required_cols.items():
             have = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
@@ -462,7 +464,8 @@ class SchemaMixin:
                              "idx_writing_notes_scene_order","idx_writing_notes_branch_scene",
                              "idx_writing_beats_scene_order","idx_writing_beats_branch_scene","idx_writing_object_state_lookup",
                             "idx_scene_drafts_version","idx_scene_drafts_branch_object","idx_chapter_drafts_version",
-                            "idx_chapter_drafts_branch_object","idx_writing_audit_branch_object","idx_canon_proposals_branch_status","idx_canon_proposals_source"}
+                            "idx_chapter_drafts_branch_object","idx_writing_audit_branch_object","idx_canon_proposals_branch_status","idx_canon_proposals_source",
+                             "idx_agent_reports_branch_created","idx_agent_reports_branch_role_created"}
         indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
         missing_indexes = required_indexes - indexes
         if missing_indexes:
@@ -478,7 +481,7 @@ class SchemaMixin:
                              "trg_writing_accept_scene_update","trg_writing_accept_chapter_update",
                              "trg_writing_audit_owner_insert","trg_scene_draft_status_transition","trg_chapter_draft_status_transition",
                              "trg_writing_audit_immutable_update",
-                             "trg_writing_audit_immutable_delete","trg_canon_proposal_immutable","trg_canon_proposal_status","trg_canon_proposal_no_delete","trg_canon_proposal_audit_immutable_update","trg_canon_proposal_audit_immutable_delete"}
+                             "trg_writing_audit_immutable_delete","trg_agent_reports_immutable_update","trg_agent_reports_immutable_delete","trg_canon_proposal_immutable","trg_canon_proposal_status","trg_canon_proposal_no_delete","trg_canon_proposal_audit_immutable_update","trg_canon_proposal_audit_immutable_delete"}
         triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
         if required_triggers - triggers:
             raise StorageError("missing writing ownership triggers: " + ",".join(sorted(required_triggers - triggers)))
@@ -631,6 +634,43 @@ class SchemaMixin:
                 BEFORE DELETE ON writing_canon_proposal_audit BEGIN
                 SELECT RAISE(ABORT,'Canon Proposal audit is append-only');
             END"""
+        ]
+        for statement in statements:
+            self.db.exec(statement)
+
+    def _mig_0112(self):
+        """Add immutable branch-scoped Agent Reports; reports are not manuscript or Canon state."""
+        statements = [
+            """CREATE TABLE IF NOT EXISTS agent_reports (
+                report_uid TEXT PRIMARY KEY,
+                branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                role_id TEXT NOT NULL CHECK(role_id IN ('planner','continuity_editor','line_editor','reader')),
+                provider TEXT NOT NULL,
+                model TEXT NOT NULL,
+                request_uid TEXT NOT NULL UNIQUE,
+                branch_state_version INTEGER NOT NULL CHECK(branch_state_version >= 0),
+                target_type TEXT CHECK(target_type IS NULL OR target_type IN ('freeform','scene','chapter')),
+                target_uid TEXT,
+                source_draft_uid TEXT,
+                source_version_no INTEGER,
+                source_content_hash TEXT,
+                prompt_text TEXT NOT NULL CHECK(length(prompt_text) BETWEEN 1 AND 20000),
+                prompt_hash TEXT NOT NULL CHECK(length(prompt_hash)=64),
+                context_source_refs TEXT NOT NULL DEFAULT '[]',
+                context_stats TEXT NOT NULL DEFAULT '{}',
+                report_text TEXT NOT NULL CHECK(length(report_text) BETWEEN 1 AND 300000),
+                report_hash TEXT NOT NULL CHECK(length(report_hash)=64),
+                created_at INTEGER NOT NULL,
+                CHECK((source_draft_uid IS NULL AND source_version_no IS NULL AND source_content_hash IS NULL)
+                   OR (source_draft_uid IS NOT NULL AND source_version_no IS NOT NULL
+                       AND source_content_hash IS NOT NULL AND target_type IS NOT NULL AND target_uid IS NOT NULL))
+            )""",
+            "CREATE INDEX IF NOT EXISTS idx_agent_reports_branch_created ON agent_reports(branch_uid,created_at DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_agent_reports_branch_role_created ON agent_reports(branch_uid,role_id,created_at DESC)",
+            """CREATE TRIGGER IF NOT EXISTS trg_agent_reports_immutable_update BEFORE UPDATE ON agent_reports
+               BEGIN SELECT RAISE(ABORT,'Agent Reports are immutable'); END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_agent_reports_immutable_delete BEFORE DELETE ON agent_reports
+               BEGIN SELECT RAISE(ABORT,'Agent Reports are retained for audit'); END"""
         ]
         for statement in statements:
             self.db.exec(statement)
