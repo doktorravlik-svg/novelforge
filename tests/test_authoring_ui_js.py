@@ -9,7 +9,8 @@ html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="
 scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "api.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "dom.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "state.js").read_text(encoding="utf-8")]
 assert scripts[0], "authoring UI app.js is empty"
 assert '<script type="module" src="/app.js"></script>' in html, "Authoring UI must load its native ES module entry"
-assert 'import { state as uiState' in scripts[0] and 'from "./modules/state.js";' in scripts[0], "App entry must import shared UI state"\nassert 'import { api } from "./modules/api.js";' in scripts[0] and 'import "./diff.js";' in scripts[0] and 'from "./modules/dom.js";' in scripts[0], "App entry must import local API, DOM and Diff modules"
+assert 'import { state as uiState' in scripts[0] and 'from "./modules/state.js";' in scripts[0], "App entry must import shared UI state"
+assert 'import { api } from "./modules/api.js";' in scripts[0] and 'import "./diff.js";' in scripts[0] and 'from "./modules/dom.js";' in scripts[0], "App entry must import local API, DOM and Diff modules"
 assert '<link rel="stylesheet" href="/style.css">' in html, "Authoring UI must load external style.css"
 assert "<style>" not in html and "<script>" not in html, "HTML must not embed CSS or JavaScript"
 html += "\\n" + "\\n".join(scripts)  # Include imported modules for static behavior assertions
