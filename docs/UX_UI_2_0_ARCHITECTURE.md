@@ -140,8 +140,9 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - [x] Split the standalone UI into `index.html`, `style.css`, and `app.js`; Python serves only the two allowlisted assets.
 - [x] Remove embedded CSS/JavaScript and inline style attributes; enforce self-only script/style CSP without `unsafe-inline`.
 - [x] Add static asset MIME/CSP/allowlist regression coverage.
-- [ ] Run Python compile, UI JavaScript syntax, standalone API, Agent Role and continuity/impact tests.
-- [ ] Verify all existing buttons/IDs/handlers remain connected.
+- [x] Run Python compile, UI JavaScript syntax, standalone API, Agent Role and continuity/impact tests (GitHub Actions PASS on 12d3604e8f020aa5cef2a1b3c40b38f54cc34c3f).
+- [x] Verify existing UI handlers and DOM IDs through Authoring UI regression tests.
+- [x] Verify static assets, MIME types, strict CSP and unknown asset rejection.
 - [ ] Update README and PROJECT_HANDOFF with exact commit and CI state.
 
 ## 8. Deferred API gaps identified by audit

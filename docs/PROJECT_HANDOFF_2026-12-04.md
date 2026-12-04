@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Последний code HEAD с полным CI PASS:** b7d721ae61d59b3d724e50f581e81545d9d1d872 (включает Agent Role cancellation/completion race fix, socket-level SSE cancellation, HTTP 413 body-limit handling и предыдущие concurrency safeguards)  
+**Последний проверенный code HEAD:** 12d3604e8f020aa5cef2a1b3c40b38f54cc34c3f (включает Agent Role cancellation/completion race fix, socket-level SSE cancellation, HTTP 413 body-limit handling и предыдущие concurrency safeguards)  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -47,12 +47,12 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| Latest code HEAD | b7d721ae61d59b3d724e50f581e81545d9d1d872 |
-| Latest branch HEAD before this handoff refresh | bc306ce03b8f3e5697ccd9c10b81642c58018f32 |
+| Latest verified branch HEAD | 12d3604e8f020aa5cef2a1b3c40b38f54cc34c3f |
+| Push CI | run 47360819999 — success |
+| PR CI | run 47360837417 — success |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Push CI | run 47350574284 — success (branch HEAD before handoff refresh: bc306ce0) |
-| PR CI | run 47350586251 — success (branch HEAD before handoff refresh: bc306ce0) |
+
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -299,10 +299,17 @@ python contract_smoke_check.py
 
 Текущая точка продолжения: API audit edge cases (parallel jobs, shutdown, malformed request types/metadata, branch isolation, 404/409/429/500 mapping, Impact/Stale + immutable saved Agent Reports) реализованы и покрыты regression tests. Static UI has now been split into `novelforge_runtime/web/index.html`, `style.css`, and `app.js`. Python serves `/app.js` and `/style.css` through a strict allowlist. Inline CSS/JS blocks and style attributes were removed; CSP now uses self-only script/style sources without `unsafe-inline`. Regression tests cover asset delivery, MIME types, CSP and rejection of unlisted files. No frontend build tool or external dependency was introduced.
 
-Phase A UI Foundation implemented in the current branch: three-pane layout, branch dropdown, Inspector tabs, resizable panes, themes, Zen, local preferences, status bar, editor buffer word count and branch-safe state reset. CI for the immediately preceding code HEAD 5fda9ace752f33f866da0b8fc13e0686cbb22af5 is PASS (Push + PR). Docs-only handoff update is now queued for CI on the latest HEAD. Дождаться зелёного CI на актуальном HEAD и затем продолжить Phase A: визуальная браузерная проверка, более полноценное древовидное представление hierarchy, counts/status badges, drag-and-drop with validation.
+Phase A UI Foundation implemented in the current branch: three-pane layout, branch dropdown, Inspector tabs, resizable panes, themes, Zen, local preferences, status bar, editor buffer word count and branch-safe state reset. CI на текущем проверенном HEAD `12d3604e8f020aa5cef2a1b3c40b38f54cc34c3f` PASS: Push run `47360819999`, PR run `47360837417`. UI assets split and strict CSP are covered by tests. Next: continue Phase A: визуальная браузерная проверка, более полноценное древовидное представление hierarchy, counts/status badges, drag-and-drop with validation.
 
 
 ### Phase A — UI Foundation implementation (initial slice)
+
+- UI source split completed: `web/index.html` (markup), `web/style.css` (styles), `web/app.js` (behavior). HTML reduced to 135 lines / ~16.8 KB; CSS ~8 KB; JS ~50.3 KB. The JS is now separate and Node syntax-checked, but remains one application entry module; before Phase B adds substantial behavior, split it into native ES modules by domain (`api`, `state`, `navigator`, `editor`, `inspector`, `agents`, `continuity/reports`) without a bundler. Keep explicit server asset allowlisting and avoid global state leakage.
+- Python `web.py` serves only `/app.js` and `/style.css` with explicit MIME types. Arbitrary files in `web/` are not exposed.
+- CSP hardened to `script-src 'self'; style-src 'self'` with no `unsafe-inline`; inline `<style>`, `<script>` and style attributes removed. Dynamic pane sizing uses CSSOM properties; static style is in CSS.
+- Added regression test for static asset delivery, MIME types, CSP and rejection of unlisted files.
+
+
 
 - Standalone Authoring Desk перестроен из двух колонок в три рабочие области: Project Navigator слева (с active branch dropdown), Writing Surface по центру, Inspector справа.
 - Inspector получил четыре вкладки: Scene & Canon, Agents, Candidates, Checks. Все существующие 117 DOM IDs сохранены; проверка на потерю ID пройдена при подготовке изменения.
