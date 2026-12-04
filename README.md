@@ -1,8 +1,8 @@
-# NovelForge v2.2.4 + Adapter 0.1.8
+# NovelForge v2.2.4 + Adapter 0.1.9
 
 Комплект «мозга» для длинных форм интерактивной прозы (Gemma 4 26B-A4B MoE, KoboldCPP + SillyTavern):
 ядро-промпт, контракт вывода, машиночитаемая схема, реестр полей, runtime-адаптер с
-персистентностью/WAL/восстановлением и полный набор тестов (инфраструктура, интеграция,
+персистентностью/WAL/восстановлением, branch snapshots и Writing Engine (draft versions / explicit acceptance) (инфраструктура, интеграция,
 совместимость, поведение, бюджет, round-trip).
 
 > Статус: инфраструктура/интеграция/совместимость — 100% PASS; бюджет — 5874 токена
@@ -19,10 +19,10 @@
 | `NovelForge_v2.2.4.json` | Ядро: 83 промпт-модуля, `prompt_order`, `requires` (в `novelforge_meta`). |
 | `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
 | `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
-| `novelforge_adapter.sql` | Схема SQLite (WAL, FK, `message_revisions`, `branch_snapshots`, `writing_projects/series/books/arcs/chapters/scenes`, `init_cards`, `summaries`, `wal`, `quarantine`). |
-| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.8 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
-| `novelforge_adapter0_1_8.py` | Рекомендуемый shim для импорта Adapter 0.1.8. Старые import aliases сохранены для совместимости. |
-| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy, Writing state/snapshot, provenance и Branch Manager тесты. |
+| `novelforge_adapter.sql` | Схема SQLite (WAL, FK, provenance, branch snapshots, manuscript hierarchy, branch-scoped notes/beats, immutable scene/chapter draft versions, accepted pointers и append-only audit). |
+| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.9 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
+| `novelforge_adapter0_1_9.py` | Рекомендуемый shim для импорта Adapter 0.1.9. Старые import aliases сохранены для совместимости. |
+| `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance и Branch Manager тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
 | `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
@@ -86,7 +86,7 @@ python st_roundtrip.py
 
 ---
 
-## 5. Архитектура адаптера (0.1.7)
+## 5. Архитектура адаптера (0.1.9)
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
@@ -130,6 +130,16 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 
 
+#### 5.9 Writing Draft Manager (0.1.9 / P1.7-C)
+
+- writing_scene_drafts и writing_chapter_drafts хранят неизменяемые версии текста с branch/object-scoped version numbers, SHA-256, источником, provenance и parent-draft link.
+- Новая редакция/patch создаёт отдельную версию; содержимое, provenance и parent link нельзя перезаписать или удалить.
+- Жизненный цикл: candidate → review → accepted либо candidate/review → rejected; прежняя принятая версия становится archived.
+- accept_draft() проверяет branch state version, объект, принадлежность draft, content hash и текущий accepted pointer; в одной транзакции обновляет статус, audit и pointer. Pointer обязан ссылаться на accepted draft того же branch и manuscript object.
+- writing_audit — append-only журнал candidate/patch/review/reject/accept; сохраняет actor, reason, hashes и message/swipe/revision provenance.
+- Candidate creation, review и rejection не меняют accepted manuscript pointer. Acceptance не создаёт Canon/Events/INIT/SUMMARY и не вызывает LLM.
+- Fork snapshot format 3 включает всю историю drafts и audit, remaps draft/audit UIDs, parent-draft links и accepted pointers; исходная provenance остаётся ссылкой на источник. Child получает собственные копии и базовый state_version=0.
+- API детерминированный: create_draft, list_drafts, review_draft, reject_draft, accept_draft. Для каждой мутации обязателен expected_version.
 ## 6. Тесты
 
 ### 6.1. Автотесты (`test_novelforge_complete.py`) — 63/63 (актуальный CI)
@@ -166,11 +176,17 @@ Fork выполняется атомарно: фиксирует parent state_ve
 - Проверка уникальности порядка, story_uid и неизменности структурных UID.
 - Результат CI: PASS.
 
-### 6.3. Round-trip (`st_roundtrip.py`)
+### 6.4. Writing drafts and acceptance (Adapter 0.1.9)
+- Candidate versions are immutable and patch-linked; chapter and scene drafts have independent version sequences.
+- Explicit review/reject/accept; one accepted pointer per branch/object; acceptance advances branch version exactly once.
+- Audit is append-only; stale version and cross-branch pointer attempts fail closed.
+- Fork snapshots remap draft IDs, parent links, audit IDs and accepted pointers; parent/child and nested-fork histories remain isolated.
+
+### 6.5. Round-trip (`st_roundtrip.py`)
 Сравнивает `identifiers/order/content` (жёсткий гейт). `enabled`-флаги — NOTE: ST сбрасывает
 `enabled:false`→`true` (известное ограничение).
 
-### 6.4. Бюджет (`budget_measure.py`)
+### 6.6. Бюджет (`budget_measure.py`)
 Реальный токенизатор Gemma → **5908 < 6000**. Компенсация: отключены
 `engine_theme_consistency`, `engine_chapter_structure` (в `prompts` и `prompt_order`).
 
@@ -207,7 +223,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 ## 9. Версии
 
-- **Adapter 0.1.8** — branch-scoped state, notes, optional beats, ownership guards, version tracking и fork snapshot materialization (P1.7-B). Drafts/acceptance пока не реализованы.
+- **Adapter 0.1.9** — P1.7-C: immutable Scene/Chapter candidate drafts, version history, patch links, explicit review/reject/accept, accepted pointer guards, append-only audit и fork snapshot format 3 с полной изоляцией draft history.
 - **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
 - **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
   (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.
