@@ -13,6 +13,7 @@ const databasePath = process.env.NOVELFORGE_DB_PATH || path.join(dataRoot, 'nove
 const registryPath = process.env.NOVELFORGE_REGISTRY_PATH || path.join(repoRoot, 'novelforge_fields.registry.json');
 const allowedOperations = new Set([
     'health', 'ensure_branch', 'get_state_version', 'validate_output_contract', 'orchestrate_strict',
+    'list_writing_targets', 'list_drafts', 'review_draft', 'reject_draft', 'accept_draft',
     'create_freeform_document', 'create_candidate_from_raw', 'list_freeform_drafts',
     'create_freeform_draft', 'review_freeform_draft', 'reject_freeform_draft',
     'accept_freeform_draft', 'on_swipe', 'on_swipe_delete', 'on_edit', 'on_delete',
