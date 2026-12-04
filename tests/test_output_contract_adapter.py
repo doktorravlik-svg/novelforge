@@ -1,0 +1,89 @@
+"""Adapter-facing, branch-aware and side-effect-free raw contract validation tests."""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from novelforge_adapter0_1_10 import Adapter
+
+REGISTRY = {
+    "default_scope_policy": "quarantine",
+    "dynamic_path_rules": [],
+    "fields": {"item.owner": "mutable"},
+}
+
+class AdapterOutputContractTests(unittest.TestCase):
+    def setUp(self):
+        handle = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        handle.close()
+        self.db_path = handle.name
+        self.adapter = Adapter(self.db_path, REGISTRY)
+        self.adapter.ensure_branch("branch-a", "story-a", "chat-a")
+        self.adapter.ingest_events("branch-a", [{
+            "seq": 1, "when": "Day 1, 10:00", "actors": ["chr_a"],
+            "action": "нашёл ключ", "outcome": "ключ найден",
+            "consequence": "ключ у героя", "priority": "P1",
+        }], None)
+
+    def tearDown(self):
+        self.adapter.close()
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                os.unlink(self.db_path + suffix)
+            except OSError:
+                pass
+
+    def test_validates_against_branch_events_and_registry(self):
+        raw = """[TRACKER_UPDATE]
+type: item
+id: key_a
+field: owner
+scope: mutable
+ref: E1
+was: nobody
+now: chr_a
+cause: герой поднял ключ
+when: Day 1, 10:01
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.adapter.validate_output_contract("branch-a", raw)
+        self.assertEqual(result["status"], "valid")
+        self.assertEqual(result["blocks"]["updates"][0]["ref"], "E1")
+
+    def test_rejects_reference_absent_from_branch(self):
+        raw = """[TRACKER_UPDATE]
+type: item
+id: key_a
+field: owner
+scope: mutable
+ref: E9
+was: nobody
+now: chr_a
+cause: герой поднял ключ
+when: Day 1, 10:01
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.adapter.validate_output_contract("branch-a", raw)
+        self.assertEqual(result["status"], "invalid")
+        self.assertTrue(any(x["code"] == "unresolved_event_ref" for x in result["diagnostics"]))
+
+    def test_validation_does_not_write_or_increment_branch(self):
+        before_version = self.adapter.get_state_version("branch-a")
+        before_events = self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"]
+        before_ledger = self.adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='branch-a'")[0]["n"]
+        before_quarantine = self.adapter.db.query("SELECT COUNT(*) AS n FROM quarantine")[0]["n"]
+        self.adapter.validate_output_contract("branch-a", "[TRACKER_UPDATE ]malformed[/TRACKER_UPDATE]")
+        self.adapter.validate_output_contract("branch-a", "Просто проза без изменения состояния.")
+        self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"], before_events)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='branch-a'")[0]["n"], before_ledger)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM quarantine")[0]["n"], before_quarantine)
+
+if __name__ == "__main__":
+    unittest.main()
