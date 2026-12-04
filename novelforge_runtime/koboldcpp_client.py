@@ -2,6 +2,7 @@
 import json
 import socket
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -17,11 +18,12 @@ class GenerationCancelled(KoboldCPPError):
 
 class KoboldCPPClient:
     def __init__(self, base_url="http://127.0.0.1:5001/v1", timeout=600,
-                 connect_timeout=10, read_timeout=180):
+                 connect_timeout=10, read_timeout=180, diagnostics=None):
         self.base_url = base_url.rstrip("/")
         self.timeout = float(timeout)
         self.connect_timeout = max(0.1, float(connect_timeout))
         self.read_timeout = max(0.1, float(read_timeout))
+        self.diagnostics = diagnostics
         self._active_lock = threading.Lock()
         self._active = {}
 
@@ -90,6 +92,15 @@ class KoboldCPPClient:
 
     def chat(self, messages, model, profile=None, stream=False, on_update=None,
              cancel_event=None, request_uid=None):
+        started_at = time.monotonic()
+        def diagnostic(event, **fields):
+            if self.diagnostics is not None:
+                fields.setdefault("request_uid", request_uid)
+                fields.setdefault("endpoint", self.base_url)
+                fields.setdefault("model", model)
+                fields.setdefault("elapsed_ms", int((time.monotonic() - started_at) * 1000))
+                self.diagnostics.record(event, **fields)
+        diagnostic("generation_started")
         profile = dict(profile or {})
         payload = {"model": model, "messages": messages, "stream": bool(stream)}
         allowed = {
@@ -132,7 +143,9 @@ class KoboldCPPClient:
                 except socket.timeout as exc:
                     raise KoboldCPPError("KoboldCPP response stalled (read timeout: %s seconds)" %
                                          self.read_timeout) from exc
-                return self._content(json.loads(raw.decode("utf-8")))
+                result = self._content(json.loads(raw.decode("utf-8")))
+                diagnostic("generation_completed")
+                return result
             accumulated = []
             try:
                 for raw_line in response:
@@ -164,24 +177,31 @@ class KoboldCPPClient:
                 raise KoboldCPPError("KoboldCPP stream stalled (read timeout: %s seconds)" %
                                      self.read_timeout) from exc
             self._check_cancel(event)
-            return "".join(accumulated)
+            result = "".join(accumulated)
+            diagnostic("generation_completed")
+            return result
         except GenerationCancelled:
+            diagnostic("generation_cancelled", cancelled=True, error_type="GenerationCancelled")
             raise
         except urllib.error.HTTPError as exc:
+            diagnostic("generation_failed", http_status=exc.code, error_type="HTTPError")
             try:
                 detail = exc.read().decode("utf-8", errors="replace")[:2000]
             except Exception:
                 detail = str(exc)
             raise KoboldCPPError("KoboldCPP HTTP %s: %s" % (exc.code, detail)) from exc
         except urllib.error.URLError as exc:
+            diagnostic("generation_failed", error_type="URLError", cancelled=event.is_set())
             if event.is_set():
                 raise GenerationCancelled("generation cancelled while connecting") from exc
             raise KoboldCPPError("Cannot connect to KoboldCPP at %s: %s" % (self.base_url, exc)) from exc
         except socket.timeout as exc:
+            diagnostic("generation_failed", error_type="TimeoutError", cancelled=event.is_set())
             if event.is_set():
                 raise GenerationCancelled("generation cancelled by caller") from exc
             raise KoboldCPPError("KoboldCPP connection/read timed out") from exc
         except (OSError, ValueError) as exc:
+            diagnostic("generation_failed", error_type=type(exc).__name__, cancelled=event.is_set())
             if event.is_set():
                 raise GenerationCancelled("generation cancelled by caller") from exc
             raise KoboldCPPError("KoboldCPP response failed: %s" % exc) from exc

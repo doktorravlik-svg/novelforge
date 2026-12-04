@@ -94,10 +94,13 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         kobold_status = {"ok": True, "details": kobold}
                     except Exception as exc:
                         kobold_status = {"ok": False, "error": str(exc)}
+                    diagnostics = getattr(runtime.client, "diagnostics", None)
+                    diagnostic_state = diagnostics.snapshot(12) if diagnostics else {"events": []}
                     self._send(200, {"ok": True, "adapter": "ready",
                         "branches": len(adapter.list_branches()),
                         "koboldcpp": kobold_status, "model": runtime.model,
-                        "profile": getattr(runtime, "profile_name", "custom")})
+                        "profile": getattr(runtime, "profile_name", "custom"),
+                        "diagnostics": diagnostic_state})
                 elif parsed.path == "/api/profiles":
                     profiles = getattr(runtime, "profiles", {})
                     self._send(200, {"ok": True, "active": getattr(runtime, "profile_name", "custom"),

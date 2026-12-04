@@ -21,10 +21,12 @@ echo  4. Create database backup
 echo  5. Restore database backup
 echo  6. List Runtime profiles
 echo  7. Open project folder
+echo  8. Edit Runtime settings
 echo  0. Exit
 echo.
-choice /c 12345670 /n /m "Select action: "
-if errorlevel 8 goto end
+choice /c 123456780 /n /m "Select action: "
+if errorlevel 9 goto end
+if errorlevel 8 goto configure
 if errorlevel 7 (start "" "%CD%" & goto menu)
 if errorlevel 6 goto profiles
 if errorlevel 5 goto restore
@@ -32,6 +34,12 @@ if errorlevel 4 goto backup
 if errorlevel 3 goto init
 if errorlevel 2 goto health
 if errorlevel 1 goto serve
+:configure
+if not exist "novelforge.local.bat" copy "novelforge.local.bat.example" "novelforge.local.bat" >nul
+notepad "novelforge.local.bat"
+echo Save changes, then restart NovelForge to apply them.
+pause
+goto menu
 :serve
 echo.
 echo Starting NovelForge UI...

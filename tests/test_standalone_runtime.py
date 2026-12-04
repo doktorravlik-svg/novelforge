@@ -9,6 +9,7 @@ from novelforge_runtime.cli import _create_manual_revision
 from novelforge_runtime.core_prompt import build_core_prompt
 from novelforge_runtime.koboldcpp_client import KoboldCPPClient, GenerationCancelled
 from novelforge_runtime.runtime import NovelForgeRuntime
+from novelforge_runtime.diagnostics import RuntimeDiagnostics
 
 
 class _Response:

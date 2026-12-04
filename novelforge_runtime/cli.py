@@ -6,6 +6,7 @@ from pathlib import Path
 
 from novelforge_adapter import Adapter
 from .koboldcpp_client import KoboldCPPClient
+from .diagnostics import RuntimeDiagnostics
 from .runtime import NovelForgeRuntime
 from .web import create_server
 from .backup import create_backup, restore_backup
@@ -25,6 +26,9 @@ def _settings(args):
         "api": args.api or os.environ.get("KOBOLDCPP_API", "http://127.0.0.1:5001/v1"),
         "model": args.model or os.environ.get("KOBOLDCPP_MODEL", "koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS"),
         "profiles": args.profiles or os.environ.get("NOVELFORGE_PROFILES_PATH", str(root / "data" / "runtime_profiles.json")),
+        "connect_timeout": args.connect_timeout or float(os.environ.get("KOBOLDCPP_CONNECT_TIMEOUT", "10")),
+        "read_timeout": args.read_timeout or float(os.environ.get("KOBOLDCPP_READ_TIMEOUT", "180")),
+        "diagnostics": args.diagnostics or os.environ.get("NOVELFORGE_DIAGNOSTICS_PATH", str(root / "data" / "runtime_diagnostics.jsonl")),
     }
 
 
@@ -65,6 +69,9 @@ def main(argv=None):
     parser.add_argument("--api")
     parser.add_argument("--model")
     parser.add_argument("--profiles", help="path to the named Runtime profiles JSON file")
+    parser.add_argument("--connect-timeout", type=float, help="KoboldCPP connection timeout in seconds")
+    parser.add_argument("--read-timeout", type=float, help="KoboldCPP socket inactivity timeout in seconds")
+    parser.add_argument("--diagnostics", help="privacy-preserving JSONL diagnostics path")
     sub = parser.add_subparsers(dest="command", required=True)
 
     init = sub.add_parser("init", help="create a local story branch and Freeform document")
@@ -139,8 +146,13 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     cfg = _settings(args)
+    def make_client():
+        diagnostics = RuntimeDiagnostics(cfg["diagnostics"])
+        return KoboldCPPClient(cfg["api"], connect_timeout=cfg["connect_timeout"],
+                               read_timeout=cfg["read_timeout"], diagnostics=diagnostics)
+
     if args.command == "health":
-        client = KoboldCPPClient(cfg["api"])
+        client = make_client()
         print(json.dumps({"koboldcpp": client.health(), "database": cfg["db"],
                           "core_exists": Path(cfg["core"]).is_file(),
                           "registry_exists": Path(cfg["registry"]).is_file()}, ensure_ascii=False, indent=2))
@@ -199,7 +211,7 @@ def main(argv=None):
                     adapter.get_state_version(args.branch), reason=args.reason, actor="standalone_cli")
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "serve":
-            client = KoboldCPPClient(cfg["api"])
+            client = make_client()
             runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"],
                                         profile=get_profile(cfg["profiles"], args.profile_name))
             runtime.profile_name = args.profile_name
