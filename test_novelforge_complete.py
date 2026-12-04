@@ -1,5 +1,5 @@
 """
-NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.9.0-rc1
+NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.11.0-rc1
 Запуск: python test_novelforge_complete.py
 
 Секции:
@@ -335,7 +335,7 @@ def run_infrastructure():
     cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
     ver = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
     S.check("23 migration adds links + bumps version",
-            "links" in cols and ver == "0.1.9"); cleanup(a, f.name)
+            "links" in cols and ver == "0.1.10"); cleanup(a, f.name)
 
     # 24. full rollback restores every field of an existing record
     a, p = fresh_adapter(); a.ensure_branch("b1", "s1", "c1")
@@ -627,7 +627,7 @@ def run_integration():
         a = Adapter(f.name, _reg2)
         cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
         vv = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
-        all_mig = all_mig and ("links" in cols) and (vv == "0.1.9")
+        all_mig = all_mig and ("links" in cols) and (vv == "0.1.10")
         cleanup(a, f.name)
     S.check("O migrations from 0.1.1/0.1.2/0.1.3", all_mig)
 
@@ -763,7 +763,7 @@ def dump_behavioral():
 # ===================== main =====================
 if __name__ == "__main__":
     print("=" * 70)
-    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.9")
+    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.11")
     print("=" * 70)
     ok_infra = run_infrastructure()
     ok_integ = run_integration()
