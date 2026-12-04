@@ -103,15 +103,28 @@ class _Adapter:
 
 
 class _Client:
+    provider_name = "mock-provider"
     def health(self):
         return {"model": "mock"}
+    def chat(self, messages, model, profile=None, stream=False, on_update=None,
+             cancel_event=None, request_uid=None):
+        if on_update:
+            on_update("Mock role report")
+        return "Mock role report"
 
 
 class _Runtime:
     def __init__(self):
         self.client = _Client()
         self.model = "mock-model"
+        self.profile = {"temperature": 0.7}
+        self.context_budget = 1000
         self.calls = []
+        self.adapter = None
+
+    @staticmethod
+    def _context_text(context):
+        return ""
 
     def _build_context(self, branch_uid, mode, task, target_type, target_uid, pov_char,
                        participants, budget, selected_draft_uid=None, include_notes=True,
@@ -132,6 +145,7 @@ class AuthoringWebTests(unittest.TestCase):
     def setUp(self):
         self.adapter = _Adapter()
         self.runtime = _Runtime()
+        self.runtime.adapter = self.adapter
         self.server = create_server(self.adapter, self.runtime, port=0)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -234,6 +248,32 @@ class AuthoringWebTests(unittest.TestCase):
         self.request("/api/generate", payload)
         self.assertEqual(self.runtime.calls[0][2]["task"], "revision")
         self.assertEqual(self.runtime.calls[0][2]["selected_draft_uid"], "draft-parent")
+
+    def test_agent_roles_list_and_planner_report_api(self):
+        _, roles = self.request("/api/agent-roles")
+        self.assertEqual({item["role_id"] for item in roles["roles"]},
+                         {"planner", "writer", "continuity_editor", "line_editor", "reader"})
+        status, result = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1",
+            "prompt": "Suggest three scene directions", "request_uid": "role-123"})
+        self.assertEqual(status, 200)
+        report = result["agent_role"]
+        self.assertEqual(report["kind"], "report")
+        self.assertEqual(report["provider"], "mock-provider")
+        self.assertEqual(report["request_uid"], "role-123")
+        self.assertFalse(report["mutates_manuscript"])
+        self.assertFalse(report["mutates_canon"])
+        self.assertEqual(report["report"], "Mock role report")
+
+    def test_agent_role_api_rejects_unknown_role(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-roles/run", {
+                "role_id": "unknown", "branch_uid": "b1", "prompt": "Run"})
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_agent_role_cancel_route(self):
+        _, result = self.request("/api/agent-roles/cancel", {"request_uid": "req-active"})
+        self.assertTrue(result["cancelled"])
 
     def test_rejects_non_loopback_bind(self):
         with self.assertRaises(ValueError):
