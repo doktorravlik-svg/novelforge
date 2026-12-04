@@ -158,7 +158,7 @@ def _parse_update(body: str, issues: list, offset: int) -> List[dict]:
         issues.append(_issue("empty_block", "TRACKER_UPDATE", "block contains no records", offset))
     return records
 
-def _validate_update(rec: dict, registry: dict, issues: list, offset: int) -> None:
+def _validate_update(rec: dict, registry: dict, issues: list, offset: int, user_correction: bool = False) -> None:
     required = {
         "type", "id", "field", "scope", "ref", "was", "now",
         "cause", "when", "certainty", "status",
@@ -216,6 +216,8 @@ def _validate_update(rec: dict, registry: dict, issues: list, offset: int) -> No
             issues.append(_issue("registry", "TRACKER_UPDATE", f"field path not registered: {full}", offset))
         elif rec.get("scope") and scope != rec["scope"]:
             issues.append(_issue("registry_scope", "TRACKER_UPDATE", f"scope {rec['scope']} conflicts with registry scope {scope} for {full}", offset))
+        elif scope == "immutable" and not user_correction:
+            issues.append(_issue("immutable_conflict", "TRACKER_UPDATE", f"{full} requires an explicit user correction", offset))
 
 def _parse_event(payload: str, issues: list, offset: int) -> Optional[dict]:
     try:
@@ -258,6 +260,7 @@ def validate_raw_output(
     registry: Optional[dict] = None,
     known_event_ids: Optional[Iterable[str]] = None,
     last_event_seq: Optional[int] = None,
+    user_correction: bool = False,
     max_chars: int = MAX_RAW_CHARS,
 ) -> dict:
     """Return status=valid|valid_no_state_change|invalid and structured diagnostics."""
@@ -346,7 +349,7 @@ def validate_raw_output(
         if tag == "TRACKER_UPDATE":
             records = _parse_update(body, issues, offset)
             for rec in records:
-                _validate_update(rec, registry, issues, offset)
+                _validate_update(rec, registry, issues, offset, user_correction=user_correction)
             result["blocks"]["updates"].extend(records)
         elif tag.startswith("INIT:"):
             kind = tag.split(":", 1)[1].lower()
@@ -408,19 +411,25 @@ def validate_raw_output(
             except ValueError as exc:
                 issues.append(_issue("summary_schema", tag, str(exc), offset))
 
-    # Duplicate event IDs and monotonicity.
+    # Duplicate event IDs and monotonicity. Existing IDs are allowed here only so
+    # persistence can apply its same-source/content idempotency check.
     event_ids = [e["event_id"] for e in result["blocks"]["events"] if e.get("event_id")]
     if len(event_ids) != len(set(event_ids)):
         issues.append(_issue("duplicate_event", "EVENT", "duplicate event id in one response"))
+    known = set(known_event_ids or [])
     if last_event_seq is not None:
         previous = last_event_seq
         for event in result["blocks"]["events"]:
             seq = event.get("seq")
             if seq is not None:
-                if seq <= previous:
-                    issues.append(_issue("event_sequence", "EVENT", f"E{seq} is not newer than current E{previous}"))
-                previous = seq
-    known = set(known_event_ids or [])
+                if seq <= previous and ("E%d" % seq) not in known:
+                    issues.append(_issue("event_sequence", "EVENT", "E%d is not newer than current E%d" % (seq, previous)))
+                previous = max(previous, seq)
+    update_keys = [(r.get("type"), r.get("id"), r.get("field"), r.get("ref"))
+                   for r in result["blocks"]["updates"]]
+    if len(update_keys) != len(set(update_keys)):
+        issues.append(_issue("duplicate_update", "TRACKER_UPDATE",
+                             "duplicate state-delta identity (type/id/field/ref) in one response"))
     if known_event_ids is not None:
         known.update(event_ids)
         for rec in result["blocks"]["updates"]:
