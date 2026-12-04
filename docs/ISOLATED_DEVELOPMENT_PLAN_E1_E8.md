@@ -44,7 +44,7 @@ Exit gate:
 
 Combine former E3–E5.
 
-- Strict orchestration validates first; invalid output produces zero writes to Events, Ledger, INIT, SUMMARY, Scene State, message revisions or Candidates.
+- Strict orchestration validates first; invalid output produces zero writes. State-bearing output is validation-only by default; Events/Ledger/INIT/SUMMARY/Scene State persistence requires explicit opt-in. Novel/Co-writer candidate generation must not implicitly update Canon.
 - Valid state changes commit in one transaction or not at all; test rollback injection, expected state version, provenance and idempotency.
 - Capture raw output before SillyTavern regex/sanitization/postprocessing.
 - Build the flow: context → raw generation → validation → immutable Candidate → review/revision → explicit acceptance.
