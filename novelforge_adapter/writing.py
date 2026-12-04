@@ -477,12 +477,20 @@ class WritingMixin:
         if not drafts:
             add("info", "no_candidates", "No Candidate versions exist yet.")
 
+        # Only explicit author-declared continuity metadata is reviewed here.
+        # This is not prose-level semantic analysis and never mutates story data.
+        if object_type == "scene":
+            review = self.review_declared_continuity(branch_uid, object_uid)
+            findings.extend(review["findings"])
+
         counts = {severity: sum(1 for item in findings if item["severity"] == severity)
                   for severity in ("error", "warning", "suggestion", "info")}
         return {"target_type": object_type, "target_uid": object_uid,
                 "finding_count": len(findings), "counts": counts, "findings": findings,
-                "scope": "deterministic_integrity_and_continuity_signals",
+                "scope": "deterministic_integrity_plus_author_declared_continuity",
                 "semantic_continuity_checked": False,
+                "declared_continuity_reviewed": object_type == "scene",
                 "checks": ["target_ownership", "metadata_json", "candidate_hashes",
                            "candidate_parent_chain", "accepted_pointer", "scene_numbering",
-                           "parseable_story_time_order", "pov_and_location_metadata"]}
+                           "parseable_story_time_order", "pov_and_location_metadata",
+                           "author_declared_knowledge_dependencies"]}

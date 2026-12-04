@@ -11,9 +11,10 @@ from .candidates import CandidateMixin
 from .context import ContextMixin
 from .writing import WritingMixin
 from .canon_proposals import CanonProposalMixin
+from .continuity_review import DeclaredContinuityMixin
 
 class Adapter(SchemaMixin, BranchMixin, DraftMixin, LedgerMixin, LifecycleMixin,
-              OrchestrationMixin, FreeformMixin, CandidateMixin, ContextMixin, WritingMixin, CanonProposalMixin):
+              OrchestrationMixin, FreeformMixin, CandidateMixin, ContextMixin, WritingMixin, CanonProposalMixin, DeclaredContinuityMixin):
     def __init__(self, db_path, registry_dict, pov_mode="limited"):
         self.db = SQLiteStore(db_path)
         self.registry = FieldRegistry(registry_dict)
