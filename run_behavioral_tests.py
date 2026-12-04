@@ -3,7 +3,7 @@ NovelForge Behavioral Test Runner v2.2.4 + Adapter 0.1.4
 Автоматизатор прогона 12 поведенческих сценариев.
 
 Запуск:
-  python run_behavioral_tests.py --profile stable --adapter novelforge.db --core NovelForge_v2.2.4.json
+  python run_behavioral_tests.py --profile stable --registry novelforge_fields.registry.json --core NovelForge_v2.2.4.json
 
 Выход: 0 только если production-ready (все сценарии PASS, ≥2/3 прогонов PASS каждый).
 Статусы: PASS / FAIL / NEEDS_REVIEW / BLOCKED / NOT_RUN.
