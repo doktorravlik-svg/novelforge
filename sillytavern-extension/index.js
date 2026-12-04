@@ -140,7 +140,8 @@ async function onMessageReceived(messageId, generationType) {
     const preRegex = preRegexSnapshots.get(Number(messageId));
     const useStream = stream && generationType !== 'continue';
     const rawText = useStream ? stream.text : (preRegex || message.mes || '');
-    const captureFidelity = useStream ? 'stream_snapshot_pre_cleanup' : 'stored_pre_regex';
+    const captureFidelity = useStream ? 'stream_snapshot_pre_cleanup' :
+        (preRegex ? 'stored_pre_regex' : 'stored_message_fallback');
     streamSnapshots.delete(Number(messageId));
     preRegexSnapshots.delete(Number(messageId));
     await persistChatIdentity(ctx);
