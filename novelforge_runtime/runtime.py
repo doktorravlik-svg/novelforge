@@ -64,7 +64,7 @@ class NovelForgeRuntime:
     def generate(self, branch_uid, prompt, mode="Universal", task="scene_generation",
                  target_type="freeform", target_uid=None, title="Untitled NovelForge Draft",
                  pov_char=None, participants=None, context_budget=None, stream=False,
-                 on_update=None, request_uid=None, capture_fidelity="raw_input"):
+                 on_update=None, request_uid=None, capture_fidelity=None):
         if mode not in ("Novel", "Co-writer", "Universal", "RP"):
             raise ValueError("mode must be Novel, Co-writer, Universal or RP")
         if not isinstance(prompt, str) or not prompt.strip():
