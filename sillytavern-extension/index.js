@@ -75,20 +75,32 @@ function ensureMessageIdentity(message) {
     message.extra ??= {};
     message.extra.novelforge ??= {};
     const messageMeta = message.extra.novelforge;
-    messageMeta.message_uid ||= uuid('msg');
-    const swipeId = Math.max(0, Number(message.swipe_id || 0));
     message.swipe_info ??= [];
+    const savedMessageUid = message.swipe_info
+        .map(info => info?.extra?.novelforge?.message_uid)
+        .find(Boolean);
+    messageMeta.message_uid ||= savedMessageUid || uuid('msg');
+    const swipeId = Math.max(0, Number(message.swipe_id || 0));
     message.swipe_info[swipeId] ??= { extra: {} };
     message.swipe_info[swipeId].extra ??= {};
     message.swipe_info[swipeId].extra.novelforge ??= {};
     const swipeMeta = message.swipe_info[swipeId].extra.novelforge;
     swipeMeta.swipe_uid ||= uuid('swipe');
     swipeMeta.revision ||= 1;
-    messageMeta.swipe_uid_map ??= [];
+    const savedSwipeMap = message.swipe_info
+        .map(info => info?.extra?.novelforge?.swipe_uid_map)
+        .find(Array.isArray);
+    messageMeta.swipe_uid_map ??= savedSwipeMap ? [...savedSwipeMap] : [];
     messageMeta.swipe_uid_map[swipeId] = swipeMeta.swipe_uid;
-    swipeMeta.swipe_uid_map = [...messageMeta.swipe_uid_map];
     messageMeta.active_swipe_uid = swipeMeta.swipe_uid;
     messageMeta.active_swipe_id = swipeId;
+    for (const info of message.swipe_info) {
+        if (!info) continue;
+        info.extra ??= {};
+        info.extra.novelforge ??= {};
+        info.extra.novelforge.message_uid = messageMeta.message_uid;
+        info.extra.novelforge.swipe_uid_map = [...messageMeta.swipe_uid_map];
+    }
     return {
         message_uid: messageMeta.message_uid,
         swipe_uid: swipeMeta.swipe_uid,
