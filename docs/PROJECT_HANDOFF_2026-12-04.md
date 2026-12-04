@@ -135,7 +135,8 @@ Editorial Review агрегирует структурный Integrity Audit и 
 | docs/SILLYTAVERN_1_19_1_INTEGRATION_AUDIT.md | ST integration assumptions/limitations |
 | docs/ISOLATED_DEVELOPMENT_PLAN_E1_E8.md | Frozen scope E1–E8 и фазы |
 | docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md | Внешние идеи, которые решили применять избирательно |
-| docs/AGENT_ROLES.md | Роли, CLI, контракт отчётов и следующие интеграционные шаги |
+| docs/AGENT_ROLES.md | Роли, CLI, HTTP API, Authoring Desk и контракт отчётов |
+| docs/AGENT_REPORT_PERSISTENCE_DESIGN.md | Схема и lifecycle будущего сохранения Agent Reports |
 | novelforge_adapter/__init__.py | Composition root и public Adapter |
 | novelforge_runtime/runtime.py | Provider-neutral generation orchestration |
 | novelforge_runtime/providers.py | Provider config/factory |
@@ -157,7 +158,7 @@ Editorial Review агрегирует структурный Integrity Audit и 
 
 ### P1 — Agent Roles (backend, CLI, HTTP API и UI реализованы; persistence остаётся)
 
-Реализованы novelforge_runtime/agent_roles.py, standalone CLI, GET /api/agent-roles, POST /api/agent-roles/run, POST /api/agent-roles/cancel и панель Agent Roles в Authoring Desk. Используется provider-neutral runtime.client.chat contract, без KoboldCPP-specific imports. Writer делегирует генерацию существующему Candidate workflow; Planner/Continuity Editor/Line Editor/Reader возвращают только отчёты. В UI можно выбрать роль, источник Candidate, запустить и отменить вызов. Reports пока ephemeral: не сохраняются в БД. Следующий этап — спроектировать отдельную неизменяемую Agent Reports persistence с branch/fork/backup semantics, затем подключить сохранение/историю.
+Реализованы novelforge_runtime/agent_roles.py, standalone CLI, GET /api/agent-roles, POST /api/agent-roles/run, POST /api/agent-roles/cancel и панель Agent Roles в Authoring Desk. Используется provider-neutral runtime.client.chat contract, без KoboldCPP-specific imports. Writer делегирует генерацию существующему Candidate workflow; Planner/Continuity Editor/Line Editor/Reader возвращают только отчёты. В UI можно выбрать роль, источник Candidate, запустить и отменить вызов. Reports пока ephemeral: не сохраняются в БД. Следующий этап — реализовать по документу docs/AGENT_REPORT_PERSISTENCE_DESIGN.md отдельную неизменяемую Agent Reports persistence с branch/fork/backup semantics, затем подключить сохранение/историю.
 
 Роли:
 
