@@ -2,7 +2,7 @@
 export function createNavigator(deps) {
   const {
     api, $, esc, status, state,
-    selectBranch, saveUIPrefs, clearTargetDetails, updateEditorWordCount,
+    selectBranch, saveUIPrefs, clearTargetDetails, clearEditorSelection, updateEditorWordCount,
     cancelActiveRoleForNavigation, loadDrafts, loadDetails, loadTimeline, loadChapterBoard,
     ask,
   } = deps;
@@ -61,6 +61,7 @@ export function createNavigator(deps) {
     state.targetUid = uid;
     saveUIPrefs();
     state.documentUid = null;
+    clearEditorSelection();
     clearTargetDetails();
     $("editor").value = "";
     updateEditorWordCount();
@@ -92,6 +93,7 @@ export function createNavigator(deps) {
     state.targetType = "freeform";
     state.targetUid = uid;
     saveUIPrefs();
+    clearEditorSelection();
     clearTargetDetails();
     $("editor").value = "";
     updateEditorWordCount();
