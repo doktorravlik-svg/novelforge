@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Контрольная точка HEAD на 2026-12-04:** 6c895f2329f54abd8b7d06988ca2599048dc4e7  
+**Контрольная точка HEAD:** обновлять при каждом handoff; текущий HEAD см. в GitHub branch page  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -47,11 +47,11 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| HEAD при последней проверке | 6c895f2329f54abd8b7d06988ca2599048dc4e7 |
+| HEAD при последней проверке | см. branch page; не использовать старый SHA как основание для записи |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Последний CI на обновлённом HEAD | run 47318920239 — success |
-| Последний PR CI для provider-neutral/Agent Roles кода | run 47318853340 — success |
+| CI | Проверять последний push/PR run для актуального HEAD |
+| PR CI | Проверять последний PR run для актуального HEAD |
 | Снимок PR | 374 commits, 89 changed files |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -229,4 +229,4 @@ python contract_smoke_check.py
 7. Сначала завершить один логический блок, добавить тесты и документацию, затем перейти к следующему.
 8. В отчёте фиксировать: что изменено, commit SHA, CI run IDs, какие тесты реально запущены, что осталось только для локальной проверки.
 
-**Следующая точка продолжения:** завершить Agent Roles integration: проверить текущий CI, добавить HTTP API и Authoring Desk entry point для явного запуска ролей, затем решить отдельный schema/lifecycle для сохранения отчётов. Backend MVP уже существует. Не начинать новый Adapter rewrite и не переписывать Canon/Continuity/Authoring Desk — они уже существуют.
+**Следующая точка продолжения:** расширить тесты Agent Roles (timeout/cancellation/provider errors/source-version conflict/size limits), улучшить отображение streaming/progress и временное хранение/экспорт отчётов. Только после этого решать, нужна ли отдельная persistence schema. Backend MVP уже существует. Не начинать новый Adapter rewrite и не переписывать Canon/Continuity/Authoring Desk — они уже существуют.
