@@ -45,6 +45,8 @@ For a Scene, the scope starts at that scene. For a Chapter, it starts at the fir
 
 API: `GET /api/impact?branch_uid=...&target_type=scene|chapter&target_uid=...`.
 
+Multi-query location/event/impact projections hold the Adapter SQLite lock for a consistent read snapshot. Explicit write transactions also hold the re-entrant connection lock until commit/rollback, preventing interleaving across HTTP/background threads.
+
 The analysis is a read-only preview. It does not persist review snapshots, rewrite reports, change branch version, edit manuscript/Canon, or call a model. Since old continuity-review results are not stored as immutable artifacts, the feature recalculates the current deterministic findings rather than claiming a historical before/after diff. A branch-level stale flag alone is not treated as proof that a report specifically depended on the edited scene.
 
 ## Agent Role progress and cancellation
