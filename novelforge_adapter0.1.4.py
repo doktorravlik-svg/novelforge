@@ -792,6 +792,30 @@ class Adapter:
                     JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid
                     WHERE c.chapter_uid=NEW.object_uid AND p.story_uid=br.story_uid)
                     THEN RAISE(ABORT,'audit chapter does not belong to branch story') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_scene_draft_status_transition BEFORE UPDATE OF status ON writing_scene_drafts
+                WHEN NEW.status<>OLD.status BEGIN
+                SELECT CASE WHEN NOT ((OLD.status='candidate' AND NEW.status IN ('review','accepted','rejected'))
+                    OR (OLD.status='review' AND NEW.status IN ('accepted','rejected'))
+                    OR (OLD.status='accepted' AND NEW.status='archived'))
+                    THEN RAISE(ABORT,'invalid scene draft status transition') END;
+                SELECT CASE WHEN NEW.status='archived' AND EXISTS
+                    (SELECT 1 FROM writing_object_state WHERE accepted_draft_uid=OLD.draft_uid)
+                    THEN RAISE(ABORT,'cannot archive the currently accepted scene draft') END;
+                SELECT CASE WHEN NEW.status='accepted' AND NEW.accepted_at IS NULL
+                    THEN RAISE(ABORT,'accepted scene draft requires accepted_at') END;
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_chapter_draft_status_transition BEFORE UPDATE OF status ON writing_chapter_drafts
+                WHEN NEW.status<>OLD.status BEGIN
+                SELECT CASE WHEN NOT ((OLD.status='candidate' AND NEW.status IN ('review','accepted','rejected'))
+                    OR (OLD.status='review' AND NEW.status IN ('accepted','rejected'))
+                    OR (OLD.status='accepted' AND NEW.status='archived'))
+                    THEN RAISE(ABORT,'invalid chapter draft status transition') END;
+                SELECT CASE WHEN NEW.status='archived' AND EXISTS
+                    (SELECT 1 FROM writing_object_state WHERE accepted_draft_uid=OLD.draft_uid)
+                    THEN RAISE(ABORT,'cannot archive the currently accepted chapter draft') END;
+                SELECT CASE WHEN NEW.status='accepted' AND NEW.accepted_at IS NULL
+                    THEN RAISE(ABORT,'accepted chapter draft requires accepted_at') END;
+            END""",
             "CREATE TRIGGER IF NOT EXISTS trg_writing_audit_immutable_update BEFORE UPDATE ON writing_audit BEGIN SELECT RAISE(ABORT,'writing audit is append-only'); END",
             "CREATE TRIGGER IF NOT EXISTS trg_writing_audit_immutable_delete BEFORE DELETE ON writing_audit BEGIN SELECT RAISE(ABORT,'writing audit is append-only'); END"
         ]
@@ -870,7 +894,8 @@ class Adapter:
                              "trg_scene_draft_no_delete","trg_chapter_draft_no_delete",
                              "trg_writing_accept_scene_insert","trg_writing_accept_chapter_insert",
                              "trg_writing_accept_scene_update","trg_writing_accept_chapter_update",
-                             "trg_writing_audit_owner_insert","trg_writing_audit_immutable_update",
+                             "trg_writing_audit_owner_insert","trg_scene_draft_status_transition","trg_chapter_draft_status_transition",
+                             "trg_writing_audit_immutable_update",
                              "trg_writing_audit_immutable_delete"}
         triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
         if required_triggers - triggers:
