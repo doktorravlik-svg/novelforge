@@ -172,6 +172,14 @@ class DeclaredContinuityTests(unittest.TestCase):
         self.assertEqual(result["timeline"][1]["locations_after_scene"], ["loc_market"])
         self.assertFalse(result["natural_language_inference"])
 
+    def test_departure_without_prior_arrival_does_not_claim_known_location_state(self):
+        self._set_metadata(self.first["scene_uid"], {"continuity_review": {
+            "departures": [{"character_uid": "char_a", "location_uid": "loc_unknown"}]}})
+        result = self.adapter.get_character_location_timeline("b1", "char_a")
+        self.assertFalse(result["location_state_known"])
+        self.assertEqual(result["current_locations"], [])
+        self.assertFalse(result["timeline"][0]["location_state_known"])
+
     def test_event_link_timeline_maps_character_location_and_story_time(self):
         version = self.adapter.get_state_version("b1")
         self.adapter.save_continuity_metadata("b1", self.first["scene_uid"], {
