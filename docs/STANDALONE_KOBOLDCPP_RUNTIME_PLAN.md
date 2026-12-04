@@ -122,8 +122,8 @@ No GUI is required for the first usable release. A local UI can follow after CLI
 
 - Implemented: local OpenAI-compatible client, non-streaming Chat Completions, SSE streaming accumulation, HTTP/connection errors, Core prompt assembler, Runtime orchestration, Freeform and existing Scene/Chapter Candidate routing, RP state flow, local CLI and quick-start guide.
 - Implemented: raw model response is passed to strict Adapter validation without sanitization; Candidate metadata records model, generation profile, endpoint, streaming mode and capture fidelity.
-- Implemented in the isolated follow-up: Freeform/Scene/Chapter revision generation can explicitly select a source Candidate; the Adapter injects that draft through the bounded revision context and the new Candidate is linked to its parent. The CLI can list, review, reject and accept Freeform, Scene and Chapter Candidates. Co-writer mode is normalized to the Adapter's `co_writer` context token.
-- Automated: mock client, SSE accumulation, Core mode selection, Candidate routing, RP separation and full Adapter regression are covered by CI.
+- Implemented in the isolated follow-up: Freeform/Scene/Chapter revision generation can explicitly select a source Candidate; the Adapter injects that draft through the bounded revision context and the new Candidate is linked to its parent. The CLI can list, review, reject and accept all three target types. `edit --content-file` creates a new immutable manual-revision Candidate linked to its parent; it never overwrites the original. Co-writer mode is normalized to the Adapter's `co_writer` context token.
+- Automated: mock client, SSE accumulation, Core mode selection, generated and manual Candidate revision routing, RP separation and full Adapter regression are covered by CI.
 - Not yet verified: live KoboldCPP connection, actual Gemma 4 request parameter compatibility, live streaming, 2,500–5,000-token scene generation, long-context recovery and prose quality.
 - Not yet implemented: standalone GUI, richer project/Book/Chapter/Scene authoring UI, configuration/profile files and backup/restore commands.
 

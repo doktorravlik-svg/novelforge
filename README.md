@@ -263,7 +263,7 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 - Модульный Adapter, compatibility shims, migrations, provenance, L1-L5 context, hierarchy, immutable drafts/acceptance/audit и branch snapshots: CI PASS.
 - Freeform documents/Candidates и явная Revision для Freeform/Scene/Chapter с immutable parent linkage: CI PASS.
 - Standalone KoboldCPP Runtime/CLI и SillyTavern extension/server worker: CI PASS.
-- Последний проверенный workflow: run 47279718260, commit `7d832a52b9a91a3e57209ce28bcf2935bb57c383` — PASS.
-- P1.7-E реализован частично: отсутствуют standalone GUI, ручное редактирование Candidate в UI, Canon proposal review UI и authoring UI для создания manuscript hierarchy.
+- Последний проверенный workflow: run 47280210309, commit `8aea6b684638da5b512b6ad180a7020d659f6d9b` — PASS (21 шаг).
+- P1.7-E реализован частично: standalone CLI уже умеет создавать ручные immutable Candidate revisions из UTF-8 файла; отсутствуют standalone GUI, in-place Candidate editor в UI, Canon proposal review UI и authoring UI для создания manuscript hierarchy.
 - Live KoboldCPP/Gemma generation и актуальный Output Contract behavioral gate остаются непроверенными.
 - Работа ведётся изолированно в `work/novelforge-output-contract-e1-e8`; PR #3 открыт. `main` в этой серии изменений не менялся.

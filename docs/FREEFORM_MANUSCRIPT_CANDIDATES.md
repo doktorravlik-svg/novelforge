@@ -52,6 +52,6 @@ The document identity is story-shared; Candidate history, accepted pointer, and 
 - No mandatory Book/Chapter/Scene is synthesized.
 - No implicit outline or beats are required.
 - No Canon, Events, Ledger, INIT, SUMMARY or Scene State writes occur during Candidate creation.
-- Review/reject/accept operations and a first SillyTavern Candidate list UI are implemented. In-place editing and UI creation of the Project/Book/Chapter/Scene hierarchy remain pending.
+- Review/reject/accept operations, a first SillyTavern Candidate list UI, and standalone CLI manual revision from a UTF-8 text file are implemented. Each manual edit creates a new immutable child Candidate. In-place editing UI and UI creation of the Project/Book/Chapter/Scene hierarchy remain pending.
 - A separate review/approval path for proposed Canon changes remains pending.
 - Runtime behavior inside ST 1.19.1 and live KoboldCPP prose quality are not verified by unit/CI tests alone.
