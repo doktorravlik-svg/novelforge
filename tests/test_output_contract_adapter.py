@@ -200,11 +200,19 @@ status: active
         parent_candidate = self.adapter.create_freeform_draft(
             "branch-a", doc["document_uid"], "Родительская версия.",
             expected_version=self.adapter.get_state_version("branch-a"))
+        parent_candidate = self.adapter.accept_freeform_draft(
+            "branch-a", doc["document_uid"], parent_candidate["draft_uid"],
+            expected_version=self.adapter.get_state_version("branch-a"))
         self.adapter.ensure_branch("branch-child", "story-a", "chat-child", parent="branch-a")
         child_rows = self.adapter.list_freeform_drafts("branch-child", doc["document_uid"])
         self.assertEqual(len(child_rows), 1)
         self.assertNotEqual(child_rows[0]["draft_uid"], parent_candidate["draft_uid"])
         self.assertEqual(child_rows[0]["content"], "Родительская версия.")
+        child_state = self.adapter.db.query(
+            "SELECT accepted_draft_uid,status FROM writing_freeform_state "
+            "WHERE branch_uid='branch-child' AND document_uid=?",(doc["document_uid"],))[0]
+        self.assertEqual(child_state["accepted_draft_uid"], child_rows[0]["draft_uid"])
+        self.assertEqual(child_state["status"], "accepted")
         self.assertEqual(self.adapter.get_state_version("branch-child"), 0)
         child_candidate = self.adapter.create_freeform_draft(
             "branch-child", doc["document_uid"], "Только дочерняя версия.",
