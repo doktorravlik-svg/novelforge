@@ -2244,7 +2244,7 @@ class Adapter:
             raise StorageError("unknown writing mode")
         if not isinstance(scene_window, int) or scene_window < 0 or scene_window > 3:
             raise StorageError("scene_window must be an integer from 0 to 3")
-        base_budget = max(budget + 12000, budget * 3)
+        base_budget = budget if mode == "rp" else max(budget + 12000, budget * 3)
         base = self.build_context(branch_uid, pov_char, participants, budget=base_budget, tokenizer=tokenizer)
         if mode == "rp":
             return {**base, "mode": mode, "writing": None, "writing_context": False,
@@ -2291,6 +2291,11 @@ class Adapter:
                     "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
                     "source_map": [], "mode": mode, "writing_context": True}
 
+        state_rows = self.db.query(
+            "SELECT * FROM writing_object_state WHERE branch_uid=? AND object_type=? AND object_uid=? "
+            "AND lifecycle_state='active'", (branch_uid, object_type, object_uid))
+        state = dict(state_rows[0]) if state_rows else None
+
         blocks = []
         dropped = list(base.get("dropped", []))
         source_map = []
@@ -2313,10 +2318,6 @@ class Adapter:
             "chapter_title": chapter.get("title") if chapter else None
         }, ensure_ascii=False, sort_keys=True), "W0", 980, object_uid, "current_manuscript_target", True)
 
-        state_rows = self.db.query(
-            "SELECT * FROM writing_object_state WHERE branch_uid=? AND object_type=? AND object_uid=? "
-            "AND lifecycle_state='active'", (branch_uid, object_type, object_uid))
-        state = dict(state_rows[0]) if state_rows else None
         if state and state.get("outline_text","").strip():
             add_writing_block("writing_outline", object_type+"_outline", state["outline_text"],
                               "W1", 930, object_uid+":outline", "target_outline")
