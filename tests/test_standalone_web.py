@@ -30,6 +30,10 @@ class _Adapter:
     def create_draft(self, branch_uid, object_type, object_uid, content, expected_version, **kwargs):
         return {"draft_uid": "scene-draft", "status": "candidate"}
 
+    def get_scene_timeline(self, branch_uid, chapter_uid):
+        return {"branch_uid": branch_uid, "chapter_uid": chapter_uid,
+                "scene_count": 1, "scenes": [{"scene_uid": "scene-1"}]}
+
     def get_writing_target(self, branch_uid, object_type, object_uid):
         return {"object": {"title": "Scene"}, "state": {"outline_text": "Goal"},
                 "notes": [], "beats": []}
@@ -111,6 +115,9 @@ class _Runtime:
                             "now_value": "Preview"}], "source_map": [], "dropped": [],
                 "est_tokens": 42, "layers": {}, "fail_closed": False}
 
+    def cancel_generation(self, request_uid):
+        return request_uid == "req-active"
+
     def generate(self, branch_uid, prompt, **kwargs):
         self.calls.append((branch_uid, prompt, kwargs))
         return {"result": {"draft_uid": "draft-generated"}, "raw_response": "A scene."}
@@ -188,6 +195,17 @@ class AuthoringWebTests(unittest.TestCase):
             "action": "outline", "outline_text": "Chapter purpose"})
         self.assertEqual(status, 200)
         self.assertEqual(result["state_version"], 2)
+
+    def test_scene_timeline_route(self):
+        _, result = self.request("/api/writing/timeline?branch_uid=b1&chapter_uid=chapter-1")
+        self.assertEqual(result["timeline"]["scene_count"], 1)
+        self.assertEqual(result["timeline"]["scenes"][0]["scene_uid"], "scene-1")
+
+    def test_generation_cancel_route(self):
+        _, result = self.request("/api/generate/cancel", {"request_uid": "req-active"})
+        self.assertTrue(result["cancelled"])
+        _, result = self.request("/api/generate/cancel", {"request_uid": "unknown"})
+        self.assertFalse(result["cancelled"])
 
     def test_generation_can_target_scene_or_chapter(self):
         self.request("/api/generate", {"branch_uid": "b1", "target_type": "scene",

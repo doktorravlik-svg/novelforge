@@ -54,6 +54,11 @@ class NovelForgeRuntime:
         return self.adapter.build_context(branch_uid, pov_char=pov_char,
             participants=participants, budget=context_budget)
 
+    def cancel_generation(self, request_uid):
+        """Cancel an active KoboldCPP request by its caller-supplied request UID."""
+        cancel = getattr(self.client, "cancel", None)
+        return bool(cancel and cancel(request_uid))
+
     def generate(self, branch_uid, prompt, mode="Universal", task="scene_generation",
                  target_type="freeform", target_uid=None, title="Untitled NovelForge Draft",
                  pov_char=None, participants=None, context_budget=None, stream=False,
@@ -99,7 +104,14 @@ class NovelForgeRuntime:
         chat_options = {"stream": stream, "on_update": on_update}
         if cancel_event is not None:
             chat_options["cancel_event"] = cancel_event
+        if cancel_event is not None and cancel_event.is_set():
+            from .koboldcpp_client import GenerationCancelled
+            raise GenerationCancelled("generation cancelled before KoboldCPP request")
+        chat_options["request_uid"] = request_uid
         raw_response = self.client.chat(messages, model=self.model, profile=self.profile, **chat_options)
+        if cancel_event is not None and cancel_event.is_set():
+            from .koboldcpp_client import GenerationCancelled
+            raise GenerationCancelled("generation cancelled before Candidate persistence")
         if not raw_response or not raw_response.strip():
             raise RuntimeError("KoboldCPP returned an empty response")
 

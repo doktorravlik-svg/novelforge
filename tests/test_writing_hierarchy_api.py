@@ -58,6 +58,12 @@ def run():
         assert set(audit["counts"]) == {"error", "warning", "suggestion", "info"}
         # Deterministic chronology check: scene order must not move backwards in time.
         scene2 = a.create_writing_object("main", "scene", "Later Scene", chapter["chapter_uid"])
+        timeline = a.get_scene_timeline("main", chapter["chapter_uid"])
+        assert timeline["scene_count"] == 2
+        assert [x["scene_uid"] for x in timeline["scenes"]] == [scene["scene_uid"], scene2["scene_uid"]]
+        assert timeline["scenes"][0]["note_count"] == 1
+        assert timeline["scenes"][0]["beat_count"] == 1
+        assert timeline["scenes"][0]["branch_status"]
         v = a.get_state_version("main")
         a.update_writing_metadata("main", "scene", scene["scene_uid"],
                                   {"story_time_anchor": "2026-01-02T12:00:00"}, v)

@@ -122,6 +122,15 @@ class DeclaredContinuityTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["code"], "declared_presence_state_unknown")
         self.assertEqual(result["findings"][0]["severity"], "info")
 
+    def test_event_metadata_can_be_saved_without_character_uid(self):
+        version = self.adapter.get_state_version("b1")
+        self.adapter.save_continuity_metadata("b1", self.second["scene_uid"], {
+            "requires_events": [{"event_id": "evt_council"}],
+            "establishes_events": [{"event_id": "evt_treaty"}]}, version)
+        stored = self.adapter.get_writing_target("b1", "scene", self.second["scene_uid"])
+        metadata = json.loads(stored["state"]["metadata"])
+        self.assertEqual(metadata["continuity_review"]["requires_events"], [{"event_id": "evt_council"}])
+
     def test_departure_and_arrival_metadata_validation(self):
         version = self.adapter.get_state_version("b1")
         self.adapter.save_continuity_metadata("b1", self.second["scene_uid"], {

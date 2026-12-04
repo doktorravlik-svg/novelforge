@@ -56,8 +56,8 @@ class _FakeClient:
     def __init__(self, response):
         self.response = response
         self.calls = []
-    def chat(self, messages, model, profile=None, stream=False, on_update=None):
-        self.calls.append((messages, model, profile, stream))
+    def chat(self, messages, model, profile=None, stream=False, on_update=None, request_uid=None, cancel_event=None):
+        self.calls.append((messages, model, profile, stream, request_uid))
         if on_update:
             on_update(self.response)
         return self.response
@@ -81,6 +81,16 @@ class StandaloneRuntimeTests(unittest.TestCase):
                 {"identifier": "mode_cowriter", "enabled": False},
             ],
         }
+
+    def test_runtime_passes_request_uid_and_exposes_cancel(self):
+        adapter = _FakeAdapter()
+        client = _FakeClient("A scene.")
+        client.cancel = lambda uid: uid == "req-123"
+        runtime = NovelForgeRuntime(adapter, client, self.core, "local-model")
+        runtime.generate("branch-1", "Write.", request_uid="req-123")
+        self.assertEqual(client.calls[0][4], "req-123")
+        self.assertTrue(runtime.cancel_generation("req-123"))
+        self.assertFalse(runtime.cancel_generation("unknown"))
 
     def test_core_prompt_selects_one_mode(self):
         self.assertEqual(build_core_prompt(self.core, "Universal"), "BASE\n\nUNIVERSAL")
@@ -120,6 +130,39 @@ class StandaloneRuntimeTests(unittest.TestCase):
         client = KoboldCPPClient()
         with self.assertRaises(GenerationCancelled):
             client.chat([], "local-model", stream=True, cancel_event=event)
+
+    def test_active_stream_can_be_cancelled_by_request_uid(self):
+        import threading
+        import time
+        started = threading.Event()
+        released = threading.Event()
+        class BlockingResponse(_Response):
+            def __iter__(self):
+                started.set()
+                released.wait(2)
+                yield b'data: [DONE]\\n'
+            def close(self):
+                released.set()
+        client = KoboldCPPClient()
+        errors = []
+        def run():
+            try:
+                client.chat([], "local-model", stream=True, request_uid="req-cancel")
+            except Exception as exc:
+                errors.append(exc)
+        with patch("urllib.request.urlopen", return_value=BlockingResponse(b"")):
+            worker = threading.Thread(target=run)
+            worker.start()
+            self.assertTrue(started.wait(1))
+            self.assertTrue(client.cancel("req-cancel"))
+            worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(errors)
+        self.assertIsInstance(errors[0], GenerationCancelled)
+
+    def test_cancel_unknown_request_returns_false(self):
+        self.assertFalse(KoboldCPPClient().cancel("not-active"))
+
 
     def test_novel_generation_creates_candidate_without_state_commit(self):
         adapter = _FakeAdapter()

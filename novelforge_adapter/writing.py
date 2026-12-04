@@ -165,6 +165,41 @@ class WritingMixin:
             raise StorageError("created writing object could not be read back")
         return dict(rows[0])
 
+    def get_scene_timeline(self, branch_uid, chapter_uid):
+        """Return an ordered, branch-aware chapter timeline with authoring progress."""
+        belongs = self.db.query(
+            "SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid "
+            "JOIN branches br ON br.story_uid=b.story_uid WHERE br.branch_uid=? AND c.chapter_uid=?",
+            (branch_uid, chapter_uid))
+        if not belongs:
+            raise StorageError("chapter does not belong to branch story")
+        rows = self.db.query(
+            "SELECT s.*,COALESCE(st.status,s.status) AS branch_status,st.outline_text,st.metadata,"
+            "st.accepted_draft_uid,"
+            "(SELECT COUNT(*) FROM writing_scene_notes n WHERE n.branch_uid=? AND n.scene_uid=s.scene_uid "
+            "AND n.lifecycle_state='active') AS note_count,"
+            "(SELECT COUNT(*) FROM writing_scene_beats bt WHERE bt.branch_uid=? AND bt.scene_uid=s.scene_uid "
+            "AND bt.lifecycle_state='active') AS beat_count,"
+            "(SELECT COUNT(*) FROM writing_scene_drafts d WHERE d.branch_uid=? AND d.scene_uid=s.scene_uid) AS draft_count "
+            "FROM writing_scenes s LEFT JOIN writing_object_state st ON st.branch_uid=? "
+            "AND st.object_type='scene' AND st.object_uid=s.scene_uid AND st.lifecycle_state='active' "
+            "WHERE s.chapter_uid=? ORDER BY s.order_index,s.scene_uid",
+            (branch_uid, branch_uid, branch_uid, branch_uid, chapter_uid))
+        scenes = []
+        for row in rows:
+            item = dict(row)
+            try:
+                metadata = json.loads(item.get("metadata") or "{}")
+            except (TypeError, ValueError):
+                metadata = {}
+            block = metadata.get("continuity_review", {}) if isinstance(metadata, dict) else {}
+            item["continuity_review"] = block if isinstance(block, dict) else {}
+            item.pop("metadata", None)
+            item.pop("outline_text", None)
+            scenes.append(item)
+        return {"chapter_uid": chapter_uid, "branch_uid": branch_uid,
+                "scene_count": len(scenes), "scenes": scenes}
+
     def get_writing_target(self, branch_uid, object_type, object_uid):
         """Return a branch-authorized writing target, its accepted pointer, outline, notes and beats."""
         if object_type not in ("chapter", "scene"):
@@ -493,4 +528,6 @@ class WritingMixin:
                 "checks": ["target_ownership", "metadata_json", "candidate_hashes",
                            "candidate_parent_chain", "accepted_pointer", "scene_numbering",
                            "parseable_story_time_order", "pov_and_location_metadata",
-                           "author_declared_knowledge_dependencies"]}
+                           "author_declared_knowledge_dependencies",
+                           "author_declared_arrivals_departures", "event_prerequisites",
+                           "scene_timeline_order_and_authoring_progress"]}

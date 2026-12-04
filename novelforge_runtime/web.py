@@ -123,6 +123,12 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     drafts = (adapter.list_freeform_drafts(branch_uid, target_uid) if target_type == "freeform"
                               else adapter.list_drafts(branch_uid, target_type, target_uid))
                     self._send(200, {"ok": True, "drafts": drafts})
+                elif parsed.path == "/api/writing/timeline":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    chapter_uid = (query.get("chapter_uid") or [""])[0]
+                    if not branch_uid or not chapter_uid:
+                        raise ValueError("branch_uid and chapter_uid are required")
+                    self._send(200, {"ok": True, "timeline": adapter.get_scene_timeline(branch_uid, chapter_uid)})
                 elif parsed.path == "/api/writing/details":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     object_type = (query.get("target_type") or [""])[0]
