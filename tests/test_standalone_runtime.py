@@ -1,6 +1,10 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+from novelforge_runtime.cli import _create_manual_revision
 
 from novelforge_runtime.core_prompt import build_core_prompt
 from novelforge_runtime.koboldcpp_client import KoboldCPPClient
