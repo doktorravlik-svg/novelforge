@@ -101,6 +101,44 @@ status: active
         self.assertEqual(result["status"], "invalid")
         self.assertTrue(any(x["code"] == "unresolved_event_ref" for x in result["diagnostics"]))
 
+    def test_mixed_valid_and_invalid_blocks_cause_zero_partial_persistence(self):
+        table_counts = ("events", "ledger", "init_cards", "summaries", "scene_state", "message_revisions", "quarantine")
+        before = {table: self.adapter.db.query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"]
+                  for table in table_counts}
+        before_version = self.adapter.get_state_version("branch-a")
+        raw = """Текст сцены.
+[EVENT|E2|Day 1, 10:05|chr_a|нашёл башню|башня найдена|появилась новая цель|P1]
+[INIT:LOCATION]
+identity: Старая башня
+appearance: каменная башня
+[/INIT:LOCATION]
+[SCENE]
+Север / старая башня / Day 1, 10:05 / туман
+present: герой у входа
+goal: осмотреть башню
+[/SCENE]
+[SUMMARY:GLOBAL|герой нашёл башню|выяснить тайну|тайна башни|2]
+[TRACKER_UPDATE]
+type: item
+id: key_a
+field: unregistered_field
+scope: mutable
+ref: E2
+was: nobody
+now: chr_a
+cause: неизвестное изменение
+when: Day 1, 10:05
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.adapter.orchestrate_strict("branch-a", "m-mixed-invalid", "s1", 0, raw)
+        self.assertEqual(result["commit"], "rejected")
+        self.assertEqual(result["validation"]["status"], "invalid")
+        after = {table: self.adapter.db.query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"]
+                 for table in table_counts}
+        self.assertEqual(after, before)
+        self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
+
     def test_strict_orchestration_rejects_invalid_response_without_any_writes(self):
         before_version = self.adapter.get_state_version("branch-a")
         before_events = self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"]
