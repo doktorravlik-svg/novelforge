@@ -1,6 +1,7 @@
 """Provider-neutral generation orchestration over the modular Adapter."""
 import json
 import uuid
+from contextlib import nullcontext
 
 from .core_prompt import build_core_prompt
 
@@ -85,11 +86,12 @@ class NovelForgeRuntime:
         if mode != "RP" and target_type == "freeform" and not target_uid:
             target_uid = self.adapter.create_freeform_document(branch_uid, title=title)["document_uid"]
 
-        expected_version = self.adapter.get_state_version(branch_uid)
-        budget = int(context_budget or self.context_budget)
-        context = self._build_context(branch_uid, mode, task, target_type, target_uid,
-            pov_char, participants or [], budget, selected_draft_uid,
-            include_notes, include_beats, scene_window, cancel_event)
+        with getattr(getattr(self.adapter, "db", None), "lock", nullcontext()):
+            expected_version = self.adapter.get_state_version(branch_uid)
+            budget = int(context_budget or self.context_budget)
+            context = self._build_context(branch_uid, mode, task, target_type, target_uid,
+                pov_char, participants or [], budget, selected_draft_uid,
+                include_notes, include_beats, scene_window, cancel_event)
         if context.get("fail_closed"):
             raise RuntimeError("Adapter failed closed while building context: %s" %
                                context.get("reason", "unknown reason"))
