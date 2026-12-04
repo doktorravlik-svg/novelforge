@@ -14,6 +14,7 @@ assert "function setInspectorTab" in html and "ArrowRight" in html, "Inspector t
 assert "novelforge.ui.v1" in html and "localStorage" in html, "Workspace preferences must persist locally"
 assert 'id="themeSelect"' in html and all(x in html for x in ('value="obsidian"', 'value="paper"', 'value="sepia"')), "Three writing themes must be available"
 assert 'id="workspaceStatus"' in html and "endpoint locality depends on configuration" in html, "Status bar must distinguish local storage from provider locality"
+assert 'id="branchSelector"' in html and "async function loadBranches" in html, "Project Navigator must expose the active branch selector"
 assert "function agentReportMarkdown" in html, "Agent Reports must have a portable Markdown export"
 assert "function copyAgentReport" in html, "Agent Reports must support copying"
 assert "function downloadAgentReport" in html, "Agent Reports must support Markdown download"

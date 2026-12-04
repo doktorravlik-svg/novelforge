@@ -302,7 +302,7 @@ python contract_smoke_check.py
 
 ### Phase A — UI Foundation implementation (initial slice)
 
-- Standalone Authoring Desk перестроен из двух колонок в три рабочие области: Project Navigator слева, Writing Surface по центру, Inspector справа.
+- Standalone Authoring Desk перестроен из двух колонок в три рабочие области: Project Navigator слева (с active branch dropdown), Writing Surface по центру, Inspector справа.
 - Inspector получил четыре вкладки: Scene & Canon, Agents, Candidates, Checks. Все существующие 117 DOM IDs сохранены; проверка на потерю ID пройдена при подготовке изменения.
 - Все прежние функциональные панели и JS handlers сохранены и перемещены по назначению: Candidate list/compare, Agent Roles/Saved Reports, Canon/Scene details, timelines/events/impact/context/editorial/integrity checks.
 - Добавлены Zen mode, скрытие Navigator/Inspector, Paper/Obsidian/Sepia themes и локальное сохранение только UI preferences.
