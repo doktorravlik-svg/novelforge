@@ -279,3 +279,19 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 - P1.7-E реализован частично: standalone UI поддерживает Freeform-first authoring, генерацию, просмотр, Review/Reject/Accept и создание ручных immutable child Candidates. Отсутствуют полноценный UI для Project/Book/Chapter/Scene hierarchy, Canon proposal review UI и расширенное сравнение/редактирование версий.
 - Live KoboldCPP/Gemma generation и актуальный Output Contract behavioral gate остаются непроверенными.
 - Работа ведётся изолированно в `work/novelforge-output-contract-e1-e8`; PR #3 открыт. `main` в этой серии изменений не менялся.
+
+### Standalone database backup / restore
+
+The local Runtime supports verified SQLite backups without SillyTavern:
+
+```powershell
+python -m novelforge_runtime --db .\\data\\novelforge.db backup --output .\\backups\\novelforge.db
+```
+
+Restore is intentionally destructive and requires an explicit confirmation. Close every NovelForge process first; the current database is preserved as `.pre-restore`:
+
+```powershell
+python -m novelforge_runtime --db .\\data\\novelforge.db restore --input .\\backups\\novelforge.db --confirm-restore
+```
+
+Both operations use SQLite's online backup API and validate `integrity_check`, foreign keys and the NovelForge schema marker before replacing a file. Restore refuses to proceed when SQLite WAL/SHM sidecars remain, rather than risking an inconsistent live database.

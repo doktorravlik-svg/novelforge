@@ -8,6 +8,7 @@ from novelforge_adapter import Adapter
 from .koboldcpp_client import KoboldCPPClient
 from .runtime import NovelForgeRuntime
 from .web import create_server
+from .backup import create_backup, restore_backup
 
 
 def _root():
@@ -71,6 +72,14 @@ def main(argv=None):
 
     sub.add_parser("health", help="check local KoboldCPP and Adapter storage")
 
+    backup = sub.add_parser("backup", help="create a verified SQLite database backup")
+    backup.add_argument("--output", required=True)
+
+    restore = sub.add_parser("restore", help="restore a verified SQLite backup (destructive)")
+    restore.add_argument("--input", required=True)
+    restore.add_argument("--confirm-restore", action="store_true",
+                         help="required confirmation; the previous DB is preserved as .pre-restore")
+
     serve = sub.add_parser("serve", help="start the standalone local authoring UI")
     serve.add_argument("--host", choices=["127.0.0.1"], default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
@@ -116,6 +125,15 @@ def main(argv=None):
         print(json.dumps({"koboldcpp": client.health(), "database": cfg["db"],
                           "core_exists": Path(cfg["core"]).is_file(),
                           "registry_exists": Path(cfg["registry"]).is_file()}, ensure_ascii=False, indent=2))
+        return 0
+    if args.command == "backup":
+        print(json.dumps(create_backup(cfg["db"], args.output), ensure_ascii=False, indent=2))
+        return 0
+    if args.command == "restore":
+        if not args.confirm_restore:
+            parser.error("restore is destructive; pass --confirm-restore after closing NovelForge")
+        print(json.dumps(restore_backup(cfg["db"], args.input, keep_current=True),
+                         ensure_ascii=False, indent=2))
         return 0
 
     if not Path(cfg["registry"]).is_file():
