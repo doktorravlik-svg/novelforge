@@ -96,3 +96,8 @@ Implemented in `modules/state.js`:
 Tests were extended for centralized state defaults, context snapshot matching, non-persistence of transient request IDs, navigation cancellation and pipeline stale-context handling.
 
 Remaining: browser/KoboldCPP runtime checks are still a separate local gate. CI status must be confirmed for the final implementation head before marking this slice verified.
+
+
+## Verification note — 2026-12-04
+
+The first CI run after the migration found a JavaScript syntax error in the new stale-mention-index catch guard (missing closing brace). The source was corrected immediately and the test assertion was extended. The corrected app has balanced block braces by source scan, but the GitHub Actions result for the corrected final source has not yet been returned. Treat this slice as **implemented, CI recheck pending**, not verified.
