@@ -2,7 +2,7 @@ name: Adapter 0.1.10 tests
 
 on:
   push:
-    branches: [main, work/adapter-0.1.5-p0-spec]
+    branches: [main, work/adapter-0.1.5-p0-spec, work/novelforge-output-contract-e1-e8]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -17,9 +17,11 @@ jobs:
         run: python --version
       - name: Compile adapter and test modules
         run: |
-          python -m py_compile novelforge_adapter0.1.4.py novelforge_adapter0_1_4.py novelforge_adapter0_1_5.py novelforge_adapter0_1_6.py novelforge_adapter0_1_7.py novelforge_adapter0_1_8.py novelforge_adapter0_1_9.py novelforge_adapter0_1_10.py
+          python -m py_compile novelforge_output_contract.py tests/test_output_contract_raw.py novelforge_adapter0.1.4.py novelforge_adapter0_1_4.py novelforge_adapter0_1_5.py novelforge_adapter0_1_6.py novelforge_adapter0_1_7.py novelforge_adapter0_1_8.py novelforge_adapter0_1_9.py novelforge_adapter0_1_10.py
           python -m py_compile tests/test_adapter_015_migration.py tests/test_adapter_015_provenance.py tests/test_adapter_016_branch_manager.py tests/test_adapter_017_writing_hierarchy.py tests/test_adapter_018_writing_state.py tests/test_adapter_019_writing_drafts.py tests/test_adapter_0110_writing_context.py
           python -m py_compile test_novelforge_complete.py compat_check.py contract_smoke_check.py
+      - name: Test strict raw output contract
+        run: python tests/test_output_contract_raw.py
       - name: Test schema migration
         run: python tests/test_adapter_015_migration.py
       - name: Test Writing hierarchy 0.1.7
