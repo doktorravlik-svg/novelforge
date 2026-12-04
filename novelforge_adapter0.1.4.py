@@ -1925,7 +1925,8 @@ class Adapter:
         return True
 
     # ---------- единый orchestration (EVENT + UPDATE + INIT + SUMMARY атомарно) ----------
-    def validate_output_contract(self, branch_uid, raw_text, user_correction=False):
+    def validate_output_contract(self, branch_uid, raw_text, user_correction=False,
+                                  mode=None, task=None, allow_no_state_change=True):
         """Validate untouched model output against Core, Schema and Registry without writes.
 
         Branch-local event references are checked against all persisted event sequence
@@ -1947,10 +1948,14 @@ class Adapter:
             known_event_ids=known_event_ids,
             last_event_seq=last_event_seq,
             user_correction=user_correction,
+            mode=mode,
+            task=task,
+            allow_no_state_change=allow_no_state_change,
         )
 
     def orchestrate_strict(self, branch_uid, message_uid, swipe_uid, expected_version, raw_text,
-                           user_correction=False, source_revision=None):
+                           user_correction=False, source_revision=None, mode=None, task=None,
+                           allow_no_state_change=True):
         """Strict entry point: validate untouched output before any persistence.
 
         Invalid output is rejected without quarantine or partial writes. A valid
@@ -1958,7 +1963,8 @@ class Adapter:
         the existing transactional orchestrator.
         """
         validation = self.validate_output_contract(
-            branch_uid, raw_text, user_correction=user_correction
+            branch_uid, raw_text, user_correction=user_correction, mode=mode, task=task,
+            allow_no_state_change=allow_no_state_change,
         )
         if not validation["valid"]:
             return {
