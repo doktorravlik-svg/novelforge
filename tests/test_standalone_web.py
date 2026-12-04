@@ -259,6 +259,29 @@ class AuthoringWebTests(unittest.TestCase):
         _, result = self.request("/api/branches")
         self.assertEqual(result["branches"], [])
 
+    def test_serves_external_ui_assets_with_restricted_csp(self):
+        with urlopen(self.base + "/", timeout=3) as response:
+            html = response.read().decode("utf-8")
+            policy = response.headers.get("Content-Security-Policy", "")
+            self.assertIn("script-src 'self'", policy)
+            self.assertIn("style-src 'self'", policy)
+            self.assertNotIn("unsafe-inline", policy)
+            self.assertIn('<script src="/app.js" defer></script>', html)
+            self.assertIn('<link rel="stylesheet" href="/style.css">', html)
+            self.assertNotIn("<style>", html)
+            self.assertNotIn("<script>", html)
+        for path, content_type, marker in (
+            ("/app.js", "text/javascript", "async function api("),
+            ("/style.css", "text/css", ":root{"),
+        ):
+            with urlopen(self.base + path, timeout=3) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn(content_type, response.headers.get("Content-Type", ""))
+                self.assertIn(marker, response.read().decode("utf-8"))
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(self.base + "/web.py", timeout=3)
+        self.assertEqual(caught.exception.code, 404)
+
     def test_branch_document_and_draft_workflow(self):
         status, _ = self.request("/api/branches", {"branch_uid": "b1", "story_uid": "s1", "chat_uid": "standalone"})
         self.assertEqual(status, 201)
