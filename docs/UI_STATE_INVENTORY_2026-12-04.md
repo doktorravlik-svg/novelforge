@@ -79,3 +79,20 @@ Because ES module imports are read-only bindings, callers must mutate properties
 - [ ] Extract feature modules in later slices.
 
 The inventory itself was documentation-only. A later focused implementation slice added `modules/state.js` and moved workspace preference/session handling; navigation/request and feature-owned state remain in `app.js` pending separate migration.
+
+
+## Navigation and request lifecycle migration — 2026-12-04
+
+Implemented in `modules/state.js`:
+
+- Shared state now owns branch UID, document UID, target type/UID, loaded details, generation request UID, Agent Role request UID, ephemeral report request UID, Pipeline request UID and cancellation flag.
+- `app.js` no longer declares those as independent mutable scalar variables; feature-owned `drafts` and `selected` remain local for the later Editor slice.
+- Added pure `captureNavigationContext` / `isNavigationContextCurrent` helpers. Draft, detail and timeline loaders reject late responses after branch/target changes; hierarchy/documents/mention index/report history use branch snapshots.
+- Navigation cancellation now also sends the explicit server cancellation request for active generation, in addition to Agent Role/Pipeline cancellation.
+- Generation cleanup is request-UID guarded, so an old response cannot clear a newer request or leave controls disabled after navigation.
+- Pipeline steps check the captured branch/target context before and after execution; output from a previous context is discarded.
+- New branch/document creation now routes through the same navigation lifecycle as manual selection.
+
+Tests were extended for centralized state defaults, context snapshot matching, non-persistence of transient request IDs, navigation cancellation and pipeline stale-context handling.
+
+Remaining: browser/KoboldCPP runtime checks are still a separate local gate. CI status must be confirmed for the final implementation head before marking this slice verified.
