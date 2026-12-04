@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Контрольная точка HEAD:** обновлять при каждом handoff; текущий HEAD см. в GitHub branch page  
+**Контрольная точка HEAD:** 54b42e8ed09ea9abc108516b78f75018c698321f  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -47,12 +47,12 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| HEAD при последней проверке | см. branch page; не использовать старый SHA как основание для записи |
+| HEAD при последней проверке | 54b42e8ed09ea9abc108516b78f75018c698321f |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| CI | Проверять последний push/PR run для актуального HEAD |
-| PR CI | Проверять последний PR run для актуального HEAD |
-| Снимок PR | 398 commits, 93 changed files (проверено на текущем цикле) |
+| Push CI | run 47325805407 — success |
+| PR CI | run 47325817938 — success |
+| Снимок PR | 455 commits, 96 changed files |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
 
@@ -61,6 +61,7 @@ NovelForge — авторская среда для написания рома�
 ### 4.1 Core и Adapter
 
 - Core 2.2.4 и нормативный Output Contract.
+- Текущая версия Adapter: Schema 0.1.12, release 0.1.13.0-rc1; миграция Agent Reports — 0.1.12.
 - Machine schema и полный Field Registry.
 - Модульный novelforge_adapter; исторический novelforge_adapter0.1.4.py — compatibility facade, не место для новой логики.
 - SQLite/WAL, миграции, optimistic locking, provenance, read-back, rollback/recovery, quarantine, idempotency.
