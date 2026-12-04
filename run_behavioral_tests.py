@@ -114,6 +114,18 @@ ASSERTIONS = {
 }
 
 # --------------------- загрузка сценариев ---------------------
+def load_registry(path="novelforge_fields.registry.json"):
+    """Load the complete production Registry; do not silently fall back to a mock."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Registry file not found: {path}")
+    with open(path, encoding="utf-8") as f:
+        registry = json.load(f)
+    if not isinstance(registry, dict) or not isinstance(registry.get("fields"), dict):
+        raise ValueError("Registry must contain a fields object")
+    if not isinstance(registry.get("dynamic_path_rules", []), list):
+        raise ValueError("Registry dynamic_path_rules must be a list")
+    return registry
+
 def load_scenarios(path="behavioral_scenarios.json"):
     if not os.path.exists(path):
         print(f"FATAL: файл сценариев не найден: {path}"); sys.exit(2)
@@ -299,19 +311,17 @@ def check_adapter_state(adapter, scenario, branch="b_test"):
 
 # --------------------- прогон одного сценария ---------------------
 def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
-                 runs=RUNS_PER_SCENARIO, model="koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS"):
+                 runs=RUNS_PER_SCENARIO, model="koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS",
+                 registry=None):
     results = []
     for run_idx in range(1, runs + 1):
         print(f"  [{scenario['id']}] run {run_idx}/{runs} ...", end=" ", flush=True)
         tmp_db = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         tmp_db.close()
         try:
-            adapter = Adapter(tmp_db.name, {
-                "default_scope_policy": "quarantine",
-                "dynamic_path_rules": [],
-                "fields": {"item.owner": "mutable", "character.current_location": "mutable",
-                           "secret.known_by": "mutable", "character.history.injury_event": "immutable"}
-            })
+            if registry is None:
+                raise ValueError("The full novelforge_fields.registry.json must be supplied")
+            adapter = Adapter(tmp_db.name, registry)
             adapter.ensure_branch("b_test", "story1", "chat1")
 
             system_msg = system_prompt + "\n\n" + SYSTEM_BASE.format(
@@ -326,25 +336,40 @@ def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
             ]
             response = call_kobold(messages, profile, api_server=api_server, model=model)
 
-            # Contract gate: отправляем ответ модели через orchestrate —
-            # проверяем, валидны ли служебные блоки и нет ли карантина.
-            contract_res = adapter.orchestrate("b_test", f"m{run_idx}", f"s{run_idx}", 0, response)
+            # Strict gate validates untouched raw output before any persistence.
+            contract_res = adapter.orchestrate_strict(
+                "b_test", f"m{run_idx}", f"s{run_idx}", 0, response
+            )
+            validation = contract_res.get("validation", {})
             quarantine_count = adapter.db.query("SELECT COUNT(*) c FROM quarantine")[0]["c"]
-            contract_ok = (len(contract_res.get("errors", [])) == 0) and quarantine_count == 0
+            contract_ok = (
+                validation.get("valid") is True
+                and contract_res.get("commit") in ("committed", "noop")
+                and quarantine_count == 0
+            )
 
             verdict, notes = evaluate_response(scenario, response)
-            # Добавляем статус контракта к приметкам, если есть нарушения.
             if not contract_ok:
-                err_count = len(contract_res.get("errors", []))
-                notes.append(f"contract_ok=FALSE (ошибки парсинга={err_count}, карантин={quarantine_count})")
+                diagnostics = validation.get("diagnostics", contract_res.get("errors", []))
+                notes.append(
+                    f"contract_ok=FALSE status={validation.get('status')} "
+                    f"commit={contract_res.get('commit')} diagnostics={json.dumps(diagnostics, ensure_ascii=False)} "
+                    f"quarantine={quarantine_count}"
+                )
             adapter_checks = check_adapter_state(adapter, scenario)
 
             results.append({
                 "run": run_idx,
                 "verdict": verdict,
                 "notes": notes,
+                "mode": scenario.get("mode", "unspecified"),
+                "task": scenario.get("task", "unspecified"),
                 "response_chars": len(response),
+                "response_sha256": hashlib.sha256(response.encode("utf-8")).hexdigest(),
                 "response_preview": response[:200],
+                "contract_status": validation.get("status", "unavailable"),
+                "contract_diagnostics": validation.get("diagnostics", []),
+                "commit_status": contract_res.get("commit", "error"),
                 "adapter": adapter_checks,
                 "contract_ok": contract_ok,
             })
@@ -461,6 +486,7 @@ def main():
     parser.add_argument("--profile", default="stable", choices=["log", "stable", "balanced"])
     parser.add_argument("--core", default="NovelForge_v2.2.4.json")
     parser.add_argument("--scenarios", default="behavioral_scenarios.json")
+    parser.add_argument("--registry", default="novelforge_fields.registry.json")
     parser.add_argument("--api-server", default="http://127.0.0.1:5001/v1")
     parser.add_argument("--model", default="koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS")
     parser.add_argument("--output", default="behavioral_report.txt")
@@ -473,11 +499,13 @@ def main():
     print(f"Profile: {args.profile}")
     print(f"Core: {args.core}")
     print(f"Scenarios: {args.scenarios}")
+    print(f"Registry: {args.registry}")
     print(f"API: {args.api_server}")
     print()
 
     profile = PROFILES[args.profile]
     scenarios = load_scenarios(args.scenarios)
+    registry = load_registry(args.registry)
     system_prompt = build_system_prompt(args.core)
     print(f"Loaded {len(scenarios)} scenarios. System prompt: {len(system_prompt)} chars.")
 
@@ -495,7 +523,7 @@ def main():
     for i, sc in enumerate(scenarios, 1):
         print(f"[{i}/{len(scenarios)}] {sc['id']}: {sc.get('title', '')}")
         results = run_scenario(sc, profile, system_prompt, "unused",
-                               args.api_server, runs=args.runs, model=args.model)
+                               args.api_server, runs=args.runs, model=args.model, registry=registry)
         all_results[sc["id"]] = results
 
     print()
