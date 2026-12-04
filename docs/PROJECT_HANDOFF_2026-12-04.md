@@ -534,3 +534,13 @@ The code and test changes are committed to the working branch. CI has not yet be
 The first CI attempt reached `tests/test_authoring_ui_js.py` and failed on Node syntax check: missing closing brace in the `loadContinuityIndex` catch guard. This was fixed in a later app commit; a source-level brace scan is balanced, and a regression assertion was added. A new passing CI run for the corrected final branch head has not yet been observed. All other earlier steps in that run before the UI syntax test passed; later workflow steps were skipped. Do not claim the whole suite passed.
 
 Next engineering step after confirming CI: split Navigator functions from the composition root, keeping branch/session state in `state.js` and passing API/render dependencies explicitly. Local Windows/KoboldCPP browser verification remains separate.
+
+
+## Navigator extraction — 2026-12-04
+
+- Added `novelforge_runtime/web/modules/navigator.js`.
+- Moved branch selector loading, hierarchy rendering/creation, document loading, Chapter/Scene selection, Freeform document selection and target rendering into `createNavigator(deps)`.
+- Dependencies are injected from the app composition root; no global state, build tooling, third-party UI dependency or CSP relaxation was added.
+- `selectBranch` remains in `app.js` as the cross-domain transition coordinator because it clears Candidate/editor, Agent and Inspector state. Navigator target switches call the injected Candidate-selection reset.
+- Added `/modules/navigator.js` to the explicit static allowlist and the module to Node syntax and static MIME regression coverage.
+- At the time of this handoff update, the CI run for the Navigator extraction has passed Python compilation and standalone UI JavaScript syntax; the standalone UI/API test is still running. Full suite completion must be checked separately.
