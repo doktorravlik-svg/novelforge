@@ -544,3 +544,16 @@ Next engineering step after confirming CI: split Navigator functions from the co
 - `selectBranch` remains in `app.js` as the cross-domain transition coordinator because it clears Candidate/editor, Agent and Inspector state. Navigator target switches call the injected Candidate-selection reset.
 - Added `/modules/navigator.js` to the explicit static allowlist and the module to Node syntax and static MIME regression coverage.
 - At the time of this handoff update, the CI run for the Navigator extraction has passed Python compilation and standalone UI JavaScript syntax; the standalone UI/API test is still running. Full suite completion must be checked separately.
+
+
+## Editor/Candidate extraction — 2026-12-04
+
+- Added `novelforge_runtime/web/modules/editor.js`.
+- Moved Candidate list fetch/render, select/review/accept/reject actions, manual revision save and Diff rendering/comparison into `createEditor(deps)`.
+- `drafts` and selected Candidate UID are now private to the Editor feature module rather than loose app.js variables.
+- Navigator receives an injected selection-reset callback; branch switching resets Editor-owned Candidate state.
+- Canon Proposal extraction reads selected Candidate UID through `editor.getSelected()`.
+- Added explicit static serving and syntax/MIME regression coverage.
+- CI run for the Navigator extraction completed successfully, including standalone UI syntax/API and full regression. A new run for the Editor extraction has started; its final result is pending.
+
+Next: confirm Editor CI, then extract Agent Roles/Pipeline orchestration while preserving server-side cancellation and request-context guards.
