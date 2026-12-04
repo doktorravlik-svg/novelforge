@@ -14,6 +14,6 @@ globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")}
 if globals().get("SCHEMA_VERSION") not in ("0.1.7","0.1.8", "0.1.9"):
     raise ImportError("0.1.7 shim loaded incompatible adapter SCHEMA_VERSION=%r"
                       % globals().get("SCHEMA_VERSION"))
-if globals().get("ADAPTER_RELEASE") not in ("0.1.7.0-rc1","0.1.8.0-rc1", "0.1.9.0-rc1"):
+if globals().get("ADAPTER_RELEASE") not in ("0.1.7.0-rc1","0.1.8.0-rc1", "0.1.9.0-rc1", "0.1.10.0-rc1"):
     raise ImportError("0.1.7 shim loaded unexpected adapter release %r"
                       % globals().get("ADAPTER_RELEASE"))
