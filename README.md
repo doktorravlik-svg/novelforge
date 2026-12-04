@@ -330,7 +330,7 @@ The menu provides:
 
 The launcher uses the existing Python CLI; it does not require PowerShell. It expects Python 3.10+ available as `python`, and KoboldCPP to be started separately. The generated `novelforge.local.bat` is local configuration and should not be committed if it contains machine-specific paths.
 
-### Canon Proposal workflow (Adapter Schema 0.1.11)
+### Canon Proposal workflow (Adapter Schema 0.1.12)
 
 Candidate state blocks can be extracted into immutable, pending Canon Proposals. Each proposal retains its source Candidate and payload hash. Review is explicit; rejection is terminal; approval does not mutate Canon. Only the separate `apply` action commits an approved record through the existing branch-aware Ledger validator and event-reference checks. Proposal lifecycle actions are append-only audited.
 
@@ -348,23 +348,16 @@ The local API exposes `GET/POST /api/canon-proposals` for the same workflow. No 
 
 ## Актуальное состояние разработки (2026-12-04)
 
-Provider-neutral Runtime не ограничен KoboldCPP: стандартный интерфейс использует KoboldCPP transport либо OpenAI-compatible Chat Completions transport. OpenAI, OpenRouter, LM Studio, llama.cpp server, vLLM и Ollama OpenAI-compatible endpoint задаются через data/providers.json; секреты поступают только из переменных окружения. Native Anthropic Messages и Google Gemini API пока не реализованы.
+Provider-neutral Runtime не ограничен KoboldCPP: стандартный интерфейс использует KoboldCPP transport либо OpenAI-compatible Chat Completions transport. OpenAI, OpenRouter, LM Studio, llama.cpp server, vLLM и Ollama OpenAI-compatible endpoint задаются через data/providers.json; секреты поступают только из переменных окружения. Native Anthropic Messages и Google Gemini API transports в NovelForge пока не реализованы. Хотя текущие KoboldCpp версии предоставляют собственный `/v1/messages`, NovelForge пока использует его `/v1/chat/completions` endpoint; см. docs/MODEL_PROVIDERS.md.
 
 Canon Proposals, declared Continuity Review и Editorial Review уже реализованы. Editorial Review агрегирует детерминированные проверки и авторские декларации; это не семантический LLM-анализ прозы. Подробное текущее состояние, приоритеты, границы проверки и инструкция восстановления работы: docs/PROJECT_HANDOFF_2026-12-04.md.
 
-Последний подтверждённый CI для текущего HEAD: run 47315980434 (push) и 47315987716 (PR), оба success. CI/mock-тесты не заменяют запуск на локальном Windows, KoboldCPP/Gemma, других реальных provider endpoints или внутри SillyTavern 1.19.1.
+Последний кодовый HEAD с полным CI PASS: `b7d721ae61d59b3d724e50f581e81545d9d1d872` (Push run 47349972221, PR run 47349981303). После этого обновлена документация; GitHub Actions для актуального документационного HEAD см. в Actions/PR #3. CI/socket-fixture tests не заменяют запуск на локальном Windows, живом KoboldCPP/Gemma, других реальных provider endpoints или внутри SillyTavern 1.19.1.
 
 
-### Agent Roles (backend MVP)
+### Agent Roles
 
-The provider-neutral Agent Roles backend is available in novelforge_runtime/agent_roles.py. It defines Planner, Writer, Continuity Editor, Line Editor and Reader. Writer delegates to the existing immutable Candidate workflow; the other roles return report-only results and do not mutate manuscript or Canon. Reports are currently ephemeral and role launch is not yet wired into the CLI or Authoring Desk UI. See docs/AGENT_ROLES.md and docs/PROJECT_HANDOFF_2026-12-04.md.
-
-
-Agent Roles are available via standalone CLI and Authoring Desk. Review reports can be explicitly saved in the immutable `agent_reports` table and revisited in branch-scoped history. See docs/AGENT_ROLES.md and docs/AGENT_REPORT_PERSISTENCE_DESIGN.md.
-
-
-Agent Roles include a loopback HTTP API, Authoring Desk panel, explicit report save/history, and standalone CLI. Reports are separate immutable artifacts; the Authoring Desk supports copy and local Markdown export for ephemeral and saved reports. Saved reports have no automatic expiry/deletion and are included in database backup/restore. No automatic role chain is implemented. See docs/AGENT_ROLES.md and docs/AGENT_REPORT_PERSISTENCE_DESIGN.md.
-
+Agent Roles доступны через standalone CLI и Authoring Desk: Planner, Writer, Continuity Editor, Line Editor и Reader. Writer создаёт Candidate через существующий generation workflow; остальные роли возвращают только отчёты. Запуск каждой роли явный, скрытой цепочки нет. HTTP API использует background jobs с streaming progress и cancellation. Review reports сначала ephemeral; автор может явно сохранить их в immutable `agent_reports`, затем просматривать историю, копировать, экспортировать Markdown и сравнивать. Сохранённые отчёты branch-scoped и входят в backup/restore. См. `docs/AGENT_ROLES.md` и `docs/AGENT_REPORT_PERSISTENCE_DESIGN.md`.
 
 ### Agent Reports (Adapter Schema 0.1.12)
 
