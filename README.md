@@ -154,7 +154,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 - Candidate creation, review и rejection не меняют accepted manuscript pointer. Acceptance не создаёт Canon/Events/INIT/SUMMARY и не вызывает LLM.
 - Fork snapshot format 3 включает всю историю drafts и audit, remaps draft/audit UIDs, parent-draft links и accepted pointers; исходная provenance остаётся ссылкой на источник. Child получает собственные копии и базовый state_version=0.
 - API детерминированный: create_draft, list_drafts, review_draft, reject_draft, accept_draft. Для каждой мутации обязателен expected_version.
-### 5.10 Writing Context Builder (0.1.10 / P1.7-D, Adapter 0.1.11)
+### 5.10 Writing Context Builder (0.1.10 / P1.7-D, Adapter 0.1.13.0-rc1)
 
 `build_writing_context()` формирует ограниченный manuscript-aware Context Pack для Novel / Co-writer:
 - текущая Chapter/Scene identity и доступный outline;
@@ -230,7 +230,7 @@ Schema 0.1.12; Adapter release — 0.1.13.0-rc1. Для Freeform/Scene/Chapter �
 - [x] `test_novelforge_complete.py` → 63/63 PASS
 - [x] `budget_measure.py` → 5874 < 6000 (REAL Gemma)
 - [x] `st_roundtrip.py` → ROUND-TRIP OK (структура)
-- [ ] Live KoboldCPP behavioral gate на текущем Adapter 0.1.11: проза и Output Contract должны быть проверены отдельно; старый 0/12 результат не считается текущим
+- [ ] Live KoboldCPP behavioral gate на текущем Adapter 0.1.13.0-rc1: проза и Output Contract должны быть проверены отдельно; старый 0/12 результат не считается текущим
 - [ ] В SillyTavern после импорта отключить `engine_theme_consistency` и `engine_chapter_structure`
       (ST возвращает `enabled:true`), иначе бюджет в ST ~6009.
 - [ ] Отключить конфликтующие расширения ST: Stepped Thinking, Guided Generations, Prose Polisher,
