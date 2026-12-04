@@ -290,6 +290,7 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/state.js", "text/javascript", "export const state"),
             ("/modules/navigator.js", "text/javascript", "export function createNavigator"),
             ("/modules/editor.js", "text/javascript", "export function createEditor"),
+            ("/modules/agents.js", "text/javascript", "export function createAgentFeature"),
             ("/diff.js", "text/javascript", "diffLines"),
             ("/style.css", "text/css", ":root{"),
         ):
