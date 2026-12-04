@@ -132,7 +132,7 @@ function installCaptureHooks() {
     const ctx = getContext();
     if (!formatterHookInstalled && ctx.messageFormatter?.addHook) {
         ctx.messageFormatter.addHook((message, meta) => {
-            if (settings().enabled && settings().mode !== 'RP'
+            if (settings().enabled
                     && meta.messageId >= 0 && !meta.isSystem && !meta.isUser && !meta.isReasoning) {
                 preRegexSnapshots.set(Number(meta.messageId), message);
             }
@@ -149,7 +149,7 @@ function installCaptureHooks() {
         }
     });
     eventSource.on(event_types.STREAM_TOKEN_RECEIVED, (text) => {
-        if (!settings().enabled || settings().mode === 'RP') return;
+        if (!settings().enabled) return;
         const processor = getContext().streamingProcessor;
         const messageId = Number(processor?.messageId);
         if (Number.isInteger(messageId) && messageId >= 0 && typeof text === 'string') {
