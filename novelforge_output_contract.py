@@ -292,6 +292,7 @@ def validate_raw_output(
     token_re = re.compile(r"\[(/?)(EVENT|TRACKER_UPDATE|INIT|SUMMARY|SCENE)\b([^\]]*)(?:\]|$)", re.I)
     tokens = list(token_re.finditer(raw_text))
     spans = []
+    parsed_blocks = []
     counts = {"TRACKER_UPDATE": 0}
     for match in tokens:
         closing, name, tail = match.group(1), match.group(2).upper(), match.group(3)
@@ -327,6 +328,10 @@ def validate_raw_output(
             exact = (token == expected_open if name == "SUMMARY" else token in {expected_open, expected_close})
             if not allowed or not exact:
                 issues.append(_issue("tag_grammar", name, "unsupported or malformed control tag", offset))
+            elif name == "SUMMARY":
+                summary_kind = tail.split("|", 1)[0][1:]
+                summary_body = tail.split("|", 1)[1] if "|" in tail else ""
+                parsed_blocks.append(("SUMMARY:" + summary_kind, summary_body, offset))
             spans.append((match.start(), match.end()))
 
     if counts["TRACKER_UPDATE"] > 1:
@@ -335,7 +340,6 @@ def validate_raw_output(
     # Pair and parse all paired block families with a single ordered stack.
     paired = re.compile(r"\[(/)?(TRACKER_UPDATE|INIT:(?:CHARACTER|LOCATION)|SUMMARY:(?:CHAPTER|ARC|GLOBAL)|SCENE)\]", re.I)
     stack = []
-    parsed_blocks = []
     for match in paired.finditer(raw_text):
         is_close, tag = bool(match.group(1)), match.group(2).upper()
         if not is_close:
