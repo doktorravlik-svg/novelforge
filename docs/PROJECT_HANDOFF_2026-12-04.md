@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Последний code HEAD с полным CI PASS:** 350131dbd54125e14d7c32eebe8df52f99d441e7 (включает branch-scope validation и unknown-location-state correction)  
+**Последний code HEAD с полным CI PASS:** 84377c53e23dc0796ee776c584592449e73a29f5 (включает Agent Role context snapshot locking, SQLite transaction serialization и consistent read projections)  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -47,11 +47,11 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| Implementation HEAD | 350131dbd54125e14d7c32eebe8df52f99d441e7 |
+| Implementation HEAD | 84377c53e23dc0796ee776c584592449e73a29f5 |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Push CI | run 47345980583 — success |
-| PR CI | run 47345986718 — success |
+| Push CI | run 47346767439 — success |
+| PR CI | run 47346774904 — success |
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -236,6 +236,6 @@ python contract_smoke_check.py
 
 **Последний завершённый блок:** Structured Continuity Declarations UI добавлен в Authoring Desk: визуальные группы для knowledge, presence, arrivals/departures и events; JSON оставлен в Advanced с импортом в визуальную форму. Используется прежний continuity save API, без schema migration и изменения Canon/LLM behavior. Документ: docs/CONTINUITY_DECLARATIONS_UI.md.
 
-**Последний завершённый блок (2026-12-04):** все четыре пункта P1 закрыты на уровне кода и CI: (1) Agent Roles background jobs + streaming progress + in-flight cancellation; (2) Character Location Timeline по arrivals/departures/establishes_presence с source refs; (3) Event Linking через author-declared event_links (character/location/story-time); (4) read-only Impact/Stale Analysis с downstream continuity re-check и report impact categories. Подробности: docs/CONTINUITY_TIMELINES_AND_IMPACT.md. Новых таблиц/миграций не добавляли; event_links хранится в текущем Scene metadata.
+**Последний завершённый блок (2026-12-04):** все четыре пункта P1 закрыты на уровне кода и CI: (1) Agent Roles background jobs + streaming progress + in-flight cancellation; (2) Character Location Timeline по arrivals/departures/establishes_presence с source refs; (3) Event Linking через author-declared event_links (character/location/story-time); (4) read-only Impact/Stale Analysis с downstream continuity re-check и report impact categories. Подробности: docs/CONTINUITY_TIMELINES_AND_IMPACT.md. Новых таблиц/миграций не добавляли; event_links хранится в текущем Scene metadata. Дополнительно сериализованы полные SQLite transactions и защищены согласованные read snapshots в background Agent Roles и multi-query projections.
 
 **Следующая точка продолжения:** провести следующий аудит API edge cases, concurrency/SQLite safety, impact report classification и UI interaction. Затем добавить реальный provider streaming/cancellation gate и выполнить Windows BAT → KoboldCPP local behavioral workflow. Эти локальные проверки нельзя объявлять выполненными по CI. Не начинать Adapter rewrite и не менять Canon foundations.
