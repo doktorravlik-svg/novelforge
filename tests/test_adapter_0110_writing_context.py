@@ -161,7 +161,7 @@ def test_budget_fail_closed_for_required_revision_and_branch_scope():
     finally: close(a,p)
 
 if __name__=="__main__":
-    assert SCHEMA_VERSION=="0.1.11" and ADAPTER_RELEASE=="0.1.12.0-rc1"
+    assert SCHEMA_VERSION=="0.1.12" and ADAPTER_RELEASE=="0.1.13.0-rc1"
     test_novel_context_selects_relevant_manuscript_data()
     test_revision_injects_only_explicit_selected_draft()
     test_freeform_revision_injects_only_explicit_same_branch_draft()
