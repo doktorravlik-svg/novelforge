@@ -87,3 +87,8 @@ CI includes Python worker tests and Node syntax validation. This does not yet te
 ## RP integration behavior
 
 When the extension mode is RP, it uses the same captured source text but calls the strict orchestration operation with explicit state persistence. Valid Events/Tracker Updates and other permitted state blocks are committed atomically; valid prose-only turns remain no-state-change. No Freeform/Scene/Chapter Candidate is created. The worker smoke test verifies RP state writes and zero manuscript drafts.
+
+
+## Manuscript target selection
+
+The frontend extension now offers Freeform (default), existing Chapter and existing Scene targets. The worker lists branch-story-owned Chapter/Scene objects; the Adapter still enforces ownership when creating a Candidate. Candidate listing, review, rejection and acceptance route to the corresponding Freeform or hierarchical draft manager. This is selection of existing hierarchy only; project/book/chapter/scene creation UI is still not included.
