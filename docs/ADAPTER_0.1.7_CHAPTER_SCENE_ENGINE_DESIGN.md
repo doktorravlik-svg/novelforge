@@ -228,8 +228,8 @@ A later prompt-profile task may selectively activate chapter structure for Novel
 P1.7-A — migration and structural hierarchy.
 P1.7-B — branch-scoped chapter/scene state, notes, optional beats and Branch Snapshot extension (Adapter 0.1.8).
 P1.7-C — Scene/Chapter candidate drafts, immutable versions, explicit acceptance, audit and fork snapshot integration (Adapter 0.1.9; implemented).
-P1.7-D — Context Builder integration, bounded manuscript retrieval and source map.
-P1.7-E — Author-facing UI/API workflow and end-to-end regression.
+P1.7-D — bounded manuscript-aware Context Builder and source map (Adapter 0.1.10; implemented, automated CI pending).
+P1.7-E — Author-facing UI/API workflow, generation-to-candidate wiring and end-to-end regression (pending).
 
 Do not implement the entire editor UI, full AI Director, mandatory Beats, auto-outline generation or automatic Canon mutation in this phase.
 
