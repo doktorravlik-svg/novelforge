@@ -8,6 +8,7 @@ from novelforge_adapter import Adapter
 from .providers import load_provider_config, create_provider
 from .diagnostics import RuntimeDiagnostics
 from .runtime import NovelForgeRuntime
+from .agent_roles import AgentRoleRunner
 from .web import create_server
 from .backup import create_backup, restore_backup
 from .profiles import load_profiles, get_profile, save_profile, delete_profile
@@ -84,6 +85,21 @@ def main(argv=None):
 
     sub.add_parser("health", help="check selected model provider and Adapter storage")
 
+    role = sub.add_parser("role", help="list or explicitly run one Agent Role")
+    role.add_argument("action", choices=["list", "run"])
+    role.add_argument("--role", dest="role_id", choices=["planner", "writer", "continuity_editor", "line_editor", "reader"])
+    role.add_argument("--branch")
+    role.add_argument("--prompt")
+    role.add_argument("--target-type", choices=["freeform", "scene", "chapter"], default="freeform")
+    role.add_argument("--target")
+    role.add_argument("--draft", help="source Candidate UID for review roles")
+    role.add_argument("--mode", choices=["Novel", "Co-writer", "Universal"], default="Novel")
+    role.add_argument("--pov")
+    role.add_argument("--participants", default="")
+    role.add_argument("--stream", action="store_true")
+    role.add_argument("--request-uid")
+    role.add_argument("--profile-name", default="stable")
+
     profile_cmd = sub.add_parser("profile", help="list, inspect, import or delete Runtime profiles")
     profile_cmd.add_argument("action", choices=["list", "show", "import", "delete"])
     profile_cmd.add_argument("--name", default="stable")
@@ -157,6 +173,10 @@ def main(argv=None):
         diagnostics = RuntimeDiagnostics(cfg["diagnostics"])
         return pcfg, create_provider(pcfg, diagnostics=diagnostics)
 
+    if args.command == "role" and args.action == "list":
+        print(json.dumps(AgentRoleRunner.list_roles(), ensure_ascii=False, indent=2))
+        return 0
+
     if args.command == "health":
         pcfg, client = make_client()
         print(json.dumps({"provider": {"id": pcfg["id"], "type": pcfg["type"], "model": pcfg["model"], "health": client.health()}, "database": cfg["db"],
@@ -195,7 +215,22 @@ def main(argv=None):
     Path(cfg["db"]).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
     adapter = Adapter(cfg["db"], registry)
     try:
-        if args.command == "canon":
+        if args.command == "role":
+            if not all((args.role_id, args.branch, args.prompt)):
+                parser.error("role run requires --role, --branch and --prompt")
+            pcfg, client = make_client()
+            runtime = NovelForgeRuntime(adapter, client, cfg["core"], pcfg["model"],
+                                        profile=get_profile(cfg["profiles"], args.profile_name))
+            runner = AgentRoleRunner(runtime)
+            result = runner.run(
+                args.role_id, args.branch, args.prompt,
+                target_type=args.target_type, target_uid=args.target,
+                source_draft_uid=args.draft, mode=args.mode, pov_char=args.pov,
+                participants=[x.strip() for x in args.participants.split(",") if x.strip()],
+                stream=args.stream, request_uid=args.request_uid,
+                on_update=(lambda text: print(text, end="\\r", flush=True)) if args.stream else None)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        elif args.command == "canon":
             if args.action == "list":
                 result = adapter.list_canon_proposals(args.branch)
             elif args.action == "extract":
