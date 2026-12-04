@@ -571,3 +571,17 @@ GitHub Actions run [#1295](https://github.com/doktorravlik-svg/novelforge/action
 - contract smoke check
 
 The subsequent commits in this checkpoint only updated project documentation. Windows browser/KoboldCPP manual interaction tests have not been run and remain the local gate.
+
+
+## Agent Roles/Pipelines extraction and verification — 2026-12-04
+
+- Added `novelforge_runtime/web/modules/agents.js`.
+- Moved Agent Role execution, sequential Pipeline orchestration, progress display, cancellation, report history, saved report comparison, copy/export and explicit save actions into `createAgentFeature(deps)`.
+- Shared request IDs and cancellation flags remain in `state.js`; app root coordinates navigation transitions and sends server cancellation requests.
+- Agent report/history requests and Agent Role/Pipeline output are guarded against stale navigation context.
+- Preserved the Location Timeline, Event Links and Impact Analysis event handlers in `app.js`.
+- Added explicit static allowlist and Node syntax/HTTP MIME coverage for `/modules/agents.js`.
+
+**CI verified:** GitHub Actions run [#1314](https://github.com/doktorravlik-svg/novelforge/actions/runs/47379916700) completed successfully. Standalone UI syntax/API, full regression, compatibility checker and contract smoke check all passed.
+
+The next planned slice is a safe Markdown Preview implementation using locally served Marked + DOMPurify, with explicit sanitization tests and unchanged self-only CSP. Fuse.js remains a later optional addition for fuzzy search; do not bundle unrelated UI framework work into the preview change.
