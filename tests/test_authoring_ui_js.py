@@ -27,6 +27,7 @@ assert "function collectContinuityForm" in html, "Structured continuity declarat
 assert "function validateContinuityValue" in html, "Advanced JSON import must reject unsupported or malformed declarations"
 assert 'id="agentRoleProgressPreview"' in html and "agent-roles/status" in html, "Agent Roles must expose live progress polling"
 assert 'id="locationTimelineOutput"' in html and "/api/continuity/locations" in html, "Character Location Timeline must be available"
+assert "t.metadata_issues" in html and "location_state_complete" in html, "Malformed continuity metadata must be visible in timeline views"
 assert 'id="eventLinksOutput"' in html and "/api/continuity/events" in html, "Event Linking must be available"
 assert 'id="impactOutput"' in html and "/api/impact" in html, "Impact / Stale Analysis must be available"
 assert 'data-continuity-add="event_links"' in html, "Event links must be editable as continuity declarations"
