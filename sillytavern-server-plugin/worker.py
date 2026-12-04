@@ -41,14 +41,17 @@ def _dispatch(adapter, op, args):
         return adapter.create_candidate_from_raw(
             _required(args, "branch_uid"), _required(args, "object_type"),
             _required(args, "object_uid"), _required(args, "raw_text"),
-            _required(args, "expected_version"), mode=args.get("mode", "Novel"),
+            args.get("expected_version") if args.get("expected_version") is not None
+            else adapter.get_state_version(_required(args, "branch_uid")),
+            mode=args.get("mode", "Novel"),
             task=args.get("task", "scene_generation"),
             source_message_uid=args.get("source_message_uid"),
             source_swipe_uid=args.get("source_swipe_uid"),
             source_revision=args.get("source_revision"),
             parent_draft_uid=args.get("parent_draft_uid"),
             reason=args.get("reason", "generated candidate"),
-            actor=args.get("actor", "assistant"))
+            actor=args.get("actor", "assistant"),
+            capture_fidelity=args.get("capture_fidelity", "raw_input"))
     if op == "list_freeform_drafts":
         return {"drafts": adapter.list_freeform_drafts(_required(args, "branch_uid"),
                                                        _required(args, "document_uid"))}
