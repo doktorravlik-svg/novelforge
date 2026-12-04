@@ -118,6 +118,32 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     drafts = (adapter.list_freeform_drafts(branch_uid, target_uid) if target_type == "freeform"
                               else adapter.list_drafts(branch_uid, target_type, target_uid))
                     self._send(200, {"ok": True, "drafts": drafts})
+                elif parsed.path == "/api/writing/details":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    object_type = (query.get("target_type") or [""])[0]
+                    target_uid = (query.get("target_uid") or [""])[0]
+                    self._send(200, {"ok": True, "details": adapter.get_writing_target(
+                        branch_uid, object_type, target_uid)})
+                elif parsed.path == "/api/context":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    object_type = (query.get("target_type") or [""])[0]
+                    target_uid = (query.get("target_uid") or [""])[0]
+                    mode = (query.get("mode") or ["Universal"])[0]
+                    budget = int((query.get("budget") or ["6000"])[0])
+                    include_notes = (query.get("include_notes") or ["1"])[0] == "1"
+                    include_beats = (query.get("include_beats") or ["0"])[0] == "1"
+                    context = runtime._build_context(branch_uid, mode, "context_preview",
+                        object_type, target_uid, None, [], budget, None, include_notes,
+                        include_beats, 1)
+                    if context.get("fail_closed"):
+                        raise ValueError(context.get("reason", "context preview failed"))
+                    safe_blocks = [{k: v for k, v in block.items() if not k.startswith("_")}
+                                   for block in context.get("blocks", [])]
+                    self._send(200, {"ok": True, "context": {
+                        "mode": mode, "budget": budget, "estimated_tokens": context.get("est_tokens", 0),
+                        "blocks": safe_blocks, "sources": context.get("source_map", context.get("sources", [])),
+                        "dropped": context.get("dropped", []), "layers": context.get("layers", {})}})
+
                 else:
                     self._send(404, {"ok": False, "error": "not found"})
             except Exception as exc:
@@ -148,6 +174,35 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         data.get("branch_uid", ""), title=data.get("title", ""),
                         actor="standalone_ui")
                     self._send(201, {"ok": True, "document": result})
+                elif self.path == "/api/writing/save":
+                    branch_uid = data.get("branch_uid")
+                    target_type = data.get("target_type")
+                    target_uid = data.get("target_uid")
+                    expected = data.get("expected_version")
+                    action = data.get("action")
+                    if not all(isinstance(x, str) and x for x in (branch_uid, target_type, target_uid, action)):
+                        raise ValueError("branch_uid, target_type, target_uid and action are required")
+                    if isinstance(expected, bool) or not isinstance(expected, int):
+                        raise ValueError("expected_version must be an integer")
+                    if action == "outline":
+                        result = adapter.save_writing_outline(branch_uid, target_type, target_uid,
+                            data.get("outline_text", ""), expected)
+                    elif action == "metadata":
+                        result = adapter.update_writing_metadata(branch_uid, target_type, target_uid,
+                            data.get("fields", {}), expected)
+                    elif action == "note" and target_type == "scene":
+                        result = adapter.add_scene_note(branch_uid, target_uid, data.get("note_type", "general"),
+                            data.get("content", ""), expected)
+                    elif action == "beat" and target_type == "scene":
+                        result = adapter.add_scene_beat(branch_uid, target_uid, data.get("beat_type", "custom"),
+                            data.get("content", ""), expected, data.get("is_optional", True))
+                    elif action in ("archive_note", "archive_beat") and target_type == "scene":
+                        result = adapter.archive_scene_item(branch_uid, target_uid,
+                            "note" if action == "archive_note" else "beat", data.get("item_uid", ""), expected)
+                    else:
+                        raise ValueError("unsupported writing save action")
+                    self._send(200, {"ok": True, "result": result, "state_version": adapter.get_state_version(branch_uid)})
+
                 elif self.path == "/api/generate":
                     branch_uid = data.get("branch_uid")
                     target_uid = data.get("target_uid") or data.get("document_uid")
