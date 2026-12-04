@@ -70,7 +70,7 @@ Existing API:
 ## 3. Interaction and state contract
 
 - One active branch and one active writing target are the source of truth for all pane data.
-- Changing branch invalidates in-flight view requests and clears target-scoped selections; it must not cancel an in-flight Agent Role unless the author explicitly requests cancellation.
+- Changing branch or writing target invalidates in-flight view requests, clears target-scoped selections and cooperatively cancels an Agent Role tied to the previous context. A role result must never be rendered or saved as if it belonged to the newly selected branch/target.
 - Changing target refreshes Candidate list, metadata, timeline and checks. Keep tab selection where possible.
 - Navigation tree identity is UID-based internally; UI labels show human titles, not raw UIDs. UIDs remain available in an Advanced/diagnostics disclosure and copy action.
 - Persist only view preferences (pane widths, collapsed panes, active Inspector tab, Zen state, theme) in browser-local UI settings. Manuscript, Candidates, Canon and Agent Reports remain in SQLite through Adapter APIs.
