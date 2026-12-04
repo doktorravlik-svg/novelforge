@@ -51,7 +51,7 @@ def test_fork_copies_independent_writing_state():
         a.ensure_branch("child","story-1","chat-child",parent="parent")
         snap=a.get_branch_snapshot("child")
         payload=json.loads(snap["payload"])
-        assert payload["format"]==2 and payload["schema_version"]=="0.1.8"
+        assert payload["format"]==3 and payload["schema_version"]=="0.1.9"
         assert len(payload["tables"]["writing_object_state"])==2
         assert len(payload["tables"]["writing_scene_notes"])==1
         assert len(payload["tables"]["writing_scene_beats"])==1
@@ -106,7 +106,7 @@ def test_branch_story_ownership_and_optional_beats():
         c.commit()
     finally: cleanup(a,p)
 
-def test_017_to_018_migration_and_idempotency():
+def test_017_to_019_migration_and_idempotency():
     f=tempfile.NamedTemporaryFile(suffix=".db",delete=False); f.close()
     try:
         a=Adapter(f.name,REGISTRY); a.close()
@@ -116,8 +116,8 @@ def test_017_to_018_migration_and_idempotency():
         c.commit(); c.close()
         a=Adapter(f.name,REGISTRY)
         try:
-            assert SCHEMA_VERSION=="0.1.8"
-            assert a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]=="0.1.8"
+            assert SCHEMA_VERSION=="0.1.9"
+            assert a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]=="0.1.9"
             a._migrate(); a._verify_structure()
         finally: a.close()
     finally:
@@ -129,4 +129,4 @@ if __name__=="__main__":
     test_fork_copies_independent_writing_state()
     test_branch_story_ownership_and_optional_beats()
     test_017_to_018_migration_and_idempotency()
-    print("All Adapter 0.1.8 writing state tests passed.")
+    print("All Adapter 0.1.9 writing state regression tests passed.")
