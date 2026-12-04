@@ -1,0 +1,113 @@
+"""Minimal local CLI for the standalone KoboldCPP Runtime."""
+import argparse
+import json
+import os
+from pathlib import Path
+
+from novelforge_adapter import Adapter
+from .koboldcpp_client import KoboldCPPClient
+from .runtime import NovelForgeRuntime
+
+
+def _root():
+    return Path(__file__).resolve().parents[1]
+
+
+def _settings(args):
+    root = _root()
+    return {
+        "db": args.db or os.environ.get("NOVELFORGE_DB_PATH", str(root / "data" / "novelforge.db")),
+        "registry": args.registry or os.environ.get("NOVELFORGE_REGISTRY_PATH", str(root / "novelforge_fields.registry.json")),
+        "core": args.core or os.environ.get("NOVELFORGE_CORE_PATH", str(root / "NovelForge_v2.2.4.json")),
+        "api": args.api or os.environ.get("KOBOLDCPP_API", "http://127.0.0.1:5001/v1"),
+        "model": args.model or os.environ.get("KOBOLDCPP_MODEL", "koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS"),
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="novelforge", description="Standalone local NovelForge Runtime")
+    parser.add_argument("--db")
+    parser.add_argument("--registry")
+    parser.add_argument("--core")
+    parser.add_argument("--api")
+    parser.add_argument("--model")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    init = sub.add_parser("init", help="create a local story branch and Freeform document")
+    init.add_argument("--branch", required=True)
+    init.add_argument("--story", required=True)
+    init.add_argument("--chat", default="standalone")
+    init.add_argument("--title", default="Untitled NovelForge Draft")
+
+    health = sub.add_parser("health", help="check local KoboldCPP and Adapter storage")
+
+    gen = sub.add_parser("generate", help="generate a Candidate without SillyTavern")
+    gen.add_argument("--branch", required=True)
+    gen.add_argument("--prompt", required=True)
+    gen.add_argument("--mode", choices=["Novel", "Co-writer", "Universal", "RP"], default="Universal")
+    gen.add_argument("--target-type", choices=["freeform", "scene", "chapter"], default="freeform")
+    gen.add_argument("--target")
+    gen.add_argument("--title", default="Untitled NovelForge Draft")
+    gen.add_argument("--pov")
+    gen.add_argument("--participants", default="")
+    gen.add_argument("--stream", action="store_true")
+    gen.add_argument("--request-uid")
+
+    drafts = sub.add_parser("drafts", help="list Freeform Candidates")
+    drafts.add_argument("--branch", required=True)
+    drafts.add_argument("--document", required=True)
+
+    for command in ("review", "reject", "accept"):
+        item = sub.add_parser(command)
+        item.add_argument("--branch", required=True)
+        item.add_argument("--document", required=True)
+        item.add_argument("--draft", required=True)
+        item.add_argument("--reason", default="")
+
+    args = parser.parse_args(argv)
+    cfg = _settings(args)
+    if args.command == "health":
+        client = KoboldCPPClient(cfg["api"])
+        print(json.dumps({"koboldcpp": client.health(), "database": cfg["db"],
+                          "core_exists": Path(cfg["core"]).is_file(),
+                          "registry_exists": Path(cfg["registry"]).is_file()}, ensure_ascii=False, indent=2))
+        return 0
+
+    if not Path(cfg["registry"]).is_file():
+        parser.error("Registry file not found: %s" % cfg["registry"])
+    with open(cfg["registry"], "r", encoding="utf-8") as stream:
+        registry = json.load(stream)
+    Path(cfg["db"]).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+    adapter = Adapter(cfg["db"], registry)
+    try:
+        if args.command == "init":
+            adapter.ensure_branch(args.branch, args.story, args.chat)
+            document = adapter.create_freeform_document(args.branch, title=args.title)
+            print(json.dumps({"branch_uid": args.branch, "document": document}, ensure_ascii=False, indent=2))
+        elif args.command == "generate":
+            client = KoboldCPPClient(cfg["api"])
+            runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"])
+            result = runtime.generate(
+                args.branch, args.prompt, mode=args.mode,
+                target_type=args.target_type, target_uid=args.target,
+                title=args.title, pov_char=args.pov,
+                participants=[x.strip() for x in args.participants.split(",") if x.strip()],
+                stream=args.stream, request_uid=args.request_uid,
+                on_update=(lambda text: print(text, end="\r", flush=True)) if args.stream else None)
+            print("\n" + json.dumps(result, ensure_ascii=False, indent=2))
+        elif args.command == "drafts":
+            print(json.dumps(adapter.list_freeform_drafts(args.branch, args.document),
+                             ensure_ascii=False, indent=2))
+        else:
+            method = getattr(adapter, args.command + "_freeform_draft")
+            result = method(args.branch, args.document, args.draft,
+                            adapter.get_state_version(args.branch),
+                            reason=args.reason, actor="standalone_cli")
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+    finally:
+        adapter.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
