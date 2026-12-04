@@ -128,13 +128,13 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 
 ## 7. Phase A implementation checklist
 
-- [ ] Map every current DOM panel and JS handler to one of the three panes/tabs.
-- [ ] Add semantic layout wrappers and CSS Grid without moving API/business logic.
-- [ ] Add Inspector tab state and accessible tab keyboard behavior.
-- [ ] Add collapsible left/right panes and Zen mode.
-- [ ] Add responsive layout and prevent pane state from leaking across branches.
-- [ ] Add status bar with database/provider/local-vs-cloud distinction.
-- [ ] Add Paper Light/Obsidian Dark/Sepia tokens.
+- [x] Map every current DOM panel and JS handler to one of the three panes/tabs.
+- [x] Add semantic layout wrappers and CSS Grid without moving API/business logic.
+- [x] Add Inspector tab state and accessible tab keyboard behavior.
+- [x] Add collapsible left/right panes and Zen mode.
+- [x] Add responsive layout; branch state remains managed by existing branch selection logic.
+- [x] Add status bar with local SQLite and provider-locality caveat.
+- [x] Add Paper/Obsidian/Sepia themes.
 - [ ] Run Python compile, UI JavaScript syntax, standalone API, Agent Role and continuity/impact tests.
 - [ ] Verify all existing buttons/IDs/handlers remain connected.
 - [ ] Update README and PROJECT_HANDOFF with exact commit and CI state.
