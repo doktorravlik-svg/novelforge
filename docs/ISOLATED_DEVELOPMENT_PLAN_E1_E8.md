@@ -3,7 +3,7 @@
 Status: implementation in progress  
 Target branch: \`work/novelforge-output-contract-e1-e8\`  
 Frozen base: \`a90b7351b3fe1444639428a973be2f4856c04257\`  
-Core: 2.2.4 · Adapter: 0.1.11.0-rc1 · Schema: 0.1.10
+Core: 2.2.4 · Adapter: 0.1.13.0-rc1 · Schema: 0.1.12
 
 ## Isolation policy
 
@@ -156,7 +156,7 @@ This addendum supersedes earlier Current progress statements where they conflict
 | Backup/Restore | Implemented | Automated tests; real user DB restore drill still required |
 | Runtime Profiles/Diagnostics/Cancel | Implemented | Automated tests; real provider cancellation varies by endpoint |
 | SillyTavern bridge | Implemented, optional | Source/worker CI; running ST 1.19.1 validation pending |
-| Agent Roles | Backend + CLI + API + UI implemented | Immutable report persistence remains |
+| Agent Roles | Backend + CLI + API + UI + immutable SQLite report storage implemented | Export/copy and retention policy remain |
 | Live 12-scenario behavior gate | Not run on current HEAD | docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md |
 
 ### Resume protocol after interruption
