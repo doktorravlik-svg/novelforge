@@ -51,17 +51,17 @@ def _dispatch(adapter, op, args):
             raise StorageError("unknown branch")
         story_uid = branch[0]["story_uid"]
         chapters = [dict(row) for row in adapter.db.query(
-            "SELECT c.chapter_uid,c.chapter_no,c.title,b.title AS book_title,p.title AS project_title "
+            "SELECT c.chapter_uid,c.chapter_number,c.title,b.title AS book_title,p.title AS project_title "
             "FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid "
             "JOIN writing_projects p ON p.project_uid=b.project_uid WHERE p.story_uid=? "
-            "ORDER BY p.title,b.title,c.chapter_no,c.order_index", (story_uid,))]
+            "ORDER BY p.title,b.title,c.chapter_number,c.order_index", (story_uid,))]
         scenes = [dict(row) for row in adapter.db.query(
-            "SELECT s.scene_uid,s.scene_no,s.title,c.chapter_no,c.title AS chapter_title,"
+            "SELECT s.scene_uid,s.scene_number,s.title,c.chapter_number,c.title AS chapter_title,"
             "b.title AS book_title,p.title AS project_title FROM writing_scenes s "
             "JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid "
             "JOIN writing_books b ON b.book_uid=c.book_uid "
             "JOIN writing_projects p ON p.project_uid=b.project_uid WHERE p.story_uid=? "
-            "ORDER BY p.title,b.title,c.chapter_no,s.order_index", (story_uid,))]
+            "ORDER BY p.title,b.title,c.chapter_number,s.order_index", (story_uid,))]
         return {"chapters":chapters,"scenes":scenes}
     if op == "list_drafts":
         return {"drafts":adapter.list_drafts(_required(args,"branch_uid"),
