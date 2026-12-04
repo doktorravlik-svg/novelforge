@@ -2217,7 +2217,7 @@ class Adapter:
                 (branch_uid, object_uid, source_message_uid, source_swipe_uid, source_revision),
             )
             if existing:
-                previous = dict(existing[-1])
+                previous = dict(existing[0])
                 previous_meta = json.loads(previous.get("metadata") or "{}")
                 previous_raw_hash = previous_meta.get("generation", {}).get("raw_sha256")
                 if previous.get("content_hash") == content_hash and previous_raw_hash == validation.get("raw_sha256"):
