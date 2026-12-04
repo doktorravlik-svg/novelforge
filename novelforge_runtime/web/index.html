@@ -233,6 +233,7 @@ $("compareAgentReports").onclick=compareAgentReports;
 function updateAgentRoleControls(){const role=$("agentRole").value;const needs=["continuity_editor","line_editor","reader"].includes(role);$("agentSourceDraft").disabled=!needs;$("runAgentRole").textContent=role==="writer"?"Run Writer · create Candidate":"Run "+$("agentRole").selectedOptions[0].text+" · report"}
 $("agentRole").onchange=updateAgentRoleControls;
 async function runAgentRole(){
+ let requestUid=null;
  const runBranch=branch,runTargetType=targetType,runTargetUid=targetUid;
  try{
   if(!runBranch)throw new Error("Select a branch first");
@@ -243,7 +244,7 @@ async function runAgentRole(){
   if(["continuity_editor","line_editor","reader"].includes(role)&&!source)throw new Error("Select a source Candidate for this review role");
   $("runAgentRole").disabled=true;$("cancelAgentRole").disabled=false;$("agentRoleProgress").classList.remove("hidden");
   $("agentRoleProgressLabel").textContent="Queueing "+role+"…";$("agentRoleProgressCount").textContent="0 chars";$("agentRoleProgressPreview").textContent="";
-  const requestUid="role-"+Date.now()+"-"+Math.random().toString(16).slice(2);
+  requestUid="role-"+Date.now()+"-"+Math.random().toString(16).slice(2);
   activeRoleRequestUid=requestUid;currentAgentRequestUid=null;$("saveAgentReport").hidden=true;
   status("agentRoleStatus","Preparing "+role+"…");$("agentRoleOutput").innerHTML='<div class="empty">Role is preparing its context and connecting to the provider…</div>';
   await api("/api/agent-roles/run",{role_id:role,branch_uid:runBranch,prompt,target_type:runTargetType,target_uid:runTargetUid,source_draft_uid:source||null,mode:$("mode").value,request_uid:requestUid,include_notes:true,include_beats:false,stream:true});
@@ -275,9 +276,9 @@ async function runAgentRole(){
    bindAgentReportActions(exportable);
   }
  }catch(e){
-  if(branch===runBranch&&activeRoleRequestUid){status("agentRoleStatus",e.message,true);$("agentRoleOutput").textContent=e.message}
+  if(branch===runBranch&&activeRoleRequestUid===requestUid){status("agentRoleStatus",e.message,true);$("agentRoleOutput").textContent=e.message}
  }finally{
-  if(activeRoleRequestUid&&branch===runBranch){
+  if(requestUid&&activeRoleRequestUid===requestUid){
    $("runAgentRole").disabled=false;$("cancelAgentRole").disabled=true;activeRoleRequestUid=null;$("agentRoleProgress").classList.add("hidden");
   }
  }
