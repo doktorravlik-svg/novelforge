@@ -134,7 +134,7 @@ def test_budget_fail_closed_for_required_revision_and_branch_scope():
     finally: close(a,p)
 
 if __name__=="__main__":
-    assert SCHEMA_VERSION=="0.1.9" and ADAPTER_RELEASE=="0.1.10.0-rc1"
+    assert SCHEMA_VERSION=="0.1.10" and ADAPTER_RELEASE=="0.1.11.0-rc1"
     test_novel_context_selects_relevant_manuscript_data()
     test_revision_injects_only_explicit_selected_draft()
     test_rp_has_no_unsolicited_manuscript_context_and_missing_outline_is_ok()
