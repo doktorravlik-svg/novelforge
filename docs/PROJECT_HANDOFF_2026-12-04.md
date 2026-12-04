@@ -433,3 +433,34 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 3. Complete a visual/browser pass of Editor / Diff / Chapter Board / command palette and the @ menu under the actual CSP.
 4. Design per-role provider/model routing as a Runtime-level request-scoped feature. Do not implement it by mutating shared Runtime client/model because Agent Roles can run in parallel.
 5. Local Windows + KoboldCPP 1.125.1 validation remains separate from CI.
+
+
+## UI library audit and native-module extraction checkpoint — 2026-12-04
+
+### Research completed
+
+- Added `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md`: evaluates Tom Select, light-cmd-palette, Web Awesome Core, Kasper.js, ArrowJS, Tribute.js, Suggestify.js, floatype.js, Split.js, Hotkeys.js, marked + DOMPurify, textarea-caret, Fuse.js, Dagger.js, Qite.js and Lumina.
+- Also evaluates AI-Novel-Writing-Assistant, Vela, MaliangAINovalWriter, novel_workflow, Pagekin and StoryMemory-Studio.
+- Updated `docs/APP_JS_MODULE_SPLIT_PLAN.md` to prohibit framework adoption during the native ES-module refactor and define optional later dependency gates.
+- No UI library has been installed or vendored.
+
+### Current recommendation
+
+- Candidate later additions: marked + DOMPurify for safe Markdown preview; Fuse.js for local fuzzy UI search; Tom Select for genuinely large selectors; Hotkeys.js only if shortcut count grows.
+- Optional targeted helpers: floatype.js or textarea-caret only if a caret-positioning defect is reproduced; Web Awesome only as an isolated CSP-tested prototype.
+- Keep the current command palette, @mention system, CSS Grid pane resizing and native UI state. Do not replace the application with ArrowJS, Kasper.js, Dagger.js or Qite.js.
+- Treat Pagekin, Vela and AI-Novel-Writing-Assistant as workflow/architecture references, not code sources without license review. StoryMemory-Studio is the highest-priority memory architecture comparison.
+
+### Code change completed
+
+**Verified code HEAD:** `6e307c3a4c763b58b27df1908123ba250ae9ba81`
+
+- Extracted the standalone HTTP helper into `novelforge_runtime/web/modules/api.js`.
+- Converted the entry to a native ES module and imported local `api.js` and `diff.js`.
+- Added only the explicit `/modules/api.js` static allowlist entry.
+- Strict self-only CSP remains unchanged.
+- Both push and PR CI passed: [47372915099](https://github.com/doktorravlik-svg/novelforge/actions/runs/47372915099) and [47372906786](https://github.com/doktorravlik-svg/novelforge/actions/runs/47372906786).
+
+### Remaining local validation
+
+CI does not replace browser verification under the real Windows/KoboldCPP environment. Verify module loading, MIME types, CSP console output, command palette, Diff, @mentions, branch switching and Agent Role cancellation in a real browser. KoboldCPP provider behavior remains a separate local gate.

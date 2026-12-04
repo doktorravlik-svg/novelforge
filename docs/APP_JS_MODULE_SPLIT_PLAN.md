@@ -128,3 +128,21 @@ Potential later additions, each in its own isolated change:
 - Split Grid: fallback only if the current CSS Grid resize implementation becomes hard to maintain. Do not replace the current splitter with Split.js (float/flex-oriented).
 
 No new UI library is required to split app.js. Keep third-party assets out of the initial extraction slices.
+
+
+## 10. Execution checkpoint — first native module slice complete
+
+**Verified code HEAD:** `6e307c3a4c763b58b27df1908123ba250ae9ba81`
+
+- Extracted the HTTP helper into `web/modules/api.js` as `export async function api(...)`.
+- `app.js` now uses a native `type="module"` entry and imports the API helper plus `diff.js`.
+- The Python static allowlist explicitly serves `/modules/api.js`; no directory-wide static exposure was added.
+- The existing self-only CSP is unchanged.
+- Updated the standalone web asset test and the Node syntax test to validate each module separately.
+- Both GitHub Actions checks passed:
+  - Push: [47372915099](https://github.com/doktorravlik-svg/novelforge/actions/runs/47372915099)
+  - PR: [47372906786](https://github.com/doktorravlik-svg/novelforge/actions/runs/47372906786)
+
+This slice changes only the transport helper boundary and script loading mode. The remaining application logic is still in `app.js`. No third-party UI dependency has been added.
+
+**Next slice:** extract pure DOM helpers (`$`, `esc`, status/finding/Canon markup helpers) into a small `dom.js`, update the static allowlist and module syntax tests, then re-run both CI workflows. Do not extract shared state or workflow functions in the same commit.
