@@ -6,7 +6,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="utf-8")
-scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8")]
+scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8")]
 assert scripts[0], "authoring UI app.js is empty"
 assert '<script src="/app.js" defer></script>' in html, "Authoring UI must load external app.js"
 assert '<link rel="stylesheet" href="/style.css">' in html, "Authoring UI must load external style.css"
@@ -40,6 +40,9 @@ assert 'id="eventLinksOutput"' in html and "/api/continuity/events" in html, "Ev
 assert 'id="impactOutput"' in html and "/api/impact" in html, "Impact / Stale Analysis must be available"
 assert 'data-continuity-add="event_links"' in html, "Event links must be editable as continuity declarations"
 assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available and importable"
+assert "function renderCandidateDiff" in html and "diffMode" in html, "Candidate Diff must support two display modes"
+assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"
+assert "restoredSession.branchUid" in html, "Workspace must restore the last branch and writing target"
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
     stream.write("\n".join(scripts))
     path = stream.name
