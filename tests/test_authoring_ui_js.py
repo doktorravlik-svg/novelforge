@@ -6,12 +6,13 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="utf-8")
-scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "api.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "dom.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "state.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "navigator.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "editor.js").read_text(encoding="utf-8")]
+scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "api.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "dom.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "state.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "navigator.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "editor.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "agents.js").read_text(encoding="utf-8")]
 assert scripts[0], "authoring UI app.js is empty"
 assert '<script type="module" src="/app.js"></script>' in html, "Authoring UI must load its native ES module entry"
 assert 'import { state as uiState' in scripts[0] and 'from "./modules/state.js";' in scripts[0], "App entry must import shared UI state"
 assert 'import { createNavigator } from "./modules/navigator.js";' in scripts[0], "App entry must import the Navigator feature module"
 assert 'import { createEditor } from "./modules/editor.js";' in scripts[0], "App entry must import the Editor feature module"
+assert 'import { createAgentFeature } from "./modules/agents.js";' in scripts[0], "App entry must import the Agent feature module"
 assert 'import { api } from "./modules/api.js";' in scripts[0] and 'import "./diff.js";' in scripts[0] and 'from "./modules/dom.js";' in scripts[0], "App entry must import local API, DOM and Diff modules"
 assert '<link rel="stylesheet" href="/style.css">' in html, "Authoring UI must load external style.css"
 assert "<style>" not in html and "<script>" not in html, "HTML must not embed CSS or JavaScript"
@@ -22,6 +23,7 @@ assert "function setInspectorTab" in html and "ArrowRight" in html, "Inspector t
 assert "writeUIPreferences" in html and "readUIPreferences" in html and "novelforge.ui.v1" in scripts[4], "Workspace preferences must use shared state module"
 assert "export function createNavigator" in scripts[5] and "async function loadHierarchy" in scripts[5] and "async function selectDocument" in scripts[5], "Navigator module must own branch tree and document selection"
 assert "export function createEditor" in scripts[6] and "async function loadDrafts" in scripts[6] and "function renderCandidateDiff" in scripts[6], "Editor module must own Candidate loading and Diff rendering"
+assert "export function createAgentFeature" in scripts[7] and "async function runPipeline" in scripts[7] and "async function runAgentRole" in scripts[7], "Agent module must own Agent Roles and Pipeline orchestration"
 assert "let drafts=" not in scripts[0] and "selected=null" not in scripts[0], "Candidate state must be private to the Editor module"
 assert "captureNavigationContext" in scripts[0] and "isNavigationContextCurrent" in scripts[0], "Async UI work must guard against stale navigation context"
 assert "if(uiState.branch!==branchSnapshot)return" in scripts[0], "Branch-scoped responses must not overwrite a newly selected branch"
