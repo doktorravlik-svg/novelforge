@@ -534,3 +534,31 @@ CREATE TRIGGER IF NOT EXISTS trg_writing_audit_immutable_update BEFORE UPDATE ON
 --@@--
 CREATE TRIGGER IF NOT EXISTS trg_writing_audit_immutable_delete BEFORE DELETE ON writing_audit
  BEGIN SELECT RAISE(ABORT,'writing audit is append-only'); END;
+
+
+--@@--
+CREATE TRIGGER IF NOT EXISTS trg_scene_draft_status_transition BEFORE UPDATE OF status ON writing_scene_drafts
+ WHEN NEW.status<>OLD.status BEGIN
+ SELECT CASE WHEN NOT ((OLD.status='candidate' AND NEW.status IN ('review','accepted','rejected'))
+  OR (OLD.status='review' AND NEW.status IN ('accepted','rejected'))
+  OR (OLD.status='accepted' AND NEW.status='archived'))
+  THEN RAISE(ABORT,'invalid scene draft status transition') END;
+ SELECT CASE WHEN NEW.status='archived' AND EXISTS
+  (SELECT 1 FROM writing_object_state WHERE accepted_draft_uid=OLD.draft_uid)
+  THEN RAISE(ABORT,'cannot archive the currently accepted scene draft') END;
+ SELECT CASE WHEN NEW.status='accepted' AND NEW.accepted_at IS NULL
+  THEN RAISE(ABORT,'accepted scene draft requires accepted_at') END;
+END;
+--@@--
+CREATE TRIGGER IF NOT EXISTS trg_chapter_draft_status_transition BEFORE UPDATE OF status ON writing_chapter_drafts
+ WHEN NEW.status<>OLD.status BEGIN
+ SELECT CASE WHEN NOT ((OLD.status='candidate' AND NEW.status IN ('review','accepted','rejected'))
+  OR (OLD.status='review' AND NEW.status IN ('accepted','rejected'))
+  OR (OLD.status='accepted' AND NEW.status='archived'))
+  THEN RAISE(ABORT,'invalid chapter draft status transition') END;
+ SELECT CASE WHEN NEW.status='archived' AND EXISTS
+  (SELECT 1 FROM writing_object_state WHERE accepted_draft_uid=OLD.draft_uid)
+  THEN RAISE(ABORT,'cannot archive the currently accepted chapter draft') END;
+ SELECT CASE WHEN NEW.status='accepted' AND NEW.accepted_at IS NULL
+  THEN RAISE(ABORT,'accepted chapter draft requires accepted_at') END;
+END;
