@@ -1,6 +1,6 @@
 # SillyTavern 1.19.1 — NovelForge Integration Audit
 
-Audit target: official SillyTavern tag 1.19.1. This is a source-level audit, not a claim that an extension has already been integrated.
+Audit target: official SillyTavern tag 1.19.1 (still the latest published release checked on 2026-12-04; see [official releases](https://github.com/SillyTavern/SillyTavern/releases)). This is a source-level audit plus a description of the repository bridge; it is not a claim that the extension has been runtime-verified in an installed SillyTavern instance.
 
 ## Verified extension surfaces
 
@@ -40,7 +40,7 @@ Audit target: official SillyTavern tag 1.19.1. This is a source-level audit, not
 
 ## Integration boundary not yet solved
 
-The current repository contains a Python Adapter and SQLite backend, but no SillyTavern browser extension or local HTTP bridge. Browser JavaScript cannot import the Python Adapter module directly.
+The repository's Python Adapter and SQLite backend are exposed through an optional local HTTP bridge because browser JavaScript cannot import the Python Adapter module directly.
 
 Implemented first bridge option: a SillyTavern server-side plugin route forwards to one persistent Python JSON-lines worker, which owns the Adapter/SQLite connection. ST 1.19.1 mounts server-plugin routes under /api/plugins/<plugin-id> after its login middleware. The plugin remains opt-in because server plugins are disabled by default. The worker is local, persistent and model-free.
 
@@ -91,4 +91,10 @@ When the extension mode is RP, it uses the same captured source text but calls t
 
 ## Manuscript target selection
 
-The frontend extension now offers Freeform (default), existing Chapter and existing Scene targets. The worker lists branch-story-owned Chapter/Scene objects; the Adapter still enforces ownership when creating a Candidate. Candidate listing, review, rejection and acceptance route to the corresponding Freeform or hierarchical draft manager. This is selection of existing hierarchy only; project/book/chapter/scene creation UI is still not included.
+The frontend extension now offers Freeform (default), existing Chapter and existing Scene targets. The worker lists branch-story-owned Chapter/Scene objects; the Adapter still enforces ownership when creating a Candidate. Candidate listing, review, rejection and acceptance route to the corresponding Freeform or hierarchical draft manager. This is selection of existing hierarchy only inside the SillyTavern extension; create and manage the hierarchy through the standalone Authoring Desk.
+
+
+## Upstream release check (2026-12-04)
+
+- SillyTavern 1.19.1 remains the latest published release checked for this audit. Its patch notes emphasize security and robustness fixes, including sanitization of `<style>` blocks in chat/creator notes and validation of user handles in backup/delete endpoints. No newer release-specific extension API migration was identified in the published release list.
+- The optional NovelForge bridge remains isolated from the primary writing workflow. The standalone Authoring Desk is the supported full authoring interface; the ST extension is an optional integration layer and still requires a live runtime test against the installed ST 1.19.1 instance.
