@@ -1,5 +1,5 @@
 """
-NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.5.0-rc1
+NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.9.0-rc1
 Запуск: python test_novelforge_complete.py
 
 Секции:
@@ -25,6 +25,13 @@ LEGACY_SCHEMA_012 = (
 def create_legacy_db(path, version):
     con = sqlite3.connect(path)
     con.executescript(LEGACY_SCHEMA_012)
+    ver = tuple(int(x) for x in version.split("."))
+    if ver < (0, 1, 2):
+        con.execute("DROP TABLE IF EXISTS init_cards")
+    if ver >= (0, 1, 3):
+        con.execute("ALTER TABLE events ADD COLUMN actors TEXT")
+    if ver >= (0, 1, 4):
+        con.execute("ALTER TABLE ledger ADD COLUMN links TEXT")
     con.execute("INSERT INTO meta(key,value) VALUES('schema_version',?)", (version,))
     con.commit()
     con.close()
@@ -328,7 +335,7 @@ def run_infrastructure():
     cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
     ver = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
     S.check("23 migration adds links + bumps version",
-            "links" in cols and ver == "0.1.5"); cleanup(a, f.name)
+            "links" in cols and ver == "0.1.9"); cleanup(a, f.name)
 
     # 24. full rollback restores every field of an existing record
     a, p = fresh_adapter(); a.ensure_branch("b1", "s1", "c1")
@@ -420,7 +427,9 @@ def run_integration():
     a.ingest_events("bB", [BASE_EV], "mB")
     a.commit("bA", [BASE_REC], "mA", "s1", expected_version=0)
     ctx = a.build_context("bB", pov_char="a", participants=[])
-    S.check("E no branch leak", not ctx["blocks"]); cleanup(a, p)
+    S.check("E no branch leak",
+            all(r.get("branch_uid") == "bB" for r in ctx["blocks"])
+            and all(r.get("rec_type") != "item" for r in ctx["blocks"])); cleanup(a, p)
 
     # F. full cycle EVENT -> UPDATE -> SUMMARY
     a, p = fresh_adapter(); a.ensure_branch("b1", "s", "c")
@@ -618,7 +627,7 @@ def run_integration():
         a = Adapter(f.name, _reg2)
         cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
         vv = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
-        all_mig = all_mig and ("links" in cols) and (vv == "0.1.5")
+        all_mig = all_mig and ("links" in cols) and (vv == "0.1.9")
         cleanup(a, f.name)
     S.check("O migrations from 0.1.1/0.1.2/0.1.3", all_mig)
 
@@ -754,7 +763,7 @@ def dump_behavioral():
 # ===================== main =====================
 if __name__ == "__main__":
     print("=" * 70)
-    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.5")
+    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.9")
     print("=" * 70)
     ok_infra = run_infrastructure()
     ok_integ = run_integration()

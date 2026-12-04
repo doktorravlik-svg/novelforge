@@ -1,11 +1,11 @@
-"""NovelForge Runtime Adapter 0.1.5.
+"""NovelForge Runtime Adapter 0.1.9.
 Реализует Этап 1 плана: 8 P0-исправлений + сохранение events/INIT/SUMMARY.
 Инфраструктурный гейт: run_infra_tests() == 100%. Интеграции: run_integration_tests().
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading
 
-SCHEMA_VERSION = "0.1.5"
-ADAPTER_RELEASE = "0.1.5.0-rc1"
+SCHEMA_VERSION = "0.1.9"
+ADAPTER_RELEASE = "0.1.10.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
 
@@ -473,6 +473,10 @@ class Adapter:
                 ("0.1.3", self._mig_013),
                 ("0.1.4", self._mig_014),
                 ("0.1.5", self._mig_015),
+                ("0.1.6", self._mig_016),
+                ("0.1.7", self._mig_017),
+                ("0.1.8", self._mig_018),
+                ("0.1.9", self._mig_019),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -563,18 +567,278 @@ class Adapter:
             self.db.exec("RELEASE SAVEPOINT nf_mig_015")
             raise
 
+    def _mig_016(self):
+        """Add immutable branch fork snapshot storage."""
+        self.db.exec(
+            "CREATE TABLE IF NOT EXISTS branch_snapshots ("
+            "snapshot_uid TEXT PRIMARY KEY, child_branch_uid TEXT NOT NULL UNIQUE REFERENCES branches(branch_uid), "
+            "parent_branch_uid TEXT NOT NULL REFERENCES branches(branch_uid), parent_state_version INTEGER NOT NULL, "
+            "payload TEXT NOT NULL, content_hash TEXT NOT NULL, created_at INTEGER NOT NULL)")
+        self.db.exec("CREATE INDEX IF NOT EXISTS idx_branch_snapshots_parent "
+                     "ON branch_snapshots(parent_branch_uid,parent_state_version)")
+        self.db.exec(
+            "CREATE TRIGGER IF NOT EXISTS trg_branch_snapshots_immutable_update "
+            "BEFORE UPDATE ON branch_snapshots BEGIN "
+            "SELECT RAISE(ABORT, 'branch snapshots are immutable'); END")
+        self.db.exec(
+            "CREATE TRIGGER IF NOT EXISTS trg_branch_snapshots_immutable_delete "
+            "BEFORE DELETE ON branch_snapshots BEGIN "
+            "SELECT RAISE(ABORT, 'branch snapshots are immutable'); END")
+
+
+    def _mig_017(self):
+        """Add the shared, branch-independent manuscript hierarchy."""
+        statements = [
+            """CREATE TABLE IF NOT EXISTS writing_projects (
+                project_uid TEXT PRIMARY KEY,
+                story_uid TEXT NOT NULL UNIQUE,
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                description TEXT NOT NULL DEFAULT '',
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_series (
+                series_uid TEXT PRIMARY KEY,
+                project_uid TEXT NOT NULL REFERENCES writing_projects(project_uid) ON DELETE RESTRICT,
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(series_uid, project_uid)
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_books (
+                book_uid TEXT PRIMARY KEY,
+                project_uid TEXT NOT NULL REFERENCES writing_projects(project_uid) ON DELETE RESTRICT,
+                series_uid TEXT,
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK(status IN ('planned','drafting','review','accepted','archived')),
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(book_uid, project_uid),
+                FOREIGN KEY(series_uid, project_uid)
+                    REFERENCES writing_series(series_uid, project_uid) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_arcs (
+                arc_uid TEXT PRIMARY KEY,
+                book_uid TEXT NOT NULL REFERENCES writing_books(book_uid) ON DELETE RESTRICT,
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK(status IN ('planned','drafting','review','accepted','archived')),
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(arc_uid, book_uid)
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_chapters (
+                chapter_uid TEXT PRIMARY KEY,
+                book_uid TEXT NOT NULL REFERENCES writing_books(book_uid) ON DELETE RESTRICT,
+                arc_uid TEXT,
+                chapter_number INTEGER NOT NULL CHECK(chapter_number >= 1),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK(status IN ('planned','drafting','review','accepted','archived')),
+                pov_uid TEXT,
+                story_time_start TEXT,
+                story_time_end TEXT,
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(chapter_uid, book_uid),
+                FOREIGN KEY(arc_uid, book_uid)
+                    REFERENCES writing_arcs(arc_uid, book_uid) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_scenes (
+                scene_uid TEXT PRIMARY KEY,
+                chapter_uid TEXT NOT NULL REFERENCES writing_chapters(chapter_uid) ON DELETE RESTRICT,
+                scene_number INTEGER NOT NULL CHECK(scene_number >= 1),
+                order_index INTEGER NOT NULL CHECK(order_index >= 0),
+                title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+                status TEXT NOT NULL DEFAULT 'planned'
+                    CHECK(status IN ('planned','drafting','review','accepted','archived')),
+                pov_uid TEXT,
+                location_uid TEXT,
+                story_time_anchor TEXT,
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_series_project_order ON writing_series(project_uid, order_index)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_books_series_order ON writing_books(series_uid, order_index) WHERE series_uid IS NOT NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_books_standalone_order ON writing_books(project_uid, order_index) WHERE series_uid IS NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_arcs_book_order ON writing_arcs(book_uid, order_index)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_chapters_book_order ON writing_chapters(book_uid, order_index)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_chapters_book_number ON writing_chapters(book_uid, chapter_number)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_scenes_chapter_order ON writing_scenes(chapter_uid, order_index)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_scenes_chapter_number ON writing_scenes(chapter_uid, scene_number)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_books_project ON writing_books(project_uid)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_arcs_book ON writing_arcs(book_uid)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_chapters_book ON writing_chapters(book_uid, arc_uid)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_scenes_chapter ON writing_scenes(chapter_uid)"
+        ]
+        for statement in statements:
+            self.db.exec(statement)
+
+
+    def _mig_018(self):
+        """Add branch-scoped manuscript state, notes and optional beats."""
+        for statement in ["CREATE TABLE IF NOT EXISTS writing_object_state (\n branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,\n object_type TEXT NOT NULL CHECK(object_type IN ('chapter','scene')), object_uid TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','drafting','review','accepted','archived')),\n outline_text TEXT NOT NULL DEFAULT '', accepted_draft_uid TEXT, metadata TEXT NOT NULL DEFAULT '{}',\n content_hash TEXT NOT NULL DEFAULT '', lifecycle_state TEXT NOT NULL DEFAULT 'active'\n CHECK(lifecycle_state IN ('active','inactive','tombstoned')), updated_at INTEGER NOT NULL,\n PRIMARY KEY(branch_uid,object_type,object_uid)\n);","CREATE TABLE IF NOT EXISTS writing_scene_notes (\n note_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,\n scene_uid TEXT NOT NULL REFERENCES writing_scenes(scene_uid) ON DELETE RESTRICT,\n note_type TEXT NOT NULL DEFAULT 'general' CHECK(length(trim(note_type))>0),\n content TEXT NOT NULL CHECK(length(trim(content))>0), order_index INTEGER NOT NULL CHECK(order_index>=0),\n lifecycle_state TEXT NOT NULL DEFAULT 'active' CHECK(lifecycle_state IN ('active','inactive','tombstoned')),\n created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL\n);","CREATE TABLE IF NOT EXISTS writing_scene_beats (\n beat_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,\n scene_uid TEXT NOT NULL REFERENCES writing_scenes(scene_uid) ON DELETE RESTRICT,\n beat_order INTEGER NOT NULL CHECK(beat_order>=0), beat_type TEXT NOT NULL DEFAULT 'custom' CHECK(length(trim(beat_type))>0),\n content TEXT NOT NULL CHECK(length(trim(content))>0), is_optional INTEGER NOT NULL DEFAULT 1 CHECK(is_optional IN (0,1)),\n status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','in_progress','completed','skipped')),\n lifecycle_state TEXT NOT NULL DEFAULT 'active' CHECK(lifecycle_state IN ('active','inactive','tombstoned')),\n created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL\n);","CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_notes_scene_order ON writing_scene_notes(branch_uid,scene_uid,order_index) WHERE lifecycle_state='active';","CREATE INDEX IF NOT EXISTS idx_writing_notes_branch_scene ON writing_scene_notes(branch_uid,scene_uid,lifecycle_state);","CREATE UNIQUE INDEX IF NOT EXISTS idx_writing_beats_scene_order ON writing_scene_beats(branch_uid,scene_uid,beat_order) WHERE lifecycle_state='active';","CREATE INDEX IF NOT EXISTS idx_writing_beats_branch_scene ON writing_scene_beats(branch_uid,scene_uid,lifecycle_state);","CREATE INDEX IF NOT EXISTS idx_writing_object_state_lookup ON writing_object_state(branch_uid,object_type,lifecycle_state);","CREATE TRIGGER IF NOT EXISTS trg_writing_object_state_owner_insert BEFORE INSERT ON writing_object_state BEGIN\n SELECT CASE\n WHEN NEW.object_type='chapter' AND NOT EXISTS (SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE c.chapter_uid=NEW.object_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing chapter does not belong to branch story')\n WHEN NEW.object_type='scene' AND NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.object_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_object_state_owner_update BEFORE UPDATE OF branch_uid,object_type,object_uid ON writing_object_state BEGIN\n SELECT CASE\n WHEN NEW.object_type='chapter' AND NOT EXISTS (SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE c.chapter_uid=NEW.object_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing chapter does not belong to branch story')\n WHEN NEW.object_type='scene' AND NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.object_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_scene_notes_owner_insert BEFORE INSERT ON writing_scene_notes BEGIN\n SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing note scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_scene_notes_owner_update BEFORE UPDATE OF branch_uid,scene_uid ON writing_scene_notes BEGIN\n SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing note scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_scene_beats_owner_insert BEFORE INSERT ON writing_scene_beats BEGIN\n SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing beat scene does not belong to branch story') END;\nEND;","CREATE TRIGGER IF NOT EXISTS trg_writing_scene_beats_owner_update BEFORE UPDATE OF branch_uid,scene_uid ON writing_scene_beats BEGIN\n SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)\n THEN RAISE(ABORT,'writing beat scene does not belong to branch story') END;\nEND;"]:
+            self.db.exec(statement)
+        for trigger_sql in ["CREATE TRIGGER IF NOT EXISTS trg_wos_state_ai AFTER INSERT ON writing_object_state BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=NEW.branch_uid; END;","CREATE TRIGGER IF NOT EXISTS trg_wos_state_au AFTER UPDATE ON writing_object_state WHEN OLD.branch_uid IS NOT NEW.branch_uid OR OLD.object_type IS NOT NEW.object_type OR OLD.object_uid IS NOT NEW.object_uid OR OLD.status IS NOT NEW.status OR OLD.outline_text IS NOT NEW.outline_text OR OLD.accepted_draft_uid IS NOT NEW.accepted_draft_uid OR OLD.metadata IS NOT NEW.metadata OR OLD.content_hash IS NOT NEW.content_hash OR OLD.lifecycle_state IS NOT NEW.lifecycle_state OR OLD.updated_at IS NOT NEW.updated_at BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=OLD.branch_uid; UPDATE branches SET state_version=state_version+1 WHERE branch_uid=NEW.branch_uid AND NEW.branch_uid<>OLD.branch_uid; END;","CREATE TRIGGER IF NOT EXISTS trg_wos_state_ad AFTER DELETE ON writing_object_state BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=OLD.branch_uid; END;","CREATE TRIGGER IF NOT EXISTS trg_wsn_state_ai AFTER INSERT ON writing_scene_notes BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=NEW.branch_uid; END;","CREATE TRIGGER IF NOT EXISTS trg_wsn_state_au AFTER UPDATE ON writing_scene_notes WHEN OLD.note_uid IS NOT NEW.note_uid OR OLD.branch_uid IS NOT NEW.branch_uid OR OLD.scene_uid IS NOT NEW.scene_uid OR OLD.note_type IS NOT NEW.note_type OR OLD.content IS NOT NEW.content OR OLD.order_index IS NOT NEW.order_index OR OLD.lifecycle_state IS NOT NEW.lifecycle_state OR OLD.created_at IS NOT NEW.created_at OR OLD.updated_at IS NOT NEW.updated_at BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=OLD.branch_uid; UPDATE branches SET state_version=state_version+1 WHERE branch_uid=NEW.branch_uid AND NEW.branch_uid<>OLD.branch_uid; END;","CREATE TRIGGER IF NOT EXISTS trg_wsn_state_ad AFTER DELETE ON writing_scene_notes BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=OLD.branch_uid; END;","CREATE TRIGGER IF NOT EXISTS trg_wsb_state_ai AFTER INSERT ON writing_scene_beats BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=NEW.branch_uid; END;","CREATE TRIGGER IF NOT EXISTS trg_wsb_state_au AFTER UPDATE ON writing_scene_beats WHEN OLD.beat_uid IS NOT NEW.beat_uid OR OLD.branch_uid IS NOT NEW.branch_uid OR OLD.scene_uid IS NOT NEW.scene_uid OR OLD.beat_order IS NOT NEW.beat_order OR OLD.beat_type IS NOT NEW.beat_type OR OLD.content IS NOT NEW.content OR OLD.is_optional IS NOT NEW.is_optional OR OLD.status IS NOT NEW.status OR OLD.lifecycle_state IS NOT NEW.lifecycle_state OR OLD.created_at IS NOT NEW.created_at OR OLD.updated_at IS NOT NEW.updated_at BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=OLD.branch_uid; UPDATE branches SET state_version=state_version+1 WHERE branch_uid=NEW.branch_uid AND NEW.branch_uid<>OLD.branch_uid; END;","CREATE TRIGGER IF NOT EXISTS trg_wsb_state_ad AFTER DELETE ON writing_scene_beats BEGIN UPDATE branches SET state_version=state_version+1 WHERE branch_uid=OLD.branch_uid; END;"]:
+            self.db.exec(trigger_sql)
+
+
+    def _mig_019(self):
+        """Scene/Chapter draft versions, explicit acceptance and immutable audit."""
+        statements = [
+            """CREATE TABLE IF NOT EXISTS writing_scene_drafts (
+                draft_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                scene_uid TEXT NOT NULL REFERENCES writing_scenes(scene_uid) ON DELETE RESTRICT,
+                version_no INTEGER NOT NULL CHECK(version_no>=1), content TEXT NOT NULL CHECK(length(content)>0),
+                content_hash TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'candidate'
+                    CHECK(status IN ('candidate','review','accepted','rejected','archived')),
+                source_type TEXT NOT NULL DEFAULT 'manual' CHECK(source_type IN ('generation','manual','revision','import')),
+                source_message_uid TEXT, source_swipe_uid TEXT,
+                source_revision INTEGER CHECK(source_revision IS NULL OR source_revision>=1),
+                parent_draft_uid TEXT, reason TEXT NOT NULL DEFAULT '', metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL, accepted_at INTEGER,
+                UNIQUE(branch_uid,scene_uid,version_no), UNIQUE(branch_uid,scene_uid,draft_uid),
+                FOREIGN KEY(branch_uid,scene_uid,parent_draft_uid)
+                    REFERENCES writing_scene_drafts(branch_uid,scene_uid,draft_uid) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_chapter_drafts (
+                draft_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                chapter_uid TEXT NOT NULL REFERENCES writing_chapters(chapter_uid) ON DELETE RESTRICT,
+                version_no INTEGER NOT NULL CHECK(version_no>=1), content TEXT NOT NULL CHECK(length(content)>0),
+                content_hash TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'candidate'
+                    CHECK(status IN ('candidate','review','accepted','rejected','archived')),
+                source_type TEXT NOT NULL DEFAULT 'manual' CHECK(source_type IN ('generation','manual','revision','import')),
+                source_message_uid TEXT, source_swipe_uid TEXT,
+                source_revision INTEGER CHECK(source_revision IS NULL OR source_revision>=1),
+                parent_draft_uid TEXT, reason TEXT NOT NULL DEFAULT '', metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL, accepted_at INTEGER,
+                UNIQUE(branch_uid,chapter_uid,version_no), UNIQUE(branch_uid,chapter_uid,draft_uid),
+                FOREIGN KEY(branch_uid,chapter_uid,parent_draft_uid)
+                    REFERENCES writing_chapter_drafts(branch_uid,chapter_uid,draft_uid) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_audit (
+                audit_uid TEXT PRIMARY KEY, branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                object_type TEXT NOT NULL CHECK(object_type IN ('scene','chapter')), object_uid TEXT NOT NULL,
+                draft_uid TEXT, action TEXT NOT NULL CHECK(action IN
+                    ('candidate_created','patch_created','reviewed','rejected','accepted','fork_baseline')),
+                before_hash TEXT, after_hash TEXT, reason TEXT NOT NULL DEFAULT '',
+                actor TEXT NOT NULL DEFAULT 'user', source_message_uid TEXT, source_swipe_uid TEXT,
+                source_revision INTEGER, is_baseline INTEGER NOT NULL DEFAULT 0 CHECK(is_baseline IN (0,1)),
+                created_at INTEGER NOT NULL
+            )""",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_scene_drafts_version ON writing_scene_drafts(branch_uid,scene_uid,version_no)",
+            "CREATE INDEX IF NOT EXISTS idx_scene_drafts_branch_object ON writing_scene_drafts(branch_uid,scene_uid,status,version_no)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_chapter_drafts_version ON writing_chapter_drafts(branch_uid,chapter_uid,version_no)",
+            "CREATE INDEX IF NOT EXISTS idx_chapter_drafts_branch_object ON writing_chapter_drafts(branch_uid,chapter_uid,status,version_no)",
+            "CREATE INDEX IF NOT EXISTS idx_writing_audit_branch_object ON writing_audit(branch_uid,object_type,object_uid,created_at)",
+            """CREATE TRIGGER IF NOT EXISTS trg_scene_draft_owner_insert BEFORE INSERT ON writing_scene_drafts BEGIN
+                SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid
+                    JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid
+                    JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.scene_uid AND p.story_uid=br.story_uid)
+                THEN RAISE(ABORT,'scene draft does not belong to branch story') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_chapter_draft_owner_insert BEFORE INSERT ON writing_chapter_drafts BEGIN
+                SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid
+                    JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid
+                    WHERE c.chapter_uid=NEW.chapter_uid AND p.story_uid=br.story_uid)
+                THEN RAISE(ABORT,'chapter draft does not belong to branch story') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_scene_draft_immutable BEFORE UPDATE OF
+                draft_uid,branch_uid,scene_uid,version_no,content,content_hash,source_type,source_message_uid,
+                source_swipe_uid,source_revision,parent_draft_uid,reason,metadata,created_at ON writing_scene_drafts
+                BEGIN SELECT RAISE(ABORT,'scene draft version content is immutable'); END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_chapter_draft_immutable BEFORE UPDATE OF
+                draft_uid,branch_uid,chapter_uid,version_no,content,content_hash,source_type,source_message_uid,
+                source_swipe_uid,source_revision,parent_draft_uid,reason,metadata,created_at ON writing_chapter_drafts
+                BEGIN SELECT RAISE(ABORT,'chapter draft version content is immutable'); END""",
+            "CREATE TRIGGER IF NOT EXISTS trg_scene_draft_no_delete BEFORE DELETE ON writing_scene_drafts BEGIN SELECT RAISE(ABORT,'scene draft versions cannot be deleted'); END",
+            "CREATE TRIGGER IF NOT EXISTS trg_chapter_draft_no_delete BEFORE DELETE ON writing_chapter_drafts BEGIN SELECT RAISE(ABORT,'chapter draft versions cannot be deleted'); END",
+            """CREATE TRIGGER IF NOT EXISTS trg_writing_accept_scene_insert BEFORE INSERT ON writing_object_state
+                WHEN NEW.accepted_draft_uid IS NOT NULL AND NEW.object_type='scene' BEGIN
+                SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scene_drafts d WHERE d.branch_uid=NEW.branch_uid
+                    AND d.scene_uid=NEW.object_uid AND d.draft_uid=NEW.accepted_draft_uid AND d.status='accepted')
+                THEN RAISE(ABORT,'accepted scene draft pointer mismatch') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_writing_accept_chapter_insert BEFORE INSERT ON writing_object_state
+                WHEN NEW.accepted_draft_uid IS NOT NULL AND NEW.object_type='chapter' BEGIN
+                SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_chapter_drafts d WHERE d.branch_uid=NEW.branch_uid
+                    AND d.chapter_uid=NEW.object_uid AND d.draft_uid=NEW.accepted_draft_uid AND d.status='accepted')
+                THEN RAISE(ABORT,'accepted chapter draft pointer mismatch') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_writing_accept_scene_update BEFORE UPDATE OF accepted_draft_uid,branch_uid,object_type,object_uid
+                ON writing_object_state WHEN NEW.accepted_draft_uid IS NOT NULL AND NEW.object_type='scene' BEGIN
+                SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_scene_drafts d WHERE d.branch_uid=NEW.branch_uid
+                    AND d.scene_uid=NEW.object_uid AND d.draft_uid=NEW.accepted_draft_uid AND d.status='accepted')
+                THEN RAISE(ABORT,'accepted scene draft pointer mismatch') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_writing_accept_chapter_update BEFORE UPDATE OF accepted_draft_uid,branch_uid,object_type,object_uid
+                ON writing_object_state WHEN NEW.accepted_draft_uid IS NOT NULL AND NEW.object_type='chapter' BEGIN
+                SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_chapter_drafts d WHERE d.branch_uid=NEW.branch_uid
+                    AND d.chapter_uid=NEW.object_uid AND d.draft_uid=NEW.accepted_draft_uid AND d.status='accepted')
+                THEN RAISE(ABORT,'accepted chapter draft pointer mismatch') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_writing_audit_owner_insert BEFORE INSERT ON writing_audit BEGIN
+                SELECT CASE
+                WHEN NEW.object_type='scene' AND NOT EXISTS (SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid
+                    JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid
+                    JOIN branches br ON br.branch_uid=NEW.branch_uid WHERE s.scene_uid=NEW.object_uid AND p.story_uid=br.story_uid)
+                    THEN RAISE(ABORT,'audit scene does not belong to branch story')
+                WHEN NEW.object_type='chapter' AND NOT EXISTS (SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid
+                    JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=NEW.branch_uid
+                    WHERE c.chapter_uid=NEW.object_uid AND p.story_uid=br.story_uid)
+                    THEN RAISE(ABORT,'audit chapter does not belong to branch story') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_scene_draft_status_transition BEFORE UPDATE OF status ON writing_scene_drafts
+                WHEN NEW.status<>OLD.status BEGIN
+                SELECT CASE WHEN NOT ((OLD.status='candidate' AND NEW.status IN ('review','accepted','rejected'))
+                    OR (OLD.status='review' AND NEW.status IN ('accepted','rejected'))
+                    OR (OLD.status='accepted' AND NEW.status='archived'))
+                    THEN RAISE(ABORT,'invalid scene draft status transition') END;
+                SELECT CASE WHEN NEW.status='archived' AND EXISTS
+                    (SELECT 1 FROM writing_object_state WHERE accepted_draft_uid=OLD.draft_uid)
+                    THEN RAISE(ABORT,'cannot archive the currently accepted scene draft') END;
+                SELECT CASE WHEN NEW.status='accepted' AND NEW.accepted_at IS NULL
+                    THEN RAISE(ABORT,'accepted scene draft requires accepted_at') END;
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_chapter_draft_status_transition BEFORE UPDATE OF status ON writing_chapter_drafts
+                WHEN NEW.status<>OLD.status BEGIN
+                SELECT CASE WHEN NOT ((OLD.status='candidate' AND NEW.status IN ('review','accepted','rejected'))
+                    OR (OLD.status='review' AND NEW.status IN ('accepted','rejected'))
+                    OR (OLD.status='accepted' AND NEW.status='archived'))
+                    THEN RAISE(ABORT,'invalid chapter draft status transition') END;
+                SELECT CASE WHEN NEW.status='archived' AND EXISTS
+                    (SELECT 1 FROM writing_object_state WHERE accepted_draft_uid=OLD.draft_uid)
+                    THEN RAISE(ABORT,'cannot archive the currently accepted chapter draft') END;
+                SELECT CASE WHEN NEW.status='accepted' AND NEW.accepted_at IS NULL
+                    THEN RAISE(ABORT,'accepted chapter draft requires accepted_at') END;
+            END""",
+            "CREATE TRIGGER IF NOT EXISTS trg_writing_audit_immutable_update BEFORE UPDATE ON writing_audit BEGIN SELECT RAISE(ABORT,'writing audit is append-only'); END",
+            "CREATE TRIGGER IF NOT EXISTS trg_writing_audit_immutable_delete BEFORE DELETE ON writing_audit BEGIN SELECT RAISE(ABORT,'writing audit is append-only'); END"
+        ]
+        for statement in statements:
+            self.db.exec(statement)
+
     def _verify_structure(self):
         """Проверяет наличие всех таблиц и ключевых колонок. Бросает StorageError."""
         required_tables = {"meta","branches","messages","entities","events","ledger",
                            "record_deps","wal","quarantine","summaries","init_cards",
-                           "scene_state","message_revisions"}
+                           "scene_state","message_revisions","branch_snapshots",
+                            "writing_projects","writing_series","writing_books","writing_arcs",
+                            "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats",
+                            "writing_scene_drafts","writing_chapter_drafts","writing_audit"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
             raise StorageError("missing tables: " + ",".join(sorted(missing)))
         required_cols = {
             "meta": {"key","value"},
-            "branches": {"branch_uid","story_uid","chat_uid","state_version"},
+            "branches": {"branch_uid","story_uid","chat_uid","parent_branch_uid","state_version"},
+            "branch_snapshots": {"snapshot_uid","child_branch_uid","parent_branch_uid","parent_state_version",
+                                 "payload","content_hash","created_at"},
             "messages": {"message_uid","branch_uid","current_revision","current_swipe_uid"},
             "message_revisions": {"message_uid","branch_uid","swipe_uid","revision","source_state_version",
                                   "content_hash","parsed_payload","lifecycle_state","created_at"},
@@ -593,6 +857,12 @@ class Adapter:
                            "source_swipe_uid","source_revision","source_state_version"},
             "scene_state": {"scene_uid","branch_uid","message_uid","source_swipe_uid","source_revision",
                             "source_state_version","content_hash","payload","lifecycle_state"},
+            "writing_object_state": {"branch_uid","object_type","object_uid","status","outline_text","accepted_draft_uid","metadata","content_hash","lifecycle_state","updated_at"},
+            "writing_scene_notes": {"note_uid","branch_uid","scene_uid","note_type","content","order_index","lifecycle_state","created_at","updated_at"},
+            "writing_scene_beats": {"beat_uid","branch_uid","scene_uid","beat_order","beat_type","content","is_optional","status","lifecycle_state","created_at","updated_at"},
+            "writing_scene_drafts": {"draft_uid","branch_uid","scene_uid","version_no","content","content_hash","status","source_type","parent_draft_uid","created_at","accepted_at"},
+            "writing_chapter_drafts": {"draft_uid","branch_uid","chapter_uid","version_no","content","content_hash","status","source_type","parent_draft_uid","created_at","accepted_at"},
+            "writing_audit": {"audit_uid","branch_uid","object_type","object_uid","draft_uid","action","before_hash","after_hash","reason","actor","is_baseline","created_at"},
         }
         for table, need in required_cols.items():
             have = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
@@ -600,20 +870,465 @@ class Adapter:
             if miss:
                 raise StorageError("table %s missing cols: %s" % (table, ",".join(sorted(miss))))
         required_indexes = {"idx_message_revisions_branch","idx_events_source","idx_ledger_source",
-                            "idx_init_source","idx_summaries_source","idx_scene_source"}
+                            "idx_init_source","idx_summaries_source","idx_scene_source","idx_branch_snapshots_parent",
+                             "idx_writing_series_project_order","idx_writing_books_series_order",
+                             "idx_writing_books_standalone_order","idx_writing_arcs_book_order",
+                             "idx_writing_chapters_book_order","idx_writing_chapters_book_number",
+                             "idx_writing_scenes_chapter_order","idx_writing_scenes_chapter_number",
+                             "idx_writing_books_project","idx_writing_arcs_book",
+                             "idx_writing_chapters_book","idx_writing_scenes_chapter",
+                             "idx_writing_notes_scene_order","idx_writing_notes_branch_scene",
+                             "idx_writing_beats_scene_order","idx_writing_beats_branch_scene","idx_writing_object_state_lookup",
+                            "idx_scene_drafts_version","idx_scene_drafts_branch_object","idx_chapter_drafts_version",
+                            "idx_chapter_drafts_branch_object","idx_writing_audit_branch_object"}
         indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
         missing_indexes = required_indexes - indexes
         if missing_indexes:
             raise StorageError("missing indexes: " + ",".join(sorted(missing_indexes)))
+        required_triggers = {"trg_writing_object_state_owner_insert","trg_writing_object_state_owner_update",
+                             "trg_writing_scene_notes_owner_insert","trg_writing_scene_notes_owner_update",
+                             "trg_writing_scene_beats_owner_insert","trg_writing_scene_beats_owner_update",
+                             "trg_wos_state_ai","trg_wos_state_au","trg_wos_state_ad","trg_wsn_state_ai","trg_wsn_state_au","trg_wsn_state_ad","trg_wsb_state_ai","trg_wsb_state_au","trg_wsb_state_ad",
+                             "trg_scene_draft_owner_insert","trg_chapter_draft_owner_insert",
+                             "trg_scene_draft_immutable","trg_chapter_draft_immutable",
+                             "trg_scene_draft_no_delete","trg_chapter_draft_no_delete",
+                             "trg_writing_accept_scene_insert","trg_writing_accept_chapter_insert",
+                             "trg_writing_accept_scene_update","trg_writing_accept_chapter_update",
+                             "trg_writing_audit_owner_insert","trg_scene_draft_status_transition","trg_chapter_draft_status_transition",
+                             "trg_writing_audit_immutable_update",
+                             "trg_writing_audit_immutable_delete"}
+        triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
+        if required_triggers - triggers:
+            raise StorageError("missing writing ownership triggers: " + ",".join(sorted(required_triggers - triggers)))
         fk_errors = self.db.query("PRAGMA foreign_key_check")
         if fk_errors:
             raise StorageError("foreign_key_check failed: %d violation(s)" % len(fk_errors))
 
     # ---------- ветки ----------
     def ensure_branch(self, branch_uid, story_uid, chat_uid, parent=None):
+        """Create a root branch or an immutable, independently materialized fork."""
+        self.db.begin()
+        try:
+            existing = self.db.query("SELECT story_uid,chat_uid,parent_branch_uid FROM branches WHERE branch_uid=?",
+                                     (branch_uid,))
+            if existing:
+                row = existing[0]
+                if row["story_uid"] != story_uid or row["chat_uid"] != chat_uid:
+                    raise StorageError("branch identity mismatch")
+                if row["parent_branch_uid"] != parent:
+                    raise StorageError("branch parent mismatch")
+                if parent is not None:
+                    saved = self.db.query("SELECT parent_branch_uid,parent_state_version,payload,content_hash "
+                                          "FROM branch_snapshots WHERE child_branch_uid=?",(branch_uid,))
+                    if not saved:
+                        raise StorageError("existing child branch has no immutable fork snapshot")
+                    if saved[0]["parent_branch_uid"] != parent:
+                        raise StorageError("existing fork snapshot parent mismatch")
+                    if saved[0]["content_hash"] != sha256(json.loads(saved[0]["payload"])):
+                        raise StorageError("existing fork snapshot hash mismatch")
+                self.db.commit()
+                return
+            if parent is None:
+                self.db.exec("INSERT INTO branches (branch_uid,story_uid,chat_uid,parent_branch_uid,created_at,state_version) "
+                             "VALUES (?,?,?,NULL,?,0)", (branch_uid,story_uid,chat_uid,now_ts()))
+                self.db.commit()
+                return
+            parent_rows = self.db.query("SELECT story_uid,state_version FROM branches WHERE branch_uid=?", (parent,))
+            if not parent_rows:
+                raise StorageError("unknown parent branch " + str(parent))
+            if parent_rows[0]["story_uid"] != story_uid:
+                raise StorageError("parent branch belongs to another story")
+            parent_version = parent_rows[0]["state_version"]
+            snapshot = self._capture_branch_snapshot(parent,parent_version)
+            payload = json.dumps(snapshot,ensure_ascii=False,sort_keys=True)
+            self.db.exec("INSERT INTO branches (branch_uid,story_uid,chat_uid,parent_branch_uid,created_at,state_version) "
+                         "VALUES (?,?,?,?,?,0)", (branch_uid,story_uid,chat_uid,parent,now_ts()))
+            self.db.exec("INSERT INTO branch_snapshots (snapshot_uid,child_branch_uid,parent_branch_uid,parent_state_version,"
+                         "payload,content_hash,created_at) VALUES (?,?,?,?,?,?,?)",
+                         ("bfs-"+uuid.uuid4().hex,branch_uid,parent,parent_version,payload,sha256(snapshot),now_ts()))
+            self._materialize_branch_snapshot(branch_uid,snapshot)
+            # Fork materialization is the child baseline, not a child-local edit.
+            self.db.exec("UPDATE branches SET state_version=0 WHERE branch_uid=?", (branch_uid,))
+            saved = self.db.query("SELECT payload,content_hash,parent_state_version FROM branch_snapshots WHERE child_branch_uid=?",
+                                  (branch_uid,))
+            if (len(saved) != 1 or saved[0]["content_hash"] != sha256(json.loads(saved[0]["payload"]))
+                    or saved[0]["parent_state_version"] != parent_version):
+                raise StorageError("fork snapshot read-back verification failed")
+            self._verify_materialized_snapshot(branch_uid,snapshot)
+            self.db.commit()
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
+
+    def _capture_branch_snapshot(self, branch_uid, state_version):
+        tables = {}
+        for table in ("entities","events","ledger","init_cards","summaries","scene_state",
+                      "writing_object_state","writing_scene_notes","writing_scene_beats",
+                      "writing_scene_drafts","writing_chapter_drafts","writing_audit"):
+            if table == "entities":
+                rows = self.db.query("SELECT * FROM entities WHERE branch_uid=? ORDER BY entity_uid",(branch_uid,))
+            elif table == "writing_scene_drafts":
+                rows = self.db.query("SELECT * FROM writing_scene_drafts WHERE branch_uid=? ORDER BY scene_uid,version_no",(branch_uid,))
+            elif table == "writing_chapter_drafts":
+                rows = self.db.query("SELECT * FROM writing_chapter_drafts WHERE branch_uid=? ORDER BY chapter_uid,version_no",(branch_uid,))
+            elif table == "writing_audit":
+                rows = self.db.query("SELECT * FROM writing_audit WHERE branch_uid=? ORDER BY created_at,audit_uid",(branch_uid,))
+            else:
+                rows = self.db.query("SELECT * FROM %s WHERE branch_uid=? AND lifecycle_state='active' ORDER BY rowid" % table,
+                                     (branch_uid,))
+            tables[table] = [dict(row) for row in rows]
+        deps = self.db.query(
+            "SELECT d.* FROM record_deps d JOIN ledger p ON p.record_uid=d.parent_record_uid "
+            "JOIN ledger c ON c.record_uid=d.child_record_uid WHERE p.branch_uid=? AND c.branch_uid=? "
+            "AND p.lifecycle_state='active' AND c.lifecycle_state='active' ORDER BY d.parent_record_uid,d.child_record_uid",
+            (branch_uid,branch_uid))
+        tables["record_deps"] = [dict(row) for row in deps]
+        lineage = self.db.query("SELECT snapshot_uid,parent_branch_uid,parent_state_version "
+                                "FROM branch_snapshots WHERE child_branch_uid=?",(branch_uid,))
+        return {"format":3,"schema_version":SCHEMA_VERSION,"parent_branch_uid":branch_uid,"parent_state_version":state_version,
+                "parent_snapshot":dict(lineage[0]) if lineage else None,"tables":tables}
+
+    def _insert_copied_row(self, table, row, overrides):
+        copied = dict(row)
+        copied.update(overrides)
+        columns = list(copied.keys())
+        sql = "INSERT INTO %s (%s) VALUES (%s)" % (table,",".join(columns),",".join("?" for _ in columns))
+        self.db.exec(sql,tuple(copied[column] for column in columns))
+
+    def _materialize_branch_snapshot(self, child_uid, snapshot):
+        tables = snapshot["tables"]
+        entity_map, event_map, record_map = {}, {}, {}
+        for row in tables.get("entities",[]):
+            new_uid = "ent-" + uuid.uuid4().hex[:16]
+            entity_map[row["entity_uid"]] = new_uid
+            self._insert_copied_row("entities",row,{"entity_uid":new_uid,"branch_uid":child_uid})
+        for row in tables.get("events",[]):
+            new_uid = "evt-" + uuid.uuid4().hex[:16]
+            event_map[row["event_uid"]] = new_uid
+            self._insert_copied_row("events",row,{"event_uid":new_uid,"branch_uid":child_uid})
+        for row in tables.get("ledger",[]):
+            record_map[row["record_uid"]] = "rec-" + uuid.uuid4().hex[:16]
+        parent_uid = snapshot["parent_branch_uid"]
+        for row in tables.get("ledger",[]):
+            old_entity, old_event = row.get("entity_uid"), row.get("ref_event_uid")
+            if old_entity is not None and old_entity not in entity_map:
+                raise StorageError("fork snapshot has unresolved Ledger Entity reference")
+            if old_event is not None and old_event not in event_map:
+                raise StorageError("fork snapshot has unresolved Ledger Event reference")
+            old_key = str(row["idempotency_key"])
+            new_key = child_uid + old_key[len(parent_uid):] if old_key.startswith(parent_uid+"|") else child_uid+"|fork|"+old_key
+            self._insert_copied_row("ledger",row,{
+                "record_uid":record_map[row["record_uid"]],"branch_uid":child_uid,
+                "entity_uid":entity_map.get(old_entity),"ref_event_uid":event_map.get(old_event),
+                "idempotency_key":new_key})
+        for row in tables.get("record_deps",[]):
+            p, q = record_map.get(row["parent_record_uid"]), record_map.get(row["child_record_uid"])
+            if p is None or q is None:
+                raise StorageError("fork snapshot has unresolved Ledger dependency")
+            self._insert_copied_row("record_deps",row,{"parent_record_uid":p,"child_record_uid":q})
+        for table, uid_column, prefix in (("init_cards","card_uid","card"),
+                                          ("summaries","summary_uid","sum"),
+                                          ("scene_state","scene_uid","scn"),
+                                          ("writing_scene_notes","note_uid","wnote"),
+                                          ("writing_scene_beats","beat_uid","wbeat")):
+            for row in tables.get(table,[]):
+                self._insert_copied_row(table,row,{
+                    uid_column:prefix+"-"+uuid.uuid4().hex[:16],"branch_uid":child_uid})
+
+        scene_draft_map = {r["draft_uid"]:"sdraft-"+uuid.uuid4().hex[:16]
+                           for r in tables.get("writing_scene_drafts",[])}
+        chapter_draft_map = {r["draft_uid"]:"cdraft-"+uuid.uuid4().hex[:16]
+                             for r in tables.get("writing_chapter_drafts",[])}
+        for table, mapping in (("writing_scene_drafts",scene_draft_map),
+                               ("writing_chapter_drafts",chapter_draft_map)):
+            for row in tables.get(table,[]):
+                old_parent = row.get("parent_draft_uid")
+                if old_parent is not None and old_parent not in mapping:
+                    raise StorageError("fork snapshot has unresolved parent draft reference")
+                self._insert_copied_row(table,row,{
+                    "draft_uid":mapping[row["draft_uid"]],"branch_uid":child_uid,
+                    "parent_draft_uid":mapping.get(old_parent)})
+
+        for row in tables.get("writing_audit",[]):
+            mapping = scene_draft_map if row["object_type"] == "scene" else chapter_draft_map
+            old_draft = row.get("draft_uid")
+            if old_draft is not None and old_draft not in mapping:
+                raise StorageError("fork snapshot has unresolved audit draft reference")
+            self._insert_copied_row("writing_audit",row,{
+                "audit_uid":"waudit-"+uuid.uuid4().hex[:16],
+                "branch_uid":child_uid,"draft_uid":mapping.get(old_draft),"is_baseline":1})
+
+        for row in tables.get("writing_object_state",[]):
+            mapping = scene_draft_map if row["object_type"] == "scene" else chapter_draft_map
+            old_accepted = row.get("accepted_draft_uid")
+            if old_accepted is not None and old_accepted not in mapping:
+                raise StorageError("fork snapshot has unresolved accepted draft pointer")
+            self._insert_copied_row("writing_object_state",row,{
+                "branch_uid":child_uid,"accepted_draft_uid":mapping.get(old_accepted)})
+
+    def _verify_materialized_snapshot(self, child_uid, snapshot):
+        expected = snapshot["tables"]
+        for table in ("entities","events","ledger","init_cards","summaries","scene_state",
+                      "writing_object_state","writing_scene_notes","writing_scene_beats","writing_scene_drafts","writing_chapter_drafts","writing_audit"):
+            count = self.db.query("SELECT COUNT(*) AS n FROM %s WHERE branch_uid=?" % table,(child_uid,))[0]["n"]
+            if count != len(expected.get(table,[])):
+                raise StorageError("fork materialization row-count mismatch: "+table)
+        count = self.db.query(
+            "SELECT COUNT(*) AS n FROM record_deps d "
+            "JOIN ledger p ON p.record_uid=d.parent_record_uid "
+            "JOIN ledger q ON q.record_uid=d.child_record_uid "
+            "WHERE p.branch_uid=? AND q.branch_uid=?",(child_uid,child_uid))[0]["n"]
+        if count != len(expected.get("record_deps",[])):
+            raise StorageError("fork materialization row-count mismatch: record_deps")
+        dangling = self.db.query("SELECT COUNT(*) AS n FROM ledger l LEFT JOIN events e ON e.event_uid=l.ref_event_uid "
+                                 "WHERE l.branch_uid=? AND l.ref_event_uid IS NOT NULL AND (e.event_uid IS NULL OR e.branch_uid<>?)",
+                                 (child_uid,child_uid))[0]["n"]
+        if dangling:
+            raise StorageError("fork materialization contains cross-branch Event references")
+        dangling = self.db.query("SELECT COUNT(*) AS n FROM ledger l LEFT JOIN entities e ON e.entity_uid=l.entity_uid "
+                                 "WHERE l.branch_uid=? AND l.entity_uid IS NOT NULL AND (e.entity_uid IS NULL OR e.branch_uid<>?)",
+                                 (child_uid,child_uid))[0]["n"]
+        if dangling:
+            raise StorageError("fork materialization contains cross-branch Entity references")
+        dangling = self.db.query(
+            "SELECT COUNT(*) AS n FROM writing_object_state s "
+            "LEFT JOIN writing_scene_drafts d ON s.object_type='scene' AND d.branch_uid=s.branch_uid "
+            "AND d.scene_uid=s.object_uid AND d.draft_uid=s.accepted_draft_uid "
+            "LEFT JOIN writing_chapter_drafts c ON s.object_type='chapter' AND c.branch_uid=s.branch_uid "
+            "AND c.chapter_uid=s.object_uid AND c.draft_uid=s.accepted_draft_uid "
+            "WHERE s.branch_uid=? AND s.accepted_draft_uid IS NOT NULL "
+            "AND ((s.object_type='scene' AND d.draft_uid IS NULL) OR (s.object_type='chapter' AND c.draft_uid IS NULL))",
+            (child_uid,))[0]["n"]
+        if dangling:
+            raise StorageError("fork materialization contains dangling accepted draft pointers")
+
+
+    # ---------- Writing Draft / Acceptance Manager ----------
+    @staticmethod
+    def _draft_table(object_type):
+        if object_type == "scene":
+            return "writing_scene_drafts", "scene_uid"
+        if object_type == "chapter":
+            return "writing_chapter_drafts", "chapter_uid"
+        raise StorageError("object_type must be scene or chapter")
+
+    def _writing_object_belongs(self, branch_uid, object_type, object_uid):
+        if object_type == "scene":
+            sql = ("SELECT 1 FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid "
+                   "JOIN writing_books b ON b.book_uid=c.book_uid JOIN writing_projects p ON p.project_uid=b.project_uid "
+                   "JOIN branches br ON br.branch_uid=? WHERE s.scene_uid=? AND p.story_uid=br.story_uid")
+        elif object_type == "chapter":
+            sql = ("SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid "
+                   "JOIN writing_projects p ON p.project_uid=b.project_uid JOIN branches br ON br.branch_uid=? "
+                   "WHERE c.chapter_uid=? AND p.story_uid=br.story_uid")
+        else:
+            raise StorageError("object_type must be scene or chapter")
+        return bool(self.db.query(sql,(branch_uid,object_uid)))
+
+    def _writing_audit(self, branch_uid, object_type, object_uid, draft_uid, action,
+                       before_hash=None, after_hash=None, reason="", actor="user",
+                       source_message_uid=None, source_swipe_uid=None, source_revision=None,
+                       is_baseline=0):
+        # Keep audit order deterministic even when several writes happen in one clock second.
+        latest = self.db.query(
+            "SELECT COALESCE(MAX(created_at),0) AS ts FROM writing_audit WHERE branch_uid=?",
+            (branch_uid,))[0]["ts"]
+        created_at = max(now_ts(), int(latest) + 1)
         self.db.exec(
-            "INSERT OR IGNORE INTO branches (branch_uid, story_uid, chat_uid, parent_branch_uid, created_at, state_version) "
-            "VALUES (?,?,?,?,?,0)", (branch_uid, story_uid, chat_uid, parent, now_ts()))
+            "INSERT INTO writing_audit (audit_uid,branch_uid,object_type,object_uid,draft_uid,action,"
+            "before_hash,after_hash,reason,actor,source_message_uid,source_swipe_uid,source_revision,is_baseline,created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("waudit-"+uuid.uuid4().hex,branch_uid,object_type,object_uid,draft_uid,action,
+             before_hash,after_hash,reason,actor,source_message_uid,source_swipe_uid,source_revision,
+             int(is_baseline),created_at))
+
+    def create_draft(self, branch_uid, object_type, object_uid, content, expected_version,
+                     source_type="manual", parent_draft_uid=None, reason="", actor="user",
+                     source_message_uid=None, source_swipe_uid=None, source_revision=None, metadata=None):
+        """Create an immutable candidate version; accepted manuscript and Canon stay untouched."""
+        table, object_col = self._draft_table(object_type)
+        if not isinstance(content,str) or not content.strip():
+            raise StorageError("draft content must be a non-empty string")
+        if source_type not in ("generation","manual","revision","import"):
+            raise StorageError("invalid draft source_type")
+        if expected_version is None:
+            raise VersionConflict("expected_version is mandatory")
+        if source_revision is not None and (not isinstance(source_revision,int) or source_revision < 1):
+            raise StorageError("source_revision must be a positive integer")
+        if not self._writing_object_belongs(branch_uid,object_type,object_uid):
+            raise StorageError("writing object does not belong to branch story")
+        draft_uid = ("sdraft-" if object_type == "scene" else "cdraft-")+uuid.uuid4().hex
+        content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        self.db.begin()
+        try:
+            current = self.get_state_version(branch_uid)
+            if current != expected_version:
+                raise VersionConflict("branch state changed: expected %d, got %d" % (expected_version,current))
+            if parent_draft_uid is not None:
+                parent = self.db.query("SELECT content_hash FROM %s WHERE branch_uid=? AND %s=? AND draft_uid=?" %
+                                       (table,object_col),(branch_uid,object_uid,parent_draft_uid))
+                if not parent:
+                    raise StorageError("parent draft must belong to the same branch and object")
+            version_no = self.db.query("SELECT COALESCE(MAX(version_no),0)+1 AS n FROM %s WHERE branch_uid=? AND %s=?" %
+                                       (table,object_col),(branch_uid,object_uid))[0]["n"]
+            now = now_ts()
+            columns = ["draft_uid","branch_uid",object_col,"version_no","content","content_hash","status",
+                       "source_type","source_message_uid","source_swipe_uid","source_revision",
+                       "parent_draft_uid","reason","metadata","created_at","accepted_at"]
+            values = [draft_uid,branch_uid,object_uid,version_no,content,content_hash,"candidate",
+                      source_type,source_message_uid,source_swipe_uid,source_revision,parent_draft_uid,
+                      reason,json.dumps(metadata or {},ensure_ascii=False,sort_keys=True),now,None]
+            self.db.exec("INSERT INTO %s (%s) VALUES (%s)" %
+                         (table,",".join(columns),",".join("?" for _ in columns)),tuple(values))
+            action = "patch_created" if parent_draft_uid else "candidate_created"
+            self._writing_audit(branch_uid,object_type,object_uid,draft_uid,action,
+                                after_hash=content_hash,reason=reason,actor=actor,
+                                source_message_uid=source_message_uid,source_swipe_uid=source_swipe_uid,
+                                source_revision=source_revision)
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid,expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed during candidate creation")
+            result = dict(self.db.query("SELECT * FROM %s WHERE draft_uid=?" % table,(draft_uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def list_drafts(self, branch_uid, object_type, object_uid):
+        table, object_col = self._draft_table(object_type)
+        return [dict(r) for r in self.db.query(
+            "SELECT * FROM %s WHERE branch_uid=? AND %s=? ORDER BY version_no" % (table,object_col),
+            (branch_uid,object_uid))]
+
+    def review_draft(self, branch_uid, object_type, object_uid, draft_uid, expected_version,
+                     reason="", actor="user"):
+        table, object_col = self._draft_table(object_type)
+        if expected_version is None:
+            raise VersionConflict("expected_version is mandatory")
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            rows = self.db.query("SELECT * FROM %s WHERE branch_uid=? AND %s=? AND draft_uid=?" %
+                                 (table,object_col),(branch_uid,object_uid,draft_uid))
+            if not rows or rows[0]["status"] != "candidate":
+                raise StorageError("only candidate drafts can enter review")
+            self.db.exec("UPDATE %s SET status='review' WHERE draft_uid=?" % table,(draft_uid,))
+            self._writing_audit(branch_uid,object_type,object_uid,draft_uid,"reviewed",
+                                after_hash=rows[0]["content_hash"],reason=reason,actor=actor)
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid,expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed during review")
+            result = dict(self.db.query("SELECT * FROM %s WHERE draft_uid=?" % table,(draft_uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def reject_draft(self, branch_uid, object_type, object_uid, draft_uid, expected_version,
+                     reason="", actor="user"):
+        table, object_col = self._draft_table(object_type)
+        if expected_version is None:
+            raise VersionConflict("expected_version is mandatory")
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            rows = self.db.query("SELECT * FROM %s WHERE branch_uid=? AND %s=? AND draft_uid=?" %
+                                 (table,object_col),(branch_uid,object_uid,draft_uid))
+            if not rows or rows[0]["status"] not in ("candidate","review"):
+                raise StorageError("only candidate/review drafts can be rejected")
+            self.db.exec("UPDATE %s SET status='rejected' WHERE draft_uid=?" % table,(draft_uid,))
+            self._writing_audit(branch_uid,object_type,object_uid,draft_uid,"rejected",
+                                before_hash=rows[0]["content_hash"],reason=reason,actor=actor)
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid,expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed during rejection")
+            result = dict(self.db.query("SELECT * FROM %s WHERE draft_uid=?" % table,(draft_uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def accept_draft(self, branch_uid, object_type, object_uid, draft_uid, expected_version,
+                     reason="", actor="user"):
+        """Accept one candidate transactionally and switch exactly one branch-local pointer."""
+        table, object_col = self._draft_table(object_type)
+        if expected_version is None:
+            raise VersionConflict("expected_version is mandatory")
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            if not self._writing_object_belongs(branch_uid,object_type,object_uid):
+                raise StorageError("writing object does not belong to branch story")
+            rows = self.db.query("SELECT * FROM %s WHERE branch_uid=? AND %s=? AND draft_uid=?" %
+                                 (table,object_col),(branch_uid,object_uid,draft_uid))
+            if not rows or rows[0]["status"] not in ("candidate","review"):
+                raise StorageError("only candidate/review drafts can be accepted")
+            draft = dict(rows[0])
+            actual_hash = hashlib.sha256(draft["content"].encode("utf-8")).hexdigest()
+            if actual_hash != draft["content_hash"]:
+                raise StorageError("draft content hash mismatch")
+            state = self.db.query("SELECT accepted_draft_uid FROM writing_object_state "
+                                  "WHERE branch_uid=? AND object_type=? AND object_uid=?",
+                                  (branch_uid,object_type,object_uid))
+            old_uid = state[0]["accepted_draft_uid"] if state else None
+            before_hash = None
+            if old_uid:
+                old = self.db.query("SELECT content_hash FROM %s WHERE branch_uid=? AND %s=? AND draft_uid=? AND status='accepted'" %
+                                    (table,object_col),(branch_uid,object_uid,old_uid))
+                if not old:
+                    raise StorageError("accepted pointer does not resolve to an accepted draft")
+                before_hash = old[0]["content_hash"]
+            self.db.exec("UPDATE %s SET status='accepted',accepted_at=? WHERE draft_uid=?" %
+                         table,(now_ts(),draft_uid))
+            self._writing_audit(branch_uid,object_type,object_uid,draft_uid,"accepted",
+                                before_hash=before_hash,after_hash=actual_hash,reason=reason,actor=actor,
+                                source_message_uid=draft.get("source_message_uid"),
+                                source_swipe_uid=draft.get("source_swipe_uid"),
+                                source_revision=draft.get("source_revision"))
+            if state:
+                changed = self.db.exec("UPDATE writing_object_state SET accepted_draft_uid=?,status='accepted',updated_at=? "
+                                       "WHERE branch_uid=? AND object_type=? AND object_uid=? AND accepted_draft_uid IS ?",
+                                       (draft_uid,now_ts(),branch_uid,object_type,object_uid,old_uid)).rowcount
+            else:
+                changed = self.db.exec("INSERT INTO writing_object_state "
+                                       "(branch_uid,object_type,object_uid,status,outline_text,accepted_draft_uid,metadata,"
+                                       "content_hash,lifecycle_state,updated_at) VALUES (?,?,?,'accepted','',?,'{}',?,'active',?)",
+                                       (branch_uid,object_type,object_uid,draft_uid,actual_hash,now_ts())).rowcount
+            if changed != 1:
+                raise VersionConflict("accepted draft pointer update failed")
+            # The previous accepted version is archived only after the pointer has moved.
+            if old_uid:
+                self.db.exec("UPDATE %s SET status='archived' WHERE draft_uid=?" % table,(old_uid,))
+            after = self.get_state_version(branch_uid)
+            if after != expected_version + 1:
+                raise StorageError("acceptance must advance branch state_version exactly once")
+            pointer = self.db.query("SELECT accepted_draft_uid FROM writing_object_state "
+                                    "WHERE branch_uid=? AND object_type=? AND object_uid=?",
+                                    (branch_uid,object_type,object_uid))[0]["accepted_draft_uid"]
+            if pointer != draft_uid:
+                raise StorageError("accepted draft pointer read-back mismatch")
+            self.db.commit()
+            return {"draft":dict(self.db.query("SELECT * FROM %s WHERE draft_uid=?" % table,(draft_uid,))[0]),
+                    "previous_draft_uid":old_uid,"accepted_draft_uid":pointer,"state_version":after}
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def get_branch_snapshot(self, child_branch_uid):
+        rows = self.db.query("SELECT * FROM branch_snapshots WHERE child_branch_uid=?",(child_branch_uid,))
+        if not rows:
+            return None
+        row = dict(rows[0])
+        if row["content_hash"] != sha256(json.loads(row["payload"])):
+            raise StorageError("branch snapshot content hash mismatch")
+        return row
 
     def get_state_version(self, branch_uid):
         rows = self.db.query("SELECT state_version FROM branches WHERE branch_uid=?", (branch_uid,))
@@ -640,26 +1355,39 @@ class Adapter:
         return json.loads(rows[0]["payload"]) if rows else {}
 
     # ---------- EventManager ----------
-    def ingest_events(self, branch_uid, events, message_uid):
-        """Назначает event_uid, проверяет уникальность seq, пишет в events.
-        Возвращает {seq(int): event_uid}. Бросает StorageError при дубле seq."""
+    def ingest_events(self, branch_uid, events, message_uid, swipe_uid=None,
+                      source_revision=None, source_state_version=None):
+        """Persist events with message/swipe/revision provenance.
+        Branch-global seq remains unique in this release; a conflicting alternate
+        event is rejected rather than overwriting an earlier event."""
         mapping = {}
         if message_uid is not None:
             self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
                          (message_uid, branch_uid))
         for ev in events:
             seq = ev["seq"]
-            dup = self.db.query("SELECT event_uid FROM events WHERE branch_uid=? AND seq=?", (branch_uid, seq))
+            h = sha256(ev)
+            dup = self.db.query("SELECT event_uid,content_hash,source_message_uid,source_swipe_uid,"
+                                "source_revision FROM events WHERE branch_uid=? AND seq=?", (branch_uid, seq))
             if dup:
-                raise StorageError("duplicate seq %d in branch %s" % (seq, branch_uid))
+                old = dup[0]
+                same_source = (old["source_message_uid"] == message_uid
+                               and old["source_swipe_uid"] == swipe_uid
+                               and old["source_revision"] == source_revision)
+                if same_source and old["content_hash"] == h:
+                    mapping[seq] = old["event_uid"]
+                    continue
+                raise StorageError("duplicate seq %d in branch %s (different source or payload)" % (seq, branch_uid))
             event_uid = "evt-" + uuid.uuid4().hex[:12]
             self.db.exec(
                 "INSERT INTO events (event_uid, branch_uid, seq, when_day, when_clock, actors, action, "
-                "outcome, consequence, priority, offscreen, channel, source_message_uid, content_hash, lifecycle_state) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active')",
+                "outcome, consequence, priority, offscreen, channel, source_message_uid, source_swipe_uid, "
+                "source_revision, source_state_version, content_hash, lifecycle_state) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active')",
                 (event_uid, branch_uid, seq, _day(ev["when"]), _clock(ev["when"]),
                  dump_known(parse_known(ev["actors"])), ev["action"], ev["outcome"], ev["consequence"], ev["priority"],
-                 1 if ev.get("offscreen") else 0, ev.get("channel"), message_uid, sha256(ev)))
+                 1 if ev.get("offscreen") else 0, ev.get("channel"), message_uid, swipe_uid,
+                 source_revision, source_state_version, h))
             mapping[seq] = event_uid
         return mapping
 
@@ -668,7 +1396,8 @@ class Adapter:
         return rows[0]["event_uid"] if rows else None
 
     # ---------- staging (валидация + дедупликация, вне транзакции) ----------
-    def _stage(self, branch_uid, records, message_uid, swipe_uid, user_correction=False):
+    def _stage(self, branch_uid, records, message_uid, swipe_uid, user_correction=False,
+               source_revision=1, source_state_version=None):
         staged = {}
         for rec in records:
             verdict, detail = self.validator.validate_update(rec, user_correction)
@@ -681,7 +1410,10 @@ class Adapter:
                 self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES ('unresolved_ref',?,?)",
                              (json.dumps(rec, ensure_ascii=False), now_ts()))
                 continue
-            key = "|".join([branch_uid, rec["type"] + ":" + rec["id"], rec["field"], rec["ref"], swipe_uid or ""])
+            key_parts = [branch_uid, rec["type"] + ":" + rec["id"], rec["field"], rec["ref"], swipe_uid or ""]
+            if source_revision != 1:
+                key_parts.append("r%d" % source_revision)
+            key = "|".join(key_parts)
             h = sha256(rec)
             existing = self.db.query("SELECT record_uid, content_hash, record_version FROM ledger WHERE branch_uid=? AND idempotency_key=?",
                                      (branch_uid, key))
@@ -705,13 +1437,15 @@ class Adapter:
                 "known_by": dump_known(parse_known(rec.get("known_by"))) if rec["type"] in ("secret","knowledge","clue") else (rec.get("known_by") or ""),
                 "links": dump_known(parse_known(rec.get("links"))),
                 "source": rec.get("source",""), "reveal_condition": rec.get("reveal_condition",""),
-                "source_message_uid": message_uid, "source_swipe_uid": swipe_uid, "source_revision": 1,
+                "source_message_uid": message_uid, "source_swipe_uid": swipe_uid,
+                "source_revision": source_revision, "source_state_version": source_state_version,
                 "content_hash": h,
             }
         return staged
 
     # ---------- commit (атомарный, optimistic locking, read-back) ----------
-    def commit(self, branch_uid, records, message_uid, swipe_uid, expected_version, user_correction=False):
+    def commit(self, branch_uid, records, message_uid, swipe_uid, expected_version,
+               user_correction=False, source_revision=None):
         if branch_uid is None:
             for r in records:
                 self.db.exec("INSERT INTO quarantine (reason,payload,created_at) VALUES ('unknown_branch',?,?)",
@@ -720,8 +1454,15 @@ class Adapter:
         if expected_version is None:
             raise VersionConflict("expected_version is mandatory")
 
+        # Resolve the message revision before staging; never stamp every update as revision 1.
+        if source_revision is None:
+            rows = self.db.query("SELECT current_revision FROM messages WHERE message_uid=?", (message_uid,)) if message_uid else []
+            source_revision = rows[0]["current_revision"] if rows else 1
+        if not isinstance(source_revision, int) or source_revision < 1:
+            raise StorageError("source_revision must be a positive integer")
         # staging вне транзакции (только чтение/валидация)
-        staged = self._stage(branch_uid, records, message_uid, swipe_uid, user_correction)
+        staged = self._stage(branch_uid, records, message_uid, swipe_uid, user_correction,
+                             source_revision, expected_version)
 
         txid = str(uuid.uuid4())
 
@@ -740,6 +1481,18 @@ class Adapter:
             if message_uid is not None:
                 self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
                              (message_uid, branch_uid))
+                msg = self.db.query("SELECT branch_uid,current_revision FROM messages WHERE message_uid=?",
+                                    (message_uid,))
+                if not msg or msg[0]["branch_uid"] != branch_uid:
+                    self.db.rollback()
+                    raise StorageError("message_uid belongs to another branch")
+                if source_revision < msg[0]["current_revision"]:
+                    self.db.rollback()
+                    raise VersionConflict("stale message revision %d < current %d" %
+                                           (source_revision, msg[0]["current_revision"]))
+                self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=? "
+                             "WHERE message_uid=?",
+                             (max(source_revision, msg[0]["current_revision"]), swipe_uid, message_uid))
 
             pre_image = {}
             for key in staged:
@@ -772,6 +1525,8 @@ class Adapter:
             self.db.commit()
             return "committed"
         except VersionConflict:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
             raise
         except StorageError:
             try: self.db.rollback()
@@ -789,8 +1544,8 @@ class Adapter:
                 "INSERT INTO ledger (record_uid, branch_uid, idempotency_key, rec_type, field_path, scope, "
                 "ref_event_uid, was_value, now_value, cause, when_day, when_clock, certainty, assertion_status, lifecycle_state, "
                 "known_by, links, source, reveal_condition, record_version, source_message_uid, source_swipe_uid, "
-                "source_revision, content_hash) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?,?,?,?,1,?,?,?,?) "
+                "source_revision, source_state_version, content_hash) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?,?,?,?,1,?,?,?,?,?) "
                 "ON CONFLICT(branch_uid, idempotency_key) DO UPDATE SET "
                 "rec_type=excluded.rec_type, field_path=excluded.field_path, scope=excluded.scope, "
                 "ref_event_uid=excluded.ref_event_uid, was_value=excluded.was_value, now_value=excluded.now_value, "
@@ -799,16 +1554,20 @@ class Adapter:
                 "lifecycle_state='active', known_by=excluded.known_by, links=excluded.links, source=excluded.source, "
                 "reveal_condition=excluded.reveal_condition, record_version=ledger.record_version+1, "
                 "source_message_uid=excluded.source_message_uid, source_swipe_uid=excluded.source_swipe_uid, "
-                "source_revision=excluded.source_revision, content_hash=excluded.content_hash",
+                "source_revision=excluded.source_revision, source_state_version=excluded.source_state_version, "
+                "content_hash=excluded.content_hash",
                 (rec["record_uid"], branch_uid, key, rec["rec_type"], rec["field_path"], rec["scope"],
                  rec["ref_event_uid"], rec["was_value"], rec["now_value"], rec["cause"],
                  rec.get("when_day"), rec.get("when_clock"), rec["certainty"],
                  rec["assertion_status"], rec["known_by"], rec.get("links") or "", rec["source"], rec["reveal_condition"],
-                 rec["source_message_uid"], rec["source_swipe_uid"], rec["source_revision"], rec["content_hash"]))
+                 rec["source_message_uid"], rec["source_swipe_uid"], rec["source_revision"],
+                 rec.get("source_state_version"), rec["content_hash"]))
 
     def _verify_staged(self, branch_uid, staged):
         for key, rec in staged.items():
-            rows = self.db.query("SELECT record_uid, content_hash FROM ledger WHERE branch_uid=? AND idempotency_key=?",
+            rows = self.db.query("SELECT record_uid, content_hash, source_message_uid, source_swipe_uid, "
+                                 "source_revision, source_state_version FROM ledger "
+                                 "WHERE branch_uid=? AND idempotency_key=?",
                                  (branch_uid, key))
             if len(rows) != 1:
                 return False
@@ -816,6 +1575,9 @@ class Adapter:
                 return False
             if rows[0]["record_uid"] != rec["record_uid"]:
                 return False
+            for field in ("source_message_uid","source_swipe_uid","source_revision","source_state_version"):
+                if rows[0][field] != rec.get(field):
+                    return False
         return True
 
     def _rollback(self, pre_image):
@@ -826,7 +1588,7 @@ class Adapter:
                 "scope","ref_event_uid","was_value","now_value","cause","when_day","when_clock",
                 "certainty","assertion_status","lifecycle_state","known_by","links","source",
                 "reveal_condition","record_version","source_message_uid","source_swipe_uid",
-                "source_revision","content_hash"]
+                "source_revision","source_state_version","content_hash"]
         set_cols = [c for c in cols if c != "idempotency_key"]
         set_clause = ", ".join("%s=?" % c for c in set_cols)
         insert_cols = ", ".join(cols)
@@ -901,71 +1663,252 @@ class Adapter:
                         self._wal(txid, "needs_manual", branch,
                                   {"pre_image": pre_image, "reason": "rollback failed"})
 
-    # ---------- lifecycle (транзакционные, с защитой) ----------
+    # ---------- lifecycle (transactional across every source projection) ----------
     def on_swipe(self, message_uid, active_swipe_uid):
-        self.db.exec(
-            "UPDATE ledger SET lifecycle_state = CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
-            "WHERE source_message_uid=? AND lifecycle_state IN ('active','inactive')",
-            (active_swipe_uid, message_uid))
+        """Switch only projections owned by the message's branch."""
+        active_swipe_uid = active_swipe_uid if active_swipe_uid is not None else "__default__"
+        msg = self.db.query("SELECT branch_uid FROM messages WHERE message_uid=?",(message_uid,))
+        if not msg:
+            return
+        branch_uid = msg[0]["branch_uid"]
+        self.db.begin()
+        try:
+            affected = self.db.exec(
+                "UPDATE messages SET current_swipe_uid=?,content_hash=(SELECT content_hash FROM message_revisions "
+                "WHERE message_uid=? AND branch_uid=? AND swipe_uid=? AND revision=messages.current_revision) "
+                "WHERE message_uid=? AND branch_uid=? AND current_swipe_uid IS NOT ?",
+                (active_swipe_uid,message_uid,branch_uid,active_swipe_uid,message_uid,branch_uid,active_swipe_uid)).rowcount
+            for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
+                                      ("init_cards","source_message_uid"),("summaries","source_message_uid")):
+                cur = self.db.exec(
+                    "UPDATE %s SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
+                    "WHERE %s=? AND branch_uid=? AND lifecycle_state IN ('active','inactive') "
+                    "AND lifecycle_state != CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END" % (table,source_col),
+                    (active_swipe_uid,message_uid,branch_uid,active_swipe_uid))
+                affected += cur.rowcount
+            cur = self.db.exec(
+                "UPDATE scene_state SET lifecycle_state=CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END "
+                "WHERE message_uid=? AND branch_uid=? AND lifecycle_state IN ('active','inactive') "
+                "AND lifecycle_state != CASE WHEN source_swipe_uid=? THEN 'active' ELSE 'inactive' END",
+                (active_swipe_uid,message_uid,branch_uid,active_swipe_uid))
+            affected += cur.rowcount
+            cur = self.db.exec(
+                "UPDATE message_revisions SET lifecycle_state=CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END "
+                "WHERE message_uid=? AND branch_uid=? AND lifecycle_state IN ('active','inactive') "
+                "AND lifecycle_state != CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END",
+                (active_swipe_uid,message_uid,branch_uid,active_swipe_uid))
+            affected += cur.rowcount
+            if affected:
+                self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",(branch_uid,))
+            self.db.commit()
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
 
     def on_delete(self, message_uid):
-        self.db.exec("UPDATE ledger SET lifecycle_state='tombstoned' WHERE source_message_uid=? AND lifecycle_state IN ('active','inactive')", (message_uid,))
-        self.db.exec(
-            "UPDATE ledger SET lifecycle_state='invalidated' WHERE lifecycle_state IN ('active','inactive') AND record_uid IN "
-            "(SELECT child_record_uid FROM record_deps WHERE parent_record_uid IN "
-            "(SELECT record_uid FROM ledger WHERE source_message_uid=? AND lifecycle_state='tombstoned'))",
-            (message_uid,))
+        """Tombstone only projections owned by the deleted message's branch."""
+        msg = self.db.query("SELECT branch_uid FROM messages WHERE message_uid=?",(message_uid,))
+        if not msg:
+            return
+        branch_uid = msg[0]["branch_uid"]
+        self.db.begin()
+        try:
+            affected = self.db.exec("UPDATE messages SET current_swipe_uid=NULL,content_hash=NULL "
+                                    "WHERE message_uid=? AND branch_uid=? AND current_swipe_uid IS NOT NULL",
+                                    (message_uid,branch_uid)).rowcount
+            for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
+                                      ("init_cards","source_message_uid"),("summaries","source_message_uid")):
+                cur = self.db.exec(
+                    "UPDATE %s SET lifecycle_state='tombstoned' WHERE %s=? AND branch_uid=? "
+                    "AND lifecycle_state IN ('active','inactive')" % (table,source_col),(message_uid,branch_uid))
+                affected += cur.rowcount
+            cur = self.db.exec("UPDATE scene_state SET lifecycle_state='tombstoned' WHERE message_uid=? AND branch_uid=? "
+                               "AND lifecycle_state IN ('active','inactive')",(message_uid,branch_uid))
+            affected += cur.rowcount
+            cur = self.db.exec("UPDATE message_revisions SET lifecycle_state='tombstoned' WHERE message_uid=? AND branch_uid=? "
+                               "AND lifecycle_state IN ('active','inactive')",(message_uid,branch_uid))
+            affected += cur.rowcount
+            self.db.exec("UPDATE ledger SET lifecycle_state='invalidated' WHERE branch_uid=? "
+                         "AND lifecycle_state IN ('active','inactive') AND record_uid IN "
+                         "(SELECT child_record_uid FROM record_deps WHERE parent_record_uid IN "
+                         "(SELECT record_uid FROM ledger WHERE branch_uid=? AND source_message_uid=? "
+                         "AND lifecycle_state='tombstoned'))",(branch_uid,branch_uid,message_uid))
+            if affected:
+                self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",(branch_uid,))
+            self.db.commit()
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
 
     def on_edit(self, message_uid, new_revision):
-        self.db.exec(
-            "UPDATE ledger SET lifecycle_state='invalidated', source_revision=? "
-            "WHERE source_message_uid=? AND source_revision < ? AND lifecycle_state IN ('active','inactive')",
-            (new_revision, message_uid, new_revision))
+        """Invalidate old projections only inside the owning branch."""
+        if not isinstance(new_revision,int) or new_revision < 1:
+            raise StorageError("new_revision must be a positive integer")
+        msg = self.db.query("SELECT branch_uid,current_revision FROM messages WHERE message_uid=?",(message_uid,))
+        if not msg:
+            return
+        branch_uid,current_revision = msg[0]["branch_uid"],msg[0]["current_revision"]
+        if new_revision < current_revision:
+            raise VersionConflict("cannot move message revision backwards")
+        if new_revision == current_revision:
+            return
+        self.db.begin()
+        try:
+            self.db.exec("UPDATE ledger SET lifecycle_state='invalidated' WHERE source_message_uid=? AND branch_uid=? "
+                         "AND (source_revision IS NULL OR source_revision < ?) "
+                         "AND lifecycle_state IN ('active','inactive')",(message_uid,branch_uid,new_revision))
+            for table in ("events","init_cards","summaries"):
+                self.db.exec("UPDATE %s SET lifecycle_state='invalidated' WHERE source_message_uid=? AND branch_uid=? "
+                             "AND (source_revision IS NULL OR source_revision < ?) "
+                             "AND lifecycle_state IN ('active','inactive')" % table,(message_uid,branch_uid,new_revision))
+            self.db.exec("UPDATE scene_state SET lifecycle_state='invalidated' WHERE message_uid=? AND branch_uid=? "
+                         "AND (source_revision IS NULL OR source_revision < ?) "
+                         "AND lifecycle_state IN ('active','inactive')",(message_uid,branch_uid,new_revision))
+            self.db.exec("UPDATE message_revisions SET lifecycle_state='invalidated' WHERE message_uid=? AND branch_uid=? "
+                         "AND revision < ? AND lifecycle_state IN ('active','inactive')",
+                         (message_uid,branch_uid,new_revision))
+            self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=NULL,content_hash=NULL "
+                         "WHERE message_uid=? AND branch_uid=?",(new_revision,message_uid,branch_uid))
+            self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",(branch_uid,))
+            self.db.commit()
+        except Exception:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
+            raise
 
     # ---------- INIT / SUMMARY persistence ----------
-    def save_inits(self, branch_uid, inits):
+    def save_inits(self, branch_uid, inits, source=None):
+        source = source or {}
         for card in inits:
             entity_id = card["fields"].get("id") or card["fields"].get("identity") or "anon"
             h = sha256(card["fields"])
             self.db.exec(
-                "INSERT INTO init_cards (card_uid, branch_uid, card_type, entity_id, content_hash, payload) "
-                "VALUES (?,?,?,?,?,?) "
+                "INSERT INTO init_cards (card_uid, branch_uid, card_type, entity_id, content_hash, payload, "
+                "source_message_uid, source_swipe_uid, source_revision, source_state_version) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(branch_uid, card_type, entity_id) DO UPDATE SET "
-                "content_hash=excluded.content_hash, payload=excluded.payload, lifecycle_state='active'",
+                "content_hash=excluded.content_hash, payload=excluded.payload, lifecycle_state='active', "
+                "source_message_uid=excluded.source_message_uid, source_swipe_uid=excluded.source_swipe_uid, "
+                "source_revision=excluded.source_revision, source_state_version=excluded.source_state_version",
                 ("card-" + uuid.uuid4().hex[:12], branch_uid, card["card_type"], entity_id, h,
-                 json.dumps(card["fields"], ensure_ascii=False)))
+                 json.dumps(card["fields"], ensure_ascii=False), source.get("message_uid"),
+                 source.get("swipe_uid"), source.get("revision"), source.get("state_version")))
 
-    def save_summaries(self, branch_uid, summaries):
+    def save_summaries(self, branch_uid, summaries, source=None):
+        source = source or {}
         for s in summaries:
             span_start = s.get("span_start")
             span_end = s.get("span_end")
+            content = json.dumps(s, ensure_ascii=False)
+            h = sha256(s)
             self.db.exec(
-                "INSERT INTO summaries (summary_uid, branch_uid, kind, span_start, span_end, last_event_id, content) "
-                "VALUES (?,?,?,?,?,?,?) "
+                "INSERT INTO summaries (summary_uid, branch_uid, kind, span_start, span_end, last_event_id, content, "
+                "source_message_uid, source_swipe_uid, source_revision, source_state_version, content_hash) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(branch_uid, kind, span_start, span_end) DO UPDATE SET "
-                "last_event_id=excluded.last_event_id, content=excluded.content, lifecycle_state='active'",
+                "last_event_id=excluded.last_event_id, content=excluded.content, lifecycle_state='active', "
+                "source_message_uid=excluded.source_message_uid, source_swipe_uid=excluded.source_swipe_uid, "
+                "source_revision=excluded.source_revision, source_state_version=excluded.source_state_version, "
+                "content_hash=excluded.content_hash",
                  ("sum-" + uuid.uuid4().hex[:12], branch_uid, s["kind"], span_start, span_end,
-                  s["last_event_id"], json.dumps(s, ensure_ascii=False)))
+                  s["last_event_id"], content, source.get("message_uid"), source.get("swipe_uid"),
+                  source.get("revision"), source.get("state_version"), h))
 
-    def save_scenes(self, branch_uid, scenes):
+    def save_scenes(self, branch_uid, scenes, source=None):
+        source = source or {}
         for sc in scenes:
+            content = json.dumps(sc, ensure_ascii=False)
+            h = sha256(sc)
             self.db.exec(
                 "INSERT INTO scene_state (scene_uid, branch_uid, message_uid, region, location, "
                 "when_day, weather, present, goal, unfinished, intents, hooks, payload, "
-                "updated_at, lifecycle_state) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active') "
+                "updated_at, lifecycle_state, source_swipe_uid, source_revision, source_state_version, content_hash) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active',?,?,?,?) "
                 "ON CONFLICT(branch_uid) DO UPDATE SET "
-                "region=excluded.region, location=excluded.location, when_day=excluded.when_day, "
-                "weather=excluded.weather, present=excluded.present, goal=excluded.goal, "
+                "message_uid=excluded.message_uid, region=excluded.region, location=excluded.location, "
+                "when_day=excluded.when_day, weather=excluded.weather, present=excluded.present, goal=excluded.goal, "
                 "unfinished=excluded.unfinished, intents=excluded.intents, hooks=excluded.hooks, "
-                "payload=excluded.payload, updated_at=excluded.updated_at, lifecycle_state='active'",
-                ("scn-" + uuid.uuid4().hex[:12], branch_uid, None, sc["region"], sc["location"],
+                "payload=excluded.payload, updated_at=excluded.updated_at, lifecycle_state='active', "
+                "source_swipe_uid=excluded.source_swipe_uid, source_revision=excluded.source_revision, "
+                "source_state_version=excluded.source_state_version, content_hash=excluded.content_hash",
+                ("scn-" + uuid.uuid4().hex[:12], branch_uid, source.get("message_uid"), sc["region"], sc["location"],
                  sc["when"], sc.get("weather",""), sc.get("present",""), sc["goal"],
                  sc.get("unfinished",""), sc.get("intents",""), sc.get("hooks",""),
-                 json.dumps(sc, ensure_ascii=False), now_ts()))
+                 content, now_ts(), source.get("swipe_uid"), source.get("revision"),
+                 source.get("state_version"), h))
+
+    def _verify_orchestration(self, branch_uid, source, source_hash, evmap,
+                              staged, inits, summaries, scenes):
+        """Read back every structured layer before the branch version is advanced."""
+        if source.get("message_uid") is not None:
+            row = self.db.query(
+                "SELECT content_hash,source_state_version,lifecycle_state FROM message_revisions "
+                "WHERE message_uid=? AND swipe_uid=? AND revision=?",
+                (source["message_uid"], source["swipe_uid"], source["revision"]))
+            if (len(row) != 1 or row[0]["content_hash"] != source_hash
+                    or row[0]["source_state_version"] != source["state_version"]
+                    or row[0]["lifecycle_state"] != "active"):
+                return False
+        for seq, event_uid in evmap.items():
+            rows = self.db.query(
+                "SELECT event_uid,source_message_uid,source_swipe_uid,source_revision,source_state_version "
+                "FROM events WHERE branch_uid=? AND seq=?", (branch_uid, seq))
+            if len(rows) != 1 or rows[0]["event_uid"] != event_uid:
+                return False
+            if source.get("message_uid") is not None and (
+                rows[0]["source_message_uid"] != source["message_uid"]
+                or rows[0]["source_swipe_uid"] != source["swipe_uid"]
+                or rows[0]["source_revision"] != source["revision"]
+                or rows[0]["source_state_version"] != source["state_version"]):
+                return False
+        if staged and not self._verify_staged(branch_uid, staged):
+            return False
+        for card in inits:
+            entity_id = card["fields"].get("id") or card["fields"].get("identity") or "anon"
+            rows = self.db.query(
+                "SELECT content_hash,source_message_uid,source_swipe_uid,source_revision,source_state_version "
+                "FROM init_cards WHERE branch_uid=? AND card_type=? AND entity_id=?",
+                (branch_uid, card["card_type"], entity_id))
+            if len(rows) != 1 or rows[0]["content_hash"] != sha256(card["fields"]):
+                return False
+            if source.get("message_uid") is not None and (
+                rows[0]["source_message_uid"] != source["message_uid"]
+                or rows[0]["source_swipe_uid"] != source["swipe_uid"]
+                or rows[0]["source_revision"] != source["revision"]
+                or rows[0]["source_state_version"] != source["state_version"]):
+                return False
+        for summary in summaries:
+            rows = self.db.query(
+                "SELECT content_hash,source_message_uid,source_swipe_uid,source_revision,source_state_version "
+                "FROM summaries WHERE branch_uid=? AND kind=? AND span_start IS ? AND span_end IS ?",
+                (branch_uid, summary["kind"], summary.get("span_start"), summary.get("span_end")))
+            if not rows or rows[0]["content_hash"] != sha256(summary):
+                return False
+            if source.get("message_uid") is not None and (
+                rows[0]["source_message_uid"] != source["message_uid"]
+                or rows[0]["source_swipe_uid"] != source["swipe_uid"]
+                or rows[0]["source_revision"] != source["revision"]
+                or rows[0]["source_state_version"] != source["state_version"]):
+                return False
+        for scene in scenes:
+            rows = self.db.query(
+                "SELECT message_uid,source_swipe_uid,source_revision,source_state_version,content_hash "
+                "FROM scene_state WHERE branch_uid=? AND lifecycle_state='active'", (branch_uid,))
+            if len(rows) != 1 or rows[0]["content_hash"] != sha256(scene):
+                return False
+            if source.get("message_uid") is not None and (
+                rows[0]["message_uid"] != source["message_uid"]
+                or rows[0]["source_swipe_uid"] != source["swipe_uid"]
+                or rows[0]["source_revision"] != source["revision"]
+                or rows[0]["source_state_version"] != source["state_version"]):
+                return False
+        return True
 
     # ---------- единый orchestration (EVENT + UPDATE + INIT + SUMMARY атомарно) ----------
-    def orchestrate(self, branch_uid, message_uid, swipe_uid, expected_version, text, user_correction=False):
+    def orchestrate(self, branch_uid, message_uid, swipe_uid, expected_version, text,
+                    user_correction=False, source_revision=None):
         """Обрабатывает разобранный ответ модели (EVENT/UPDATE/INIT/SCENE/SUMMARY) в одной транзакции.
         Возвращает {events, commit, inits, scenes, summaries, errors}."""
         pr = parse_message(text)
@@ -990,6 +1933,17 @@ class Adapter:
 
         # Ошибки парсинга уже помещены в quarantine выше; валидные блоки
         # продолжают обрабатываться (lenient), ошибки возвращаются вызывающему.
+        if source_revision is None:
+            rows = self.db.query("SELECT current_revision FROM messages WHERE message_uid=?", (message_uid,)) if message_uid else []
+            source_revision = rows[0]["current_revision"] if rows else 1
+        if not isinstance(source_revision, int) or source_revision < 1:
+            raise StorageError("source_revision must be a positive integer")
+        source_swipe_uid = swipe_uid if swipe_uid is not None else "__default__"
+        source = {"message_uid": message_uid, "swipe_uid": source_swipe_uid if message_uid else None,
+                  "revision": source_revision if message_uid else None, "state_version": expected_version}
+        parsed_payload = {"events": pr.events, "updates": pr.updates, "inits": pr.inits,
+                          "scenes": pr.scenes, "summaries": pr.summaries, "errors": pr.errors}
+        source_hash = sha256({"text": text})
         txid = str(uuid.uuid4())
         self.db.begin()
         try:
@@ -1001,10 +1955,40 @@ class Adapter:
             if message_uid is not None:
                 self.db.exec("INSERT OR IGNORE INTO messages (message_uid, branch_uid, current_revision) VALUES (?,?,1)",
                              (message_uid, branch_uid))
+                msg = self.db.query("SELECT branch_uid,current_revision FROM messages WHERE message_uid=?", (message_uid,))
+                if not msg or msg[0]["branch_uid"] != branch_uid:
+                    raise StorageError("message_uid belongs to another branch")
+                if source_revision < msg[0]["current_revision"]:
+                    raise VersionConflict("stale message revision %d < current %d" %
+                                           (source_revision, msg[0]["current_revision"]))
+                existing_source = self.db.query(
+                    "SELECT content_hash,parsed_payload FROM message_revisions "
+                    "WHERE message_uid=? AND swipe_uid=? AND revision=?",
+                    (message_uid, source_swipe_uid, source_revision))
+                payload_json = json.dumps(parsed_payload, ensure_ascii=False, sort_keys=True)
+                if existing_source:
+                    if existing_source[0]["content_hash"] != source_hash or existing_source[0]["parsed_payload"] != payload_json:
+                        raise VersionConflict("message/swipe/revision already exists with different source content")
+                    self.db.exec("UPDATE message_revisions SET lifecycle_state='active' "
+                                 "WHERE message_uid=? AND swipe_uid=? AND revision=?",
+                                 (message_uid, source_swipe_uid, source_revision))
+                else:
+                    self.db.exec(
+                        "INSERT INTO message_revisions (message_uid,branch_uid,swipe_uid,revision,"
+                        "source_state_version,content_hash,parsed_payload,lifecycle_state,created_at) "
+                        "VALUES (?,?,?,?,?,?,?,'active',?)",
+                        (message_uid, branch_uid, source_swipe_uid, source_revision,
+                         expected_version, source_hash, payload_json, now_ts()))
+                self.db.exec("UPDATE messages SET current_revision=?,current_swipe_uid=?,content_hash=? "
+                             "WHERE message_uid=?",
+                             (max(source_revision, msg[0]["current_revision"]), source_swipe_uid,
+                              source_hash, message_uid))
 
-            evmap = self.ingest_events(branch_uid, pr.events, message_uid) if pr.events else {}
-            # staging ПОСЛЕ ingest_events: ссылки E# должны уже разрешаться.
-            staged = self._stage(branch_uid, pr.updates, message_uid, swipe_uid, user_correction)
+            evmap = self.ingest_events(branch_uid, pr.events, message_uid, source["swipe_uid"],
+                                       source["revision"], source["state_version"]) if pr.events else {}
+            # Stage after events so E# references resolve inside the same transaction.
+            staged = self._stage(branch_uid, pr.updates, message_uid, source["swipe_uid"], user_correction,
+                                 source_revision, expected_version)
 
             pre_image = {}
             for key in staged:
@@ -1022,11 +2006,18 @@ class Adapter:
                 self._wal(txid, "verified", branch_uid, payload)
 
             if pr.inits:
-                self.save_inits(branch_uid, pr.inits)
+                self.save_inits(branch_uid, pr.inits, source)
             if pr.summaries:
-                self.save_summaries(branch_uid, pr.summaries)
+                self.save_summaries(branch_uid, pr.summaries, source)
             if pr.scenes:
-                self.save_scenes(branch_uid, pr.scenes)
+                self.save_scenes(branch_uid, pr.scenes, source)
+
+            if not self._verify_orchestration(branch_uid, source, source_hash, evmap,
+                                              staged, pr.inits, pr.summaries, pr.scenes):
+                self.db.rollback()
+                return {"events": evmap, "commit": "rolled_back", "inits": 0,
+                        "scenes": 0, "summaries": 0, "errors": pr.errors,
+                        "reason": "source/read-back verification failed"}
 
             cur = self.db.exec("UPDATE branches SET state_version = state_version + 1 WHERE branch_uid=? AND state_version=?",
                                (branch_uid, expected_version))
@@ -1043,6 +2034,8 @@ class Adapter:
                     "inits": len(pr.inits), "scenes": len(pr.scenes),
                     "summaries": len(pr.summaries), "errors": pr.errors}
         except VersionConflict:
+            try: self.db.rollback()
+            except sqlite3.Error: pass
             raise
         except Exception:
             try: self.db.rollback()
@@ -1051,61 +2044,433 @@ class Adapter:
 
     # ---------- Prompt Builder с ACL и бюджетом ----------
     def build_context(self, branch_uid, pov_char, participants, budget=2650, tokenizer=None):
-        """Собирает контекст с ACL и бюджетом.
-        Используются оси can_inject (доступность факта) и can_narrate (POV-повествование).
-        Третья ось can_act_on (может ли персонаж действовать на основе факта) применяется
-        на этапе генерации действия, вне build_context, и здесь намеренно не вызывается."""
+        """Build an ACL-aware L1-L5 context pack without dumping the full branch history."""
         if branch_uid is None:
-            return {"blocks": [], "fail_closed": True, "dropped": []}
-        # L1 Working State — сцена с высшим приоритетом, всегда перед фактами ledger.
-        scene = self.db.query(
-            "SELECT * FROM scene_state WHERE branch_uid=? AND lifecycle_state='active'", (branch_uid,))
-        blocks, dropped = [], []
+            return {"blocks": [], "fail_closed": True, "dropped": [], "est_tokens": 0,
+                    "layers": {}, "sources": []}
+
+        participants = list(participants or [])
+        allowed_actors = set(str(x) for x in participants if x)
+        if pov_char:
+            allowed_actors.add(str(pov_char))
+        blocks, dropped, sources = [], [], []
+
+        def add_block(block, layer, priority, source_id):
+            block["_layer"] = layer
+            block["_layer_priority"] = priority
+            block["_source_id"] = source_id
+            blocks.append(block)
+
+        # L1 — current working scene. It is the highest-priority context item.
+        scene_rows = self.db.query(
+            "SELECT * FROM scene_state WHERE branch_uid=? AND lifecycle_state='active'",
+            (branch_uid,))
+        scene = dict(scene_rows[0]) if scene_rows else None
         if scene:
-            s = dict(scene[0])
-            blocks.append({"rec_type": "scene", "field_path": "scene",
-                           "scope": "immutable", "assertion_status": "active",
-                           "now_value": json.dumps(s, ensure_ascii=False),
-                           "_scene_priority": 200})
-        rows = self.db.query(
-            "SELECT * FROM ledger WHERE branch_uid=? AND lifecycle_state='active'", (branch_uid,))
-        for r in rows:
-            rec = dict(r)
-            if not self.acl.can_inject({"rec_type": r["rec_type"], "known_by": r["known_by"]}, pov_char, participants)[0]:
-                dropped.append((r["record_uid"], "pov_filtered")); continue
-            if not self.acl.can_narrate({"rec_type": r["rec_type"], "known_by": r["known_by"]}, pov_char):
-                dropped.append((r["record_uid"], "pov_filtered")); continue
+            scene_block = {"rec_type": "scene", "field_path": "scene", "branch_uid": branch_uid,
+                           "scope": "mutable", "assertion_status": "active",
+                           "now_value": scene.get("payload") or json.dumps(scene, ensure_ascii=False)}
+            add_block(scene_block, "L1", 1000, scene.get("scene_uid"))
+
+        if scene and scene.get("present"):
+            allowed_actors.update(parse_known(scene["present"]))
+
+        # L2 — append-only event history. Prefer recent events; off-screen events
+        # without an information channel are not injected into a limited POV.
+        event_rows = self.db.query(
+            "SELECT * FROM events WHERE branch_uid=? AND lifecycle_state='active' "
+            "ORDER BY seq DESC LIMIT 40", (branch_uid,))
+        selected_events = []
+        for row in event_rows:
+            ev = dict(row)
+            actors = set(parse_known(ev.get("actors")))
+            visible_actor = bool(actors.intersection(allowed_actors))
+            if self.acl.pov_mode != "omniscient" and not visible_actor:
+                # The event log is world history, not automatic character knowledge.
+                # Only inject events involving the active POV/participants; off-screen
+                # information becomes available through an ACL-approved L4 record.
+                dropped.append((ev["event_uid"], "pov_filtered"))
+                continue
+            selected_events.append(ev)
+        for ev in reversed(selected_events):
+            block = {"rec_type": "event", "field_path": "E%d" % ev["seq"],
+                     "branch_uid": branch_uid, "scope": "immutable", "assertion_status": "active",
+                     "now_value": json.dumps(ev, ensure_ascii=False),
+                     "_event_priority": PRIORITY_RANK.get(ev.get("priority"), 0)}
+            add_block(block, "L2", 700 + block["_event_priority"], ev["event_uid"])
+
+        # L3 — INIT cards, selected by current POV/participants/scene location.
+        card_rows = self.db.query(
+            "SELECT * FROM init_cards WHERE branch_uid=? AND lifecycle_state='active' "
+            "ORDER BY card_type, entity_id", (branch_uid,))
+        scene_terms = set()
+        if scene:
+            scene_terms.update(x.casefold() for x in (scene.get("location"), scene.get("region")) if x)
+        relevant = set(allowed_actors)
+        for row in card_rows:
+            card = dict(row)
+            try:
+                fields = json.loads(card["payload"])
+            except (ValueError, TypeError):
+                dropped.append((card["card_uid"], "invalid_payload"))
+                continue
+            identity_values = {str(card.get("entity_id") or "")}
+            for key in ("id", "identity"):
+                if fields.get(key):
+                    identity_values.add(str(fields[key]))
+            matched = bool(identity_values.intersection(relevant))
+            if card["card_type"] == "location" and any(
+                value.casefold() in scene_terms for value in identity_values if value):
+                matched = True
+            if self.acl.pov_mode == "omniscient" and not relevant:
+                matched = True
+            if not matched:
+                dropped.append((card["card_uid"], "not_relevant"))
+                continue
+            # A non-POV character's private knowledge is not a narrator shortcut.
+            if self.acl.pov_mode != "omniscient" and card["card_type"] == "character":
+                owns_card = bool(identity_values.intersection({str(pov_char)} if pov_char else set()))
+                if not owns_card:
+                    fields.pop("knowledge", None)
+                    for key in list(fields):
+                        if re.search(r"secret|private|hidden", key, re.I):
+                            fields.pop(key, None)
+            block = {"rec_type": "init", "field_path": "%s:%s" % (card["card_type"], card["entity_id"]),
+                     "branch_uid": branch_uid, "scope": "immutable", "assertion_status": "active",
+                     "now_value": json.dumps(fields, ensure_ascii=False)}
+            add_block(block, "L3", 820, card["card_uid"])
+
+        # L3/L4 — canon state and knowledge records. Knowledge ACL is applied
+        # before a record can enter the context pack.
+        ledger_rows = self.db.query(
+            "SELECT * FROM ledger WHERE branch_uid=? AND lifecycle_state='active'",
+            (branch_uid,))
+        hidden_knowledge = False
+        for row in ledger_rows:
+            rec = dict(row)
+            is_knowledge = rec["rec_type"] in ("secret", "knowledge", "clue")
+            if not self.acl.can_inject({"rec_type": rec["rec_type"], "known_by": rec["known_by"]},
+                                       pov_char, participants)[0]:
+                dropped.append((rec["record_uid"], "pov_filtered"))
+                if is_knowledge:
+                    hidden_knowledge = True
+                continue
+            if not self.acl.can_narrate({"rec_type": rec["rec_type"], "known_by": rec["known_by"]}, pov_char):
+                dropped.append((rec["record_uid"], "pov_filtered"))
+                if is_knowledge:
+                    hidden_knowledge = True
+                continue
+            layer = "L4" if is_knowledge else "L3"
+            priority = 940 if is_knowledge else (780 if rec["rec_type"] in NEVER_DROP else 740)
+            if rec.get("scope") == "transient":
+                priority -= 350
+            rec["_layer"] = layer
+            rec["_layer_priority"] = priority
+            rec["_source_id"] = rec["record_uid"]
             blocks.append(rec)
 
-        def rank(r):
-            # старшинство: scène (L1) выше всего; NEVER_DROP выше; P1 выше P2; transient ниже.
-            if r.get("_scene_priority") is not None:
-                return (r["_scene_priority"], 0)
-            base = 100 if r["rec_type"] in NEVER_DROP else 50
-            prio = 0
-            ev = self.db.query("SELECT priority FROM events WHERE event_uid=?", (r["ref_event_uid"],)) if r["ref_event_uid"] else []
-            if ev:
-                prio = PRIORITY_RANK.get(ev[0]["priority"], 0)
-            if r["scope"] == "transient":
-                base = 0
-            return (base, prio)
+        # L5 — summaries are lower precedence than events/canon. They do not
+        # enter a limited-POV pack when hidden knowledge exists: the summary
+        # grammar has no per-fact known_by metadata, so safe redaction is impossible.
+        if hidden_knowledge and self.acl.pov_mode != "omniscient":
+            for row in self.db.query(
+                "SELECT summary_uid FROM summaries WHERE branch_uid=? AND lifecycle_state='active'",
+                (branch_uid,)):
+                dropped.append((row["summary_uid"], "pov_filtered_summary"))
+        else:
+            summary_rows = self.db.query(
+                "SELECT * FROM summaries WHERE branch_uid=? AND lifecycle_state='active' "
+                "ORDER BY last_event_id DESC, kind", (branch_uid,))
+            seen_kinds = set()
+            chapter_count = 0
+            for row in summary_rows:
+                summary = dict(row)
+                kind = summary["kind"]
+                if kind in seen_kinds:
+                    if kind != "chapter" or chapter_count >= 3:
+                        continue
+                if kind == "chapter":
+                    chapter_count += 1
+                    if chapter_count > 3:
+                        continue
+                else:
+                    seen_kinds.add(kind)
+                block = {"rec_type": "summary", "field_path": kind,
+                         "branch_uid": branch_uid, "scope": "immutable", "assertion_status": "active",
+                         "now_value": summary["content"],
+                         "_last_event_id": summary["last_event_id"]}
+                add_block(block, "L5", 180, summary["summary_uid"])
+
+        def rank(rec):
+            return (rec.get("_layer_priority", 0),
+                    rec.get("_event_priority", 0),
+                    rec.get("record_version", 0))
 
         blocks.sort(key=rank, reverse=True)
         kept, used = [], 0
-        for r in blocks:
-            cost = self._token_cost(r, tokenizer)
-            is_scene = r.get("_scene_priority") is not None
-            if is_scene or r["rec_type"] in NEVER_DROP or used + cost <= budget:
-                kept.append(r); used += cost
+        for rec in blocks:
+            cost = self._token_cost(rec, tokenizer)
+            layer = rec.get("_layer")
+            rec_type = rec.get("rec_type")
+            if layer == "L1" or rec_type in NEVER_DROP:
+                kept.append(rec)
+                used += cost
+            elif used + cost <= budget:
+                kept.append(rec)
+                used += cost
             else:
-                dropped.append((r["record_uid"], "budget_dropped"))
-        return {"blocks": kept, "fail_closed": False, "dropped": dropped, "est_tokens": used}
+                dropped.append((rec.get("_source_id") or rec.get("record_uid") or rec.get("field_path"),
+                                "budget_dropped"))
+
+        layer_counts = {}
+        for rec in kept:
+            layer = rec.get("_layer", "unknown")
+            layer_counts[layer] = layer_counts.get(layer, 0) + 1
+            sources.append({"layer": layer, "source_id": rec.get("_source_id") or rec.get("record_uid")})
+        return {"blocks": kept, "fail_closed": False, "dropped": dropped,
+                "est_tokens": used, "layers": layer_counts, "sources": sources}
 
     def _token_cost(self, rec, tokenizer):
         payload = json.dumps({k: rec.get(k) for k in ("rec_type","field_path","was_value","now_value","cause")}, ensure_ascii=False)
         if tokenizer is not None:
             return len(tokenizer.encode(payload))
         return len(payload) // 4
+
+
+    # ---------- Writing Context Builder (P1.7-D / Adapter 0.1.10) ----------
+    def build_writing_context(self, branch_uid, pov_char=None, participants=None,
+                              object_type=None, object_uid=None, budget=6000, tokenizer=None,
+                              mode="novel", task="draft", selected_draft_uid=None,
+                              include_notes=True, include_beats=False, scene_window=1):
+        """Build a bounded manuscript-aware Context Pack; RP remains chapter-context-free."""
+        if not isinstance(budget, int) or budget < 1:
+            raise StorageError("writing context budget must be a positive integer")
+        if mode not in ("novel", "co_writer", "universal", "rp"):
+            raise StorageError("unknown writing mode")
+        if not isinstance(scene_window, int) or scene_window < 0 or scene_window > 3:
+            raise StorageError("scene_window must be an integer from 0 to 3")
+        base_budget = budget if mode == "rp" else max(budget + 12000, budget * 3)
+        base = self.build_context(branch_uid, pov_char, participants, budget=base_budget, tokenizer=tokenizer)
+        if mode == "rp":
+            return {**base, "mode": mode, "writing": None, "writing_context": False,
+                    "sources": list(base.get("sources", [])),
+                    "source_map": [{"source_id": x.get("source_id"), "layer": x.get("layer"),
+                                    "reason": {"L1":"active_runtime_scene_state",
+                                               "L2":"recent_pov_relevant_event",
+                                               "L3":"pov_relevant_canon_or_init",
+                                               "L4":"knowledge_acl_approved",
+                                               "L5":"recent_summary"}.get(x.get("layer"), "existing_narrative_context"),
+                                    "token_cost": None}
+                                   for x in base.get("sources", [])]}
+        if object_type not in ("scene", "chapter") or not object_uid:
+            return {"blocks": [], "fail_closed": True, "reason": "writing target is required",
+                    "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
+                    "source_map": [], "mode": mode, "writing_context": True}
+        if not self._writing_object_belongs(branch_uid, object_type, object_uid):
+            return {"blocks": [], "fail_closed": True, "reason": "writing target does not belong to branch story",
+                    "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
+                    "source_map": [], "mode": mode, "writing_context": True}
+
+        target = None
+        chapter = None
+        scene = None
+        if object_type == "scene":
+            rows = self.db.query(
+                "SELECT s.*,c.chapter_uid,c.title AS chapter_title,c.chapter_number,c.book_uid "
+                "FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid "
+                "WHERE s.scene_uid=?", (object_uid,))
+            if rows:
+                scene = dict(rows[0])
+                chapter = {"chapter_uid": scene["chapter_uid"], "title": scene["chapter_title"],
+                           "chapter_number": scene["chapter_number"], "book_uid": scene["book_uid"]}
+                target = scene
+        else:
+            rows = self.db.query(
+                "SELECT c.*,b.title AS book_title,b.project_uid FROM writing_chapters c "
+                "JOIN writing_books b ON b.book_uid=c.book_uid WHERE c.chapter_uid=?", (object_uid,))
+            if rows:
+                chapter = dict(rows[0])
+                target = chapter
+        if not target:
+            return {"blocks": [], "fail_closed": True, "reason": "writing target not found",
+                    "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
+                    "source_map": [], "mode": mode, "writing_context": True}
+
+        state_rows = self.db.query(
+            "SELECT * FROM writing_object_state WHERE branch_uid=? AND object_type=? AND object_uid=? "
+            "AND lifecycle_state='active'", (branch_uid, object_type, object_uid))
+        state = dict(state_rows[0]) if state_rows else None
+
+        blocks = []
+        dropped = list(base.get("dropped", []))
+        source_map = []
+        def add_writing_block(rec_type, field_path, value, layer, priority, source_id, reason, required=False):
+            block = {"rec_type": rec_type, "field_path": field_path, "branch_uid": branch_uid,
+                     "scope": "mutable", "assertion_status": "active",
+                     "now_value": value, "_layer": layer, "_layer_priority": priority,
+                     "_source_id": source_id, "_selection_reason": reason,
+                     "_required": bool(required)}
+            blocks.append(block)
+
+        add_writing_block("writing_target", object_type, json.dumps({
+            "uid": object_uid, "title": target.get("title"), "status": target.get("status"),
+            "branch_status": state.get("status") if state else target.get("status"),
+            "accepted_draft_uid": state.get("accepted_draft_uid") if state else None,
+            "pov_uid": target.get("pov_uid") if object_type == "scene" else None,
+            "location_uid": target.get("location_uid") if object_type == "scene" else None,
+            "story_time_anchor": target.get("story_time_anchor") if object_type == "scene" else None,
+            "chapter_uid": chapter.get("chapter_uid") if chapter else None,
+            "chapter_title": chapter.get("title") if chapter else None
+        }, ensure_ascii=False, sort_keys=True), "W0", 980, object_uid, "current_manuscript_target", True)
+
+        if state and state.get("outline_text","").strip():
+            add_writing_block("writing_outline", object_type+"_outline", state["outline_text"],
+                              "W1", 930, object_uid+":outline", "target_outline")
+
+        if object_type == "scene" and chapter:
+            chapter_state = self.db.query(
+                "SELECT outline_text FROM writing_object_state WHERE branch_uid=? AND object_type='chapter' "
+                "AND object_uid=? AND lifecycle_state='active'", (branch_uid, chapter["chapter_uid"]))
+            if chapter_state and chapter_state[0]["outline_text"].strip():
+                add_writing_block("writing_outline", "chapter_outline", chapter_state[0]["outline_text"],
+                                  "W1", 950, chapter["chapter_uid"]+":outline", "parent_chapter_outline")
+
+            if include_notes:
+                note_rows = self.db.query(
+                    "SELECT * FROM writing_scene_notes WHERE branch_uid=? AND scene_uid=? "
+                    "AND lifecycle_state='active' ORDER BY order_index,note_uid",
+                    (branch_uid, object_uid))
+                for row in note_rows:
+                    add_writing_block("writing_note", row["note_type"], row["content"], "W2", 850,
+                                      row["note_uid"], "active_note_for_target_scene")
+
+            if include_beats:
+                beat_rows = self.db.query(
+                    "SELECT * FROM writing_scene_beats WHERE branch_uid=? AND scene_uid=? "
+                    "AND lifecycle_state='active' AND status<>'skipped' ORDER BY beat_order,beat_uid",
+                    (branch_uid, object_uid))
+                for row in beat_rows:
+                    add_writing_block("writing_beat", row["beat_type"], json.dumps({
+                        "order": row["beat_order"], "content": row["content"],
+                        "optional": bool(row["is_optional"]), "status": row["status"]
+                    }, ensure_ascii=False, sort_keys=True), "W3", 700, row["beat_uid"],
+                    "optional_scene_beat_requested")
+
+            window = max(0, min(int(scene_window), 3))
+            siblings = self.db.query(
+                "SELECT s.scene_uid,s.scene_number,s.order_index,s.title,s.status,"
+                "COALESCE(ws.status,s.status) AS branch_status,s.pov_uid,s.location_uid,s.story_time_anchor "
+                "FROM writing_scenes s LEFT JOIN writing_object_state ws ON ws.branch_uid=? "
+                "AND ws.object_type='scene' AND ws.object_uid=s.scene_uid AND ws.lifecycle_state='active' "
+                "WHERE s.chapter_uid=? ORDER BY s.order_index,s.scene_uid",
+                (branch_uid,chapter["chapter_uid"]))
+            index = next((i for i,row in enumerate(siblings) if row["scene_uid"] == object_uid), None)
+            if index is not None and window:
+                neighbor_rows = []
+                for offset in range(-window, window+1):
+                    pos = index + offset
+                    if pos < 0 or pos >= len(siblings):
+                        continue
+                    row = dict(siblings[pos])
+                    neighbor_rows.append({
+                        "relation": "current" if offset == 0 else ("previous" if offset < 0 else "next"),
+                        "scene_uid": row["scene_uid"], "scene_number": row["scene_number"],
+                        "title": row["title"], "status": row["branch_status"],
+                        "pov_uid": row["pov_uid"], "location_uid": row["location_uid"],
+                        "story_time_anchor": row["story_time_anchor"]
+                    })
+                if neighbor_rows:
+                    add_writing_block("writing_scene_index", "neighbor_scenes",
+                                      json.dumps(neighbor_rows, ensure_ascii=False, sort_keys=True),
+                                      "W4", 560, chapter["chapter_uid"]+":scene-index",
+                                      "bounded_previous_current_next_scene_index")
+        elif object_type == "chapter":
+            scene_rows = self.db.query(
+                "SELECT s.scene_uid,s.scene_number,s.order_index,s.title,s.status,"
+                "COALESCE(ws.status,s.status) AS branch_status,s.pov_uid,s.location_uid,s.story_time_anchor "
+                "FROM writing_scenes s LEFT JOIN writing_object_state ws ON ws.branch_uid=? "
+                "AND ws.object_type='scene' AND ws.object_uid=s.scene_uid AND ws.lifecycle_state='active' "
+                "WHERE s.chapter_uid=? ORDER BY s.order_index,s.scene_uid LIMIT 12",
+                (branch_uid,object_uid))
+            compact = [{"scene_uid": r["scene_uid"], "scene_number": r["scene_number"],
+                        "title": r["title"], "status": r["branch_status"], "pov_uid": r["pov_uid"],
+                        "location_uid": r["location_uid"], "story_time_anchor": r["story_time_anchor"]}
+                       for r in scene_rows]
+            if compact:
+                add_writing_block("writing_scene_index", "chapter_scene_index",
+                                  json.dumps(compact, ensure_ascii=False, sort_keys=True),
+                                  "W4", 560, object_uid+":scene-index", "compact_chapter_scene_index")
+
+        if selected_draft_uid is not None:
+            if task != "revision":
+                return {"blocks": [], "fail_closed": True,
+                        "reason": "selected draft is only allowed for revision tasks",
+                        "dropped": dropped, "est_tokens": 0, "layers": {}, "sources": [],
+                        "source_map": [], "mode": mode, "writing_context": True}
+            table, object_col = self._draft_table(object_type)
+            draft_rows = self.db.query(
+                "SELECT * FROM %s WHERE branch_uid=? AND %s=? AND draft_uid=?" % (table, object_col),
+                (branch_uid, object_uid, selected_draft_uid))
+            if not draft_rows:
+                return {"blocks": [], "fail_closed": True,
+                        "reason": "selected draft does not belong to target branch and object",
+                        "dropped": dropped, "est_tokens": 0, "layers": {}, "sources": [],
+                        "source_map": [], "mode": mode, "writing_context": True}
+            draft = dict(draft_rows[0])
+            actual_hash = hashlib.sha256(draft["content"].encode("utf-8")).hexdigest()
+            if actual_hash != draft["content_hash"]:
+                return {"blocks": [], "fail_closed": True, "reason": "selected draft content hash mismatch",
+                        "dropped": dropped, "est_tokens": 0, "layers": {}, "sources": [],
+                        "source_map": [], "mode": mode, "writing_context": True}
+            add_writing_block("selected_draft", "revision_target", draft["content"], "W0", 1200,
+                              selected_draft_uid, "explicitly_selected_revision_source", True)
+
+        base_reasons = {"L1":"active_runtime_scene_state",
+                        "L2":"recent_pov_relevant_event",
+                        "L3":"pov_relevant_canon_or_init",
+                        "L4":"knowledge_acl_approved",
+                        "L5":"recent_summary"}
+        for base_item in base.get("blocks", []):
+            base_item["_selection_reason"] = base_reasons.get(base_item.get("_layer"), "existing_narrative_context")
+        candidates = list(base.get("blocks", [])) + blocks
+        for item in candidates:
+            item["_required"] = item.get("_required", False) or item.get("_layer") == "L1" or item.get("rec_type") in NEVER_DROP
+            item["_selection_reason"] = item.get("_selection_reason", "existing_narrative_context")
+            item["_source_id"] = item.get("_source_id") or item.get("record_uid") or item.get("field_path")
+            item["_cost"] = self._token_cost(item, tokenizer)
+        candidates.sort(key=lambda x: (-int(x.get("_required", False)),
+                                       -x.get("_layer_priority", 0),
+                                       str(x.get("_source_id") or "")))
+        required_cost = sum(x["_cost"] for x in candidates if x["_required"])
+        if required_cost > budget:
+            return {"blocks": [], "fail_closed": True,
+                    "reason": "required scene/draft/canon context exceeds token budget",
+                    "dropped": dropped, "est_tokens": required_cost, "layers": {},
+                    "sources": [], "source_map": [], "mode": mode, "writing_context": True,
+                    "required_tokens": required_cost, "budget": budget}
+        kept, used, layers, sources = [], 0, {}, []
+        for item in candidates:
+            cost = item["_cost"]
+            source_id = item["_source_id"]
+            if item["_required"] or used + cost <= budget:
+                kept_item = {k:v for k,v in item.items() if not k.startswith("_")}
+                kept.append(kept_item)
+                used += cost
+                layer = item.get("_layer","unknown")
+                layers[layer] = layers.get(layer,0)+1
+                sources.append({"source_id": source_id, "layer": layer,
+                                "reason": item["_selection_reason"], "token_cost": cost})
+            else:
+                dropped.append((source_id, "budget_dropped_writing_context"))
+        return {"blocks": kept, "fail_closed": False, "dropped": dropped,
+                "est_tokens": used, "layers": layers, "sources": sources,
+                "source_map": sources, "mode": mode, "writing_context": True,
+                "writing": {"object_type": object_type, "object_uid": object_uid,
+                            "chapter_uid": chapter.get("chapter_uid") if chapter else object_uid,
+                            "scene_uid": scene.get("scene_uid") if scene else None,
+                            "task": task, "selected_draft_uid": selected_draft_uid,
+                            "include_notes": bool(include_notes), "include_beats": bool(include_beats),
+                            "scene_window": scene_window}, "budget": budget}
 
     def close(self):
         self.db.close()
