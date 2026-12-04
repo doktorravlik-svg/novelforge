@@ -23,6 +23,7 @@ class _FakeAdapter:
         self.created = []
         self.strict = []
         self.writing_context_calls = []
+        self.manual_revisions = []
     def get_state_version(self, branch_uid):
         return 7
     def create_freeform_document(self, branch_uid, title=""):
@@ -35,6 +36,12 @@ class _FakeAdapter:
         return self.build_context("b")
     def create_candidate_from_raw(self, *args, **kwargs):
         self.created.append((args, kwargs))
+        return {"status": "candidate_created"}
+    def create_freeform_draft(self, *args, **kwargs):
+        self.manual_revisions.append(("freeform", args, kwargs))
+        return {"status": "candidate_created"}
+    def create_draft(self, *args, **kwargs):
+        self.manual_revisions.append(("manuscript", args, kwargs))
         return {"status": "candidate_created"}
     def orchestrate_strict(self, *args, **kwargs):
         self.strict.append((args, kwargs))
@@ -162,6 +169,24 @@ class StandaloneRuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "existing manuscript target UID"):
             runtime.generate("branch-1", "Revise.", selected_draft_uid="draft-1",
                 task="revision")
+
+    def test_manual_edit_creates_immutable_child_candidate(self):
+        adapter = _FakeAdapter()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            content_file = Path(temp_dir) / "revision.txt"
+            content_file.write_text("Manually revised manuscript text.", encoding="utf-8")
+            args = type("Args", (), {
+                "content_file": str(content_file), "branch": "branch-1",
+                "target_type": "freeform", "target_uid": "doc-1",
+                "draft": "draft-parent", "reason": "author edit",
+            })()
+            result = _create_manual_revision(adapter, args)
+        self.assertEqual(result["status"], "candidate_created")
+        kind, call_args, call_kwargs = adapter.manual_revisions[0]
+        self.assertEqual(kind, "freeform")
+        self.assertEqual(call_args[0:4], ("branch-1", "doc-1", "Manually revised manuscript text.", 7))
+        self.assertEqual(call_kwargs["source_type"], "revision")
+        self.assertEqual(call_kwargs["parent_draft_uid"], "draft-parent")
 
     def test_rp_uses_state_flow_not_manuscript_candidate(self):
         adapter = _FakeAdapter()

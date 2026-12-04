@@ -72,6 +72,12 @@ python -m novelforge_runtime accept --branch my-story-main --target-type scene -
 
 Use `--target-type chapter` for Chapter drafts. For Freeform documents, `--document YOUR_DOCUMENT_UID` is an alias of `--target`.
 
+To make a manual revision, save the edited text as UTF-8 and create a child Candidate; the previous version is preserved:
+
+```powershell
+python -m novelforge_runtime edit --branch my-story-main --target-type freeform --document YOUR_DOCUMENT_UID --draft PARENT_DRAFT_UID --content-file .\\revision.txt --reason "manual author revision"
+```
+
 ## 6. RP
 
 ```powershell

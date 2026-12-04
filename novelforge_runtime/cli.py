@@ -37,6 +37,22 @@ def _resolve_draft_target(args, parser):
     return args.target_uid
 
 
+def _create_manual_revision(adapter, args):
+    """Create a new immutable child Candidate from an author's edited text file."""
+    content_path = Path(args.content_file).expanduser()
+    content = content_path.read_text(encoding="utf-8")
+    expected_version = adapter.get_state_version(args.branch)
+    if args.target_type == "freeform":
+        return adapter.create_freeform_draft(
+            args.branch, args.target_uid, content, expected_version,
+            source_type="revision", parent_draft_uid=args.draft,
+            reason=args.reason, actor="standalone_cli")
+    return adapter.create_draft(
+        args.branch, args.target_type, args.target_uid, content, expected_version,
+        source_type="revision", parent_draft_uid=args.draft,
+        reason=args.reason, actor="standalone_cli")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="novelforge", description="Standalone local NovelForge Runtime")
     parser.add_argument("--db")
@@ -82,6 +98,12 @@ def main(argv=None):
         item.add_argument("--draft", required=True)
         item.add_argument("--reason", default="")
 
+    edit = sub.add_parser("edit", help="create a new immutable Candidate from an edited text file")
+    _add_draft_target_arguments(edit)
+    edit.add_argument("--draft", required=True, help="parent Candidate UID")
+    edit.add_argument("--content-file", required=True, help="UTF-8 file containing the revised manuscript text")
+    edit.add_argument("--reason", default="manual revision")
+
     args = parser.parse_args(argv)
     cfg = _settings(args)
     if args.command == "health":
@@ -121,6 +143,10 @@ def main(argv=None):
                 result = adapter.list_freeform_drafts(args.branch, target_uid)
             else:
                 result = adapter.list_drafts(args.branch, args.target_type, target_uid)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        elif args.command == "edit":
+            args.target_uid = _resolve_draft_target(args, parser)
+            result = _create_manual_revision(adapter, args)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
             target_uid = _resolve_draft_target(args, parser)
