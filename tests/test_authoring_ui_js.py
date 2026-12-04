@@ -54,7 +54,7 @@ finally:
     Path(path).unlink(missing_ok=True)
 
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
-    stream.write(scripts[1] + "\\n" + """
+    stream.write(scripts[1] + "\n" + """
 const assert = require("assert");
 const cases = [
   ["opening\\nold paragraph\\nclosing", "opening\\nnew paragraph one\\nnew paragraph two\\nclosing"],
