@@ -37,3 +37,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 .diagnostics-output{max-width:520px;max-height:220px;overflow:auto;white-space:pre-wrap}
 .create-branch-fields{margin-top:10px}
+
+.finding-card{border-left:4px solid var(--line)}.finding-badge{font-size:11px;font-weight:700;border-radius:20px;padding:3px 8px;background:var(--panel2)}
+.finding-critical{border-left-color:var(--danger)}.finding-critical .finding-badge{color:var(--danger)}
+.finding-warning{border-left-color:#d6a34a}.finding-warning .finding-badge{color:#d6a34a}
+.finding-good{border-left:4px solid var(--good)}.finding-good .finding-badge{color:var(--good)}
+.canon-fields{display:grid;gap:7px;margin:10px 0}.canon-fields div{display:grid;grid-template-columns:minmax(100px,30%) 1fr;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--line)}.canon-fields dt{color:var(--muted);font-size:12px}.canon-fields dd{margin:0;overflow-wrap:anywhere}
