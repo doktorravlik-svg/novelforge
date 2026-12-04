@@ -5,7 +5,7 @@
 import re, os, json, hashlib, sqlite3, time, uuid, threading
 
 SCHEMA_VERSION = "0.1.9"
-ADAPTER_RELEASE = "0.1.9.0-rc1"
+ADAPTER_RELEASE = "0.1.10.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
 
@@ -2230,6 +2230,219 @@ class Adapter:
         if tokenizer is not None:
             return len(tokenizer.encode(payload))
         return len(payload) // 4
+
+
+    # ---------- Writing Context Builder (P1.7-D / Adapter 0.1.10) ----------
+    def build_writing_context(self, branch_uid, pov_char=None, participants=None,
+                              object_type=None, object_uid=None, budget=6000, tokenizer=None,
+                              mode="novel", task="draft", selected_draft_uid=None,
+                              include_notes=True, include_beats=False, scene_window=1):
+        """Build a bounded manuscript-aware Context Pack; RP remains chapter-context-free."""
+        if not isinstance(budget, int) or budget < 1:
+            raise StorageError("writing context budget must be a positive integer")
+        if mode not in ("novel", "co_writer", "universal", "rp"):
+            raise StorageError("unknown writing mode")
+        base_budget = max(budget + 12000, budget * 3)
+        base = self.build_context(branch_uid, pov_char, participants, budget=base_budget, tokenizer=tokenizer)
+        if mode == "rp":
+            return {**base, "mode": mode, "writing": None, "writing_context": False,
+                    "sources": list(base.get("sources", [])),
+                    "source_map": [{"source_id": x.get("source_id"), "layer": x.get("layer"),
+                                    "reason": "existing_narrative_context", "token_cost": None}
+                                   for x in base.get("sources", [])]}
+        if object_type not in ("scene", "chapter") or not object_uid:
+            return {"blocks": [], "fail_closed": True, "reason": "writing target is required",
+                    "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
+                    "source_map": [], "mode": mode, "writing_context": True}
+        if not self._writing_object_belongs(branch_uid, object_type, object_uid):
+            return {"blocks": [], "fail_closed": True, "reason": "writing target does not belong to branch story",
+                    "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
+                    "source_map": [], "mode": mode, "writing_context": True}
+
+        target = None
+        chapter = None
+        scene = None
+        if object_type == "scene":
+            rows = self.db.query(
+                "SELECT s.*,c.chapter_uid,c.title AS chapter_title,c.chapter_number,c.book_uid "
+                "FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid "
+                "WHERE s.scene_uid=?", (object_uid,))
+            if rows:
+                scene = dict(rows[0])
+                chapter = {"chapter_uid": scene["chapter_uid"], "title": scene["chapter_title"],
+                           "chapter_number": scene["chapter_number"], "book_uid": scene["book_uid"]}
+                target = scene
+        else:
+            rows = self.db.query(
+                "SELECT c.*,b.title AS book_title,b.project_uid FROM writing_chapters c "
+                "JOIN writing_books b ON b.book_uid=c.book_uid WHERE c.chapter_uid=?", (object_uid,))
+            if rows:
+                chapter = dict(rows[0])
+                target = chapter
+        if not target:
+            return {"blocks": [], "fail_closed": True, "reason": "writing target not found",
+                    "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
+                    "source_map": [], "mode": mode, "writing_context": True}
+
+        blocks = []
+        dropped = list(base.get("dropped", []))
+        source_map = []
+        def add_writing_block(rec_type, field_path, value, layer, priority, source_id, reason, required=False):
+            block = {"rec_type": rec_type, "field_path": field_path, "branch_uid": branch_uid,
+                     "scope": "mutable", "assertion_status": "active",
+                     "now_value": value, "_layer": layer, "_layer_priority": priority,
+                     "_source_id": source_id, "_selection_reason": reason,
+                     "_required": bool(required)}
+            blocks.append(block)
+
+        add_writing_block("writing_target", object_type, json.dumps({
+            "uid": object_uid, "title": target.get("title"), "status": target.get("status"),
+            "pov_uid": target.get("pov_uid") if object_type == "scene" else None,
+            "location_uid": target.get("location_uid") if object_type == "scene" else None,
+            "story_time_anchor": target.get("story_time_anchor") if object_type == "scene" else None,
+            "chapter_uid": chapter.get("chapter_uid") if chapter else None,
+            "chapter_title": chapter.get("title") if chapter else None
+        }, ensure_ascii=False, sort_keys=True), "W0", 980, object_uid, "current_manuscript_target", True)
+
+        state_rows = self.db.query(
+            "SELECT * FROM writing_object_state WHERE branch_uid=? AND object_type=? AND object_uid=? "
+            "AND lifecycle_state='active'", (branch_uid, object_type, object_uid))
+        state = dict(state_rows[0]) if state_rows else None
+        if state and state.get("outline_text","").strip():
+            add_writing_block("writing_outline", object_type+"_outline", state["outline_text"],
+                              "W1", 930, object_uid+":outline", "target_outline")
+
+        if object_type == "scene" and chapter:
+            chapter_state = self.db.query(
+                "SELECT outline_text FROM writing_object_state WHERE branch_uid=? AND object_type='chapter' "
+                "AND object_uid=? AND lifecycle_state='active'", (branch_uid, chapter["chapter_uid"]))
+            if chapter_state and chapter_state[0]["outline_text"].strip():
+                add_writing_block("writing_outline", "chapter_outline", chapter_state[0]["outline_text"],
+                                  "W1", 950, chapter["chapter_uid"]+":outline", "parent_chapter_outline")
+
+            if include_notes:
+                note_rows = self.db.query(
+                    "SELECT * FROM writing_scene_notes WHERE branch_uid=? AND scene_uid=? "
+                    "AND lifecycle_state='active' ORDER BY order_index,note_uid",
+                    (branch_uid, object_uid))
+                for row in note_rows:
+                    add_writing_block("writing_note", row["note_type"], row["content"], "W2", 850,
+                                      row["note_uid"], "active_note_for_target_scene")
+
+            if include_beats:
+                beat_rows = self.db.query(
+                    "SELECT * FROM writing_scene_beats WHERE branch_uid=? AND scene_uid=? "
+                    "AND lifecycle_state='active' AND status<>'skipped' ORDER BY beat_order,beat_uid",
+                    (branch_uid, object_uid))
+                for row in beat_rows:
+                    add_writing_block("writing_beat", row["beat_type"], json.dumps({
+                        "order": row["beat_order"], "content": row["content"],
+                        "optional": bool(row["is_optional"]), "status": row["status"]
+                    }, ensure_ascii=False, sort_keys=True), "W3", 700, row["beat_uid"],
+                    "optional_scene_beat_requested")
+
+            window = max(0, min(int(scene_window), 3))
+            siblings = self.db.query(
+                "SELECT scene_uid,scene_number,order_index,title,status,pov_uid,location_uid,story_time_anchor "
+                "FROM writing_scenes WHERE chapter_uid=? ORDER BY order_index,scene_uid",
+                (chapter["chapter_uid"],))
+            index = next((i for i,row in enumerate(siblings) if row["scene_uid"] == object_uid), None)
+            if index is not None and window:
+                neighbor_rows = []
+                for offset in range(-window, window+1):
+                    pos = index + offset
+                    if pos < 0 or pos >= len(siblings):
+                        continue
+                    row = dict(siblings[pos])
+                    neighbor_rows.append({
+                        "relation": "current" if offset == 0 else ("previous" if offset < 0 else "next"),
+                        "scene_uid": row["scene_uid"], "scene_number": row["scene_number"],
+                        "title": row["title"], "status": row["status"],
+                        "pov_uid": row["pov_uid"], "location_uid": row["location_uid"],
+                        "story_time_anchor": row["story_time_anchor"]
+                    })
+                if neighbor_rows:
+                    add_writing_block("writing_scene_index", "neighbor_scenes",
+                                      json.dumps(neighbor_rows, ensure_ascii=False, sort_keys=True),
+                                      "W4", 560, chapter["chapter_uid"]+":scene-index",
+                                      "bounded_previous_current_next_scene_index")
+        elif object_type == "chapter":
+            scene_rows = self.db.query(
+                "SELECT scene_uid,scene_number,order_index,title,status,pov_uid,location_uid,story_time_anchor "
+                "FROM writing_scenes WHERE chapter_uid=? ORDER BY order_index,scene_uid LIMIT 12",
+                (object_uid,))
+            compact = [{"scene_uid": r["scene_uid"], "scene_number": r["scene_number"],
+                        "title": r["title"], "status": r["status"], "pov_uid": r["pov_uid"],
+                        "location_uid": r["location_uid"], "story_time_anchor": r["story_time_anchor"]}
+                       for r in scene_rows]
+            if compact:
+                add_writing_block("writing_scene_index", "chapter_scene_index",
+                                  json.dumps(compact, ensure_ascii=False, sort_keys=True),
+                                  "W4", 560, object_uid+":scene-index", "compact_chapter_scene_index")
+
+        if selected_draft_uid is not None:
+            if task != "revision":
+                return {"blocks": [], "fail_closed": True,
+                        "reason": "selected draft is only allowed for revision tasks",
+                        "dropped": dropped, "est_tokens": 0, "layers": {}, "sources": [],
+                        "source_map": [], "mode": mode, "writing_context": True}
+            table, object_col = self._draft_table(object_type)
+            draft_rows = self.db.query(
+                "SELECT * FROM %s WHERE branch_uid=? AND %s=? AND draft_uid=?" % (table, object_col),
+                (branch_uid, object_uid, selected_draft_uid))
+            if not draft_rows:
+                return {"blocks": [], "fail_closed": True,
+                        "reason": "selected draft does not belong to target branch and object",
+                        "dropped": dropped, "est_tokens": 0, "layers": {}, "sources": [],
+                        "source_map": [], "mode": mode, "writing_context": True}
+            draft = dict(draft_rows[0])
+            actual_hash = hashlib.sha256(draft["content"].encode("utf-8")).hexdigest()
+            if actual_hash != draft["content_hash"]:
+                return {"blocks": [], "fail_closed": True, "reason": "selected draft content hash mismatch",
+                        "dropped": dropped, "est_tokens": 0, "layers": {}, "sources": [],
+                        "source_map": [], "mode": mode, "writing_context": True}
+            add_writing_block("selected_draft", "revision_target", draft["content"], "W0", 1200,
+                              selected_draft_uid, "explicitly_selected_revision_source", True)
+
+        candidates = list(base.get("blocks", [])) + blocks
+        for item in candidates:
+            item["_required"] = item.get("_required", False) or item.get("_layer") == "L1" or item.get("rec_type") in NEVER_DROP
+            item["_selection_reason"] = item.get("_selection_reason", "existing_narrative_context")
+            item["_source_id"] = item.get("_source_id") or item.get("record_uid") or item.get("field_path")
+            item["_cost"] = self._token_cost(item, tokenizer)
+        candidates.sort(key=lambda x: (-int(x.get("_required", False)),
+                                       -x.get("_layer_priority", 0),
+                                       str(x.get("_source_id") or "")))
+        required_cost = sum(x["_cost"] for x in candidates if x["_required"])
+        if required_cost > budget:
+            return {"blocks": [], "fail_closed": True,
+                    "reason": "required scene/draft/canon context exceeds token budget",
+                    "dropped": dropped, "est_tokens": required_cost, "layers": {},
+                    "sources": [], "source_map": [], "mode": mode, "writing_context": True,
+                    "required_tokens": required_cost, "budget": budget}
+        kept, used, layers, sources = [], 0, {}, []
+        for item in candidates:
+            cost = item["_cost"]
+            source_id = item["_source_id"]
+            if item["_required"] or used + cost <= budget:
+                kept_item = {k:v for k,v in item.items() if not k.startswith("_")}
+                kept.append(kept_item)
+                used += cost
+                layer = item.get("_layer","unknown")
+                layers[layer] = layers.get(layer,0)+1
+                sources.append({"source_id": source_id, "layer": layer,
+                                "reason": item["_selection_reason"], "token_cost": cost})
+            else:
+                dropped.append((source_id, "budget_dropped_writing_context"))
+        return {"blocks": kept, "fail_closed": False, "dropped": dropped,
+                "est_tokens": used, "layers": layers, "sources": sources,
+                "source_map": sources, "mode": mode, "writing_context": True,
+                "writing": {"object_type": object_type, "object_uid": object_uid,
+                            "chapter_uid": chapter.get("chapter_uid") if chapter else object_uid,
+                            "scene_uid": scene.get("scene_uid") if scene else None,
+                            "task": task, "selected_draft_uid": selected_draft_uid,
+                            "include_notes": bool(include_notes), "include_beats": bool(include_beats),
+                            "scene_window": scene_window}, "budget": budget}
 
     def close(self):
         self.db.close()
