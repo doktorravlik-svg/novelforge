@@ -103,9 +103,9 @@ Implemented on the isolated branch:
 - Added Adapter validate_output_contract() and orchestrate_strict(). The strict entry validates the untouched raw string, requires parity with the legacy persistence parser, then calls the transactional orchestrator. Invalid output returns rejected before message revisions, quarantine, events, ledger or branch version can be written. Prose-only valid output returns noop.
 - Added tests for valid/invalid raw responses, registry rules, immutable corrections, branch references, nested/crossed blocks, summary branch-head/span semantics, INIT/SCENE/SUMMARY variants, off-screen EVENT, no-write rejection, parser parity and valid event/state-delta persistence.
 - Added an injected ledger-write failure test proving the transaction rolls back event insertion, ledger changes, message revision, quarantine and branch version.
-- Reworked run_behavioral_tests.py to load the full production Registry, call orchestrate_strict(), preserve complete raw responses and diagnostics in JSON output, and classify syntax/registry/schema-semantic/harness failures separately.
+- Reworked run_behavioral_tests.py to load the full production Registry, call orchestrate_strict(), preserve complete raw responses and diagnostics in JSON output, and classify syntax/registry/schema-semantic/harness failures separately. It now selects exactly one matching Core mode prompt per scenario (Universal/Novel/RP); unknown modes fail closed.
 
-Latest verified CI run #271 at fb379ed413f035066498c50ef99760a16f11ea79: all 17 workflow steps passed, including behavioral Registry/JSON tests, expanded block fixtures, parser parity, rollback injection and the complete pre-existing regression suite.
+Latest verified CI run #282 at f206dc06a34ea2d0107d7799b5a5424492454d34: all 17 workflow steps passed, including behavioral Registry/JSON tests, mode-specific prompt selection, expanded block fixtures, parser parity, rollback injection and the complete pre-existing regression suite.
 
 ### Remaining E1 work before sign-off
 
