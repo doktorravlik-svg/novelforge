@@ -340,6 +340,7 @@ def validate_raw_output(
     # Pair and parse all paired block families with a single ordered stack.
     paired = re.compile(r"\[(/)?(TRACKER_UPDATE|INIT:(?:CHARACTER|LOCATION)|SUMMARY:(?:CHAPTER|ARC|GLOBAL)|SCENE)\]", re.I)
     stack = []
+    block_ranges = []
     for match in paired.finditer(raw_text):
         is_close, tag = bool(match.group(1)), match.group(2).upper()
         if not is_close:
@@ -353,8 +354,19 @@ def validate_raw_output(
                 issues.append(_issue("misnested_tag", tag, f"closing {tag} while {open_tag} is open", match.start()))
                 continue
             parsed_blocks.append((tag, raw_text[body_start:match.start()], start))
+            block_ranges.append((start, match.start(), tag))
     for tag, start, _ in stack:
         issues.append(_issue("unclosed_block", tag, "opening tag has no matching close", start))
+
+    for block_start, block_end, block_tag in block_ranges:
+        for token_match in tokens:
+            if block_start < token_match.start() < block_end:
+                nested_name = token_match.group(2).upper()
+                issues.append(_issue(
+                    "nested_control_block", block_tag,
+                    f"{nested_name} control tag cannot be nested inside {block_tag}",
+                    token_match.start(),
+                ))
 
     for tag, body, offset in parsed_blocks:
         if tag == "TRACKER_UPDATE":
