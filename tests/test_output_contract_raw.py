@@ -122,6 +122,21 @@ voice: тихий, сдержанный
         result = self.validate(raw)
         self.assertEqual(result["status"], "valid")
 
+    def test_summary_last_event_id_must_match_branch_head(self):
+        raw = "[SUMMARY:GLOBAL|synopsis|stakes|thread_1|0]"
+        result = self.validate(raw, known_event_ids={"E1"}, last_event_seq=1)
+        self.assertTrue(any(x["code"] == "summary_event_ref" for x in result["diagnostics"]))
+
+    def test_summary_with_branch_head_reference_is_valid(self):
+        raw = "[SUMMARY:GLOBAL|synopsis|stakes|thread_1|1]"
+        result = self.validate(raw, known_event_ids={"E1"}, last_event_seq=1)
+        self.assertEqual(result["status"], "valid", result["diagnostics"])
+
+    def test_event_actor_list_rejects_empty_entries(self):
+        raw = "[EVENT|E1|Day 1, 10:00|chr_1,,chr_2|действие|результат|последствие|P1]"
+        result = self.validate(raw)
+        self.assertTrue(any(x["code"] == "required_field" for x in result["diagnostics"]))
+
     def test_dynamic_fact_id_registry_placeholder_is_resolved(self):
         raw = """[TRACKER_UPDATE]
 type: character
