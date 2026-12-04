@@ -160,3 +160,10 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - Session preferences persist the selected branch and target (scene, chapter or Freeform) alongside pane state, theme and Inspector tab. Startup restores only if the saved branch still exists.
 - Audit and Editorial Review findings render severity-aware cards; evidence/source references remain expandable. Character Location and Event Link histories use evidence-linked vertical timelines. Canon Proposals render labelled fields with Raw JSON behind a disclosure.
 - The static server allowlist includes `/diff.js`; CSP remains self-only with no `unsafe-inline`. No build system or runtime CDN was added.
+
+
+## 8. @-mention data contract
+
+- Added a branch-scoped `/api/continuity/index` projection from explicit scene metadata, POV and scene location fields. It returns character, location, event and fact IDs with scene/chapter source references and malformed-metadata diagnostics.
+- The index explicitly marks `natural_language_inference: false`; it does not mine prose or invent entities. The UI consumes it for `@` suggestions in generation/agent prompts and note text, with keyboard navigation and exact ID insertion.
+- The index is loaded on branch change and is not persisted in localStorage. A branch switch replaces the entire suggestion set.
