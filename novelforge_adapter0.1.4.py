@@ -308,12 +308,18 @@ class FieldRegistry:
         full = rec_type + "." + field_path
         if full in self.fields:
             return self.fields[full], full
-        segs = field_path.split(".")
-        if len(segs) == 2:
-            candidate = "%s.%s.<entity_id>" % (rec_type, segs[0])
-            for rule in self.dynamic:
-                if rule["pattern"] == candidate:
-                    return rule["scope"], candidate
+        actual_parts = full.split(".")
+        for rule in self.dynamic:
+            pattern_parts = str(rule.get("pattern", "")).split(".")
+            if len(pattern_parts) != len(actual_parts):
+                continue
+            matches = all(
+                part == actual or
+                (part.startswith("<") and part.endswith(">") and bool(actual))
+                for part, actual in zip(pattern_parts, actual_parts)
+            )
+            if matches:
+                return rule["scope"], rule["pattern"]
         return None, None
 
 class Validator:
