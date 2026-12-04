@@ -297,7 +297,7 @@ python contract_smoke_check.py
 
 Проверки: не объявлять новые тесты пройденными до GitHub Actions для актуального HEAD. Live KoboldCPP/Windows provider workflow остаётся отдельным локальным gate.
 
-Текущая точка продолжения: API audit edge cases (parallel jobs, shutdown, malformed request types/metadata, branch isolation, 404/409/429/500 mapping, Impact/Stale + immutable saved Agent Reports) реализованы и покрыты regression tests. Phase A UI Foundation начата: three-pane layout, branch dropdown, Inspector tabs, resizable panes, themes, Zen, local preferences, status bar, word count and branch-safe state reset. Дождаться зелёного CI на актуальном HEAD и затем продолжить Phase A: визуальная браузерная проверка, более полноценное древовидное представление hierarchy, counts/status badges, drag-and-drop with validation.
+Текущая точка продолжения: API audit edge cases (parallel jobs, shutdown, malformed request types/metadata, branch isolation, 404/409/429/500 mapping, Impact/Stale + immutable saved Agent Reports) реализованы и покрыты regression tests. Phase A UI Foundation implemented in the current branch: three-pane layout, branch dropdown, Inspector tabs, resizable panes, themes, Zen, local preferences, status bar, editor buffer word count and branch-safe state reset. CI for the immediately preceding code HEAD 5fda9ace752f33f866da0b8fc13e0686cbb22af5 is PASS (Push + PR). Docs-only handoff update is now queued for CI on the latest HEAD. Дождаться зелёного CI на актуальном HEAD и затем продолжить Phase A: визуальная браузерная проверка, более полноценное древовидное представление hierarchy, counts/status badges, drag-and-drop with validation.
 
 
 ### Phase A — UI Foundation implementation (initial slice)
