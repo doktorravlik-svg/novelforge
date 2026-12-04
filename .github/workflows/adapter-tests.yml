@@ -1,4 +1,4 @@
-name: Adapter 0.1.11 + Strict Contract tests (isolated v36)
+name: Adapter 0.1.11 + Strict Contract tests (isolated v37)
 
 on:
   push:
@@ -21,6 +21,7 @@ jobs:
           python -m py_compile tests/test_adapter_015_migration.py tests/test_adapter_015_provenance.py tests/test_adapter_016_branch_manager.py tests/test_adapter_017_writing_hierarchy.py tests/test_adapter_018_writing_state.py tests/test_adapter_019_writing_drafts.py tests/test_adapter_0110_writing_context.py
           python -m py_compile test_novelforge_complete.py compat_check.py contract_smoke_check.py sillytavern-server-plugin/worker.py tests/test_sillytavern_worker.py
           node --check sillytavern-server-plugin/index.mjs
+          node --check sillytavern-extension/index.js
       - name: Test behavioral runner Registry loading
         run: PYTHONPATH=. python tests/test_behavioral_runner_contract.py
       - name: Test strict raw output contract
