@@ -26,3 +26,8 @@ Use the same sampling profile format across providers. Standard OpenAI-compatibl
 This first provider-neutral milestone covers OpenAI-compatible Chat Completions endpoints and keeps KoboldCPP fully supported. Native Anthropic Messages, Google Generative Language, and other non-OpenAI protocols require dedicated transport adapters; they are not falsely treated as OpenAI-compatible. The Runtime contract is ready for those adapters, but they are not included in this milestone yet.
 
 API keys are read at process start. Restart NovelForge after changing provider selection or environment variables. Health checks may be unavailable on providers that disable the standard `/models` endpoint; generation compatibility is determined by the configured Chat Completions endpoint.
+
+
+## Streaming and cancellation verification
+
+`tests/test_provider_streaming.py` exercises the actual urllib/socket transport against a local HTTP SSE fixture. It checks chunk assembly, progress callbacks, and cancellation while the client is blocked waiting for the next SSE chunk. This is stronger than a mocked response test, but it is still not a live-provider test: KoboldCPP, LM Studio, Ollama, OpenRouter and other configured endpoints must be checked separately on the target machine.
