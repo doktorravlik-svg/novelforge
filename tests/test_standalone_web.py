@@ -415,6 +415,53 @@ class AuthoringWebTests(unittest.TestCase):
                 "request_uid": "not-generated-here", "report": "forged content"})
         self.assertEqual(caught.exception.code, 400)
 
+    def test_agent_role_cancel_wins_race_after_provider_returns(self):
+        from threading import Event
+        from unittest.mock import patch
+        from novelforge_runtime import web
+
+        provider_returned = Event()
+        release_runner = Event()
+
+        class DelayedRunner:
+            def __init__(self, runtime):
+                self.runtime = runtime
+
+            @staticmethod
+            def list_roles():
+                return AgentRoleRunner.list_roles()
+
+            def run(self, *args, **kwargs):
+                provider_returned.set()
+                release_runner.wait(2)
+                return {
+                    "kind": "report", "role_id": "planner", "request_uid": "role-race",
+                    "branch_uid": "b1", "report": "must not be cached",
+                    "persisted": False, "mutates_canon": False,
+                }
+
+        with patch.object(web, "AgentRoleRunner", DelayedRunner):
+            status, _ = self.request("/api/agent-roles/run", {
+                "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                "request_uid": "role-race"})
+            self.assertEqual(status, 202)
+            self.assertTrue(provider_returned.wait(1))
+            _, cancelled = self.request("/api/agent-roles/cancel", {"request_uid": "role-race"})
+            self.assertTrue(cancelled["cancelled"])
+            release_runner.set()
+
+            job = None
+            for _ in range(50):
+                _, snapshot = self.request("/api/agent-roles/status?request_uid=role-race")
+                job = snapshot["job"]
+                if job["state"] in ("completed", "failed", "cancelled"):
+                    break
+                time.sleep(0.02)
+            self.assertEqual(job["state"], "cancelled", job)
+            with self.assertRaises(HTTPError) as caught:
+                self.request("/api/agent-reports/save", {"request_uid": "role-race"})
+            self.assertEqual(caught.exception.code, 400)
+
     def test_agent_role_cancel_route(self):
         _, result = self.request("/api/agent-roles/cancel", {"request_uid": "req-active"})
         self.assertTrue(result["cancelled"])
