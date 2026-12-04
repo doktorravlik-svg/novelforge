@@ -110,3 +110,21 @@ Each slice must be independently reviewable and reversible. Do not extract all f
 ## 8. Next execution step
 
 Start with Slice 0 and Slice 1 only. Extract the HTTP helper and pure DOM helpers, add focused tests, and verify the browser module entry and strict static allowlist. Do not begin the larger domain extraction until that slice passes CI.
+
+
+## 9. Library audit decision (2026-12-04)
+
+See `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md` for the full comparison.
+
+The module split must remain framework-free. Do not introduce ArrowJS, Kasper.js, Dagger.js, Qite.js, Web Awesome, or another reactive state system as part of this refactor. The existing custom command palette, branch-scoped mention index, CSS Grid pane resize and state transitions remain the baseline.
+
+Potential later additions, each in its own isolated change:
+- Marked + DOMPurify: Markdown preview only, always sanitize parsed output; add hostile HTML/XSS tests before exposing the renderer.
+- Fuse.js: fuzzy ranking for local command/navigator search only; never use fuzzy matches as Canon identity or continuity evidence.
+- Tom Select: only for large multi-value selectors after a native select is shown to be insufficient.
+- Hotkeys.js: only if shortcut management grows materially; preserve editor/input scopes and OS/browser shortcuts.
+- floatype.js or textarea-caret: only to solve a reproduced caret-positioning issue in the existing @mention menu. Do not add both by default.
+- Web Awesome Core: isolated disposable prototype only; no production adoption until real-browser CSP, focus, theme, asset and keyboard gates pass.
+- Split Grid: fallback only if the current CSS Grid resize implementation becomes hard to maintain. Do not replace the current splitter with Split.js (float/flex-oriented).
+
+No new UI library is required to split app.js. Keep third-party assets out of the initial extraction slices.
