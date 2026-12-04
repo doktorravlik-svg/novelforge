@@ -228,4 +228,4 @@ python contract_smoke_check.py
 7. Сначала завершить один логический блок, добавить тесты и документацию, затем перейти к следующему.
 8. В отчёте фиксировать: что изменено, commit SHA, CI run IDs, какие тесты реально запущены, что осталось только для локальной проверки.
 
-**Следующая точка продолжения:** завершить Agent Roles integration: проверить текущий CI, добавить CLI/API и Authoring Desk entry point для явного запуска ролей, затем решить отдельный schema/lifecycle для сохранения отчётов. Backend MVP уже существует. Не начинать новый Adapter rewrite и не переписывать Canon/Continuity/Authoring Desk — они уже существуют.
+**Следующая точка продолжения:** завершить Agent Roles integration: проверить текущий CI, добавить HTTP API и Authoring Desk entry point для явного запуска ролей, затем решить отдельный schema/lifecycle для сохранения отчётов. Backend MVP уже существует. Не начинать новый Adapter rewrite и не переписывать Canon/Continuity/Authoring Desk — они уже существуют.
