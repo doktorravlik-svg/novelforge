@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Последний code HEAD с полным CI PASS:** c9d5e10d83585d0ef02aad68977834da8bf73063 (дальнейшие изменения в этом блоке — только документационные, если не указано иное)  
+**Последний code HEAD с полным CI PASS:** e0cc15d7d27aed1869e440d7b2e8b0fabd70a1a9 (следующие изменения после него включают scope-validation fix; итоговый CI уточнить по последнему commit)  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -47,11 +47,11 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| Implementation HEAD | c9d5e10d83585d0ef02aad68977834da8bf73063 |
+| Implementation checkpoint | e0cc15d7d27aed1869e440d7b2e8b0fabd70a1a9 |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Push CI | run 47339504305 — success |
-| PR CI | run 47339505683 — success |
+| Push CI | run 47345464104 — success |
+| PR CI | run 47345474584 — success |
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -80,11 +80,11 @@ NovelForge — авторская среда для написания рома�
 - Hierarchy CRUD и Freeform documents.
 - Novel / Co-writer / Universal generation создаёт Candidate; RP использует отдельный strict state flow.
 - Candidate list, Review/Reject/Accept, manual edit как новая child Candidate, read-only comparison.
-- Agent Roles panel: Planner/Writer/Continuity Editor/Line Editor/Reader, explicit single-role run, Candidate source selector, cancel control, provider/model/source metadata. Review outputs are initially ephemeral and can be explicitly saved; saved reports have branch-scoped history, stale indicators, Copy, local Markdown export and side-by-side comparison. Writer output creates Candidate.
+- Agent Roles panel: Planner/Writer/Continuity Editor/Line Editor/Reader, explicit single-role run, Candidate source selector, background execution, streaming progress preview, cancellation, provider/model/source metadata. Review outputs are initially ephemeral and can be explicitly saved; saved reports have branch-scoped history, stale indicators, Copy, local Markdown export and side-by-side comparison. Writer output creates Candidate.
 - Chapter/Scene details: POV, location, story time, outline, Notes, Beats, timeline.
 - Context Pack Inspector.
 - Canon Review UI: extraction from Candidate → pending → approve/reject → explicit apply.
-- Scene Continuity JSON editor и deterministic declared-continuity review.
+- Structured Scene Continuity editor with Advanced JSON, deterministic declared-continuity review, Character Location Timeline, Event Linking and read-only Impact/Stale Analysis.
 - Editorial Review и Integrity Audit с evidence/source refs.
 - Runtime Diagnostics: ограниченный JSONL operational metadata; не сохраняет prompt, рукопись, model output или API key.
 - Runtime Profiles, request UID, cancellation, connect/read timeouts.
@@ -116,11 +116,11 @@ NovelForge — авторская среда для написания рома�
 
 ## 5. Continuity и Review — точные границы
 
-Реализованы author-declared metadata на Scene: requires, establishes, requires_presence, establishes_presence, arrivals, departures, requires_events, establishes_events. Проверка требований знаний, событий и присутствия выполняется по порядку сцен внутри одной книги. Arrival задаёт присутствие/текущую локацию; departure снимает присутствие в указанной локации. Неизвестное местоположение не трактуется как доказанный уход.
+Реализованы author-declared metadata на Scene: requires, establishes, requires_presence, establishes_presence, arrivals, departures, requires_events, establishes_events, event_links. Character Location Timeline projects arrival/departure/presence evidence; Event Linking associates event IDs with character/location/story-time; Impact/Stale Analysis re-runs downstream checks and classifies saved reports. Проверка требований знаний, событий и присутствия выполняется по порядку сцен внутри одной книги. Arrival задаёт присутствие/текущую локацию; departure снимает присутствие в указанной локации. Неизвестное местоположение не трактуется как доказанный уход.
 
 Editorial Review агрегирует структурный Integrity Audit и declared-continuity findings, выдаёт стабильные finding IDs, severity, recommendation, evidence и source refs.
 
-Это не семантический анализ прозы. Система не читает свободный текст сцен и не делает из него достоверные выводы о перемещениях, знаниях или событиях. Нет автоматического LLM-исправления текста или Canon. Нет полной сюжетной/причинной модели всех plotlines. Отсутствие декларации не является доказательством отсутствия события.
+Это не семантический анализ прозы. Система не читает свободный текст сцен и не делает из него достоверные выводы о перемещениях, знаниях или событиях. Нет автоматического LLM-исправления текста или Canon. Нет полной сюжетной/причинной модели всех plotlines. Location timeline traverses books in hierarchy order unless filtered; it does not claim global absolute chronology. Impact Analysis recomputes current checks because immutable historical check snapshots do not exist; branch-scope-only stale reports are labelled unknown impact. Отсутствие декларации не является доказательством отсутствия события.
 
 ## 6. Документы и кодовые точки входа
 
@@ -236,4 +236,6 @@ python contract_smoke_check.py
 
 **Последний завершённый блок:** Structured Continuity Declarations UI добавлен в Authoring Desk: визуальные группы для knowledge, presence, arrivals/departures и events; JSON оставлен в Advanced с импортом в визуальную форму. Используется прежний continuity save API, без schema migration и изменения Canon/LLM behavior. Документ: docs/CONTINUITY_DECLARATIONS_UI.md.
 
-**Следующая точка продолжения:** improve Agent Roles progress/streaming UX and cancellation coverage; then add character-location/event timeline projections with explicit evidence and impact/stale analysis. Continue timeout/provider-error/source-version/size-limit coverage. Local Windows/KoboldCPP/ST checks remain separate from CI. Do not start an Adapter rewrite or redesign Canon/Continuity foundations.
+**Последний завершённый блок (2026-12-04):** все четыре пункта P1 закрыты на уровне кода и CI: (1) Agent Roles background jobs + streaming progress + in-flight cancellation; (2) Character Location Timeline по arrivals/departures/establishes_presence с source refs; (3) Event Linking через author-declared event_links (character/location/story-time); (4) read-only Impact/Stale Analysis с downstream continuity re-check и report impact categories. Подробности: docs/CONTINUITY_TIMELINES_AND_IMPACT.md. Новых таблиц/миграций не добавляли; event_links хранится в текущем Scene metadata.
+
+**Следующая точка продолжения:** провести следующий аудит API edge cases, concurrency/SQLite safety, impact report classification и UI interaction. Затем добавить реальный provider streaming/cancellation gate и выполнить Windows BAT → KoboldCPP local behavioral workflow. Эти локальные проверки нельзя объявлять выполненными по CI. Не начинать Adapter rewrite и не менять Canon foundations.
