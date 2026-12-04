@@ -30,7 +30,7 @@ Agent Roles provide explicit, optional specialist calls on top of the configured
 - Reports are ephemeral in this MVP: they are returned to the caller and not stored in SQLite.
 - CLI supports `python -m novelforge_runtime role list` and explicit `role run` calls. The loopback Authoring Desk exposes `GET /api/agent-roles`, `POST /api/agent-roles/run` and `POST /api/agent-roles/cancel`.
 - Authoring Desk panel allows explicit role selection, Candidate source selection for review roles, request cancellation, and displays provider/model/source/provenance metadata. Writer results are shown as Candidate creation; review role results are shown as ephemeral reports.
-- Role API validates role ID, branch, prompt size, target type, request UID and participant list. It uses the existing loopback-only HTTP server and does not add external network exposure.
+- Role API validates role ID, branch, prompt size, target type, request UID and participant list. The runner enforces a 20,000-character prompt limit, 500,000-character source Candidate limit and 300,000-character report limit. Context provenance/source refs are included in report metadata. It uses the existing loopback-only HTTP server and does not add external network exposure.
 - A source branch version change during report execution causes a stale-report error. The runner does not silently retry.
 - RP is not an Agent Role mode; it remains a separate Runtime flow.
 
@@ -111,4 +111,4 @@ candidate = runner.run(
 
 ## Verification
 
-Backend tests are in tests/test_agent_roles.py; HTTP API tests are in tests/test_standalone_web.py; UI JavaScript syntax is checked by tests/test_authoring_ui_js.py. CI success does not prove live provider behavior. CI success does not prove live provider behavior; test real endpoints separately and do not require KoboldCPP specifically.
+Backend tests cover limits, provider errors, pre-call cancellation and stale branch detection in tests/test_agent_roles.py; HTTP API tests are in tests/test_standalone_web.py; UI JavaScript syntax is checked by tests/test_authoring_ui_js.py. CI success does not prove live provider behavior. CI success does not prove live provider behavior; test real endpoints separately and do not require KoboldCPP specifically.
