@@ -319,46 +319,170 @@ class WritingMixin:
             raise
 
     def audit_writing_target(self, branch_uid, object_type, object_uid):
-        """Run deterministic structural/integrity checks; this is not an LLM continuity judgment."""
+        """Check structural integrity and deterministic continuity signals without changing data."""
+        from datetime import datetime
         details = self.get_writing_target(branch_uid, object_type, object_uid)
         obj, state = details["object"], details["state"] or {}
         findings = []
-        def add(severity, code, message):
-            findings.append({"severity": severity, "code": code, "message": message})
+
+        def add(severity, code, message, evidence=None):
+            item = {"severity": severity, "code": code, "message": message}
+            if evidence is not None:
+                item["evidence"] = evidence
+            findings.append(item)
+
+        def parse_time(value):
+            if not isinstance(value, str) or not value.strip():
+                return None
+            raw = value.strip().replace("Z", "+00:00")
+            try:
+                return datetime.fromisoformat(raw)
+            except ValueError:
+                return None
+
         if not str(obj.get("title") or "").strip():
             add("error", "missing_title", "Writing target has no title.")
         if not str(state.get("outline_text") or "").strip():
             add("suggestion", "missing_outline", "No author outline or intent is recorded.")
         if not obj.get("pov_uid"):
             add("suggestion", "missing_pov", "POV character is not assigned.")
+
+        if state.get("metadata"):
+            try:
+                metadata = json.loads(state["metadata"])
+                if not isinstance(metadata, dict):
+                    raise ValueError("metadata must be an object")
+            except (TypeError, ValueError):
+                add("error", "invalid_state_metadata", "Writing state metadata is not a valid JSON object.")
+
         if object_type == "scene":
             if not obj.get("story_time_anchor"):
                 add("suggestion", "missing_story_time", "Scene has no story-time anchor.")
+            elif parse_time(obj.get("story_time_anchor")) is None:
+                add("info", "unparsed_story_time", "Story-time anchor is not ISO-8601; automatic ordering was skipped.",
+                    {"value": obj.get("story_time_anchor")})
+            if not obj.get("location_uid"):
+                add("info", "missing_location", "Scene has no structured location reference.")
             if not details["notes"]:
                 add("info", "no_scene_notes", "No author notes are attached to this scene.")
             if not details["beats"]:
                 add("suggestion", "no_scene_beats", "No scene beats are defined.")
             table, key = "writing_scene_drafts", "scene_uid"
+            parent_rows = self.db.query(
+                "SELECT c.chapter_uid,c.pov_uid AS chapter_pov,c.story_time_start,c.story_time_end "
+                "FROM writing_chapters c JOIN writing_scenes s ON s.chapter_uid=c.chapter_uid WHERE s.scene_uid=?",
+                (object_uid,))
+            if parent_rows:
+                parent = dict(parent_rows[0])
+                siblings = [dict(x) for x in self.db.query(
+                    "SELECT scene_uid,scene_number,order_index,story_time_anchor,pov_uid FROM writing_scenes "
+                    "WHERE chapter_uid=? ORDER BY order_index,scene_uid", (parent["chapter_uid"],))]
+                numbers = [int(x["scene_number"]) for x in siblings]
+                if numbers != list(range(1, len(numbers) + 1)):
+                    add("warning", "scene_number_gap", "Scene numbering contains gaps or is not ordered consecutively.",
+                        {"scene_numbers": numbers})
+                if parent.get("chapter_pov") and obj.get("pov_uid") and parent["chapter_pov"] != obj["pov_uid"]:
+                    add("info", "scene_chapter_pov_override", "Scene POV differs from the chapter POV; verify this is intentional.",
+                        {"chapter_pov_uid": parent["chapter_pov"], "scene_pov_uid": obj["pov_uid"]})
+                current_index = next((i for i, x in enumerate(siblings) if x["scene_uid"] == object_uid), None)
+                current_time = parse_time(obj.get("story_time_anchor"))
+                if current_index is not None and current_time is not None:
+                    for neighbour_index in (current_index - 1, current_index + 1):
+                        if 0 <= neighbour_index < len(siblings):
+                            neighbour = siblings[neighbour_index]
+                            neighbour_time = parse_time(neighbour.get("story_time_anchor"))
+                            if neighbour_time is not None:
+                                try:
+                                    reversed_order = (neighbour_index < current_index and neighbour_time > current_time) or (
+                                        neighbour_index > current_index and neighbour_time < current_time)
+                                except TypeError:
+                                    reversed_order = False
+                                if reversed_order:
+                                    add("warning", "scene_time_order_conflict",
+                                        "Scene story-time anchor conflicts with the adjacent scene order.",
+                                        {"scene_uid": object_uid, "neighbour_scene_uid": neighbour["scene_uid"],
+                                         "scene_time": obj.get("story_time_anchor"),
+                                         "neighbour_time": neighbour.get("story_time_anchor")})
         else:
             table, key = "writing_chapter_drafts", "chapter_uid"
-            scenes = self.db.query("SELECT scene_number FROM writing_scenes WHERE chapter_uid=? ORDER BY scene_number",
-                                   (object_uid,))
+            chapter_times = [parse_time(obj.get("story_time_start")), parse_time(obj.get("story_time_end"))]
+            if obj.get("story_time_start") and chapter_times[0] is None:
+                add("info", "unparsed_chapter_start", "Chapter start time is not ISO-8601; ordering checks may be incomplete.")
+            if obj.get("story_time_end") and chapter_times[1] is None:
+                add("info", "unparsed_chapter_end", "Chapter end time is not ISO-8601; ordering checks may be incomplete.")
+            if all(chapter_times):
+                try:
+                    if chapter_times[0] > chapter_times[1]:
+                        add("warning", "chapter_time_range_reversed", "Chapter start time is later than its end time.")
+                except TypeError:
+                    add("info", "mixed_timezone_awareness", "Chapter time range mixes timezone-aware and naive values.")
+            scenes = [dict(x) for x in self.db.query(
+                "SELECT scene_uid,scene_number,order_index,story_time_anchor FROM writing_scenes "
+                "WHERE chapter_uid=? ORDER BY order_index,scene_uid", (object_uid,))]
             numbers = [int(x["scene_number"]) for x in scenes]
-            if numbers and numbers != list(range(1, len(numbers)+1)):
-                add("warning", "scene_number_gap", "Scene numbering contains gaps or duplicates.")
+            if numbers != list(range(1, len(numbers) + 1)):
+                add("warning", "scene_number_gap", "Scene numbering contains gaps or is not ordered consecutively.",
+                    {"scene_numbers": numbers})
+            previous = None
+            for scene in scenes:
+                parsed = parse_time(scene.get("story_time_anchor"))
+                if parsed is None:
+                    continue
+                if previous is not None:
+                    try:
+                        if parsed < previous[1]:
+                            add("warning", "chapter_scene_time_order_conflict",
+                                "Scene time anchors move backwards relative to scene order.",
+                                {"previous_scene_uid": previous[0], "scene_uid": scene["scene_uid"]})
+                    except TypeError:
+                        add("info", "mixed_scene_timezones",
+                            "Scene time anchors use incompatible timezone awareness; comparison was skipped.")
+                        break
+                previous = (scene["scene_uid"], parsed)
+
         drafts = [dict(x) for x in self.db.query(
-            "SELECT draft_uid,content,content_hash,status,version_no FROM %s WHERE branch_uid=? AND %s=? ORDER BY version_no"
-            % (table, key), (branch_uid, object_uid))]
-        for draft in drafts:
+            "SELECT draft_uid,content,content_hash,status,version_no,parent_draft_uid,created_at "
+            "FROM %s WHERE branch_uid=? AND %s=? ORDER BY version_no,draft_uid" % (table, key),
+            (branch_uid, object_uid))]
+        draft_by_uid = {x["draft_uid"]: x for x in drafts}
+        for index, draft in enumerate(drafts, 1):
             actual = hashlib.sha256(draft["content"].encode("utf-8")).hexdigest()
             if actual != draft["content_hash"]:
-                add("error", "candidate_hash_mismatch", "Candidate %s failed its content hash check." % draft["draft_uid"])
+                add("error", "candidate_hash_mismatch",
+                    "Candidate %s failed its content hash check." % draft["draft_uid"],
+                    {"draft_uid": draft["draft_uid"], "stored_hash": draft["content_hash"],
+                     "actual_hash": actual})
+            if int(draft["version_no"]) != index:
+                add("error", "candidate_version_sequence_gap", "Candidate version sequence is not contiguous.",
+                    {"draft_uid": draft["draft_uid"], "version_no": draft["version_no"]})
+            parent_uid = draft.get("parent_draft_uid")
+            if parent_uid:
+                parent_draft = draft_by_uid.get(parent_uid)
+                if not parent_draft:
+                    add("error", "candidate_parent_missing", "Candidate parent is missing from this branch and target.",
+                        {"draft_uid": draft["draft_uid"], "parent_draft_uid": parent_uid})
+                elif int(parent_draft["version_no"]) >= int(draft["version_no"]):
+                    add("error", "candidate_parent_order_invalid", "Candidate parent must be an earlier version.",
+                        {"draft_uid": draft["draft_uid"], "parent_draft_uid": parent_uid})
+        accepted = [x for x in drafts if x["status"] == "accepted"]
         accepted_uid = state.get("accepted_draft_uid")
         if accepted_uid and not any(x["draft_uid"] == accepted_uid and x["status"] == "accepted" for x in drafts):
-            add("error", "accepted_pointer_invalid", "Accepted Candidate pointer does not resolve to an accepted version.")
+            add("error", "accepted_pointer_invalid", "Accepted Candidate pointer does not resolve to an accepted version.",
+                {"accepted_draft_uid": accepted_uid})
+        if len(accepted) > 1:
+            add("error", "multiple_accepted_candidates", "More than one Candidate is marked accepted for this target.",
+                {"draft_uids": [x["draft_uid"] for x in accepted]})
+        if accepted and not accepted_uid:
+            add("error", "accepted_pointer_missing", "An accepted Candidate exists but the target has no accepted pointer.")
         if not drafts:
             add("info", "no_candidates", "No Candidate versions exist yet.")
+
+        counts = {severity: sum(1 for item in findings if item["severity"] == severity)
+                  for severity in ("error", "warning", "suggestion", "info")}
         return {"target_type": object_type, "target_uid": object_uid,
-                "finding_count": len(findings), "findings": findings,
-                "scope": "deterministic_structure_and_candidate_integrity",
-                "semantic_continuity_checked": False}
+                "finding_count": len(findings), "counts": counts, "findings": findings,
+                "scope": "deterministic_integrity_and_continuity_signals",
+                "semantic_continuity_checked": False,
+                "checks": ["target_ownership", "metadata_json", "candidate_hashes",
+                           "candidate_parent_chain", "accepted_pointer", "scene_numbering",
+                           "parseable_story_time_order", "pov_and_location_metadata"]}

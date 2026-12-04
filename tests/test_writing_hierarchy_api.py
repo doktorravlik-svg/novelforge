@@ -50,8 +50,21 @@ def run():
         assert details["beats"][0]["beat_uid"] == beat["beat_uid"]
         assert a.get_writing_target("main", "chapter", chapter["chapter_uid"])["state"]["outline_text"] == "Reveal the clue."
         audit = a.audit_writing_target("main", "scene", scene["scene_uid"])
-        assert audit["scope"] == "deterministic_structure_and_candidate_integrity"
+        assert audit["scope"] == "deterministic_integrity_and_continuity_signals"
         assert audit["semantic_continuity_checked"] is False
+        assert "candidate_parent_chain" in audit["checks"]
+        assert set(audit["counts"]) == {"error", "warning", "suggestion", "info"}
+        # Deterministic chronology check: scene order must not move backwards in time.
+        scene2 = a.create_writing_object("main", "scene", "Later Scene", chapter["chapter_uid"])
+        v = a.get_state_version("main")
+        a.update_writing_metadata("main", "scene", scene["scene_uid"],
+                                  {"story_time_anchor": "2026-01-02T12:00:00"}, v)
+        v = a.get_state_version("main")
+        a.update_writing_metadata("main", "scene", scene2["scene_uid"],
+                                  {"story_time_anchor": "2026-01-01T12:00:00"}, v)
+        chapter_audit = a.audit_writing_target("main", "chapter", chapter["chapter_uid"])
+        assert any(x["code"] == "chapter_scene_time_order_conflict"
+                   for x in chapter_audit["findings"])
         v = a.get_state_version("main")
         a.archive_scene_item("main", scene["scene_uid"], "note", note["note_uid"], v)
         assert a.get_state_version("main") == v + 1
