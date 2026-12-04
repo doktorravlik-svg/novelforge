@@ -82,3 +82,8 @@ CI includes Python worker tests and Node syntax validation. This does not yet te
 - `sillytavern-extension/README.md`: installation and capture fidelity notes.
 - Candidate metadata now stores `capture_fidelity`; the Adapter does not claim every source is byte-identical provider output.
 - Streaming capture uses ST 1.19.1's cumulative STREAM_TOKEN_RECEIVED text snapshot. The fallback is explicitly tagged `stored_pre_regex` or `stored_message_fallback`.
+
+
+## RP integration behavior
+
+When the extension mode is RP, it uses the same captured source text but calls the strict orchestration operation with explicit state persistence. Valid Events/Tracker Updates and other permitted state blocks are committed atomically; valid prose-only turns remain no-state-change. No Freeform/Scene/Chapter Candidate is created. The worker smoke test verifies RP state writes and zero manuscript drafts.
