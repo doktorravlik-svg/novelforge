@@ -169,7 +169,8 @@ class WritingMixin:
         """Return an ordered, branch-aware chapter timeline with authoring progress."""
         belongs = self.db.query(
             "SELECT 1 FROM writing_chapters c JOIN writing_books b ON b.book_uid=c.book_uid "
-            "JOIN branches br ON br.story_uid=b.story_uid WHERE br.branch_uid=? AND c.chapter_uid=?",
+            "JOIN writing_projects p ON p.project_uid=b.project_uid "
+            "JOIN branches br ON br.story_uid=p.story_uid WHERE br.branch_uid=? AND c.chapter_uid=?",
             (branch_uid, chapter_uid))
         if not belongs:
             raise StorageError("chapter does not belong to branch story")

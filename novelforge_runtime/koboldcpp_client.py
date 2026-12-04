@@ -57,6 +57,11 @@ class KoboldCPPClient:
             event.set()
         if response is not None:
             try:
+                sock = response.fp.raw._sock
+                sock.shutdown(socket.SHUT_RDWR)
+            except (AttributeError, OSError):
+                pass
+            try:
                 response.close()
             except Exception:
                 pass
