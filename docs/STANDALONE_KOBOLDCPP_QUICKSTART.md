@@ -9,6 +9,8 @@ NovelForge now includes a standalone CLI and a loopback-only Authoring Desk UI. 
 - NovelForge Core JSON and full `novelforge_fields.registry.json`.
 - Repository root as the working directory.
 
+If KoboldCPP is started with `--password`, configure the same password as an environment variable and set its name in the selected provider's `api_key_env` field. NovelForge sends it as `Authorization: Bearer ...`; KoboldCPP 1.125.1 requires the key for text generation endpoints while `/v1/models` remains available without it. See the [official connection guide](https://koboldcpp.net/src/content/docs/docs/api/connect-apps.mdoc).
+
 ## 1. Check local services
 
 ```powershell
@@ -79,7 +81,7 @@ python -m novelforge_runtime edit --branch my-story-main --target-type freeform 
 ```
 
 
-## Standalone Authoring Desk UI
+## 6. Standalone Authoring Desk UI
 
 Start the local authoring interface from the repository root:
 
