@@ -64,6 +64,10 @@ ROLE_DEFINITIONS = {
     },
 }
 
+MAX_ROLE_PROMPT_CHARS = 20000
+MAX_SOURCE_CANDIDATE_CHARS = 500000
+MAX_ROLE_REPORT_CHARS = 300000
+
 _ALLOWED_PROFILE_KEYS = {
     "temperature", "top_p", "top_k", "min_p", "max_tokens", "rep_pen",
     "rep_pen_range", "dry_multiplier", "dry_base", "dry_allowed_length",
@@ -106,7 +110,9 @@ class AgentRoleRunner:
         if candidate is None:
             raise AgentRoleError("source Candidate does not belong to this branch and target")
         content = candidate.get("content")
-        actual_hash = hashlib.sha256(content.encode("utf-8")).hexdigest() if isinstance(content, str) else None
+        if not isinstance(content, str) or len(content) > MAX_SOURCE_CANDIDATE_CHARS:
+            raise AgentRoleError("source Candidate exceeds the 500000-character review limit")
+        actual_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
         if not actual_hash or actual_hash != candidate.get("content_hash"):
             raise AgentRoleError("source Candidate content hash mismatch")
         return candidate
@@ -121,8 +127,8 @@ class AgentRoleRunner:
         spec = ROLE_DEFINITIONS[role_id]
         if not isinstance(branch_uid, str) or not branch_uid.strip():
             raise AgentRoleError("branch_uid is required")
-        if not isinstance(prompt, str) or not prompt.strip():
-            raise AgentRoleError("prompt must be a non-empty string")
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_ROLE_PROMPT_CHARS:
+            raise AgentRoleError("prompt must contain 1-20000 characters")
         if mode not in ("Novel", "Co-writer", "Universal"):
             raise AgentRoleError("Agent Roles support writing modes only; RP remains separate")
         request_uid = request_uid or ("nfrole-" + uuid.uuid4().hex)
@@ -202,6 +208,8 @@ class AgentRoleRunner:
             raise AgentRoleError("role execution cancelled")
         if not isinstance(raw_report, str) or not raw_report.strip():
             raise AgentRoleError("provider returned an empty role report")
+        if len(raw_report) > MAX_ROLE_REPORT_CHARS:
+            raise AgentRoleError("provider role report exceeds the 300000-character limit")
         end_version = adapter.get_state_version(branch_uid)
         if end_version != start_version:
             raise AgentRoleError(
@@ -221,6 +229,7 @@ class AgentRoleRunner:
                 "block_count": len(context.get("blocks", [])),
                 "estimated_tokens": context.get("est_tokens", 0),
                 "dropped_count": len(context.get("dropped", [])),
+                "source_refs": context.get("source_map", context.get("sources", [])),
             },
             "report": raw_report,
             "persisted": False,
