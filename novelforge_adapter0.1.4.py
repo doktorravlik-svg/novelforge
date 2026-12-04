@@ -804,7 +804,8 @@ class Adapter:
                            "record_deps","wal","quarantine","summaries","init_cards",
                            "scene_state","message_revisions","branch_snapshots",
                             "writing_projects","writing_series","writing_books","writing_arcs",
-                            "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats",\n                            "writing_scene_drafts","writing_chapter_drafts","writing_audit"}
+                            "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats",
+                            "writing_scene_drafts","writing_chapter_drafts","writing_audit"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
@@ -853,7 +854,9 @@ class Adapter:
                              "idx_writing_books_project","idx_writing_arcs_book",
                              "idx_writing_chapters_book","idx_writing_scenes_chapter",
                              "idx_writing_notes_scene_order","idx_writing_notes_branch_scene",
-                             "idx_writing_beats_scene_order","idx_writing_beats_branch_scene","idx_writing_object_state_lookup",\n                            "idx_scene_drafts_version","idx_scene_drafts_branch_object","idx_chapter_drafts_version",\n                            "idx_chapter_drafts_branch_object","idx_writing_audit_branch_object"}
+                             "idx_writing_beats_scene_order","idx_writing_beats_branch_scene","idx_writing_object_state_lookup",
+                            "idx_scene_drafts_version","idx_scene_drafts_branch_object","idx_chapter_drafts_version",
+                            "idx_chapter_drafts_branch_object","idx_writing_audit_branch_object"}
         indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
         missing_indexes = required_indexes - indexes
         if missing_indexes:
@@ -861,7 +864,14 @@ class Adapter:
         required_triggers = {"trg_writing_object_state_owner_insert","trg_writing_object_state_owner_update",
                              "trg_writing_scene_notes_owner_insert","trg_writing_scene_notes_owner_update",
                              "trg_writing_scene_beats_owner_insert","trg_writing_scene_beats_owner_update",
-                             "trg_wos_state_ai","trg_wos_state_au","trg_wos_state_ad","trg_wsn_state_ai","trg_wsn_state_au","trg_wsn_state_ad","trg_wsb_state_ai","trg_wsb_state_au","trg_wsb_state_ad",\n                             "trg_scene_draft_owner_insert","trg_chapter_draft_owner_insert",\n                             "trg_scene_draft_immutable","trg_chapter_draft_immutable",\n                             "trg_scene_draft_no_delete","trg_chapter_draft_no_delete",\n                             "trg_writing_accept_scene_insert","trg_writing_accept_chapter_insert",\n                             "trg_writing_accept_scene_update","trg_writing_accept_chapter_update",\n                             "trg_writing_audit_owner_insert","trg_writing_audit_immutable_update",\n                             "trg_writing_audit_immutable_delete"}
+                             "trg_wos_state_ai","trg_wos_state_au","trg_wos_state_ad","trg_wsn_state_ai","trg_wsn_state_au","trg_wsn_state_ad","trg_wsb_state_ai","trg_wsb_state_au","trg_wsb_state_ad",
+                             "trg_scene_draft_owner_insert","trg_chapter_draft_owner_insert",
+                             "trg_scene_draft_immutable","trg_chapter_draft_immutable",
+                             "trg_scene_draft_no_delete","trg_chapter_draft_no_delete",
+                             "trg_writing_accept_scene_insert","trg_writing_accept_chapter_insert",
+                             "trg_writing_accept_scene_update","trg_writing_accept_chapter_update",
+                             "trg_writing_audit_owner_insert","trg_writing_audit_immutable_update",
+                             "trg_writing_audit_immutable_delete"}
         triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
         if required_triggers - triggers:
             raise StorageError("missing writing ownership triggers: " + ",".join(sorted(required_triggers - triggers)))
