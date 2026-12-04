@@ -99,6 +99,11 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         "koboldcpp": kobold_status, "model": runtime.model})
                 elif parsed.path == "/api/branches":
                     self._send(200, {"ok": True, "branches": adapter.list_branches()})
+                elif parsed.path == "/api/hierarchy":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    if not branch_uid:
+                        raise ValueError("branch_uid is required")
+                    self._send(200, {"ok": True, "hierarchy": adapter.get_writing_hierarchy(branch_uid)})
                 elif parsed.path == "/api/documents":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     if not branch_uid:
@@ -106,10 +111,13 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     self._send(200, {"ok": True, "documents": adapter.list_freeform_documents(branch_uid)})
                 elif parsed.path == "/api/drafts":
                     branch_uid = (query.get("branch_uid") or [""])[0]
-                    document_uid = (query.get("document_uid") or [""])[0]
-                    if not branch_uid or not document_uid:
-                        raise ValueError("branch_uid and document_uid are required")
-                    self._send(200, {"ok": True, "drafts": adapter.list_freeform_drafts(branch_uid, document_uid)})
+                    target_type = (query.get("target_type") or ["freeform"])[0]
+                    target_uid = (query.get("target_uid") or query.get("document_uid") or [""])[0]
+                    if not branch_uid or not target_uid:
+                        raise ValueError("branch_uid and target_uid are required")
+                    drafts = (adapter.list_freeform_drafts(branch_uid, target_uid) if target_type == "freeform"
+                              else adapter.list_drafts(branch_uid, target_type, target_uid))
+                    self._send(200, {"ok": True, "drafts": drafts})
                 else:
                     self._send(404, {"ok": False, "error": "not found"})
             except Exception as exc:
