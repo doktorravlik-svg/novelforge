@@ -514,3 +514,16 @@ See `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md`. Current candidat
 - This is a source change, not a verified checkpoint until GitHub Actions runs for the final implementation HEAD are observed. No Windows browser or KoboldCPP test has been performed.
 
 Next: check CI on the implementation HEAD; if green, migrate shared navigation/request context in a separate slice. Keep feature-owned mention, command palette and pipeline collections in their eventual domain modules.
+
+
+## Navigation/request state migration — 2026-12-04
+
+- Centralized branch/document/target/details and generation/Agent Role/Pipeline request lifecycle fields in `modules/state.js`.
+- Added context snapshots and stale-response guards for Candidate, details, timeline, hierarchy, documents, continuity mention index and Agent report history.
+- Navigation cancels active generation through the server endpoint as well as existing Agent Role/Pipeline cancellation.
+- Generation request cleanup is UID-guarded; old completion cannot clear a different active request.
+- Pipeline steps check the captured navigation context before and after each role; stale output is discarded rather than attached to the newly selected branch/target.
+- Branch and document creation now use the same selection functions as manual navigation.
+- Extended static/Node tests for state defaults, context snapshots, persistence exclusion and cancellation/lifecycle routing.
+
+The code and test changes are committed to the working branch. CI has not yet been confirmed for the final branch head, and Windows/browser/KoboldCPP runtime testing remains outstanding.
