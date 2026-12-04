@@ -1,5 +1,6 @@
 """Adapter-facing, branch-aware and side-effect-free raw contract validation tests."""
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -121,6 +122,43 @@ status: active
         self.assertEqual(result["commit"], "noop")
         self.assertEqual(result["validation"]["status"], "valid_no_state_change")
         self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
+
+    def test_strict_orchestration_rolls_back_every_write_on_commit_failure(self):
+        self.adapter.db.exec(
+            "CREATE TRIGGER force_ledger_abort BEFORE INSERT ON ledger "
+            "BEGIN SELECT RAISE(ABORT, 'forced ledger failure'); END"
+        )
+        before = {
+            "version": self.adapter.get_state_version("branch-a"),
+            "events": self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"],
+            "ledger": self.adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='branch-a'")[0]["n"],
+            "revisions": self.adapter.db.query("SELECT COUNT(*) AS n FROM message_revisions")[0]["n"],
+            "quarantine": self.adapter.db.query("SELECT COUNT(*) AS n FROM quarantine")[0]["n"],
+        }
+        raw = """[EVENT|E2|Day 1, 10:05|chr_a|забрал ключ|ключ у героя|герой получил доступ|P1]
+[TRACKER_UPDATE]
+type: item
+id: key_a
+field: owner
+scope: mutable
+ref: E2
+was: nobody
+now: chr_a
+cause: герой забрал ключ
+when: Day 1, 10:05
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.adapter.orchestrate_strict("branch-a", "m-rollback", "s1", 0, raw)
+        after = {
+            "version": self.adapter.get_state_version("branch-a"),
+            "events": self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"],
+            "ledger": self.adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='branch-a'")[0]["n"],
+            "revisions": self.adapter.db.query("SELECT COUNT(*) AS n FROM message_revisions")[0]["n"],
+            "quarantine": self.adapter.db.query("SELECT COUNT(*) AS n FROM quarantine")[0]["n"],
+        }
+        self.assertEqual(after, before)
 
     def test_strict_orchestration_parser_parity_for_init_scene_summary(self):
         raw = """[INIT:LOCATION]
