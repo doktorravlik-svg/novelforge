@@ -114,6 +114,14 @@ function installCaptureHooks() {
         }, { stage: ctx.messageFormatter.stage.BEFORE_REGEX, order: ctx.messageFormatter.order?.EARLIEST ?? 0 });
         formatterHookInstalled = true;
     }
+    eventSource.on(event_types.GENERATION_STOPPED, () => {
+        const processor = getContext().streamingProcessor;
+        const messageId = Number(processor?.messageId);
+        if (Number.isInteger(messageId) && messageId >= 0) {
+            streamSnapshots.delete(messageId);
+            preRegexSnapshots.delete(messageId);
+        }
+    });
     eventSource.on(event_types.STREAM_TOKEN_RECEIVED, (text) => {
         if (!settings().enabled || settings().mode === 'RP') return;
         const processor = getContext().streamingProcessor;
@@ -133,6 +141,13 @@ async function onMessageReceived(messageId, generationType) {
         return;
     }
     const ctx = getContext();
+    const processor = ctx.streamingProcessor;
+    if (processor && Number(processor.messageId) === Number(messageId)
+            && (processor.isStopped || processor.abortController?.signal?.aborted)) {
+        streamSnapshots.delete(Number(messageId));
+        preRegexSnapshots.delete(Number(messageId));
+        return;
+    }
     const message = ctx.chat?.[Number(messageId)];
     if (!message || message.is_user || message.is_system) return;
     const identity = await ensureChatStorage();
