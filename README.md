@@ -4,7 +4,7 @@ NovelForge предназначен прежде всего для написа�
 Adapter хранит канон и состояние, строит контекст и управляет Candidate/Accepted Manuscript.
 KoboldCPP поддерживается напрямую, без обязательного SillyTavern; SillyTavern остаётся дополнительным интерфейсом.
 
-> Актуальный статус на 2026-12-04: рабочая ветка work/novelforge-output-contract-e1-e8, актуальный HEAD см. в GitHub branch page, PR #3 открыт, main не изменён. Кодовый HEAD 84377c53e23dc0796ee776c584592449e73a29f5 прошёл Push CI (run 47346767439) и PR CI (run 47346774904). Реализованы модульный Adapter, Standalone Runtime с KoboldCPP и OpenAI-compatible provider transports, Authoring Desk, Canon Proposals/Review, structured Continuity Declarations, Character Location Timeline, Event Linking, Impact/Stale Analysis, Agent Role progress/cancellation, Editorial Review, Integrity Audit, Diagnostics, Profiles и Backup/Restore. Live-проверки локальных/внешних провайдеров, свежий behavioral gate и запуск внутри реального SillyTavern остаются отдельными проверками; см. docs/PROJECT_HANDOFF_2026-12-04.md.
+> Актуальный статус на 2026-12-04: рабочая ветка work/novelforge-output-contract-e1-e8, PR #3 открыт, main не изменён. Проверяйте актуальный HEAD и CI runs по ссылкам на ветку/PR; исторические SHA и run IDs из предыдущих этапов не являются статусом текущего кода. Реализованы модульный Adapter, Standalone Runtime с KoboldCPP и OpenAI-compatible provider transports, Authoring Desk, Canon Proposals/Review, structured Continuity Declarations, Character Location Timeline, Event Linking, Impact/Stale Analysis, Agent Role progress/cancellation, Editorial Review, Integrity Audit, Diagnostics, Profiles и Backup/Restore. Live-проверки локальных/внешних провайдеров, свежий behavioral gate и запуск внутри реального SillyTavern остаются отдельными проверками; см. docs/PROJECT_HANDOFF_2026-12-04.md.
 
 ---
 
@@ -80,7 +80,7 @@ python -m novelforge_runtime serve
 
 UI работает без SillyTavern и использует выбранный Runtime provider. Authoring Desk включает ветки и Freeform, Project/Series/Book/Arc/Chapter/Scene hierarchy, Novel/Co-writer/Universal generation, Candidate review/reject/accept, ручную редакцию в виде новой immutable child Candidate, сравнение версий, Chapter/Scene metadata, outline, Scene Notes/Beats, Chapter Timeline, Character Location Timeline, Event Linking, read-only Impact/Stale Analysis, Agent Roles с streaming progress и cancellation, Context Pack Inspector, Canon Review (proposal → approve/reject → explicit apply), declared Continuity Review, Editorial Review, Integrity Audit, Runtime Diagnostics и управление профилями. Сервер использует Adapter и SQLite, привязывается только к loopback; SillyTavern не требуется.
 
-Подробности о timeline/event linking/impact: [CONTINUITY_TIMELINES_AND_IMPACT.md](docs/CONTINUITY_TIMELINES_AND_IMPACT.md). Дополнительный анализ похожих систем и решений для дальнейшего развития: [REFERENCE_PROJECTS_REVIEW_2026-12-04.md](docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md).
+Подробности о timeline/event linking/impact: [CONTINUITY_TIMELINES_AND_IMPACT.md](docs/CONTINUITY_TIMELINES_AND_IMPACT.md). UX/UI 2.0 contract и карта существующих API: [UX_UI_2_0_ARCHITECTURE.md](docs/UX_UI_2_0_ARCHITECTURE.md). Дополнительный анализ похожих систем и решений для дальнейшего развития: [REFERENCE_PROJECTS_REVIEW_2026-12-04.md](docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md).
 
 ## 4. Контракт вывода (Core 2.2.4)
 

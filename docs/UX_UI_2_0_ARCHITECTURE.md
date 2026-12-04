@@ -1,0 +1,148 @@
+# NovelForge UX/UI 2.0 — Architecture and API Contract
+
+Status: approved implementation contract; first phase is a presentation-layer refactor of the existing Standalone Authoring Desk. This document does not authorize a framework migration or changes to Canon/Candidate lifecycle.
+
+## 1. Goals and non-goals
+
+### Goals
+- Replace the current two-column navigation + long stacked panel page with a three-pane writing workspace.
+- Make manuscript navigation, prose editing and contextual review visible without duplicating existing backend capabilities.
+- Keep KoboldCPP direct connection and Standalone operation; SillyTavern remains optional.
+- Preserve the current Python HTTP server, vanilla HTML/CSS/JavaScript and Adapter/Runtime APIs during the foundation phase.
+- Keep all technical actions explicit and all generated prose/reviews non-destructive.
+
+### Non-goals for Phase A
+- No React/Tailwind/shadcn migration.
+- No new persistence schema for UI preferences.
+- No rich-text editor replacement until a concrete editing requirement proves textarea insufficient.
+- No automatic Canon writes, Candidate acceptance, hidden agent chains or automatic report saves.
+- No changes to Adapter schema or Core 2.2.4.
+
+## 2. Workspace layout
+
+Desktop: CSS Grid with three resizable columns. Initial target widths: left 260px, center minmax(420px, 1fr), right 340px. Clamp widths to usable minimums; collapse the Inspector and Navigation to drawers on narrow screens. Do not force horizontal scrolling on mobile.
+
+### Left — Project Navigator
+- Active branch selector and branch actions.
+- Project → Series → Book → Arc → Chapter → Scene tree, with legal-parent validation for create/reorder/move.
+- Freeform documents as a separate group, not fake manuscript hierarchy nodes.
+- Scene/chapter status and word counts only where values are available and clearly labelled as manuscript vs Candidate counts.
+- Global search is a later increment; initial phase retains refresh and selection behavior.
+
+Existing API:
+- GET /api/branches; POST /api/branches
+- GET /api/hierarchy?branch_uid=...; POST /api/hierarchy
+- GET /api/documents?branch_uid=...; POST /api/documents
+
+### Center — Writing Surface
+- Breadcrumb: Project / Book / Chapter / Scene or Freeform document.
+- Current Candidate/editor content, revision reason, immutable parent/version context.
+- Generation instruction and mode as a compact Prompt Bar; generation/cancellation remain explicit.
+- Word count for the currently displayed text; distinguish selected Candidate from accepted manuscript.
+- Zen mode hides side panes but does not change data or generation state.
+- Diff mode is a view over two immutable versions. Paragraph-level accept/reject, when implemented, creates a new child Candidate; never edits either source version.
+
+Existing API:
+- GET /api/drafts?branch_uid=...&target_type=...&target_uid=...
+- POST /api/generate; POST /api/generate/cancel
+- POST /api/drafts/manual
+- POST /api/drafts/{draft_uid}/review|reject|accept
+- Existing Candidate comparison is retained; UI only changes where/how it is presented.
+
+### Right — Inspector
+Use tabs with stable selection and independent scroll:
+1. Scene & Canon — target metadata, outline, notes, beats, structured continuity declarations, Canon Proposals.
+2. Agents — Agent Roles, progress/cancel, ephemeral result, explicit Save Report, saved report history and report comparison.
+3. Candidates — Candidate list, statuses, provenance, compare, accepted pointer; distinguish Candidate acceptance from Canon validity.
+4. Checks — Integrity Audit, Editorial Review, declared continuity, Character Location Timeline, Event Links, Impact/Stale, Context Pack Inspector.
+
+Existing API:
+- GET /api/writing/details; POST /api/writing/save
+- GET /api/canon-proposals; POST /api/canon-proposals
+- GET /api/agent-roles; POST /api/agent-roles/run|cancel
+- GET /api/agent-roles/status
+- POST /api/agent-reports/save
+- GET /api/agent-reports and GET /api/agent-reports/{report_uid}
+- GET /api/audit and GET /api/editorial-review
+- GET /api/continuity/locations and GET /api/continuity/events
+- GET /api/impact; GET /api/context
+
+## 3. Interaction and state contract
+
+- One active branch and one active writing target are the source of truth for all pane data.
+- Changing branch invalidates in-flight view requests and clears target-scoped selections; it must not cancel an in-flight Agent Role unless the author explicitly requests cancellation.
+- Changing target refreshes Candidate list, metadata, timeline and checks. Keep tab selection where possible.
+- Navigation tree identity is UID-based internally; UI labels show human titles, not raw UIDs. UIDs remain available in an Advanced/diagnostics disclosure and copy action.
+- Persist only view preferences (pane widths, collapsed panes, active Inspector tab, Zen state, theme) in browser-local UI settings. Manuscript, Candidates, Canon and Agent Reports remain in SQLite through Adapter APIs.
+- Never treat an ephemeral Agent Role report as saved. A report appears in Saved Reports only after explicit Save succeeds.
+- Stale reports remain readable. Display stale reason and provenance; do not rewrite or delete them.
+- Errors: 400 invalid input, 404 missing resource, 409 optimistic version conflict, 413 oversized body, 422 domain validation/storage constraint, 429 Agent Role capacity, 500 unexpected server error. UI preserves the server error code/type and provides retry/refresh guidance where safe.
+- Use optimistic expected_version for existing mutation APIs. On 409, retain the author's unsaved text and offer reload/compare; never silently retry a destructive write.
+
+## 4. Data and safety invariants
+
+1. NovelForge is the source of truth for manuscript, branch, Canon and author data.
+2. Candidate generation creates a Candidate; explicit author action is required for review/acceptance.
+3. Accepting a Candidate does not automatically update Canon, Events, INIT, SUMMARY or run an LLM.
+4. Canon Proposal review and Apply remain separate explicit actions.
+5. Agent review roles are report-only. Writer delegates to the existing Candidate workflow.
+6. Agent Reports are immutable, branch-scoped auxiliary artifacts. Forking does not copy them; saving does not increment branch state_version.
+7. Impact/Stale is read-only and evidence-based. Branch-level staleness alone is not proof of a direct dependency.
+8. Continuity and timeline findings use author-declared metadata, never prose inference. Malformed metadata is surfaced as uncertain/incomplete, not silently converted into a factual absence.
+9. Local database, local inference and cloud inference are different statuses. Do not display “100% local” when the selected provider is remote.
+10. The Standalone HTTP server remains loopback-only.
+
+## 5. Design system
+
+Use CSS custom properties and small reusable classes in the current static UI:
+- Themes: Paper Light, Obsidian Dark, Sepia.
+- Semantic tokens: background, surface, raised surface, border, primary text, muted text, accent, success, warning, danger.
+- Consistent spacing scale, focus ring, hover/selected/disabled states, compact controls and readable prose typography.
+- Keyboard focus must remain visible. All tabs/buttons have accessible names and correct tab semantics.
+- No dependency or build step in Phase A; Windows BAT setup remains unchanged.
+
+## 6. Delivery phases
+
+### A — UI Foundation (P0)
+Three panes, responsive collapse, branch selector, hierarchy/freeform navigation, Inspector tabs, status bar, theme tokens, Zen mode, persisted view preferences. Existing API behavior unchanged.
+
+Acceptance: existing UI workflows still work; branch/target changes never mix data; every existing panel is reachable; keyboard and narrow-window navigation work.
+
+### B — Writing Experience
+Center-first editor, prompt bar, word count, Original/Candidate/Diff, safe compare, selection actions, command palette. Paragraph merge only by creating a child Candidate.
+
+### C — Editorial Intelligence
+Structured report findings, anchored annotations with content hash validation, inline comments, improved Canon Proposal review, Character Sheets and Scene Planning Board.
+
+### D — Agent Workflows
+Explicit workflow presets and sequential/parallel orchestration, per-role provider/profile routing, budget/usage reporting, cancellation, resumable job history. No hidden chaining or automatic approval.
+
+### E — World and Timeline
+Visual timeline, event board, World Bible and relationship views derived from declared data and provenance. No unsupported chronology/travel inference.
+
+### F — Project Experience
+Onboarding, demo project, Markdown/DOCX import, writing sessions/goals/stats, surfaced backup/restore, portable export/import with dry-run and integrity checks.
+
+### G — Polish and validation
+Accessibility, performance, responsive behavior, Windows launcher workflow, KoboldCPP local behavioral gate and optional real SillyTavern bridge validation.
+
+## 7. Phase A implementation checklist
+
+- [ ] Map every current DOM panel and JS handler to one of the three panes/tabs.
+- [ ] Add semantic layout wrappers and CSS Grid without moving API/business logic.
+- [ ] Add Inspector tab state and accessible tab keyboard behavior.
+- [ ] Add collapsible left/right panes and Zen mode.
+- [ ] Add responsive layout and prevent pane state from leaking across branches.
+- [ ] Add status bar with database/provider/local-vs-cloud distinction.
+- [ ] Add Paper Light/Obsidian Dark/Sepia tokens.
+- [ ] Run Python compile, UI JavaScript syntax, standalone API, Agent Role and continuity/impact tests.
+- [ ] Verify all existing buttons/IDs/handlers remain connected.
+- [ ] Update README and PROJECT_HANDOFF with exact commit and CI state.
+
+## 8. Deferred API gaps identified by audit
+
+- Agent Role job admission needs a bounded concurrency/history policy and graceful shutdown cancellation.
+- Unknown saved Agent Report should be HTTP 404, not generic validation error.
+- Impact classification should distinguish direct source, explicit context reference, later downstream Candidate source, unknown stale dependency and not-stale.
+- Malformed persisted continuity metadata must be surfaced; absence of parseable declarations is not proof of an unmet prerequisite.
+- Validate malformed Agent Role request fields before starting a worker; keep error mapping deterministic.

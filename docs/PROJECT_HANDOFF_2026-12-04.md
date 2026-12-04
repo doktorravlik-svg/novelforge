@@ -276,3 +276,25 @@ python contract_smoke_check.py
 
 - CI для нового HEAD должен подтвердить новый тест; до его завершения считать его добавленным, но не проверенным.
 
+
+
+## 12. Продолжение: API audit и UX/UI 2.0 (2026-12-04)
+
+### UX/UI 2.0 contract
+
+Создан docs/UX_UI_2_0_ARCHITECTURE.md: зафиксирована трёхпанельная структура, карта существующих API по панелям, state/error contract, safety invariants, этапы A–G и acceptance criteria. Phase A выполняется на текущем Python + static HTML/CSS/JS стеке; React/build migration не входит в этот этап. Existing business logic/API are to be reused, not rewritten.
+
+### API audit — исправления в текущей ветке
+
+- Agent Role job admission ограничен 8 одновременными задачами и 100 записями истории; терминальные записи удаляются для освобождения места. Capacity exhaustion возвращает HTTP 429.
+- HTTP server shutdown выставляет cancel events для активных Agent Roles, вызывает provider cancellation hook и ожидает завершения worker threads до 2 секунд.
+- Завершённые worker references удаляются из реестра потоков.
+- Неизвестный сохранённый Agent Report теперь использует NotFoundError и HTTP 404, а не общий HTTP 422.
+- Added HTTP regression tests for parallel Agent Roles, shutdown, missing report 404, VersionConflict 409 and unexpected 500.
+- Malformed persisted Scene continuity metadata теперь формирует finding declared_continuity_metadata_malformed; если ранняя metadata нечитаема, отсутствие knowledge/event/presence evidence классифицируется как unknown/info, а не как доказанное нарушение.
+- Impact/Stale classification уточнена: direct_source, context_reference, downstream_source, branch_scope_unknown, not_stale. Counts expose downstream_source. Reports remain immutable and branch-scoped.
+- Добавлены regression tests для malformed metadata и report impact classification; подробности в docs/CONTINUITY_TIMELINES_AND_IMPACT.md.
+
+Проверки: не объявлять новые тесты пройденными до GitHub Actions для актуального HEAD. Live KoboldCPP/Windows provider workflow остаётся отдельным локальным gate.
+
+Текущая точка продолжения: завершить API audit edge cases (malformed request payload types, branch isolation and exact error mapping), дождаться CI, затем выполнить Phase A three-pane UI Foundation, сохранить существующие DOM handlers/API and update this handoff.
