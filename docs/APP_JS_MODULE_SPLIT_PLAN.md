@@ -200,3 +200,8 @@ The change is still a focused workspace-preference slice. Navigation, Candidate,
 Completed the shared navigation/request state slice. The state object now owns branch/document/target/details and active generation, Agent Role and Pipeline request lifecycle fields. Context snapshot helpers are used to reject stale asynchronous results; navigation also explicitly cancels active generation/Agent Role/Pipeline work. Pipeline steps stop when their captured context is no longer current. New branch/document creation reuses the same selection lifecycle.
 
 See [`UI_STATE_INVENTORY_2026-12-04.md`](UI_STATE_INVENTORY_2026-12-04.md) for field ownership and invariants. Next: inspect CI for this exact branch head; then move to Navigator module extraction. Keep Candidate/editor collections and mention/command palette feature state out of this shared state module.
+
+
+## 15. Verification follow-up — 2026-12-04
+
+The first GitHub Actions run for the navigation/request migration failed at the standalone UI syntax step because the continuity-index stale-response catch guard was missing one closing brace. That brace was added in a follow-up commit; the test was extended to assert stale branch responses and pipeline outputs are discarded. The final corrected source has not yet received a confirmed CI result. Do not mark this slice green until the current head's workflow is checked.
