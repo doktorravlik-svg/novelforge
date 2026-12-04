@@ -90,7 +90,7 @@ python st_roundtrip.py
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
-record_deps, wal, quarantine, summaries, init_cards, scene_state, writing_projects, writing_series, writing_books, writing_arcs, writing_chapters, writing_scenes, writing_object_state, writing_scene_notes, writing_scene_beats`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+record_deps, wal, quarantine, summaries, init_cards, scene_state, writing_projects, writing_series, writing_books, writing_arcs, writing_chapters, writing_scenes, writing_object_state, writing_scene_notes, writing_scene_beats, writing_scene_drafts, writing_chapter_drafts, writing_audit`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
 
 ### 5.2. Commit (атомарный, оптимистичный)
 1. `expected_version` **обязателен**; несовпадение → `VersionConflict`.
@@ -126,7 +126,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 #### 5.8 Writing hierarchy (0.1.7-A)
 
-Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. Drafts, acceptance и Context Builder integration остаются следующими этапами.
+Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. В 0.1.9 добавлены immutable draft versions, explicit acceptance, audit и draft-aware snapshot format 3. Context Builder integration остаётся следующим этапом.
 
 
 
