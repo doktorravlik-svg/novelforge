@@ -44,17 +44,22 @@ class DeclaredContinuityMixin:
         """Persist author-declared continuity metadata with optimistic concurrency."""
         if not isinstance(continuity, dict):
             raise StorageError("continuity metadata must be a JSON object")
-        allowed = {"requires", "establishes", "requires_presence", "establishes_presence"}
+        allowed = {"requires", "establishes", "requires_presence", "establishes_presence", "requires_events", "establishes_events"}
         if set(continuity) - allowed:
             raise StorageError("unsupported continuity metadata keys")
         for key in allowed:
             if key in continuity and not isinstance(continuity[key], list):
                 raise StorageError(key + " must be a list")
-        for key in ("requires", "establishes", "requires_presence", "establishes_presence"):
+        for key in ("requires", "establishes", "requires_presence", "establishes_presence", "requires_events", "establishes_events"):
             for item in continuity.get(key, []):
                 if not isinstance(item, dict) or not isinstance(item.get("character_uid"), str) or not item["character_uid"].strip():
                     raise StorageError(key + " entries require character_uid")
-                field = "fact_id" if key in ("requires", "establishes") else "location_uid"
+                if key in ("requires", "establishes"):
+                    field = "fact_id"
+                elif key in ("requires_presence", "establishes_presence"):
+                    field = "location_uid"
+                else:
+                    field = "event_id"
                 if not isinstance(item.get(field), str) or not item[field].strip():
                     raise StorageError(key + " entries require " + field)
         if not self._writing_object_belongs(branch_uid, "scene", scene_uid):
@@ -112,11 +117,12 @@ class DeclaredContinuityMixin:
         current_index = next((i for i, row in enumerate(rows) if row["scene_uid"] == scene_uid), None)
         if current_index is None:
             raise StorageError("scene not found in its book")
-        established_facts, established_presence = set(), set()
+        established_facts, established_presence, established_events = set(), set(), set()
         for row in rows[:current_index]:
             block = self._continuity_metadata(row["metadata"])
             established_facts.update(self._knowledge_keys(block.get("establishes")))
             established_presence.update(self._presence_keys(block.get("establishes_presence")))
+            established_events.update(self._event_keys(block.get("establishes_events")))
         current = self._continuity_metadata(rows[current_index]["metadata"])
         findings = []
         for character_uid, fact_id in sorted(self._knowledge_keys(current.get("requires"))):
@@ -137,6 +143,27 @@ class DeclaredContinuityMixin:
                                     "location_uid": location_uid, "searched_scope": "earlier_scenes_in_same_book"},
                     "evidence": {"requirement": {"character_uid": character_uid, "location_uid": location_uid}},
                 })
+        for event_id in sorted(self._event_keys(current.get("requires_events"))):
+            if event_id not in established_events:
+                findings.append({
+                    "severity": "warning", "code": "declared_event_prerequisite_unmet",
+                    "message": "A scene requires an event not established in an earlier scene in this book.",
+                    "source_refs": {"scene_uid": scene_uid, "event_id": event_id,
+                                    "searched_scope": "earlier_scenes_in_same_book"},
+                    "evidence": {"requirement": {"event_id": event_id}},
+                })
         return {"scene_uid": scene_uid, "findings": findings,
                 "scope": "author_declared_metadata_only", "natural_language_inference": False,
                 "earlier_scene_count": current_index}
+
+    @staticmethod
+    def _event_keys(items):
+        keys = set()
+        if not isinstance(items, list):
+            return keys
+        for item in items:
+            if isinstance(item, dict):
+                event_id = item.get("event_id")
+                if isinstance(event_id, str) and event_id.strip():
+                    keys.add(event_id.strip())
+        return keys

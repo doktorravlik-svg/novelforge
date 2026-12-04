@@ -65,6 +65,21 @@ class DeclaredContinuityTests(unittest.TestCase):
             "requires": [{"character_uid": "char_a", "fact_id": "knows_secret"}]}})
         self.assertEqual(self.adapter.review_declared_continuity("b1", scene3["scene_uid"])["findings"], [])
 
+    def test_reports_unmet_event_requirement(self):
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "requires_events": [{"event_id": "evt_council"}]}})
+        result = self.adapter.review_declared_continuity("b1", self.second["scene_uid"])
+        self.assertEqual(result["findings"][0]["code"], "declared_event_prerequisite_unmet")
+
+    def test_event_established_in_prior_chapter_satisfies_requirement(self):
+        chapter2 = self.adapter.create_writing_object("b1", "chapter", "Chapter 2", self.book["book_uid"])
+        scene3 = self.adapter.create_writing_object("b1", "scene", "Third", chapter2["chapter_uid"])
+        self._set_metadata(self.first["scene_uid"], {"continuity_review": {
+            "establishes_events": [{"event_id": "evt_council"}]}})
+        self._set_metadata(scene3["scene_uid"], {"continuity_review": {
+            "requires_events": [{"event_id": "evt_council"}]}})
+        self.assertEqual(self.adapter.review_declared_continuity("b1", scene3["scene_uid"])["findings"], [])
+
     def test_save_continuity_metadata_uses_optimistic_version(self):
         version = self.adapter.get_state_version("b1")
         self.adapter.save_continuity_metadata("b1", self.second["scene_uid"],
