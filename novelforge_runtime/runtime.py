@@ -35,7 +35,7 @@ class NovelForgeRuntime:
 
     def _build_context(self, branch_uid, mode, task, target_type, target_uid,
                        pov_char, participants, context_budget, selected_draft_uid=None,
-                       include_notes=True, include_beats=False, scene_window=1, cancel_event=None):
+                       include_notes=True, include_beats=False, scene_window=1, cancel_event=None, agent_role=None):
         if mode == "RP":
             return self.adapter.build_context(branch_uid, pov_char=pov_char,
                 participants=participants, budget=context_budget)
@@ -130,7 +130,7 @@ class NovelForgeRuntime:
                 generation_metadata={"provider":provider_name,"model":self.model,
                     "profile":self.profile,"stream":bool(stream),
                     "api_base":getattr(self.client,"base_url",None),
-                    "selected_draft_uid":selected_draft_uid})
+                    "selected_draft_uid":selected_draft_uid, "agent_role":agent_role})
         return {"request_uid":request_uid,"branch_uid":branch_uid,
             "target_type":target_type,"target_uid":target_uid,"mode":mode,"model":self.model,
             "expected_state_version":expected_version,
