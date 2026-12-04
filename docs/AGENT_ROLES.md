@@ -1,6 +1,6 @@
 # NovelForge Agent Roles — backend MVP and integration contract
 
-Status: backend MVP, standalone CLI, local HTTP API and Authoring Desk UI panel implemented on 2026-12-04. Report persistence is not implemented.
+Status: backend, standalone CLI, local HTTP API, Authoring Desk UI, immutable SQLite Agent Reports and report history implemented on 2026-12-04.
 
 ## Purpose
 
@@ -27,7 +27,7 @@ Agent Roles provide explicit, optional specialist calls on top of the configured
 - When a target is supplied, the role uses the existing bounded Writing Context Builder.
 - Report roles call the configured runtime.client.chat() interface, not a provider-specific transport.
 - A report includes role ID, request UID, branch, provider/model, timestamp, source Candidate UID/version/hash and context counts.
-- Reports are ephemeral in this MVP: they are returned to the caller and not stored in SQLite.
+- Review reports are first returned ephemerally; the author can explicitly save them to the dedicated immutable `agent_reports` table. Saving does not change branch state_version or manuscript/Canon state.
 - CLI supports `python -m novelforge_runtime role list` and explicit `role run` calls. The loopback Authoring Desk exposes `GET /api/agent-roles`, `POST /api/agent-roles/run` and `POST /api/agent-roles/cancel`.
 - Authoring Desk panel allows explicit role selection, Candidate source selection for review roles, request cancellation, and displays provider/model/source/provenance metadata. Writer results are shown as Candidate creation; review role results are shown as ephemeral reports.
 - Role API validates role ID, branch, prompt size, target type, request UID and participant list. The runner enforces a 20,000-character prompt limit, 500,000-character source Candidate limit and 300,000-character report limit. Context provenance/source refs are included in report metadata. It uses the existing loopback-only HTTP server and does not add external network exposure.
@@ -106,7 +106,7 @@ candidate = runner.run(
 1. Add CLI role listing and explicit role execution.
 1. Add tests for timeout, cancellation during provider streaming, provider errors, source-version conflicts and maximum report/source size.
 2. Improve the role panel: show progress/streaming text, preserve report in current browser session, allow copying/exporting report, and clearly mark source version as stale after later edits.
-3. Design Agent Report persistence only if needed. It must have immutable content/versioning, source provenance, branch identity, fork behavior, export/backup coverage and explicit retention policy. Do not store reports in Canon or manuscript draft tables.
+3. Keep Agent Report persistence covered by migration, immutability, stale-source, fork-isolation and backup/restore tests. Future work: report export/copy and explicit retention/export policy. Do not store reports in Canon or manuscript draft tables.
 5. Only after those steps consider explicit multi-role sequences. Each step must be visible, cancellable and independently reviewable.
 
 ## Verification
