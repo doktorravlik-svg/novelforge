@@ -161,6 +161,46 @@ status: active
         self.assertEqual(result["validation"]["status"], "valid_no_state_change")
         self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
 
+    def test_late_scene_failure_rolls_back_events_ledger_init_and_summary(self):
+        self.adapter.db.exec(
+            "CREATE TRIGGER force_scene_abort BEFORE INSERT ON scene_state "
+            "BEGIN SELECT RAISE(ABORT, 'forced scene failure'); END"
+        )
+        tables = ("events", "ledger", "init_cards", "summaries", "scene_state", "message_revisions", "quarantine")
+        before = {table: self.adapter.db.query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"]
+                  for table in tables}
+        before_version = self.adapter.get_state_version("branch-a")
+        raw = """[EVENT|E2|Day 1, 10:05|chr_a|нашёл башню|башня найдена|появилась новая цель|P1]
+[TRACKER_UPDATE]
+type: item
+id: key_a
+field: owner
+scope: mutable
+ref: E2
+was: nobody
+now: chr_a
+cause: герой забрал ключ
+when: Day 1, 10:05
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]
+[INIT:LOCATION]
+identity: Старая башня
+appearance: каменная башня
+[/INIT:LOCATION]
+[SUMMARY:GLOBAL|герой нашёл башню|выяснить тайну|тайна башни|2]
+[SCENE]
+Север / старая башня / Day 1, 10:05 / туман
+present: герой у входа
+goal: осмотреть башню
+[/SCENE]"""
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.adapter.orchestrate_strict("branch-a", "m-late-rollback", "s1", 0, raw)
+        after = {table: self.adapter.db.query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"]
+                 for table in tables}
+        self.assertEqual(after, before)
+        self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
+
     def test_strict_orchestration_rolls_back_every_write_on_commit_failure(self):
         self.adapter.db.exec(
             "CREATE TRIGGER force_ledger_abort BEFORE INSERT ON ledger "
