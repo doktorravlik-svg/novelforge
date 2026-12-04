@@ -288,6 +288,7 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/api.js", "text/javascript", "export async function api("),
             ("/modules/dom.js", "text/javascript", "export const $"),
             ("/modules/state.js", "text/javascript", "export const state"),
+            ("/modules/navigator.js", "text/javascript", "export function createNavigator"),
             ("/diff.js", "text/javascript", "diffLines"),
             ("/style.css", "text/css", ":root{"),
         ):
