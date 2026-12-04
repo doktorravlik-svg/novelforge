@@ -1,5 +1,6 @@
 """Loopback-only HTTP API and static authoring UI for NovelForge."""
 import json
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -20,6 +21,9 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
     """Create a loopback-only authoring server around existing Adapter/Runtime instances."""
     if host != "127.0.0.1":
         raise ValueError("NovelForge UI may only bind to 127.0.0.1")
+
+    agent_report_cache = {}
+    agent_report_cache_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "NovelForgeAuthoring/0.1"
@@ -110,6 +114,22 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                                      "profiles": profiles})
                 elif parsed.path == "/api/agent-roles":
                     self._send(200, {"ok": True, "roles": AgentRoleRunner.list_roles()})
+                elif parsed.path == "/api/agent-reports":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    role_id = (query.get("role_id") or [None])[0]
+                    limit = int((query.get("limit") or ["50"])[0])
+                    if not branch_uid:
+                        raise ValueError("branch_uid is required")
+                    self._send(200, {"ok": True, "reports": adapter.list_agent_reports(
+                        branch_uid, role_id=role_id, limit=limit)})
+                elif parsed.path.startswith("/api/agent-reports/"):
+                    report_uid = parsed.path.rsplit("/", 1)[-1]
+                    if not report_uid:
+                        raise ValueError("report_uid is required")
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    if not branch_uid:
+                        raise ValueError("branch_uid is required")
+                    self._send(200, {"ok": True, "report": adapter.get_agent_report(branch_uid, report_uid)})
                 elif parsed.path == "/api/branches":
                     self._send(200, {"ok": True, "branches": adapter.list_branches()})
                 elif parsed.path == "/api/hierarchy":
@@ -271,6 +291,21 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         raise ValueError("unsupported writing save action")
                     self._send(200, {"ok": True, "result": result, "state_version": adapter.get_state_version(branch_uid)})
 
+                elif self.path == "/api/agent-reports/save":
+                    request_uid = data.get("request_uid")
+                    if not isinstance(request_uid, str) or not request_uid.strip():
+                        raise ValueError("request_uid is required")
+                    with agent_report_cache_lock:
+                        report = agent_report_cache.get(request_uid)
+                    if report is None:
+                        raise ValueError("no unsaved server-generated report for request_uid")
+                    saved = adapter.save_agent_report(report)
+                    with agent_report_cache_lock:
+                        cached = agent_report_cache.get(request_uid)
+                        if cached is not None:
+                            cached["persisted"] = True
+                            cached["report_uid"] = saved["report_uid"]
+                    self._send(201, {"ok": True, "report": saved})
                 elif self.path == "/api/agent-roles/cancel":
                     request_uid = data.get("request_uid")
                     if not isinstance(request_uid, str) or not request_uid.strip():
@@ -316,6 +351,11 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         include_notes=bool(data.get("include_notes", True)),
                         include_beats=bool(data.get("include_beats", False)),
                         scene_window=int(data.get("scene_window", 1)))
+                    if result.get("kind") == "report":
+                        with agent_report_cache_lock:
+                            agent_report_cache[result["request_uid"]] = result
+                            while len(agent_report_cache) > 100:
+                                agent_report_cache.pop(next(iter(agent_report_cache)))
                     self._send(200, {"ok": True, "agent_role": result})
                 elif self.path == "/api/generate/cancel":
                     request_uid = data.get("request_uid")
