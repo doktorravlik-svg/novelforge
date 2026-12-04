@@ -16,8 +16,8 @@ def _json_default(value):
 
 def create_server(adapter, runtime, host="127.0.0.1", port=8765):
     """Create a loopback-only authoring server around existing Adapter/Runtime instances."""
-    if host not in ("127.0.0.1", "::1"):
-        raise ValueError("NovelForge UI may only bind to loopback (127.0.0.1 or ::1)")
+    if host != "127.0.0.1":
+        raise ValueError("NovelForge UI may only bind to 127.0.0.1")
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "NovelForgeAuthoring/0.1"
@@ -77,6 +77,8 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
             self._send(status, {"ok": False, "error": {"type": name, "message": str(exc)}})
 
         def do_GET(self):
+            if not self._check_local_host():
+                return
             if self.path in ("/", "/index.html"):
                 try:
                     self._send(200, _UI_FILE.read_bytes(), "text/html; charset=utf-8")
