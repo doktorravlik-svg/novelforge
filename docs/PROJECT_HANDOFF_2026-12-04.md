@@ -47,11 +47,12 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| Implementation HEAD | b7d721ae61d59b3d724e50f581e81545d9d1d872 |
+| Latest code HEAD | b7d721ae61d59b3d724e50f581e81545d9d1d872 |
+| Latest branch HEAD (docs refreshed) | 89341cb4f3285e75e3854b726a9ac516cb76de19 |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Push CI | run 47349972221 — success |
-| PR CI | run 47349981303 — success |
+| Push CI | run 47350418663 — success (branch HEAD 89341cb4) |
+| PR CI | run 47350428509 — success (branch HEAD 89341cb4) |
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -106,6 +107,13 @@ NovelForge — авторская среда для написания рома�
 - Native Anthropic Messages API.
 - Native Google Gemini API.
 Эти API требуют отдельных транспортов; generic OpenAI-compatible клиент не является их реализацией.
+
+### 4.4 Upstream versions checked (2026-12-04)
+
+- **KoboldCpp 1.125.1** is the latest published release checked. The official OpenAI-compatible endpoint remains `/v1/chat/completions` at base URL `http://127.0.0.1:5001/v1`; `--password` uses an `Authorization: Bearer` key for text generation. Current KoboldCpp also exposes an Anthropic-compatible `/v1/messages` endpoint, but NovelForge does not yet implement that native transport and continues to use Chat Completions.
+- **SillyTavern 1.19.1** remains the latest published release checked. The audit document has been clarified: the repository's extension/bridge exists, but runtime behavior inside an installed ST instance is still unverified.
+- Updated `docs/STANDALONE_KOBOLDCPP_QUICKSTART.md`, `docs/MODEL_PROVIDERS.md`, `docs/SILLYTAVERN_1_19_1_INTEGRATION_AUDIT.md` and `README.md` to remove obsolete CLI-only/no-GUI and Agent Roles statements, document the standalone Authoring Desk, provider authentication and current upstream compatibility.
+- Official sources: [KoboldCpp releases](https://github.com/LostRuins/koboldcpp/releases), [KoboldCpp app connection guide](https://koboldcpp.net/src/content/docs/docs/api/connect-apps.mdoc), [KoboldCpp API endpoints](https://koboldcpp.net/src/content/docs/docs/api/endpoints.mdoc), [SillyTavern releases](https://github.com/SillyTavern/SillyTavern/releases).
 
 ### 4.4 SillyTavern
 
@@ -263,5 +271,8 @@ python contract_smoke_check.py
 - Подробности добавлены в `docs/MODEL_PROVIDERS.md`.
 - При первом socket-level прогоне обнаружено, что `cancel()` закрывал `HTTPResponse` параллельно с потоком чтения. Исправлено: cancel теперь выставляет event и делает socket shutdown; владеющий запросом поток сам закрывает response в `finally`. Регрессионный тест проверяет, что blocked SSE read завершается как `GenerationCancelled`, а не случайной ошибкой.
 - API edge-case: превышение 2 MiB request-body теперь возвращает HTTP 413 (раньше ошибочно классифицировалось как 500); добавлен тест на oversized JSON body.
+- README/Quickstart/audit документы синхронизированы с реальной текущей реализацией: Standalone Authoring Desk существует, Agent Roles подключены к CLI/API/UI, а SillyTavern bridge реализован, но runtime ST test остаётся отдельным.
+- Новый oversized-body тест проверяет ранний отказ по `Content-Length` без отправки лишних мегабайт; Push и PR CI на branch HEAD `89341cb4f3285e75e3854b726a9ac516cb76de19` завершились SUCCESS (runs 47350418663 и 47350428509).
+
 - CI для нового HEAD должен подтвердить новый тест; до его завершения считать его добавленным, но не проверенным.
 
