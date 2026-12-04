@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Проверенный HEAD:** 6d48ae25201045690caafb62a1281a54b0ccb0fa  
+**Контрольная точка HEAD на 2026-12-04:** 6c895f2329f54abd8b7d06988ca2599048dc4e7  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -47,11 +47,11 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| HEAD | 6d48ae25201045690caafb62a1281a54b0ccb0fa |
+| HEAD при последней проверке | 6c895f2329f54abd8b7d06988ca2599048dc4e7 |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Последний push CI | run 47315980434 — success |
-| Последний PR CI | run 47315987716 — success |
+| Последний CI на обновлённом HEAD | run 47318920239 — success |
+| Последний PR CI для provider-neutral/Agent Roles кода | run 47318853340 — success |
 | Снимок PR | 374 commits, 89 changed files |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -134,6 +134,7 @@ Editorial Review агрегирует структурный Integrity Audit и 
 | docs/SILLYTAVERN_1_19_1_INTEGRATION_AUDIT.md | ST integration assumptions/limitations |
 | docs/ISOLATED_DEVELOPMENT_PLAN_E1_E8.md | Frozen scope E1–E8 и фазы |
 | docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md | Внешние идеи, которые решили применять избирательно |
+| docs/AGENT_ROLES.md | Роли, CLI, контракт отчётов и следующие интеграционные шаги |
 | novelforge_adapter/__init__.py | Composition root и public Adapter |
 | novelforge_runtime/runtime.py | Provider-neutral generation orchestration |
 | novelforge_runtime/providers.py | Provider config/factory |
