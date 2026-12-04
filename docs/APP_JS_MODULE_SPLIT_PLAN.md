@@ -179,3 +179,17 @@ Key boundary decisions:
 - Do not perform a mechanical identifier replacement across `app.js`.
 
 The inventory is complete; runtime state extraction has **not** yet been implemented. Next code slice: move UI preference/session normalization and storage behind `modules/state.js`, with focused unit tests, then migrate navigation/request fields separately.
+
+
+## 13. UI preference state module implemented — 2026-12-04
+
+**Implementation slice:** `modules/state.js`
+
+- Added a DOM-free state module for Inspector tab, pane widths, writing view and restored session snapshot.
+- Moved preference normalization, safe defaults, width bounds and localStorage read/write helpers into pure functions receiving the storage object explicitly.
+- `app.js` now imports the shared state object and preference helpers; the UI preference scalar declarations were removed.
+- In-flight request IDs, mention DOM references and feature-owned collections are not persisted.
+- Added `/modules/state.js` to the explicit static asset allowlist.
+- Updated Node syntax coverage and static asset/MIME regression assertions; added normalization/storage assertions for defaults, invalid values, width bounds, malformed JSON and exclusion of transient request IDs.
+
+The change is still a focused workspace-preference slice. Navigation, Candidate, Agent Role and Pipeline lifecycle state remain in the composition root for later isolated migrations. Do not claim CI or browser/KoboldCPP validation until the current implementation HEAD has been checked.
