@@ -1,4 +1,10 @@
 @echo off
+rem Model provider selection (KoboldCPP remains the default for existing installs).
+set "NOVELFORGE_PROVIDER=koboldcpp"
+set "NOVELFORGE_PROVIDERS_PATH=%~dp0data\providers.json"
+rem API keys belong in environment variables, never in this file or providers.json.
+rem set "OPENAI_API_KEY="
+rem set "OPENROUTER_API_KEY="
 rem Copy this file to novelforge.local.bat. Do not edit the example.
 rem Paths can be absolute or relative to the NovelForge repository folder.
 set "NOVELFORGE_DB_PATH=%~dp0data\novelforge.db"

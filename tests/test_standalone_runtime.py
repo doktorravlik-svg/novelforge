@@ -7,7 +7,8 @@ from unittest.mock import patch
 from novelforge_runtime.cli import _create_manual_revision
 
 from novelforge_runtime.core_prompt import build_core_prompt
-from novelforge_runtime.koboldcpp_client import KoboldCPPClient, GenerationCancelled
+from novelforge_runtime.koboldcpp_client import KoboldCPPClient, OpenAICompatibleClient, GenerationCancelled
+from novelforge_runtime.providers import create_provider, load_provider_config
 from novelforge_runtime.runtime import NovelForgeRuntime
 from novelforge_runtime.diagnostics import RuntimeDiagnostics
 
@@ -92,6 +93,46 @@ class StandaloneRuntimeTests(unittest.TestCase):
         self.assertEqual(client.calls[0][4], "req-123")
         self.assertTrue(runtime.cancel_generation("req-123"))
         self.assertFalse(runtime.cancel_generation("unknown"))
+
+    def test_openai_compatible_provider_sends_bearer_auth_and_standard_fields(self):
+        class Response(_Response):
+            pass
+        payload=json.dumps({"choices":[{"message":{"content":"provider-neutral"}}]}).encode()
+        client=OpenAICompatibleClient("https://api.example.test/v1",provider_name="example",
+            api_key="secret-token",native_parameters=False)
+        with patch("urllib.request.urlopen",return_value=Response(payload)) as opened:
+            result=client.chat([{"role":"user","content":"write"}],"model-x",
+                profile={"temperature":0.7,"top_k":40,"min_p":0.1,"max_tokens":500})
+        request=opened.call_args.args[0]
+        sent=json.loads(request.data.decode())
+        self.assertEqual(result,"provider-neutral")
+        self.assertEqual(request.get_header("Authorization"),"Bearer secret-token")
+        self.assertEqual(sent["temperature"],0.7)
+        self.assertEqual(sent["max_tokens"],500)
+        self.assertNotIn("top_k",sent)
+        self.assertNotIn("min_p",sent)
+
+    def test_provider_factory_reads_api_key_from_environment(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"providers.json"
+            path.write_text(json.dumps({"version":1,"active":"openrouter","providers":{
+                "openrouter":{"type":"openai_compatible","base_url":"https://openrouter.ai/api/v1",
+                    "model":"vendor/model","api_key_env":"OPENROUTER_API_KEY"}}}),encoding="utf-8")
+            cfg=load_provider_config(path,environ={"OPENROUTER_API_KEY":"secret"})
+            self.assertEqual(cfg["id"],"openrouter")
+            self.assertEqual(cfg["api_key"],"secret")
+            self.assertNotIn("secret",path.read_text(encoding="utf-8"))
+            provider=create_provider(cfg)
+            self.assertIsInstance(provider,OpenAICompatibleClient)
+            self.assertEqual(provider.provider_name,"openrouter")
+
+    def test_koboldcpp_factory_remains_backwards_compatible(self):
+        cfg=load_provider_config(environ={})
+        provider=create_provider(cfg)
+        self.assertIsInstance(provider,KoboldCPPClient)
+        self.assertTrue(provider.native_parameters)
 
     def test_core_prompt_selects_one_mode(self):
         self.assertEqual(build_core_prompt(self.core, "Universal"), "BASE\n\nUNIVERSAL")
