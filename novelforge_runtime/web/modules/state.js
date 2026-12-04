@@ -59,3 +59,18 @@ export function writeUIPreferences(storage, key, value) {
   const normalized = normalizeUIPreferences(value);
   storage.setItem(key, JSON.stringify(normalized));
 }
+
+export function captureNavigationContext(current) {
+  return {
+    branch: current.branch,
+    targetType: current.targetType,
+    targetUid: current.targetUid,
+  };
+}
+
+export function isNavigationContextCurrent(current, snapshot) {
+  return Boolean(snapshot)
+    && current.branch === snapshot.branch
+    && current.targetType === snapshot.targetType
+    && current.targetUid === snapshot.targetUid;
+}
