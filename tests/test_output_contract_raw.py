@@ -1,0 +1,139 @@
+import unittest
+
+from novelforge_output_contract import validate_raw_output
+
+REGISTRY = {
+    "fields": {
+        "item.owner": "mutable",
+        "character.current_location": "mutable",
+        "secret.known_by": "mutable",
+        "character.history.injury_event": "immutable",
+    },
+    "dynamic_path_rules": [
+        {"pattern": "relationship.trust.<entity_id>", "scope": "mutable"},
+        {"pattern": "character.knows.<fact_id>", "scope": "mutable"},
+    ],
+}
+
+class RawOutputContractTests(unittest.TestCase):
+    def validate(self, raw, **kwargs):
+        return validate_raw_output(raw, registry=REGISTRY, **kwargs)
+
+    def test_prose_only_is_valid_no_state_change(self):
+        result = self.validate("Она закрыла дверь и прислушалась к шагам за стеной.")
+        self.assertEqual(result["status"], "valid_no_state_change")
+        self.assertTrue(result["valid"])
+
+    def test_valid_event_and_update(self):
+        raw = """Торговец передал ключ стражнику.
+[EVENT|E12|Day 7, 14:20|chr_01, chr_02|передал ключ|ключ перешёл стражнику|стражник получил доступ|P1]
+[TRACKER_UPDATE]
+type: item
+id: key_01
+field: owner
+scope: mutable
+ref: E12
+was: chr_01
+now: chr_02
+cause: передача ключа
+when: Day 7, 14:20
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.validate(raw, known_event_ids={"E11"}, last_event_seq=11)
+        self.assertEqual(result["status"], "valid")
+        self.assertEqual(result["blocks"]["events"][0]["actors"], ["chr_01", "chr_02"])
+        self.assertEqual(result["blocks"]["updates"][0]["ref"], "E12")
+
+    def test_rejects_unknown_registry_field(self):
+        raw = """[TRACKER_UPDATE]
+type: character
+id: chr_01
+field: current_mood
+scope: mutable
+ref: E1
+was: calm
+now: afraid
+cause: threat
+when: Day 1, 10:00
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.validate(raw)
+        self.assertEqual(result["status"], "invalid")
+        self.assertTrue(any(x["code"] == "registry" for x in result["diagnostics"]))
+
+    def test_rejects_invalid_time_and_empty_event_actor(self):
+        raw = "[EVENT|E1|Day 1 10:00||открыл дверь|дверь открылась|путь свободен|P1]"
+        result = self.validate(raw)
+        codes = {x["code"] for x in result["diagnostics"]}
+        self.assertIn("pattern", codes)
+        self.assertIn("required_field", codes)
+
+    def test_rejects_unbracketed_array(self):
+        raw = """[TRACKER_UPDATE]
+type: secret
+id: secret_1
+field: known_by
+scope: mutable
+ref: E1
+was: nobody
+now: chr_01
+cause: признался
+when: Day 1, 10:00
+certainty: confirmed
+status: active
+source: письмо
+reveal_condition: признание
+known_by: chr_01, chr_02
+[/TRACKER_UPDATE]"""
+        result = self.validate(raw)
+        self.assertTrue(any(x["code"] == "array" for x in result["diagnostics"]))
+
+    def test_rejects_malformed_control_tag(self):
+        result = self.validate("[TRACKER_UPDATE ]oops[/TRACKER_UPDATE]")
+        self.assertEqual(result["status"], "invalid")
+        self.assertTrue(result["diagnostics"])
+
+    def test_rejects_duplicate_tracker_blocks(self):
+        result = self.validate("[TRACKER_UPDATE]x[/TRACKER_UPDATE][TRACKER_UPDATE]y[/TRACKER_UPDATE]")
+        self.assertTrue(any(x["code"] == "block_count" for x in result["diagnostics"]))
+
+    def test_valid_scene(self):
+        raw = """[SCENE]
+Север / таверна / Day 2, 09:15 / дождь
+present: герой у окна
+goal: выяснить, кто оставил письмо
+[/SCENE]"""
+        result = self.validate(raw)
+        self.assertEqual(result["status"], "valid")
+        self.assertEqual(result["blocks"]["scenes"][0]["location"], "таверна")
+
+    def test_valid_init_and_summary(self):
+        raw = """[INIT:CHARACTER]
+identity: Лиан
+voice: тихий, сдержанный
+[/INIT:CHARACTER]
+[SUMMARY:GLOBAL|Лиан прибыл в город|найти лекаря|долг аптекарю|3]"""
+        result = self.validate(raw)
+        self.assertEqual(result["status"], "valid")
+
+    def test_rejects_unresolved_branch_event_reference(self):
+        raw = """[TRACKER_UPDATE]
+type: item
+id: key_01
+field: owner
+scope: mutable
+ref: E99
+was: a
+now: b
+cause: передача
+when: Day 1, 10:00
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.validate(raw, known_event_ids={"E1"})
+        self.assertTrue(any(x["code"] == "unresolved_event_ref" for x in result["diagnostics"]))
+
+if __name__ == "__main__":
+    unittest.main()
