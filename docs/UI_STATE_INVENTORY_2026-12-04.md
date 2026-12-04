@@ -117,3 +117,12 @@ Navigator extraction is a first feature boundary, not a full app.js completion. 
 Added `modules/editor.js` with private `drafts` and `selected` state. Moved Candidate list loading/rendering, Candidate select/review/accept/reject actions, manual Candidate save, and both Diff display modes into `createEditor(deps)`. The app now asks the Editor module for the selected Candidate UID when extracting Canon Proposals and resets the Editor-owned state on branch changes.
 
 This preserves the ownership boundary: navigation state remains in `state.js`; Candidate/editor state belongs to `editor.js`. The Editor module receives API, DOM helpers, state/context guards, word-count update and Diff implementation through dependency injection. It is self-hosted and uses no bundler or third-party UI framework.
+
+
+## Agent Roles/Pipelines module extraction — 2026-12-04
+
+Added `modules/agents.js` with Agent Role execution, Pipeline orchestration, progress/cancellation UI, report history, saved report comparison, copy/export and explicit report persistence. It owns the Agent feature event bindings and uses the shared request lifecycle state plus navigation context guards. Branch/target changes remain coordinated by the app root, which performs the existing server cancellation calls.
+
+The module also rejects stale Agent report/history responses after a branch switch and prevents old Agent/Pipeline results from being displayed in a new navigation context. Existing continuity Location Timeline, Event Links and Impact Analysis handlers remain in `app.js`; they were explicitly preserved during extraction.
+
+GitHub Actions run [#1314](https://github.com/doktorravlik-svg/novelforge/actions/runs/47379916700) passed, including standalone UI syntax/API, full regression suite, compatibility checker and contract smoke check.
