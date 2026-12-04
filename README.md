@@ -358,3 +358,6 @@ Canon Proposals, declared Continuity Review и Editorial Review уже реал�
 ### Agent Roles (backend MVP)
 
 The provider-neutral Agent Roles backend is available in novelforge_runtime/agent_roles.py. It defines Planner, Writer, Continuity Editor, Line Editor and Reader. Writer delegates to the existing immutable Candidate workflow; the other roles return report-only results and do not mutate manuscript or Canon. Reports are currently ephemeral and role launch is not yet wired into the CLI or Authoring Desk UI. See docs/AGENT_ROLES.md and docs/PROJECT_HANDOFF_2026-12-04.md.
+
+
+Agent Roles also have a standalone CLI: `python -m novelforge_runtime role list` and `python -m novelforge_runtime role run --role ...`. The Authoring Desk UI/API integration and persisted Agent Reports remain future work; reports are currently ephemeral. See docs/AGENT_ROLES.md.
