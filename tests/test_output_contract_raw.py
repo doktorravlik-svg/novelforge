@@ -192,6 +192,16 @@ status: active
         self.assertEqual(result["status"], "invalid")
         self.assertTrue(any(x["code"] == "misnested_tag" for x in result["diagnostics"]))
 
+    def test_duplicate_current_scene_blocks_are_rejected(self):
+        scene = "[SCENE]\nNorth / Inn / Day 1, 10:00 / rain\npresent: hero\ngoal: leave\n[/SCENE]"
+        result = self.validate(scene + "\n" + scene)
+        self.assertTrue(any(x["code"] == "block_count" for x in result["diagnostics"]))
+
+    def test_duplicate_summary_kind_is_rejected(self):
+        raw = "[SUMMARY:GLOBAL|one|stakes|threads|0]\n[SUMMARY:GLOBAL|two|stakes|threads|0]"
+        result = self.validate(raw)
+        self.assertTrue(any(x["code"] == "block_count" for x in result["diagnostics"]))
+
     def test_valid_scene(self):
         raw = """[SCENE]
 Север / таверна / Day 2, 09:15 / дождь
