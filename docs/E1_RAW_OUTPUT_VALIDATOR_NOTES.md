@@ -100,18 +100,19 @@ Implemented on the isolated branch:
 - Added full Registry validation, including generic placeholder matching for both <entity_id> and <fact_id>. This also fixes the corresponding limitation in Adapter FieldRegistry.resolve().
 - Added branch-aware event reference and sequence checks, summary branch-head/span checks and duplicate state-delta detection. Existing event IDs are passed through to the persistence layer for its source/content idempotency check.
 - Added raw SHA-256, prose ranges, start/end tag offsets, validator/Core/Schema version stamps, and mode/task context with an explicit no-state-change policy switch.
-- Added Adapter validate_output_contract() and orchestrate_strict(). The strict entry validates the untouched raw string before calling the existing transactional orchestrator. Invalid output returns rejected before message revisions, quarantine, events, ledger or branch version can be written. Prose-only valid output returns noop.
-- Added tests for valid/invalid raw responses, registry rules, immutable corrections, branch references, nested blocks, summary branch-head semantics, no-write rejection and valid event/state-delta persistence.
+- Added Adapter validate_output_contract() and orchestrate_strict(). The strict entry validates the untouched raw string, requires parity with the legacy persistence parser, then calls the transactional orchestrator. Invalid output returns rejected before message revisions, quarantine, events, ledger or branch version can be written. Prose-only valid output returns noop.
+- Added tests for valid/invalid raw responses, registry rules, immutable corrections, branch references, nested/crossed blocks, summary branch-head/span semantics, INIT/SCENE/SUMMARY variants, off-screen EVENT, no-write rejection, parser parity and valid event/state-delta persistence.
+- Added an injected ledger-write failure test proving the transaction rolls back event insertion, ledger changes, message revision, quarantine and branch version.
 - Reworked run_behavioral_tests.py to load the full production Registry, call orchestrate_strict(), preserve complete raw responses and diagnostics in JSON output, and classify syntax/registry/schema-semantic/harness failures separately.
 
-Latest verified CI run #255 at 031dac5397b0b4c4bb6e2389096b7017fe9cdbfb: all 17 workflow steps passed, including behavioral Registry/JSON tests, raw provenance/prose-range/mode-task tests, strict-output tests and the complete pre-existing regression suite.
+Latest verified CI run #271 at fb379ed413f035066498c50ef99760a16f11ea79: all 17 workflow steps passed, including behavioral Registry/JSON tests, expanded block fixtures, parser parity, rollback injection and the complete pre-existing regression suite.
 
 ### Remaining E1 work before sign-off
 
 - Add exhaustive paired/crossed/nested-tag fixtures and full valid examples for every supported block variant, including INIT:LOCATION, SUMMARY:CHAPTER/ARC and off-screen EVENT.
 - Expand mode/task-specific policy beyond the explicit allow_no_state_change switch; preserve Core semantics for Novel, Co-writer and RP without inventing mandatory blocks.
 - Compare all parser/validator semantics against every active Core 2.2.4 prompt and the complete machine Schema, including edge cases not yet covered by fixtures.
-- Audit strict orchestration against every _stage() rejection path and add injected-failure rollback tests in Phase 2. Current CI proves the tested paths, not every persistence failure path.
+- Continue auditing strict orchestration against every _stage() rejection path and expand injected-failure rollback coverage across persistence stages. Current CI proves the tested paths, not every failure point.
 - Run the updated 12-scenario behavioral suite against the target KoboldCPP setup and classify the historical 0/12 result from per-case raw output and diagnostics.
 
 The validator is an implemented first pass, not an E1 completion claim. Live KoboldCPP Output Contract compliance and narrative quality remain unverified.
