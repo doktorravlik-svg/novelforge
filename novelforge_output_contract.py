@@ -6,6 +6,7 @@ no-state-change response is permitted for the current task/mode.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
@@ -44,10 +45,13 @@ UPDATE_FIELDS = {
 }
 SUMMARY_ARITY = {"CHAPTER": 7, "ARC": 5, "GLOBAL": 4}
 
-def _issue(code: str, block: str, message: str, offset: Optional[int] = None) -> dict:
+def _issue(code: str, block: str, message: str, offset: Optional[int] = None,
+           end_offset: Optional[int] = None) -> dict:
     item = {"code": code, "block": block, "message": message}
     if offset is not None:
         item["offset"] = offset
+    if end_offset is not None:
+        item["end_offset"] = end_offset
     return item
 
 def _split_pipe(value: str) -> List[str]:
@@ -268,12 +272,18 @@ def validate_raw_output(
     known_event_ids: Optional[Iterable[str]] = None,
     last_event_seq: Optional[int] = None,
     user_correction: bool = False,
+    mode: Optional[str] = None,
+    task: Optional[str] = None,
+    allow_no_state_change: bool = True,
     max_chars: int = MAX_RAW_CHARS,
 ) -> dict:
     """Return status=valid|valid_no_state_change|invalid and structured diagnostics."""
     registry = registry or {}
     result = {
         "contract_version": CONTRACT_VERSION,
+        "context": {"mode": mode, "task": task, "allow_no_state_change": allow_no_state_change},
+        "raw_sha256": hashlib.sha256(raw_text.encode("utf-8")).hexdigest() if isinstance(raw_text, str) else None,
+        "prose_ranges": [],
         "status": "invalid",
         "valid": False,
         "raw_text": raw_text if isinstance(raw_text, str) else None,
@@ -289,21 +299,21 @@ def validate_raw_output(
         return result
 
     # Catch control-like tags including malformed whitespace/casing before the legacy parser sees them.
-    token_re = re.compile(r"\[(/?)(EVENT|TRACKER_UPDATE|INIT|SUMMARY|SCENE)\b([^\]]*)(?:\]|$)", re.I)
+    token_re = re.compile(r"\[(/?)(EVENT|TRACKER(?:[_ -]?UPDATE)|INIT|SUMMARY|SCENE)\b([^\]]*)(?:\]|$)", re.I)
     tokens = list(token_re.finditer(raw_text))
     spans = []
     parsed_blocks = []
     counts = {"TRACKER_UPDATE": 0}
     for match in tokens:
-        closing, name, tail = match.group(1), match.group(2).upper(), match.group(3)
+        closing, name, tail = match.group(1), re.sub(r"[\s-]+", "_", match.group(2).upper()), match.group(3)
         offset = match.start()
         token = match.group(0)
         if not token.endswith("]"):
-            issues.append(_issue("unclosed_tag", name, "control tag is missing closing ]", offset))
+            issues.append(_issue("unclosed_tag", name, "control tag is missing closing ]", offset, match.end()))
             continue
         if name == "EVENT":
             if closing or not tail.startswith("|") or token != "[EVENT" + tail + "]":
-                issues.append(_issue("tag_grammar", "EVENT", "expected exact [EVENT|... ] opening record", offset))
+                issues.append(_issue("tag_grammar", "EVENT", "expected exact [EVENT|... ] opening record", offset, match.end()))
                 continue
             event = _parse_event(tail[1:], issues, offset)
             if event:
@@ -313,7 +323,7 @@ def validate_raw_output(
         if name == "TRACKER_UPDATE":
             expected = "[/TRACKER_UPDATE]" if closing else "[TRACKER_UPDATE]"
             if token != expected:
-                issues.append(_issue("tag_grammar", name, f"expected exact {expected}", offset))
+                issues.append(_issue("tag_grammar", name, f"expected exact {expected}", offset, match.end()))
             if not closing:
                 counts[name] += 1
             spans.append((match.start(), match.end()))
@@ -327,7 +337,7 @@ def validate_raw_output(
             expected_close = "[/" + name + tail + "]"
             exact = (token == expected_open if name == "SUMMARY" else token in {expected_open, expected_close})
             if not allowed or not exact:
-                issues.append(_issue("tag_grammar", name, "unsupported or malformed control tag", offset))
+                issues.append(_issue("tag_grammar", name, "unsupported or malformed control tag", offset, match.end()))
             elif name == "SUMMARY":
                 summary_kind = tail.split("|", 1)[0][1:]
                 summary_body = tail.split("|", 1)[1] if "|" in tail else ""
@@ -354,11 +364,11 @@ def validate_raw_output(
                 issues.append(_issue("misnested_tag", tag, f"closing {tag} while {open_tag} is open", match.start()))
                 continue
             parsed_blocks.append((tag, raw_text[body_start:match.start()], start))
-            block_ranges.append((start, match.start(), tag))
+            block_ranges.append((start, match.start(), match.end(), tag))
     for tag, start, _ in stack:
         issues.append(_issue("unclosed_block", tag, "opening tag has no matching close", start))
 
-    for block_start, block_end, block_tag in block_ranges:
+    for block_start, block_end, block_close_end, block_tag in block_ranges:
         for token_match in tokens:
             if block_start < token_match.start() < block_end:
                 nested_name = token_match.group(2).upper()
@@ -437,6 +447,27 @@ def validate_raw_output(
             except ValueError as exc:
                 issues.append(_issue("summary_schema", tag, str(exc), offset))
 
+    # Expose exact prose ranges as the complement of recognized service-block ranges.
+    service_ranges = []
+    for token_match in tokens:
+        token_name = re.sub(r"[\s-]+", "_", token_match.group(2).upper())
+        if token_name in {"EVENT", "SUMMARY"} and token_match.group(0).endswith("]"):
+            service_ranges.append((token_match.start(), token_match.end()))
+    service_ranges.extend((start, close_end) for start, _close_start, close_end, _tag in block_ranges)
+    merged = []
+    for start, end in sorted(service_ranges):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    cursor = 0
+    for start, end in merged:
+        if cursor < start:
+            result["prose_ranges"].append({"start": cursor, "end": start})
+        cursor = max(cursor, end)
+    if cursor < len(raw_text):
+        result["prose_ranges"].append({"start": cursor, "end": len(raw_text)})
+
     # Duplicate event IDs and monotonicity. Existing IDs are allowed here only so
     # persistence can apply its same-source/content idempotency check.
     event_ids = [e["event_id"] for e in result["blocks"]["events"] if e.get("event_id")]
@@ -486,6 +517,12 @@ def validate_raw_output(
         result["valid"] = False
     else:
         has_blocks = any(result["blocks"].values())
-        result["status"] = "valid" if has_blocks else "valid_no_state_change"
-        result["valid"] = True
+        if not has_blocks and not allow_no_state_change:
+            issues.append(_issue("no_state_change_disallowed", "message",
+                                 "this task requires a state-changing service record"))
+            result["status"] = "invalid"
+            result["valid"] = False
+        else:
+            result["status"] = "valid" if has_blocks else "valid_no_state_change"
+            result["valid"] = True
     return result
