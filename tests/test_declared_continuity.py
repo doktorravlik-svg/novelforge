@@ -155,6 +155,56 @@ class DeclaredContinuityTests(unittest.TestCase):
                 {"requires": [{"character_uid": "char_a"}]}, version)
         self.assertEqual(self.adapter.get_state_version("b1"), version)
 
+    def test_character_location_timeline_keeps_scene_evidence(self):
+        chapter2 = self.adapter.create_writing_object("b1", "chapter", "Chapter 2", self.book["book_uid"])
+        scene3 = self.adapter.create_writing_object("b1", "scene", "Third", chapter2["chapter_uid"])
+        self._set_metadata(self.first["scene_uid"], {"continuity_review": {
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_inn"}]}})
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "departures": [{"character_uid": "char_a", "location_uid": "loc_inn"}],
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_market"}]}})
+        self._set_metadata(scene3["scene_uid"], {"continuity_review": {
+            "establishes_presence": [{"character_uid": "char_a", "location_uid": "loc_market"}]}})
+        result = self.adapter.get_character_location_timeline("b1", "char_a")
+        self.assertEqual(len(result["timeline"]), 3)
+        self.assertEqual(result["current_locations"], ["loc_market"])
+        self.assertEqual(result["timeline"][0]["source_ref"]["scene_uid"], self.first["scene_uid"])
+        self.assertEqual(result["timeline"][1]["locations_after_scene"], ["loc_market"])
+        self.assertFalse(result["natural_language_inference"])
+
+    def test_event_link_timeline_maps_character_location_and_story_time(self):
+        version = self.adapter.get_state_version("b1")
+        self.adapter.save_continuity_metadata("b1", self.first["scene_uid"], {
+            "event_links": [{"event_id": "evt_treaty", "character_uid": "char_a",
+                             "location_uid": "loc_hall", "story_time": "day-3-evening",
+                             "relationship": "involves"}]}, version)
+        result = self.adapter.get_event_link_timeline("b1", "evt_treaty")
+        self.assertEqual(result["link_count"], 1)
+        link = result["links"][0]
+        self.assertEqual(link["character_uid"], "char_a")
+        self.assertEqual(link["location_uid"], "loc_hall")
+        self.assertEqual(link["story_time"], "day-3-evening")
+        self.assertEqual(link["source_ref"]["scene_uid"], self.first["scene_uid"])
+
+    def test_event_link_requires_at_least_one_entity_or_time_reference(self):
+        version = self.adapter.get_state_version("b1")
+        with self.assertRaises(Exception):
+            self.adapter.save_continuity_metadata("b1", self.first["scene_uid"], {
+                "event_links": [{"event_id": "evt_treaty"}]}, version)
+
+    def test_impact_analysis_rechecks_downstream_scenes_read_only(self):
+        chapter2 = self.adapter.create_writing_object("b1", "chapter", "Chapter 2", self.book["book_uid"])
+        scene3 = self.adapter.create_writing_object("b1", "scene", "Third", chapter2["chapter_uid"])
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "requires": [{"character_uid": "char_a", "fact_id": "knows_secret"}]}})
+        before = self.adapter.get_state_version("b1")
+        result = self.adapter.analyze_writing_impact("b1", "scene", self.first["scene_uid"])
+        self.assertEqual(result["affected_scene_count"], 3)
+        self.assertTrue(result["read_only"])
+        self.assertEqual(self.adapter.get_state_version("b1"), before)
+        self.assertEqual(result["continuity"][1]["findings"][0]["code"],
+                         "declared_knowledge_prerequisite_unmet")
+
     def test_review_does_not_mutate_branch_or_ledger(self):
         before = self.adapter.get_state_version("b1")
         self.adapter.review_declared_continuity("b1", self.second["scene_uid"])
