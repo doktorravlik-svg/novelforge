@@ -45,7 +45,7 @@ class OpenAICompatibleClient:
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise ProviderError("%s response has no choices[0].message.content" % self.provider_name) from exc
+            raise ProviderError("OpenAI-compatible response has no choices[0].message.content") from exc
         if isinstance(content, str):
             return content
         if isinstance(content, list):
@@ -98,7 +98,7 @@ class OpenAICompatibleClient:
             OpenAICompatibleClient._check_cancel(cancel_event)
             return response.read()
         while True:
-            KoboldCPPClient._check_cancel(cancel_event)
+            OpenAICompatibleClient._check_cancel(cancel_event)
             chunk = reader(65536)
             if not chunk:
                 break
