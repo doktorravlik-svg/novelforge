@@ -307,6 +307,15 @@ def validate_raw_output(
                 counts[name] += 1
             spans.append((match.start(), match.end()))
         elif name in {"INIT", "SUMMARY", "SCENE"}:
+            allowed = (
+                (name == "INIT" and tail in {":CHARACTER", ":LOCATION"}) or
+                (name == "SUMMARY" and tail in {":CHAPTER", ":ARC", ":GLOBAL"}) or
+                (name == "SCENE" and tail == "")
+            )
+            expected_open = "[" + name + tail + "]"
+            expected_close = "[/" + name + tail + "]"
+            if not allowed or token not in {expected_open, expected_close}:
+                issues.append(_issue("tag_grammar", name, "unsupported or malformed control tag", offset))
             spans.append((match.start(), match.end()))
 
     if counts["TRACKER_UPDATE"] > 1:
