@@ -191,14 +191,37 @@ def call_kobold(messages, profile, api_server="http://127.0.0.1:5001/v1",
         return ""
 
 # --------------------- загрузка системного промпта из Core ---------------------
-def build_system_prompt(core_json_path):
-    """Собирает системный промпт из активных модулей Core."""
+MODE_PROMPT_IDS = {
+    "Universal": "mode_universal_hybrid",
+    "Novel": "mode_novel_pure",
+    "RP": "mode_roleplay_strict",
+    "Co-writer": "mode_cowriter",
+    "Director": "mode_director",
+}
+
+def build_system_prompt(core_json_path, mode=None):
+    """Build the active Core plus exactly one explicitly selected mode module."""
     with open(core_json_path, encoding="utf-8") as f:
         core = json.load(f)
+    prompts = core["prompts"]
+    selected_id = MODE_PROMPT_IDS.get(mode) if mode else None
     parts = []
-    for p in core["prompts"]:
-        if p["enabled"]:
-            parts.append(p["content"])
+    for prompt in prompts:
+        # Mode modules are mutually exclusive; never inherit another mode by accident.
+        if prompt["identifier"].startswith("mode_"):
+            continue
+        if prompt["enabled"]:
+            parts.append(prompt["content"])
+    if selected_id:
+        selected = next((p for p in prompts if p["identifier"] == selected_id), None)
+        if selected is None:
+            raise ValueError(f"Core mode prompt not found: {selected_id}")
+        # Disabled in the base Core means opt-in: an explicit behavioral case must
+        # exercise the prompt for its selected mode.
+        parts.append(selected["content"])
+    else:
+        parts.extend(p["content"] for p in prompts
+                     if p["enabled"] and p["identifier"].startswith("mode_"))
     return "\n\n".join(parts)
 
 # --------------------- санитайзинг ответа ---------------------
@@ -543,8 +566,13 @@ def main():
     profile = PROFILES[args.profile]
     scenarios = load_scenarios(args.scenarios)
     registry = load_registry(args.registry)
-    system_prompt = build_system_prompt(args.core)
-    print(f"Loaded {len(scenarios)} scenarios. System prompt: {len(system_prompt)} chars.")
+    system_prompts = {
+        mode: build_system_prompt(args.core, mode)
+        for mode in sorted({sc.get("mode", "Universal") for sc in scenarios})
+    }
+    print(f"Loaded {len(scenarios)} scenarios. System prompts by mode:")
+    for mode, prompt_text in system_prompts.items():
+        print(f"  {mode}: {len(prompt_text)} chars")
 
     # --- Prompt Itemization: перечислить.enabled модули с порядком и размером ---
     with open(args.core, encoding="utf-8") as _f:
@@ -559,7 +587,10 @@ def main():
     all_results = {}
     for i, sc in enumerate(scenarios, 1):
         print(f"[{i}/{len(scenarios)}] {sc['id']}: {sc.get('title', '')}")
-        results = run_scenario(sc, profile, system_prompt, "unused",
+        selected_prompt = system_prompts.get(sc.get("mode", "Universal"))
+        if selected_prompt is None:
+            raise ValueError(f"No Core prompt assembled for scenario mode: {sc.get('mode')}")
+        results = run_scenario(sc, profile, selected_prompt, "unused",
                                args.api_server, runs=args.runs, model=args.model, registry=registry)
         all_results[sc["id"]] = results
 
