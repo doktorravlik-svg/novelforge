@@ -42,7 +42,7 @@ assert 'data-continuity-add="event_links"' in html, "Event links must be editabl
 assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available and importable"
 assert "function renderCandidateDiff" in html and "diffMode" in html, "Candidate Diff must support two display modes"
 assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"
-assert "restoredSession.branchUid" in html, "Workspace must restore the last branch and writing target"
+assert "const saved=restoredSession" in html and "saved.targetUid" in html, "Workspace must restore the last branch and writing target"
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
     stream.write("\n".join(scripts))
     path = stream.name

@@ -152,3 +152,11 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - Impact classification should distinguish direct source, explicit context reference, later downstream Candidate source, unknown stale dependency and not-stale.
 - Malformed persisted continuity metadata must be surfaced; absence of parseable declarations is not proof of an unmet prerequisite.
 - Validate malformed Agent Role request fields before starting a worker; keep error mapping deterministic.
+
+
+## 7. Stabilized three-pane authoring UI
+
+- `web/diff.js` contains a local Myers shortest-edit-script implementation. Candidate comparison supports Inline and Side-by-side views and remains read-only.
+- Session preferences persist the selected branch and target (scene, chapter or Freeform) alongside pane state, theme and Inspector tab. Startup restores only if the saved branch still exists.
+- Audit and Editorial Review findings render severity-aware cards; evidence/source references remain expandable. Character Location and Event Link histories use evidence-linked vertical timelines. Canon Proposals render labelled fields with Raw JSON behind a disclosure.
+- The static server allowlist includes `/diff.js`; CSP remains self-only with no `unsafe-inline`. No build system or runtime CDN was added.

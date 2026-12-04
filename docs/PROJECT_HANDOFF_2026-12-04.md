@@ -319,3 +319,11 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 - На узких экранах интерфейс перестраивается в адаптивную колонную компоновку. Реальные drag-resize handles, dropdown branch switcher, global search и rich editor остаются следующими улучшениями, не входят в эту первую UI foundation итерацию.
 - Добавлены UI syntax/structure assertions в tests/test_authoring_ui_js.py. Не считать Phase A полностью закрытой до зелёного CI на новом HEAD и ручного визуального прогона браузера.
 
+
+
+## Current continuation update — 2026-12-04
+
+- UI stabilization changes are restored together in the active branch: Myers Candidate Diff (`web/diff.js`) with Inline/Side-by-side display; branch/target session restore; severity-aware Audit/Editorial cards; vertical evidence-linked Location/Event timelines; readable Canon Proposal cards with separate approve/apply actions.
+- `web.py` serves `/diff.js` only through the static allowlist. CSP remains self-only for scripts/styles; no `unsafe-inline`, CDN, bundler or frontend framework.
+- Git tree integrity note: all subsequent commits must use the current HEAD tree SHA as `base_tree_sha`, not the original baseline tree, so newly added assets are retained.
+- Current CI must be checked on the final repair commit. CI does not replace local Windows/KoboldCPP validation.
