@@ -216,7 +216,29 @@ $("refreshDocs").onclick=()=>loadDocuments().catch(e=>status("genStatus",e.messa
 $("refreshHierarchy").onclick=()=>loadHierarchy().catch(e=>status("genStatus",e.message,true));
 $("createBranch").onclick=async()=>{try{const body={branch_uid:$("newBranch").value.trim(),story_uid:$("newStory").value.trim(),chat_uid:$("newChat").value.trim()||"standalone"};await api("/api/branches",body);uiState.branch=body.branch_uid;await loadBranches();await loadHierarchy();await loadDocuments();await loadAgentReports();status("genStatus","Branch created")}catch(e){status("genStatus",e.message,true)}};
 $("createDocument").onclick=async()=>{try{if(!uiState.branch)throw new Error("Select or create a branch first");const d=await api("/api/documents",{branch_uid:uiState.branch,title:$("newDocument").value.trim()||"Untitled manuscript"});uiState.documentUid=d.document.document_uid;uiState.targetType="freeform";uiState.targetUid=uiState.documentUid;$("newDocument").value="";await loadDocuments();await loadDrafts();status("genStatus","Document created")}catch(e){status("genStatus",e.message,true)}};
-$("generate").onclick=async()=>{try{if(!uiState.branch||!uiState.targetUid)throw new Error("Select a branch and a Freeform document, Chapter or Scene first");const prompt=$("prompt").value.trim();if(!prompt)throw new Error("Enter a generation instruction");$("generate").disabled=true;$("cancelGenerate").disabled=false;const context=captureNavigationContext(uiState);const requestUid="ui-"+Date.now()+"-"+Math.random().toString(16).slice(2);uiState.activeRequestUid=requestUid;status("genStatus","Generating…");const selectedDraft=$("revision").value;const d=await api("/api/generate",{branch_uid:context.branch,target_type:context.targetType,target_uid:context.targetUid,prompt,mode:$("mode").value,selected_draft_uid:selectedDraft||null,request_uid:requestUid});if(!isNavigationContextCurrent(uiState,context)||uiState.activeRequestUid!==requestUid)return;status("genStatus","Candidate created · "+(d.generation.result?.draft_uid||"ready"));await loadDrafts();await loadTimeline()}catch(e){if(uiState.activeRequestUid)status("genStatus",e.message,true)}finally{if(uiState.activeRequestUid){$("generate").disabled=false;$("cancelGenerate").disabled=true;uiState.activeRequestUid=null}}};$("cancelGenerate").onclick=async()=>{if(!uiState.activeRequestUid)return;try{const r=await api("/api/generate/cancel",{request_uid:uiState.activeRequestUid});status("genStatus",r.cancelled?"Cancellation requested…":"Request is no longer active")}catch(e){status("genStatus",e.message,true)}};$("refreshTimeline").onclick=loadTimeline;
+$("generate").onclick=async()=>{
+ let requestUid=null,context=null;
+ try{
+  if(!uiState.branch||!uiState.targetUid)throw new Error("Select a branch and a Freeform document, Chapter or Scene first");
+  const prompt=$("prompt").value.trim();if(!prompt)throw new Error("Enter a generation instruction");
+  context=captureNavigationContext(uiState);
+  $("generate").disabled=true;$("cancelGenerate").disabled=false;
+  requestUid="ui-"+Date.now()+"-"+Math.random().toString(16).slice(2);uiState.activeRequestUid=requestUid;
+  status("genStatus","Generating…");
+  const selectedDraft=$("revision").value;
+  const d=await api("/api/generate",{branch_uid:context.branch,target_type:context.targetType,target_uid:context.targetUid,prompt,mode:$("mode").value,selected_draft_uid:selectedDraft||null,request_uid:requestUid});
+  if(!isNavigationContextCurrent(uiState,context)||uiState.activeRequestUid!==requestUid)return;
+  status("genStatus","Candidate created · "+(d.generation.result?.draft_uid||"ready"));
+  await loadDrafts();await loadTimeline();
+ }catch(e){
+  if(requestUid&&uiState.activeRequestUid===requestUid&&isNavigationContextCurrent(uiState,context))status("genStatus",e.message,true);
+ }finally{
+  $("generate").disabled=false;$("cancelGenerate").disabled=true;
+  if(requestUid&&uiState.activeRequestUid===requestUid)uiState.activeRequestUid=null;
+ }
+};
+$("cancelGenerate").onclick=async()=>{if(!uiState.activeRequestUid)return;try{const r=await api("/api/generate/cancel",{request_uid:uiState.activeRequestUid});status("genStatus",r.cancelled?"Cancellation requested…":"Request is no longer active")}catch(e){status("genStatus",e.message,true)}};
+$("refreshTimeline").onclick=loadTimeline;
 $("saveRevision").onclick=async()=>{try{if(!uiState.branch||!uiState.targetUid)throw new Error("Select a branch and writing target first");const content=$("editor").value;if(!content.trim())throw new Error("Candidate text is empty");const d=await api("/api/drafts/manual",{branch_uid:uiState.branch,target_type:uiState.targetType,target_uid:uiState.targetUid,content,parent_draft_uid:selected,reason:$("editReason").value});selected=d.draft.draft_uid;status("genStatus","New immutable Candidate saved");await loadDrafts();const created=drafts.find(x=>x.draft_uid===selected);$("editor").value=created?.content||content;updateEditorWordCount()}catch(e){status("genStatus",e.message,true)}};
 
 const uiKey=UI_STORAGE_KEY;function saveUIPrefs(){try{const w=$("workspace");writeUIPreferences(localStorage,uiKey,{nav:w.classList.contains("nav-collapsed"),inspector:w.classList.contains("inspector-collapsed"),zen:w.classList.contains("zen-mode"),theme:document.documentElement.dataset.theme||"obsidian",tab:uiState.inspectorTab,navWidth:uiState.navWidth,inspectorWidth:uiState.inspectorWidth,branchUid:uiState.branch||null,targetType:uiState.targetType||null,targetUid:uiState.targetUid||null,writingView:uiState.writingView})}catch(e){}}
