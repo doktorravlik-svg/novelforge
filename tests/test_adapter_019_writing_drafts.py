@@ -175,6 +175,70 @@ def test_018_to_019_migration_and_idempotency():
             try: os.unlink(f.name+suffix)
             except OSError: pass
 
+
+def test_audit_is_append_only_and_acceptance_rolls_back_atomically():
+    a,p=make_adapter()
+    try:
+        d1=a.create_draft("parent","scene","sc1","First candidate.",0)
+        v=a.get_state_version("parent")
+        a.accept_draft("parent","scene","sc1",d1["draft_uid"],v)
+        d2=a.create_draft("parent","scene","sc1","Replacement candidate.",a.get_state_version("parent"))
+        before_version=a.get_state_version("parent")
+        before_audit=a.db.query("SELECT COUNT(*) AS n FROM writing_audit WHERE branch_uid='parent'")[0]["n"]
+        before_pointer=a.db.query("SELECT accepted_draft_uid FROM writing_object_state WHERE branch_uid='parent' AND object_type='scene' AND object_uid='sc1'")[0]["accepted_draft_uid"]
+        a.db.exec("CREATE TRIGGER test_abort_accept_pointer BEFORE UPDATE OF accepted_draft_uid ON writing_object_state BEGIN SELECT RAISE(ABORT,'forced acceptance failure'); END")
+        failed=False
+        try:
+            a.accept_draft("parent","scene","sc1",d2["draft_uid"],before_version)
+        except sqlite3.IntegrityError:
+            failed=True
+        assert failed
+        assert a.get_state_version("parent")==before_version
+        assert a.db.query("SELECT status FROM writing_scene_drafts WHERE draft_uid=?",(d2["draft_uid"],))[0]["status"]=="candidate"
+        assert a.db.query("SELECT accepted_draft_uid FROM writing_object_state WHERE branch_uid='parent' AND object_type='scene' AND object_uid='sc1'")[0]["accepted_draft_uid"]==before_pointer
+        assert a.db.query("SELECT COUNT(*) AS n FROM writing_audit WHERE branch_uid='parent'")[0]["n"]==before_audit
+        a.db.exec("DROP TRIGGER test_abort_accept_pointer")
+        # Audit rows cannot be rewritten or removed.
+        audit_uid=a.db.query("SELECT audit_uid FROM writing_audit WHERE branch_uid='parent' LIMIT 1")[0]["audit_uid"]
+        for sql,args in (("UPDATE writing_audit SET reason='tampered' WHERE audit_uid=?",(audit_uid,)),
+                         ("DELETE FROM writing_audit WHERE audit_uid=?",(audit_uid,))):
+            blocked=False
+            try: a.db.exec(sql,args)
+            except sqlite3.IntegrityError: blocked=True
+            assert blocked, "writing_audit must be append-only"
+    finally: cleanup(a,p)
+
+def test_status_transition_and_competing_acceptance_guards():
+    a,p=make_adapter()
+    try:
+        d1=a.create_draft("parent","chapter","ch1","Candidate one.",0)
+        d2=a.create_draft("parent","chapter","ch1","Candidate two.",a.get_state_version("parent"))
+        failed=False
+        try: a.db.exec("UPDATE writing_chapter_drafts SET status='archived' WHERE draft_uid=?",(d1["draft_uid"],))
+        except sqlite3.IntegrityError: failed=True
+        assert failed, "candidate cannot skip directly to archived"
+        expected=a.get_state_version("parent")
+        accepted=a.accept_draft("parent","chapter","ch1",d1["draft_uid"],expected)
+        failed=False
+        try: a.accept_draft("parent","chapter","ch1",d2["draft_uid"],expected)
+        except VersionConflict: failed=True
+        assert failed, "second acceptance using stale state version must fail"
+        pointer=a.db.query("SELECT accepted_draft_uid FROM writing_object_state WHERE branch_uid='parent' AND object_type='chapter' AND object_uid='ch1'")[0]["accepted_draft_uid"]
+        assert pointer==d1["draft_uid"]==accepted["accepted_draft_uid"]
+        # Same-branch but wrong manuscript-object pointers must also be rejected.
+        a.ensure_branch("child","story-1","chat-child",parent="parent")
+        child_d=a.list_drafts("child","chapter","ch1")[0]
+        # A scene pointer cannot target a chapter draft, even within the same branch.
+        a.db.exec("INSERT INTO writing_object_state(branch_uid,object_type,object_uid,status,outline_text,accepted_draft_uid,metadata,content_hash,lifecycle_state,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                  ("child","scene","sc1","planned","",None,"{}","", "active",1))
+        failed=False
+        try:
+            a.db.exec("UPDATE writing_object_state SET accepted_draft_uid=? WHERE branch_uid='child' AND object_type='scene' AND object_uid='sc1'",
+                      (child_d["draft_uid"],))
+        except sqlite3.IntegrityError: failed=True
+        assert failed
+    finally: cleanup(a,p)
+
 if __name__=="__main__":
     test_candidate_version_patch_and_immutable_content()
     test_review_reject_and_explicit_acceptance()
@@ -182,4 +246,6 @@ if __name__=="__main__":
     test_chapter_acceptance_and_pointer_guard()
     test_fork_snapshot_remaps_draft_history_and_accepted_pointer()
     test_018_to_019_migration_and_idempotency()
+    test_audit_is_append_only_and_acceptance_rolls_back_atomically()
+    test_status_transition_and_competing_acceptance_guards()
     print("All Adapter 0.1.9 draft and acceptance tests passed.")
