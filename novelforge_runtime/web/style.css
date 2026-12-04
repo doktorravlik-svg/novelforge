@@ -43,3 +43,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .finding-warning{border-left-color:#d6a34a}.finding-warning .finding-badge{color:#d6a34a}
 .finding-good{border-left:4px solid var(--good)}.finding-good .finding-badge{color:var(--good)}
 .canon-fields{display:grid;gap:7px;margin:10px 0}.canon-fields div{display:grid;grid-template-columns:minmax(100px,30%) 1fr;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--line)}.canon-fields dt{color:var(--muted);font-size:12px}.canon-fields dd{margin:0;overflow-wrap:anywhere}
+
+.timeline{position:relative;margin:8px 0 8px 10px;padding-left:22px;border-left:2px solid var(--line);display:grid;gap:10px}
+.timeline-item{position:relative;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.timeline-dot{position:absolute;left:-29px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+.timeline-item p{margin:5px 0 0}
