@@ -104,7 +104,7 @@ Implemented on the isolated branch:
 - Added tests for valid/invalid raw responses, registry rules, immutable corrections, branch references, nested blocks, summary branch-head semantics, no-write rejection and valid event/state-delta persistence.
 - Reworked run_behavioral_tests.py to load the full production Registry, call orchestrate_strict(), preserve complete raw responses and diagnostics in JSON output, and classify syntax/registry/schema-semantic/harness failures separately.
 
-Latest verified CI at a5b19244a1cf04a2acc2ff8ae517849bb6e40375: all 16 workflow steps passed, including both new strict-output test files and the complete pre-existing regression suite.
+Latest verified CI run #255 at 031dac5397b0b4c4bb6e2389096b7017fe9cdbfb: all 17 workflow steps passed, including behavioral Registry/JSON tests, raw provenance/prose-range/mode-task tests, strict-output tests and the complete pre-existing regression suite.
 
 ### Remaining E1 work before sign-off
 
@@ -112,6 +112,6 @@ Latest verified CI at a5b19244a1cf04a2acc2ff8ae517849bb6e40375: all 16 workflow 
 - Expand mode/task-specific policy beyond the explicit allow_no_state_change switch; preserve Core semantics for Novel, Co-writer and RP without inventing mandatory blocks.
 - Compare all parser/validator semantics against every active Core 2.2.4 prompt and the complete machine Schema, including edge cases not yet covered by fixtures.
 - Audit strict orchestration against every _stage() rejection path and add injected-failure rollback tests in Phase 2. Current CI proves the tested paths, not every persistence failure path.
-- Add task/mode-aware contract policy and classify the historical 0/12 result using actual live outputs from the target KoboldCPP setup.
+- Run the updated 12-scenario behavioral suite against the target KoboldCPP setup and classify the historical 0/12 result from per-case raw output and diagnostics.
 
 The validator is an implemented first pass, not an E1 completion claim. Live KoboldCPP Output Contract compliance and narrative quality remain unverified.
