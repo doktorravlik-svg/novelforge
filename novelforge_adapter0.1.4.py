@@ -1959,8 +1959,8 @@ class Adapter:
         """Strict entry point: validate untouched output before any persistence.
 
         Invalid output is rejected without quarantine or partial writes. A valid
-        prose-only response is a no-op. Valid state-bearing output is delegated to
-        the existing transactional orchestrator.
+        prose-only response is a no-op. State-bearing output is validation-only by
+        default; persistence requires explicit persist_state=True.
         """
         validation = self.validate_output_contract(
             branch_uid, raw_text, user_correction=user_correction, mode=mode, task=task,
@@ -2012,21 +2012,24 @@ class Adapter:
                 "events": {}, "commit": "noop", "inits": 0, "scenes": 0,
                 "summaries": 0, "errors": [], "validation": validation,
             }
-        if not persist_state:
-            return {
-                "events": {}, "commit": "validated_no_persist", "inits": 0,
-                "scenes": 0, "summaries": 0, "errors": [],
-                "proposed_state": validation["blocks"], "validation": validation,
-            }
-        if branch_uid is None:
+        branch_exists = bool(self.db.query(
+            "SELECT 1 FROM branches WHERE branch_uid=?", (branch_uid,)
+        )) if branch_uid is not None else False
+        if not branch_exists:
             diagnostic = {"code": "branch_required", "block": "message",
-                          "message": "state-bearing output requires a known branch"}
+                          "message": "state-bearing output requires an existing branch"}
             validation["valid"] = False
             validation["status"] = "invalid"
             validation["diagnostics"].append(diagnostic)
             return {
                 "events": {}, "commit": "rejected", "inits": 0, "scenes": 0,
                 "summaries": 0, "errors": [diagnostic], "validation": validation,
+            }
+        if not persist_state:
+            return {
+                "events": {}, "commit": "validated_no_persist", "inits": 0,
+                "scenes": 0, "summaries": 0, "errors": [],
+                "proposed_state": validation["blocks"], "validation": validation,
             }
         result = self.orchestrate(
             branch_uid, message_uid, swipe_uid, expected_version, raw_text,
