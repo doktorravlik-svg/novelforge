@@ -9,6 +9,7 @@ Status: approved implementation contract; first phase is a presentation-layer re
 - Make manuscript navigation, prose editing and contextual review visible without duplicating existing backend capabilities.
 - Keep KoboldCPP direct connection and Standalone operation; SillyTavern remains optional.
 - Preserve the current Python HTTP server, vanilla HTML/CSS/JavaScript and Adapter/Runtime APIs during the foundation phase.
+- Keep the UI as three explicit static assets (`index.html`, `style.css`, `app.js`) served by the loopback server through a strict asset allowlist; no bundler or frontend build step.
 - Keep all technical actions explicit and all generated prose/reviews non-destructive.
 
 ### Non-goals for Phase A
@@ -94,12 +95,12 @@ Existing API:
 
 ## 5. Design system
 
-Use CSS custom properties and small reusable classes in the current static UI:
+Use CSS custom properties and small reusable classes in `web/style.css`; application behavior belongs in `web/app.js`, semantic structure in `web/index.html`:
 - Themes: Paper Light, Obsidian Dark, Sepia.
 - Semantic tokens: background, surface, raised surface, border, primary text, muted text, accent, success, warning, danger.
 - Consistent spacing scale, focus ring, hover/selected/disabled states, compact controls and readable prose typography.
 - Keyboard focus must remain visible. All tabs/buttons have accessible names and correct tab semantics.
-- No dependency or build step in Phase A; Windows BAT setup remains unchanged.
+- Static assets are served only from an explicit `/app.js` and `/style.css` allowlist; unknown paths are not exposed as files. CSP uses `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:` with no `unsafe-inline`. Keep no dependency or build step in Phase A; Windows BAT setup remains unchanged.
 
 ## 6. Delivery phases
 
@@ -136,6 +137,9 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - [x] Add responsive layout; branch state remains managed by existing branch selection logic.
 - [x] Add status bar with local SQLite and provider-locality caveat.
 - [x] Add Paper/Obsidian/Sepia themes.
+- [x] Split the standalone UI into `index.html`, `style.css`, and `app.js`; Python serves only the two allowlisted assets.
+- [x] Remove embedded CSS/JavaScript and inline style attributes; enforce self-only script/style CSP without `unsafe-inline`.
+- [x] Add static asset MIME/CSP/allowlist regression coverage.
 - [ ] Run Python compile, UI JavaScript syntax, standalone API, Agent Role and continuity/impact tests.
 - [ ] Verify all existing buttons/IDs/handlers remain connected.
 - [ ] Update README and PROJECT_HANDOFF with exact commit and CI state.
