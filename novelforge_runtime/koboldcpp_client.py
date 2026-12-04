@@ -70,7 +70,10 @@ class KoboldCPPClient:
     @staticmethod
     def _read_response(response, cancel_event):
         chunks = []
-        reader = getattr(response, "read1", response.read)
+        reader = getattr(response, "read1", None)
+        if reader is None:
+            KoboldCPPClient._check_cancel(cancel_event)
+            return response.read()
         while True:
             KoboldCPPClient._check_cancel(cancel_event)
             chunk = reader(65536)
