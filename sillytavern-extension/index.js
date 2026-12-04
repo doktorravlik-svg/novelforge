@@ -256,12 +256,12 @@ export async function init() {
     settings();
     installCaptureHooks();
     await renderSettings();
-    eventSource.on(event_types.CHAT_CHANGED, onChatChanged);
-    eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-    eventSource.on(event_types.MESSAGE_UPDATED, onMessageUpdated);
-    eventSource.on(event_types.MESSAGE_SWIPED, onMessageSwiped);
-    eventSource.on(event_types.MESSAGE_SWIPE_DELETED, onSwipeDeleted);
-    eventSource.on(event_types.MESSAGE_DELETED, onMessagesDeleted);
+    eventSource.on(event_types.CHAT_CHANGED, () => { void onChatChanged().catch(error => console.warn('[NovelForge] Chat-change handler failed:', error)); });
+    eventSource.on(event_types.MESSAGE_RECEIVED, (messageId, type) => { void onMessageReceived(messageId, type).catch(error => console.warn('[NovelForge] Message capture failed:', error)); });
+    eventSource.on(event_types.MESSAGE_UPDATED, (messageId) => { void onMessageUpdated(messageId).catch(error => console.warn('[NovelForge] Message-update handler failed:', error)); });
+    eventSource.on(event_types.MESSAGE_SWIPED, (messageId) => { void onMessageSwiped(messageId).catch(error => console.warn('[NovelForge] Swipe handler failed:', error)); });
+    eventSource.on(event_types.MESSAGE_SWIPE_DELETED, (payload) => { void onSwipeDeleted(payload).catch(error => console.warn('[NovelForge] Swipe-delete handler failed:', error)); });
+    eventSource.on(event_types.MESSAGE_DELETED, () => { void onMessagesDeleted().catch(error => console.warn('[NovelForge] Message-delete handler failed:', error)); });
     knownMessageUids = new Set((getContext().chat || []).map(message => message?.extra?.novelforge?.message_uid).filter(Boolean));
     if (settings().enabled && settings().mode !== 'RP') {
         try { await ensureChatStorage(); } catch (error) { console.warn('[NovelForge] Startup failed:', error); }
