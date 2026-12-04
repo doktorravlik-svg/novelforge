@@ -224,3 +224,12 @@ CI is running for this code slice. After it completes, continue with Agent Roles
 ## 18. Editor module CI result — 2026-12-04
 
 GitHub Actions run [#1295](https://github.com/doktorravlik-svg/novelforge/actions/runs/47379336653) completed successfully for the Editor module code/test commit `c5a52e747d7b3c2f5026689438e1543babcb55b4`. The standalone UI syntax/API checks, all writing/contract tests, full regression suite, compatibility checker and contract smoke check passed. Documentation-only commits followed; no runtime source changed after the tested commit in this checkpoint.
+
+
+## 19. Agent Roles/Pipelines feature module — 2026-12-04
+
+Extracted Agent Role execution, Pipeline orchestration, progress/cancellation, report history, report compare/export/copy and explicit save actions into `modules/agents.js`. Agent request IDs remain in shared `state.js`; app root still coordinates navigation cancellation. Stale branch/target responses are guarded. Location Timeline, Event Links and Impact Analysis UI handlers remain in the app root.
+
+GitHub Actions run [#1314](https://github.com/doktorravlik-svg/novelforge/actions/runs/47379916700) completed successfully, including UI syntax/API, full regression, compatibility and contract smoke checks.
+
+Next: evaluate the Markdown preview path with self-hosted Marked + DOMPurify, strict allowlist/sanitization and CSP tests; do not add CDN or a build step.
