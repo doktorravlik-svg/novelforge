@@ -37,6 +37,27 @@ class DeclaredContinuityTests(unittest.TestCase):
             ("b1", scene_uid, json.dumps(metadata), 1))
         self.adapter.db.commit()
 
+    def test_continuity_index_collects_only_explicit_branch_declarations(self):
+        self._set_metadata(self.first["scene_uid"], {"continuity_review": {
+            "requires": [{"character_uid": "char_a", "fact_id": "knows_secret"}],
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_tavern"}],
+            "event_links": [{"event_id": "evt_council", "character_uid": "char_a",
+                             "location_uid": "loc_tavern", "story_time": "day-1"}]}})
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "establishes": [{"character_uid": "char_b", "fact_id": "owns_key"}]}})
+        index = self.adapter.get_continuity_index("b1")
+        self.assertFalse(index["natural_language_inference"])
+        self.assertEqual({x["id"] for x in index["characters"]}, {"char_a", "char_b"})
+        self.assertEqual({x["id"] for x in index["locations"]}, {"loc_tavern"})
+        self.assertEqual({x["id"] for x in index["events"]}, {"evt_council"})
+        self.assertEqual({x["id"] for x in index["facts"]}, {"knows_secret", "owns_key"})
+        self.assertTrue(all(x["source_refs"] for group in ("characters", "locations", "events", "facts")
+                            for x in index[group]))
+        self.adapter.ensure_branch("b2", "s2", "chat-2")
+        other = self.adapter.get_continuity_index("b2")
+        self.assertEqual(other["characters"], [])
+        self.assertEqual(other["facts"], [])
+
     def test_knowledge_requirement_in_same_chapter(self):
         self._set_metadata(self.first["scene_uid"], {"continuity_review": {
             "establishes": [{"character_uid": "char_a", "fact_id": "knows_secret"}]}})

@@ -37,6 +37,12 @@ class _Adapter:
         return {"branch_uid": branch_uid, "chapter_uid": chapter_uid,
                 "scene_count": 1, "scenes": [{"scene_uid": "scene-1"}]}
 
+    def get_continuity_index(self, branch_uid):
+        return {"branch_uid": branch_uid, "scope": "explicit_scene_metadata_only",
+                "natural_language_inference": False, "characters": [{"id": "char-1"}],
+                "locations": [{"id": "loc-1"}], "events": [{"id": "evt-1"}],
+                "facts": [{"id": "fact-1"}], "metadata_issues": []}
+
     def get_character_location_timeline(self, branch_uid, character_uid, book_uid=None):
         return {"branch_uid": branch_uid, "character_uid": character_uid,
                 "scope": "explicit_scene_declarations_only", "natural_language_inference": False,
@@ -251,6 +257,13 @@ class AuthoringWebTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:
             urlopen(req, timeout=3)
         self.assertEqual(caught.exception.code, 413)
+
+    def test_continuity_index_api_is_branch_scoped_and_explicit(self):
+        status, result = self.request("/api/continuity/index?branch_uid=b1")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["index"]["branch_uid"], "b1")
+        self.assertFalse(result["index"]["natural_language_inference"])
+        self.assertEqual(result["index"]["characters"][0]["id"], "char-1")
 
     def test_serves_ui_and_lists_empty_branches(self):
         with urlopen(self.base + "/", timeout=3) as response:

@@ -348,6 +348,7 @@ class DeclaredContinuityMixin:
             params.append(book_uid)
         return [dict(row) for row in self.db.query(
             "SELECT s.scene_uid,s.title AS scene_title,s.scene_number,s.order_index AS scene_order,"
+            "s.pov_uid,s.location_uid,"
             "s.story_time_anchor,c.chapter_uid,c.title AS chapter_title,c.chapter_number,"
             "c.order_index AS chapter_order,b.book_uid,b.title AS book_title,b.order_index AS book_order,"
             "st.metadata FROM writing_scenes s "
@@ -359,6 +360,71 @@ class DeclaredContinuityMixin:
             "AND st.object_uid=s.scene_uid AND st.lifecycle_state='active' "
             "WHERE br.branch_uid=?" + book_filter +
             " ORDER BY b.order_index,c.order_index,s.order_index,s.scene_uid", tuple(params))]
+
+    def get_continuity_index(self, branch_uid):
+        """Return a deterministic, branch-scoped index of explicitly declared mention targets."""
+        with self.db.lock:
+            rows = self._branch_scene_rows(branch_uid)
+            collections = {"characters": {}, "locations": {}, "events": {}, "facts": {}}
+            metadata_issues = []
+
+            def add(kind, identifier, row, extra=None):
+                if not isinstance(identifier, str) or not identifier.strip():
+                    return
+                identifier = identifier.strip()
+                item = collections[kind].setdefault(identifier, {
+                    "id": identifier, "label": identifier, "source_refs": []
+                })
+                source = {
+                    "scene_uid": row["scene_uid"], "scene_title": row["scene_title"],
+                    "chapter_uid": row["chapter_uid"], "chapter_title": row["chapter_title"],
+                    "story_time": row.get("story_time_anchor"),
+                }
+                if source not in item["source_refs"]:
+                    item["source_refs"].append(source)
+                if extra:
+                    for key, value in extra.items():
+                        if value is not None and key not in item:
+                            item[key] = value
+
+            for row in rows:
+                if row.get("pov_uid"):
+                    add("characters", row["pov_uid"], row)
+                if row.get("location_uid"):
+                    add("locations", row["location_uid"], row)
+                issue = self._continuity_metadata_issue(row.get("metadata"))
+                if issue:
+                    metadata_issues.append({"scene_uid": row["scene_uid"], "message": issue})
+                block = self._continuity_metadata(row.get("metadata"))
+                for category in ("requires", "establishes"):
+                    for item in block.get(category, []) if isinstance(block.get(category), list) else []:
+                        if not isinstance(item, dict):
+                            continue
+                        add("characters", item.get("character_uid"), row)
+                        add("facts", item.get("fact_id"), row, {"character_uid": item.get("character_uid")})
+                for category in ("requires_presence", "establishes_presence", "arrivals", "departures"):
+                    for item in block.get(category, []) if isinstance(block.get(category), list) else []:
+                        if not isinstance(item, dict):
+                            continue
+                        add("characters", item.get("character_uid"), row)
+                        add("locations", item.get("location_uid"), row)
+                for category in ("requires_events", "establishes_events", "event_links"):
+                    for item in block.get(category, []) if isinstance(block.get(category), list) else []:
+                        if not isinstance(item, dict):
+                            continue
+                        add("events", item.get("event_id"), row)
+                        add("characters", item.get("character_uid"), row)
+                        add("locations", item.get("location_uid"), row)
+
+            result = {
+                "branch_uid": branch_uid,
+                "scope": "explicit_scene_metadata_and_author_declared_continuity",
+                "natural_language_inference": False,
+                "metadata_issues": metadata_issues,
+            }
+            for kind, items in collections.items():
+                result[kind] = [items[key] for key in sorted(items)]
+            return result
 
     def get_character_location_timeline(self, branch_uid, character_uid, book_uid=None):
         # Keep the multi-query projection on one consistent SQLite snapshot.
