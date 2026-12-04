@@ -93,7 +93,7 @@ Former E8.
 - Freeform Candidate creation preserves raw model response, prose ranges, hashes, versions, proposed state, source message/swipe/revision and parent ancestry. Accepted pointer is branch-local and never changed during Candidate creation.
 - Branch snapshots now copy Freeform drafts/state/audit, remap Candidate IDs and parent references, remap accepted pointers, and verify row counts and pointer integrity. The underlying Freeform document identity is story-shared, while its draft history and acceptance state are branch-local.
 - Historical adapter shims and regression expectations were updated for schema 0.1.10 / Adapter 0.1.11.0-rc1.
-- Verified CI run #372 at commit `0031938534e20d49332e9d37df2b5228c50a784a` passed all workflow steps, including the full regression suite and initial Freeform tests. A further run is checking accepted-pointer fork remapping and migration assertions.
+- Verified CI run #378 at commit `47e728ae0fa97314632c96a3fefe5b8d544f4404` passed all 17 workflow checks: strict Output Contract, full Registry, Freeform generation/idempotency, accepted-pointer fork remapping, schema migration, all previous Adapter regressions, compatibility checker and contract smoke check. Live KoboldCPP quality is still unverified.
 - Still pending: full ST 1.19.1 raw-response interception audit, review UI, freeform document editing/review actions beyond creation/list/accept, separate Canon-proposal review, and live 12-scenario KoboldCPP verification.
 - The 0/12 behavioral report remains unclassified until reproduced with the full Registry and case-level diagnostics; no production-readiness claim is made.
 
