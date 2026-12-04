@@ -309,12 +309,13 @@ def validate_raw_output(
         elif name in {"INIT", "SUMMARY", "SCENE"}:
             allowed = (
                 (name == "INIT" and tail in {":CHARACTER", ":LOCATION"}) or
-                (name == "SUMMARY" and tail in {":CHAPTER", ":ARC", ":GLOBAL"}) or
+                (name == "SUMMARY" and not closing and any(tail.startswith(x + "|") for x in (":CHAPTER", ":ARC", ":GLOBAL"))) or
                 (name == "SCENE" and tail == "")
             )
             expected_open = "[" + name + tail + "]"
             expected_close = "[/" + name + tail + "]"
-            if not allowed or token not in {expected_open, expected_close}:
+            exact = (token == expected_open if name == "SUMMARY" else token in {expected_open, expected_close})
+            if not allowed or not exact:
                 issues.append(_issue("tag_grammar", name, "unsupported or malformed control tag", offset))
             spans.append((match.start(), match.end()))
 
