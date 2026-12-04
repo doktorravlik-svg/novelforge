@@ -1,4 +1,4 @@
-# NovelForge Core 2.2.4 + Adapter 0.1.11
+# NovelForge Core 2.2.4 + Adapter 0.1.13.0-rc1 (Schema 0.1.12)
 
 NovelForge предназначен прежде всего для написания рассказов и романов. Core задаёт нарративные правила;
 Adapter хранит канон и состояние, строит контекст и управляет Candidate/Accepted Manuscript.
@@ -18,7 +18,7 @@ KoboldCPP поддерживается напрямую, без обязател
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, provenance, branch snapshots, manuscript hierarchy, branch-scoped notes/beats, immutable scene/chapter draft versions, accepted pointers и append-only audit). |
 | `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context, Writing hierarchy и common infrastructure. |
 | `novelforge_adapter0.1.4.py` | Совместимый фасад исторического имени; основная реализация находится в `novelforge_adapter/`. |
-| `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта Adapter 0.1.11; Schema 0.1.10. Старые import aliases сохранены. |
+| `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта текущего Adapter 0.1.13.0-rc1; Schema 0.1.10. Старые import aliases сохранены. |
 | `novelforge_runtime/` | Provider-neutral Standalone Runtime: KoboldCPP и OpenAI-compatible Chat Completions, Core Prompt Builder, streaming/cancellation, Candidate/RP orchestration, CLI, Diagnostics и loopback-only Authoring UI/API. |
 | `sillytavern-extension/` | Необязательное browser extension: выбор target, Candidate list, Review/Reject/Accept и lifecycle hooks. |
 | `sillytavern-server-plugin/` | Необязательный локальный RPC bridge с постоянным Python worker. |
@@ -100,7 +100,7 @@ UI работает без SillyTavern и использует выбранны�
 
 ---
 
-## 5. Архитектура адаптера (0.1.11)
+## 5. Архитектура адаптера (Schema 0.1.12 / Adapter 0.1.13.0-rc1)
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
@@ -167,7 +167,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 RP возвращает обычный L1-L5 context и не получает непрошенный manuscript context. Отсутствие outline/notes/beats не блокирует генерацию. Если обязательный target или выбранный revision draft не помещается в бюджет, операция fail-closed, без молчаливого усечения. Никаких LLM-вызовов и автоматических изменений Canon.
 
-Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter можно явно выбрать исходный Candidate в задаче Revision; исходная версия включается в bounded context, новая Candidate связывается с родителем и остаётся отдельной неизменяемой версией.
+Schema 0.1.12; Adapter release — 0.1.13.0-rc1. Для Freeform/Scene/Chapter можно явно выбрать исходный Candidate в задаче Revision; исходная версия включается в bounded context, новая Candidate связывается с родителем и остаётся отдельной неизменяемой версией.
 
 ## 6. Тесты
 
@@ -256,7 +256,7 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 
 ## 9. Версии
 
-- **Adapter 0.1.11** — Schema 0.1.10: modular Adapter, Freeform documents/Candidates, explicit revision ancestry, strict raw Output Contract validation, Standalone KoboldCPP Runtime and optional SillyTavern bridge.
+- **Adapter 0.1.13.0-rc1** — Schema 0.1.12: modular Adapter, Freeform documents/Candidates, explicit revision ancestry, strict raw Output Contract validation, Standalone KoboldCPP Runtime and optional SillyTavern bridge.
 - **Adapter 0.1.10** — P1.7-D: bounded manuscript-aware Context Builder, Novel/Co-writer target context, optional Beats, explicit revision draft selection, RP isolation, source map and token budget.
 - **Adapter 0.1.9** — P1.7-C: immutable Scene/Chapter candidate drafts, version history, patch links, explicit review/reject/accept, accepted pointer guards, append-only audit и fork snapshot format 3 с полной изоляцией draft history.
 - **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
@@ -266,9 +266,9 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 - Предыдущие: Core 2.2.2/2.2.3, Adapter 0.1.1/0.1.2 (в `old/`).
 
 
-## Текущий статус Adapter 0.1.11 (2026-12-04)
+## Текущий статус Adapter 0.1.13.0-rc1 (2026-12-04)
 
-- Core 2.2.4 сохранён; Schema 0.1.10; Adapter release 0.1.11.0-rc1.
+- Core 2.2.4 сохранён; Schema 0.1.12; Adapter release 0.1.13.0-rc1.
 - Модульный Adapter, compatibility shims, migrations, provenance, L1-L5 context, hierarchy, immutable drafts/acceptance/audit и branch snapshots: CI PASS.
 - Freeform documents/Candidates и явная Revision для Freeform/Scene/Chapter с immutable parent linkage: CI PASS.
 - Standalone KoboldCPP Runtime/CLI и SillyTavern extension/server worker: CI PASS.
@@ -360,7 +360,12 @@ Canon Proposals, declared Continuity Review и Editorial Review уже реал�
 The provider-neutral Agent Roles backend is available in novelforge_runtime/agent_roles.py. It defines Planner, Writer, Continuity Editor, Line Editor and Reader. Writer delegates to the existing immutable Candidate workflow; the other roles return report-only results and do not mutate manuscript or Canon. Reports are currently ephemeral and role launch is not yet wired into the CLI or Authoring Desk UI. See docs/AGENT_ROLES.md and docs/PROJECT_HANDOFF_2026-12-04.md.
 
 
-Agent Roles also have a standalone CLI: `python -m novelforge_runtime role list` and `python -m novelforge_runtime role run --role ...`. The Authoring Desk UI/API integration and persisted Agent Reports remain future work; reports are currently ephemeral. See docs/AGENT_ROLES.md.
+Agent Roles are available via standalone CLI and Authoring Desk. Review reports can be explicitly saved in the immutable `agent_reports` table and revisited in branch-scoped history. See docs/AGENT_ROLES.md and docs/AGENT_REPORT_PERSISTENCE_DESIGN.md.
 
 
-Agent Roles now include a loopback HTTP API and an Authoring Desk panel in addition to the standalone CLI. Reports remain ephemeral; no Agent Report database persistence or automatic role chain is implemented. See docs/AGENT_ROLES.md.
+Agent Roles include a loopback HTTP API, Authoring Desk panel, explicit report save/history, and standalone CLI. Reports are separate immutable artifacts; no automatic role chain is implemented. See docs/AGENT_ROLES.md.
+
+
+### Agent Reports (Adapter Schema 0.1.12)
+
+Review-role reports (Planner, Continuity Editor, Line Editor, Reader) can be explicitly saved to the separate immutable `agent_reports` table. Saving does not change manuscript, Candidate status, Canon, or branch state_version. Reports remain attached to their source branch and are not copied into forks; SQLite backup/restore includes them. See `docs/AGENT_REPORT_PERSISTENCE_DESIGN.md`.
