@@ -286,6 +286,13 @@ class DeclaredContinuityTests(unittest.TestCase):
         self.assertEqual(by_id[stored["downstream"]], "downstream_source")
         self.assertEqual(by_id[stored["unrelated"]], "not_stale")
         self.assertEqual(impact["report_counts"]["downstream_source"], 1)
+        self.adapter.create_freeform_document("b1", title="Unrelated author note")
+        stale_impact = self.adapter.analyze_writing_impact("b1", "scene", self.first["scene_uid"])
+        stale_by_id = {item["report_uid"]: item["impact"] for item in stale_impact["reports"]}
+        self.assertEqual(stale_by_id[stored["unrelated"]], "branch_scope_unknown")
+        self.assertEqual(stale_by_id[stored["direct"]], "direct_source")
+        self.assertEqual(stale_by_id[stored["context"]], "context_reference")
+        self.assertEqual(stale_by_id[stored["downstream"]], "downstream_source")
 
 if __name__ == "__main__":
     unittest.main()
