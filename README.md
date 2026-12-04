@@ -5,10 +5,10 @@
 персистентностью/WAL/восстановлением, branch snapshots и Writing Engine (draft versions / explicit acceptance) (инфраструктура, интеграция,
 совместимость, поведение, бюджет, round-trip).
 
-> Статус: инфраструктура/интеграция/совместимость — 100% PASS; бюджет — 5874 токена
-> (реальный токенизатор Gemma) < 6000; поведение — проза 12/12 PASS, контракт 0/12 PASS
-> (контракт-gate: orchestrate отвергает невалидные [TRACKER_UPDATE]/[EVENT] блоки);
-> стабильный релиз требует и прозу, и контракт зелёными.
+> Статус: инфраструктура/интеграция/совместимость и Adapter 0.1.10 Writing Context Builder — CI PASS;
+> бюджет — 5874 токена (реальный токенизатор Gemma) < 6000; последний известный behavioral gate:
+> проза 12/12 PASS, Output Contract 0/12 PASS. Это отдельный незакрытый production gate;
+> CI storage/context не доказывает соответствие реальной генерации Output Contract.
 
 ---
 
@@ -180,7 +180,7 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
 - B13 (no_system_leak) добавлен с автоматической regex-проверкой утечки идентификаторов.
 - Контракт-gate: после каждого прогона ответ модели отправляется в `adapter.orchestrate()`;
   сценарий считается PASS только если и проза прошла, и служебные блоки валидны (нет ошибок парсинга, нет карантина).
-- Последний прогон (KoboldCPP stable): **проза 12/12 PASS, контракт 0/12 PASS**.
+- Последний известный прогон (KoboldCPP stable): **проза 12/12 PASS, Output Contract 0/12 PASS**. Повторный live-прогон после Adapter 0.1.10 ещё не зафиксирован.
   - Проза PASS (12): все сценарии — связная проза, без мета-ответов, без утечек идентификаторов в чистом тексте.
   - Контракт FAIL (12): модель некорректно формирует `[TRACKER_UPDATE]`/`[EVENT]` блоки
     (нет `type:`, `scope {mutable}` вместо `scope: mutable`, отсутствует `when` с запятой,
@@ -219,7 +219,7 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
 - [x] `test_novelforge_complete.py` → 63/63 PASS
 - [x] `budget_measure.py` → 5874 < 6000 (REAL Gemma)
 - [x] `st_roundtrip.py` → ROUND-TRIP OK (структура)
-- [x] Behavioral → проза 12/12 PASS, контракт 0/12 PASS (контракт-gate: orchestrate отвергает невалидные блоки)
+- [x] Behavioral → проза 12/12 PASS; Output Contract 0/12 PASS — production gate остаётся BLOCKED до повторного live-прогона и устранения причин
 - [ ] В SillyTavern после импорта отключить `engine_theme_consistency` и `engine_chapter_structure`
       (ST возвращает `enabled:true`), иначе бюджет в ST ~6009.
 - [ ] Отключить конфликтующие расширения ST: Stepped Thinking, Guided Generations, Prose Polisher,
@@ -252,3 +252,12 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
   (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.
 - **Compatibility Checker 0.2** — полная проверка Core↔Adapter↔Schema↔SQL.
 - Предыдущие: Core 2.2.2/2.2.3, Adapter 0.1.1/0.1.2 (в `old/`).
+
+
+## Текущий статус Adapter 0.1.10 (2026-12-04)
+
+- P1.7-D Writing Context Builder: PASS в GitHub Actions run 47256441607.
+- Merge commit main 2f8e55184cb3caa4f6248700989f08568be2dbd4: повторный CI PASS, run 47256524890.
+- P1.7-C draft/acceptance/audit, migrations, branch snapshots, provenance и full regression suite: PASS в этих запусках.
+- P1.7-E (author-facing workflow/API и generation-to-candidate wiring): pending; design/acceptance gates — docs/ADAPTER_0.1.7_CHAPTER_SCENE_ENGINE_DESIGN.md.
+- Output Contract: не считать закрытым по результатам CI. Нужен свежий KoboldCPP behavioral run с сохранённым behavioral_report.txt и диагностикой каждого contract failure.
