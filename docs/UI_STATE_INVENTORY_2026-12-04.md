@@ -74,8 +74,8 @@ Because ES module imports are read-only bindings, callers must mutate properties
 - [x] Existing source and tests inspected.
 - [x] State domains and cross-domain dependencies inventoried.
 - [x] Persistence and cancellation invariants documented.
-- [ ] Implement `modules/state.js` and migrate preference/session handling.
-- [ ] Migrate navigation/request state.
+- [x] Implement `modules/state.js` and migrate preference/session handling (Inspector tab, pane widths, writing view, restored-session snapshot; preference normalization/read/write).
+- [ ] Migrate navigation/request state (separate follow-up slice).
 - [ ] Extract feature modules in later slices.
 
-No runtime behavior was changed by this inventory.
+The inventory itself was documentation-only. A later focused implementation slice added `modules/state.js` and moved workspace preference/session handling; navigation/request and feature-owned state remain in `app.js` pending separate migration.
