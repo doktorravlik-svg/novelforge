@@ -47,7 +47,8 @@ class NovelForgeRuntime:
             return self.adapter.build_writing_context(
                 branch_uid, pov_char=pov_char, participants=participants,
                 object_type=target_type, object_uid=target_uid, budget=context_budget,
-                mode={"Novel": "novel", "Co-writer": "co_writer", "Universal": "universal"}[mode],\n                task=task, selected_draft_uid=selected_draft_uid,
+                mode={"Novel": "novel", "Co-writer": "co_writer", "Universal": "universal"}[mode],
+                task=task, selected_draft_uid=selected_draft_uid,
                 include_notes=include_notes, include_beats=include_beats,
                 scene_window=scene_window)
         return self.adapter.build_context(branch_uid, pov_char=pov_char,
