@@ -1,4 +1,4 @@
-"""Adapter 0.1.8 shared manuscript hierarchy tests.
+"""Adapter 0.1.9 shared manuscript hierarchy tests.
 
 Run from repository root:
     python tests/test_adapter_017_writing_hierarchy.py
@@ -52,9 +52,9 @@ def test_fresh_hierarchy_and_optional_levels():
     try:
         adapter = Adapter(path, REGISTRY)
         try:
-            check(SCHEMA_VERSION == "0.1.8", "adapter schema version is 0.1.8")
-            check(adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"] == "0.1.8",
-                  "fresh database version marker is 0.1.8")
+            check(SCHEMA_VERSION == "0.1.9", "adapter schema version is 0.1.9")
+            check(adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"] == "0.1.9",
+                  "fresh database version marker is 0.1.9")
             adapter._verify_structure()
             conn = adapter.db.conn
             conn.execute("INSERT INTO writing_projects VALUES(?,?,?,?,?,?,?)",
@@ -148,11 +148,11 @@ def test_016_to_017_migration_and_idempotency():
 
         adapter = Adapter(path, REGISTRY)
         try:
-            check(adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"] == "0.1.8",
-                  "0.1.6 database upgrades to 0.1.8")
+            check(adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"] == "0.1.9",
+                  "0.1.6 database upgrades to 0.1.9")
             adapter._migrate()
             adapter._verify_structure()
-            check(True, "0.1.8 migration is idempotent and structurally verified")
+            check(True, "0.1.9 migration is idempotent and structurally verified")
         finally:
             adapter.close()
     finally:
@@ -163,4 +163,4 @@ if __name__ == "__main__":
     test_fresh_hierarchy_and_optional_levels()
     test_parent_ownership_and_order_constraints()
     test_016_to_017_migration_and_idempotency()
-    print("All Adapter 0.1.8 hierarchy tests passed.")
+    print("All Adapter 0.1.9 hierarchy tests passed.")
