@@ -295,3 +295,24 @@ python -m novelforge_runtime --db .\\data\\novelforge.db restore --input .\\back
 ```
 
 Both operations use SQLite's online backup API and validate `integrity_check`, foreign keys and the NovelForge schema marker before replacing a file. Restore refuses to proceed when SQLite WAL/SHM sidecars remain, rather than risking an inconsistent live database.
+
+
+### KoboldCPP Runtime profiles
+
+The Standalone Runtime includes read-only built-ins: `stable`, `balanced`, `creative` and `precise`.
+Select one for generation or the local UI:
+
+```powershell
+python -m novelforge_runtime --db .\\data\\novelforge.db generate --branch main --prompt "Write the next scene" --profile-name stable
+python -m novelforge_runtime --db .\\data\\novelforge.db serve --profile-name balanced
+python -m novelforge_runtime --db .\\data\\novelforge.db profile list
+```
+
+Custom profiles are imported from a JSON object and stored atomically in `data/runtime_profiles.json`:
+
+```powershell
+python -m novelforge_runtime profile import --name my-novel --file .\\my-profile.json
+python -m novelforge_runtime profile show --name my-novel
+```
+
+Built-in profiles cannot be overwritten or deleted. Custom values are validated against supported KoboldCPP sampling fields and safe ranges before use.

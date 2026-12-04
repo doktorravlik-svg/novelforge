@@ -96,7 +96,12 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         kobold_status = {"ok": False, "error": str(exc)}
                     self._send(200, {"ok": True, "adapter": "ready",
                         "branches": len(adapter.list_branches()),
-                        "koboldcpp": kobold_status, "model": runtime.model})
+                        "koboldcpp": kobold_status, "model": runtime.model,
+                        "profile": getattr(runtime, "profile_name", "custom")})
+                elif parsed.path == "/api/profiles":
+                    profiles = getattr(runtime, "profiles", {})
+                    self._send(200, {"ok": True, "active": getattr(runtime, "profile_name", "custom"),
+                                     "profiles": profiles})
                 elif parsed.path == "/api/branches":
                     self._send(200, {"ok": True, "branches": adapter.list_branches()})
                 elif parsed.path == "/api/hierarchy":

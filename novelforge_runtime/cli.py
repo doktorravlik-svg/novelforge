@@ -9,6 +9,7 @@ from .koboldcpp_client import KoboldCPPClient
 from .runtime import NovelForgeRuntime
 from .web import create_server
 from .backup import create_backup, restore_backup
+from .profiles import load_profiles, get_profile, save_profile, delete_profile
 
 
 def _root():
@@ -23,6 +24,7 @@ def _settings(args):
         "core": args.core or os.environ.get("NOVELFORGE_CORE_PATH", str(root / "NovelForge_v2.2.4.json")),
         "api": args.api or os.environ.get("KOBOLDCPP_API", "http://127.0.0.1:5001/v1"),
         "model": args.model or os.environ.get("KOBOLDCPP_MODEL", "koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS"),
+        "profiles": args.profiles or os.environ.get("NOVELFORGE_PROFILES_PATH", str(root / "data" / "runtime_profiles.json")),
     }
 
 
@@ -62,6 +64,7 @@ def main(argv=None):
     parser.add_argument("--core")
     parser.add_argument("--api")
     parser.add_argument("--model")
+    parser.add_argument("--profiles", help="path to the named Runtime profiles JSON file")
     sub = parser.add_subparsers(dest="command", required=True)
 
     init = sub.add_parser("init", help="create a local story branch and Freeform document")
@@ -71,6 +74,11 @@ def main(argv=None):
     init.add_argument("--title", default="Untitled NovelForge Draft")
 
     sub.add_parser("health", help="check local KoboldCPP and Adapter storage")
+
+    profile_cmd = sub.add_parser("profile", help="list, inspect, import or delete Runtime profiles")
+    profile_cmd.add_argument("action", choices=["list", "show", "import", "delete"])
+    profile_cmd.add_argument("--name", default="stable")
+    profile_cmd.add_argument("--file", help="JSON file used by the import action")
 
     backup = sub.add_parser("backup", help="create a verified SQLite database backup")
     backup.add_argument("--output", required=True)
@@ -83,6 +91,7 @@ def main(argv=None):
     serve = sub.add_parser("serve", help="start the standalone local authoring UI")
     serve.add_argument("--host", choices=["127.0.0.1"], default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--profile-name", default="stable")
 
     gen = sub.add_parser("generate", help="generate a Candidate without SillyTavern")
     gen.add_argument("--branch", required=True)
@@ -102,6 +111,7 @@ def main(argv=None):
     gen.add_argument("--include-beats", action="store_true")
     gen.add_argument("--no-notes", action="store_true")
     gen.add_argument("--scene-window", type=int, default=1)
+    gen.add_argument("--profile-name", default="stable")
 
     drafts = sub.add_parser("drafts", help="list Freeform, Scene or Chapter Candidates")
     _add_draft_target_arguments(drafts)
@@ -129,6 +139,21 @@ def main(argv=None):
     if args.command == "backup":
         print(json.dumps(create_backup(cfg["db"], args.output), ensure_ascii=False, indent=2))
         return 0
+    if args.command == "profile":
+        if args.action == "list":
+            result = {name: value for name, value in sorted(load_profiles(cfg["profiles"]).items())}
+        elif args.action == "show":
+            result = {args.name: get_profile(cfg["profiles"], args.name)}
+        elif args.action == "import":
+            if not args.file:
+                parser.error("profile import requires --file")
+            with open(args.file, "r", encoding="utf-8") as stream:
+                result = {args.name: save_profile(cfg["profiles"], args.name, json.load(stream))}
+        else:
+            delete_profile(cfg["profiles"], args.name)
+            result = {"deleted": args.name}
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     if args.command == "restore":
         if not args.confirm_restore:
             parser.error("restore is destructive; pass --confirm-restore after closing NovelForge")
@@ -145,7 +170,10 @@ def main(argv=None):
     try:
         if args.command == "serve":
             client = KoboldCPPClient(cfg["api"])
-            runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"])
+            runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"],
+                                        profile=get_profile(cfg["profiles"], args.profile_name))
+            runtime.profile_name = args.profile_name
+            runtime.profiles = load_profiles(cfg["profiles"])
             server = create_server(adapter, runtime, host=args.host, port=args.port)
             print("NovelForge Authoring UI: http://%s:%d" % (args.host, server.server_port), flush=True)
             print("Local-only server; keep it bound to loopback.", flush=True)
@@ -161,7 +189,9 @@ def main(argv=None):
             print(json.dumps({"branch_uid": args.branch, "document": document}, ensure_ascii=False, indent=2))
         elif args.command == "generate":
             client = KoboldCPPClient(cfg["api"])
-            runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"])
+            runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"],
+                                        profile=get_profile(cfg["profiles"], args.profile_name))
+            runtime.profile_name = args.profile_name
             result = runtime.generate(args.branch, args.prompt, mode=args.mode, task=args.task,
                 target_type=args.target_type, target_uid=args.target, title=args.title,
                 pov_char=args.pov,

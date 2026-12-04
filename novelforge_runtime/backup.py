@@ -25,6 +25,8 @@ def _validate(path):
         if not version:
             raise BackupError("NovelForge schema version marker is missing")
         return {"schema_version": version[0], "integrity": "ok", "foreign_key_violations": 0}
+    except sqlite3.DatabaseError as exc:
+        raise BackupError("backup is not a readable SQLite database: %s" % exc) from exc
     finally:
         connection.close()
 
