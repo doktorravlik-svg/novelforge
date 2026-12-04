@@ -204,6 +204,8 @@ def build_system_prompt(core_json_path, mode=None):
     with open(core_json_path, encoding="utf-8") as f:
         core = json.load(f)
     prompts = core["prompts"]
+    if mode is not None and mode not in MODE_PROMPT_IDS:
+        raise ValueError(f"Unsupported behavioral mode: {mode}")
     selected_id = MODE_PROMPT_IDS.get(mode) if mode else None
     parts = []
     for prompt in prompts:
