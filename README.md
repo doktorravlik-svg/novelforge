@@ -20,8 +20,8 @@
 | `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
 | `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, provenance, branch snapshots, manuscript hierarchy, branch-scoped notes/beats, immutable scene/chapter draft versions, accepted pointers и append-only audit). |
-| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.9 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
-| `novelforge_adapter0_1_9.py` | Рекомендуемый shim для импорта Adapter 0.1.9. Старые import aliases сохранены для совместимости. |
+| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.10 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
+| `novelforge_adapter0_1_10.py` | Рекомендуемый shim для импорта Adapter 0.1.10; schema остаётся 0.1.9. Старые import aliases сохранены для совместимости. |
 | `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance и Branch Manager тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
@@ -86,7 +86,7 @@ python st_roundtrip.py
 
 ---
 
-## 5. Архитектура адаптера (0.1.9)
+## 5. Архитектура адаптера (0.1.10)
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
@@ -229,3 +229,18 @@ Fork выполняется атомарно: фиксирует parent state_ve
   (Schema + парсер + таблица scene_state + build_context), сохранение events/INIT/SCENE/SUMMARY.
 - **Compatibility Checker 0.2** — полная проверка Core↔Adapter↔Schema↔SQL.
 - Предыдущие: Core 2.2.2/2.2.3, Adapter 0.1.1/0.1.2 (в `old/`).
+
+### 5.10 Writing Context Builder (0.1.10 / P1.7-D)
+
+`build_writing_context()` формирует ограниченный manuscript-aware Context Pack для Novel / Co-writer:
+- текущая Chapter/Scene identity и доступный outline;
+- активные Scene Notes;
+- Scene Beats только по явному запросу;
+- компактный индекс соседних сцен, без полного текста соседних сцен;
+- выбранный draft целиком только для явной задачи Revision;
+- существующий L1-L5 Canon/Knowledge контекст с единым повторным ранжированием и token budget;
+- source map: layer, source ID, причина включения и token cost; dropped entries содержат причину исключения.
+
+RP возвращает обычный L1-L5 context и не получает непрошенный manuscript context. Отсутствие outline/notes/beats не блокирует генерацию. Если обязательный target или выбранный revision draft не помещается в бюджет, операция fail-closed, без молчаливого усечения. Никаких LLM-вызовов и автоматических изменений Canon.
+
+Schema остаётся 0.1.9 (миграция не требуется); Adapter release — 0.1.10.0-rc1. P1.7-E (author-facing UI/API и end-to-end wiring) ещё не реализован.
