@@ -34,12 +34,18 @@ class FakeClient:
     provider_name = "mock-provider"
     def __init__(self):
         self.calls = []
+        self.response = "Evidence-backed report"
+        self.on_chat = None
     def chat(self, messages, model, profile=None, stream=False, on_update=None,
              cancel_event=None, request_uid=None):
         self.calls.append((messages, model, profile, stream, request_uid))
         if on_update:
             on_update("partial report")
-        return "Evidence-backed report"
+        if self.on_chat:
+            self.on_chat()
+        if isinstance(self.response, Exception):
+            raise self.response
+        return self.response
 
 
 class FakeRuntime:
@@ -103,6 +109,44 @@ class AgentRoleTests(unittest.TestCase):
         self.assertEqual(result["kind"], "candidate")
         self.assertTrue(result["candidate_created"])
         self.assertEqual(self.runtime.writer_calls[0][1]["agent_role"], "writer")
+
+    def test_report_role_rejects_prompt_over_limit(self):
+        with self.assertRaises(AgentRoleError):
+            self.runner.run("planner", "branch-1", "x" * 20001)
+        self.assertEqual(self.runtime.client.calls, [])
+
+    def test_review_role_rejects_oversized_source_candidate(self):
+        self.runtime.adapter.candidate["content"] = "x" * 500001
+        self.runtime.adapter.candidate["content_hash"] = hashlib.sha256(
+            self.runtime.adapter.candidate["content"].encode()).hexdigest()
+        with self.assertRaises(AgentRoleError):
+            self.runner.run("reader", "branch-1", "Review.", target_uid="doc-1",
+                source_draft_uid="draft-1")
+        self.assertEqual(self.runtime.client.calls, [])
+
+    def test_report_role_rejects_oversized_provider_output(self):
+        self.runtime.client.response = "x" * 300001
+        with self.assertRaises(AgentRoleError):
+            self.runner.run("planner", "branch-1", "Plan.")
+        
+    def test_provider_errors_propagate_without_state_mutation(self):
+        self.runtime.client.response = RuntimeError("mock provider timeout")
+        with self.assertRaisesRegex(RuntimeError, "mock provider timeout"):
+            self.runner.run("planner", "branch-1", "Plan.")
+        self.assertEqual(self.runtime.adapter.version, 4)
+
+    def test_source_branch_change_marks_report_stale(self):
+        self.runtime.client.on_chat = lambda: setattr(self.runtime.adapter, "version", 5)
+        with self.assertRaisesRegex(AgentRoleError, "branch changed"):
+            self.runner.run("planner", "branch-1", "Plan.")
+
+    def test_cancellation_before_provider_call_fails_closed(self):
+        import threading
+        event = threading.Event()
+        event.set()
+        with self.assertRaisesRegex(AgentRoleError, "cancelled before provider request"):
+            self.runner.run("planner", "branch-1", "Plan.", cancel_event=event)
+        self.assertEqual(self.runtime.client.calls, [])
 
     def test_rp_is_not_an_agent_role_mode(self):
         with self.assertRaises(AgentRoleError):
