@@ -1,7 +1,9 @@
+import hashlib
 import json
 import threading
 import time
 import unittest
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -279,6 +281,8 @@ class AuthoringWebTests(unittest.TestCase):
             self.assertIn("script-src 'self'", policy)
             self.assertIn("style-src 'self'", policy)
             self.assertNotIn("unsafe-inline", policy)
+            self.assertIn('<script src="/vendor/marked-18.4.0.umd.js"></script>', html)
+            self.assertIn('<script src="/vendor/purify-3.5.1.min.js"></script>', html)
             self.assertIn('<script type="module" src="/app.js"></script>', html)
             self.assertIn('<link rel="stylesheet" href="/style.css">', html)
             self.assertNotIn("<style>", html)
@@ -291,6 +295,9 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/navigator.js", "text/javascript", "export function createNavigator"),
             ("/modules/editor.js", "text/javascript", "export function createEditor"),
             ("/modules/agents.js", "text/javascript", "export function createAgentFeature"),
+            ("/modules/markdown.js", "text/javascript", "export function renderMarkdownFragment"),
+            ("/vendor/marked-18.4.0.umd.js", "text/javascript", "marked v18.4.0"),
+            ("/vendor/purify-3.5.1.min.js", "text/javascript", "DOMPurify 3.5.1"),
             ("/diff.js", "text/javascript", "diffLines"),
             ("/style.css", "text/css", ":root{"),
         ):
@@ -301,6 +308,13 @@ class AuthoringWebTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:
             urlopen(self.base + "/web.py", timeout=3)
         self.assertEqual(caught.exception.code, 404)
+
+        vendor = Path(__file__).resolve().parents[1] / "novelforge_runtime" / "web" / "vendor"
+        manifest = json.loads((vendor / "vendor-manifest.json").read_text(encoding="utf-8"))
+        for package in manifest["packages"]:
+            payload = (vendor / package["asset_file"]).read_bytes()
+            self.assertEqual(len(payload), package["asset_size_bytes"])
+            self.assertEqual(hashlib.sha256(payload).hexdigest(), package["asset_sha256"])
 
     def test_branch_document_and_draft_workflow(self):
         status, _ = self.request("/api/branches", {"branch_uid": "b1", "story_uid": "s1", "chat_uid": "standalone"})
