@@ -7,12 +7,27 @@
 <style>
 :root{color-scheme:dark;--bg:#111318;--panel:#1b1e26;--panel2:#222631;--line:#343a49;--text:#edf0f6;--muted:#a5adbd;--accent:#9bb8ff;--danger:#ff9c9c;--good:#9cddb4}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 12px}main{max-width:1440px;margin:auto;padding:20px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.stack{display:grid;gap:12px}.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.grow{flex:1}label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}input,select,textarea,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}textarea{resize:vertical;min-height:120px}button{cursor:pointer;width:auto;background:#2b354a;border-color:#435578}button.secondary{background:var(--panel2)}button.danger{color:var(--danger)}button:disabled{opacity:.5;cursor:not-allowed}.muted{color:var(--muted);font-size:12px}.status{font-size:12px;color:var(--muted)}.status.good{color:var(--good)}.status.bad{color:var(--danger)}.item{padding:11px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin-bottom:8px}.item.active{border-color:var(--accent);background:#293247}.item p{margin:4px 0 0}.draft{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.draft.selected{border-color:var(--accent)}.draft pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#141720;padding:10px;border-radius:7px;font:13px/1.5 ui-monospace,monospace}.pill{font-size:11px;padding:2px 7px;border:1px solid var(--line);border-radius:20px;color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;gap:7px}.toolbar button{font-size:13px}.hidden{display:none}#editor{min-height:260px}#prompt{min-height:100px}.section{margin-bottom:16px}.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}.topline{display:flex;align-items:center;justify-content:space-between;gap:8px}.empty{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:8px}@media(max-width:850px){main{grid-template-columns:1fr;padding:12px}header{padding:14px}.split{grid-template-columns:1fr}}
+
+:root[data-theme="paper"]{color-scheme:light;--bg:#f3f5f8;--panel:#fff;--panel2:#f0f2f6;--line:#d9dee8;--text:#202634;--muted:#657083;--accent:#355fa8;--danger:#b43b45;--good:#26734c}
+:root[data-theme="sepia"]{color-scheme:light;--bg:#eee5d5;--panel:#f8f1e5;--panel2:#eee4d4;--line:#d7c8b2;--text:#352c22;--muted:#796b5a;--accent:#8b5b31;--danger:#a53e36;--good:#456b45}
+main.workspace-grid{max-width:none;width:100%;height:calc(100vh - 126px);min-height:540px;margin:0;padding:12px;display:grid;grid-template-columns:260px minmax(420px,1fr) 340px;gap:12px;align-items:stretch}
+.pane{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}.nav-pane,.inspector-pane{padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.writing-pane{padding:2px 0 12px;overflow:auto;align-content:start}
+.writing-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:2px 4px}.writing-toolbar h2{margin:0;font-size:18px}.eyebrow{font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:700}
+.workspace-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.workspace-controls button,.workspace-controls select{font-size:12px;padding:7px 9px;width:auto}
+.inspector-pane{display:flex;flex-direction:column;gap:10px}.inspector-heading{display:flex;justify-content:space-between;align-items:center}.inspector-heading h2{margin:0}
+.inspector-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}.inspector-tabs button{width:100%;padding:7px 3px;font-size:11px;background:var(--panel2);border:1px solid transparent}
+.inspector-tabs button[aria-selected="true"]{background:var(--accent);color:#101827;font-weight:700}.inspector-panel{display:none;min-height:0;overflow:auto}.inspector-panel.active{display:grid;gap:12px;align-content:start}.inspector-panel[hidden]{display:none}
+.workspace-status{min-height:30px;padding:4px 16px;display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
+#editor{min-height:48vh;font:16px/1.75 ui-serif,Georgia,serif;padding:16px}#prompt{min-height:86px}
+.nav-collapsed{grid-template-columns:minmax(0,1fr) 340px!important}.nav-collapsed #navigatorPane{display:none}.inspector-collapsed{grid-template-columns:260px minmax(0,1fr)!important}.inspector-collapsed #inspectorPane{display:none}.nav-collapsed.inspector-collapsed,.zen-mode{grid-template-columns:minmax(0,1fr)!important}.zen-mode #navigatorPane,.zen-mode #inspectorPane{display:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:1180px){main.workspace-grid{grid-template-columns:220px minmax(0,1fr);height:auto;min-height:calc(100vh - 126px)}#inspectorPane{grid-column:1/-1;max-height:48vh}.inspector-panel{max-height:38vh}}
+@media(max-width:760px){main.workspace-grid{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}.nav-pane,.writing-pane,.inspector-pane{grid-column:1;max-height:none}.nav-pane{max-height:42vh}.inspector-pane{max-height:55vh}.workspace-status{flex-wrap:wrap}.inspector-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#editor{min-height:40vh}}
 </style>
 </head>
 <body>
 <header><h1>NovelForge <span class="muted">/ Authoring Desk</span></h1><div class="row"><details><summary class="muted">Runtime diagnostics</summary><pre id="diagnosticsOutput" style="max-width:520px;max-height:220px;overflow:auto;white-space:pre-wrap"></pre></details><div id="connection" class="status">Connecting…</div></div></header>
-<main>
-<aside class="stack">
+<main id="workspace" class="workspace-grid"><aside id="navigatorPane" class="pane nav-pane stack">
 <section class="panel stack">
 <div class="topline"><h2>Story branches</h2><button class="secondary" id="refresh">Refresh</button></div>
 <div id="branches" class="stack"><div class="empty">Loading branches…</div></div>
@@ -32,10 +47,8 @@
 <div id="documents"><div class="empty">Select a branch</div></div>
 <div class="stack"><div><label>New document title</label><input id="newDocument" placeholder="Chapter draft / Working notes"></div><button id="createDocument">Create document</button></div>
 </section>
-<div class="muted">Local-only UI. NovelForge stores Candidates in its Adapter database. Accept is always an explicit action.</div>
-</aside>
-<section class="stack">
-<section class="panel stack">
+<div class="muted">Local SQLite database. Inference may use a local or remote provider. Candidate acceptance is explicit.</div>
+</aside><section id="writingPane" class="pane writing-pane stack"><div class="writing-toolbar"><div><span class="eyebrow">NOVELFORGE WORKSPACE</span><h2>Writing Surface</h2></div><div class="workspace-controls"><button class="secondary" id="toggleNavigator">Navigator</button><button class="secondary" id="toggleInspector">Inspector</button><button class="secondary" id="zenToggle">Zen</button><select id="themeSelect"><option value="obsidian">Obsidian</option><option value="paper">Paper</option><option value="sepia">Sepia</option></select></div></div><section class="panel stack">
 <div class="topline"><h2 id="workTitle">Writing workspace</h2><span id="targetInfo" class="pill">No document selected</span></div>
 <div><label>Generation instruction</label><textarea id="prompt" placeholder="Describe what should happen next, the scene's purpose, tone, constraints…"></textarea></div>
 <div class="split">
@@ -43,28 +56,12 @@
 <div><label>Revision source Candidate</label><select id="revision"><option value="">New generation (no revision source)</option></select></div>
 </div>
 <div class="toolbar"><button id="generate">Generate Candidate</button><button id="cancelGenerate" class="secondary danger" disabled>Cancel generation</button><span id="genStatus" class="status"></span></div>
-</section>
-<section class="panel stack">
-<div class="topline"><h2>Candidates</h2><span id="draftCount" class="muted">0 versions</span></div>
-<div id="drafts"><div class="empty">Select a document to view its Candidates.</div></div>
-</section>
-<section class="panel stack" id="agentRolesPanel">
-<div class="topline"><h2>Agent Roles</h2><span class="pill">Explicit · provider-neutral</span></div>
-<p class="muted">Run one specialist at a time. Writer creates a Candidate; review roles return reports only and never modify the manuscript or Canon.</p>
-<div class="split"><div><label>Role</label><select id="agentRole"><option value="planner">Planner</option><option value="writer">Writer</option><option value="continuity_editor">Continuity Editor</option><option value="line_editor">Line Editor</option><option value="reader">Reader</option></select></div><div><label>Source Candidate (review roles)</label><select id="agentSourceDraft"><option value="">Select source Candidate…</option></select></div></div>
-<div><label>Role instruction</label><textarea id="agentPrompt" placeholder="Describe the planning task or what the role should inspect…"></textarea></div>
-<div class="toolbar"><button id="runAgentRole">Run selected role</button><button id="cancelAgentRole" class="secondary danger" disabled>Cancel role</button><button id="saveAgentReport" class="secondary" hidden>Save report</button><span id="agentRoleStatus" class="status"></span></div>
-<div id="agentRoleProgress" class="item hidden"><div class="topline"><b id="agentRoleProgressLabel">Preparing role…</b><span id="agentRoleProgressCount" class="muted">0 chars</span></div><pre id="agentRoleProgressPreview" class="draft"></pre></div>
-<div id="agentRoleOutput" class="stack"><div class="empty">Select a branch and target, then run a role.</div></div>
-<div class="topline"><h3>Saved Agent Reports</h3><button class="secondary" id="refreshAgentReports">Refresh</button></div><div id="agentReportsHistory" class="stack"><div class="empty">Select a branch to view saved reports.</div></div><div class="section"><h3>Compare saved reports</h3><div class="split"><div><label>Report A</label><select id="agentReportCompareA"><option value="">Select report A…</option></select></div><div><label>Report B</label><select id="agentReportCompareB"><option value="">Select report B…</option></select></div></div><button class="secondary" id="compareAgentReports">Compare side by side</button><div id="agentReportComparison" class="stack"><div class="empty">Choose two saved reports.</div></div></div>
-</section>
-<section class="panel stack"><div class="topline"><h2>Canon Review</h2><button class="secondary" id="refreshCanon">Refresh</button></div><p class="muted">Review is separate from Canon. Apply is an explicit commit.</p><div class="toolbar"><button id="extractCanon" class="secondary">Create proposals from selected Candidate</button><span id="canonStatus" class="status"></span></div><div id="canonProposals"><div class="empty">Select a branch.</div></div></section><section class="panel stack">
+</section><section class="panel stack">
 <div class="topline"><h2>Candidate editor</h2><span id="editInfo" class="muted">Edits create a new version; existing versions are immutable.</span></div>
 <textarea id="editor" placeholder="Select a Candidate to inspect or edit its text…"></textarea>
 <div class="row"><div class="grow"><label>Revision reason</label><input id="editReason" value="manual author revision"></div><button id="saveRevision">Save as new Candidate</button></div>
 <div class="muted">Saving creates a child Candidate linked to the selected version. It does not change the accepted manuscript.</div>
-</section>
-<section class="panel stack">
+</section></section><aside id="inspectorPane" class="pane inspector-pane stack"><div class="inspector-heading"><h2>Inspector</h2><span class="muted">Selected target</span></div><div class="inspector-tabs" role="tablist" aria-label="Inspector"><button id="tabScene" role="tab" aria-selected="true" aria-controls="panelScene" data-inspector-tab="scene">Scene &amp; Canon</button><button id="tabAgents" role="tab" aria-selected="false" aria-controls="panelAgents" data-inspector-tab="agents">Agents</button><button id="tabCandidates" role="tab" aria-selected="false" aria-controls="panelCandidates" data-inspector-tab="candidates">Candidates</button><button id="tabChecks" role="tab" aria-selected="false" aria-controls="panelChecks" data-inspector-tab="checks">Checks</button></div><section id="panelScene" class="inspector-panel active" role="tabpanel" data-inspector-panel="scene"><section class="panel stack"><div class="topline"><h2>Canon Review</h2><button class="secondary" id="refreshCanon">Refresh</button></div><p class="muted">Review is separate from Canon. Apply is an explicit commit.</p><div class="toolbar"><button id="extractCanon" class="secondary">Create proposals from selected Candidate</button><span id="canonStatus" class="status"></span></div><div id="canonProposals"><div class="empty">Select a branch.</div></div></section><section class="panel stack">
 <div class="topline"><h2>Chapter / Scene details</h2><button class="secondary" id="loadDetails">Load details</button></div>
 <div class="split"><div><label>Title</label><input id="metaTitle"></div><div><label>POV character UID</label><input id="metaPov"></div></div>
 <div class="split"><div><label>Location UID (Scene)</label><input id="metaLocation"></div><div><label>Story time (Scene anchor / Chapter start)</label><input id="metaTime"></div></div>
@@ -99,8 +96,23 @@
 <button class="secondary" id="saveContinuity">Save continuity declarations</button>
 </div>
 </div>
-</section>
-<section class="panel stack">
+</section></section><section id="panelAgents" class="inspector-panel" role="tabpanel" data-inspector-panel="agents" hidden><section class="panel stack" id="agentRolesPanel">
+<div class="topline"><h2>Agent Roles</h2><span class="pill">Explicit · provider-neutral</span></div>
+<p class="muted">Run one specialist at a time. Writer creates a Candidate; review roles return reports only and never modify the manuscript or Canon.</p>
+<div class="split"><div><label>Role</label><select id="agentRole"><option value="planner">Planner</option><option value="writer">Writer</option><option value="continuity_editor">Continuity Editor</option><option value="line_editor">Line Editor</option><option value="reader">Reader</option></select></div><div><label>Source Candidate (review roles)</label><select id="agentSourceDraft"><option value="">Select source Candidate…</option></select></div></div>
+<div><label>Role instruction</label><textarea id="agentPrompt" placeholder="Describe the planning task or what the role should inspect…"></textarea></div>
+<div class="toolbar"><button id="runAgentRole">Run selected role</button><button id="cancelAgentRole" class="secondary danger" disabled>Cancel role</button><button id="saveAgentReport" class="secondary" hidden>Save report</button><span id="agentRoleStatus" class="status"></span></div>
+<div id="agentRoleProgress" class="item hidden"><div class="topline"><b id="agentRoleProgressLabel">Preparing role…</b><span id="agentRoleProgressCount" class="muted">0 chars</span></div><pre id="agentRoleProgressPreview" class="draft"></pre></div>
+<div id="agentRoleOutput" class="stack"><div class="empty">Select a branch and target, then run a role.</div></div>
+<div class="topline"><h3>Saved Agent Reports</h3><button class="secondary" id="refreshAgentReports">Refresh</button></div><div id="agentReportsHistory" class="stack"><div class="empty">Select a branch to view saved reports.</div></div><div class="section"><h3>Compare saved reports</h3><div class="split"><div><label>Report A</label><select id="agentReportCompareA"><option value="">Select report A…</option></select></div><div><label>Report B</label><select id="agentReportCompareB"><option value="">Select report B…</option></select></div></div><button class="secondary" id="compareAgentReports">Compare side by side</button><div id="agentReportComparison" class="stack"><div class="empty">Choose two saved reports.</div></div></div>
+</section></section><section id="panelCandidates" class="inspector-panel" role="tabpanel" data-inspector-panel="candidates" hidden><section class="panel stack">
+<div class="topline"><h2>Candidates</h2><span id="draftCount" class="muted">0 versions</span></div>
+<div id="drafts"><div class="empty">Select a document to view its Candidates.</div></div>
+</section><section class="panel stack">
+<div class="topline"><h2>Candidate comparison</h2><span class="muted">Read-only comparison</span></div>
+<div class="split"><div><label>Version A</label><select id="compareA"></select></div><div><label>Version B</label><select id="compareB"></select></div></div>
+<button class="secondary" id="compare">Compare versions</button><pre id="diffOutput" class="draft"></pre>
+</section></section><section id="panelChecks" class="inspector-panel" role="tabpanel" data-inspector-panel="checks" hidden><section class="panel stack">
 <div class="topline"><h2>Chapter scene timeline</h2><button class="secondary" id="refreshTimeline">Refresh</button></div>
 <div class="muted">Ordered scene list with branch status, story-time anchor, notes, Beats and Candidate counts.</div>
 <div id="sceneTimeline"><div class="empty">Select a Chapter or Scene to inspect its chapter timeline.</div></div>
@@ -121,11 +133,6 @@
 <button class="secondary" id="runImpactAnalysis">Analyze selected Scene / Chapter</button><div id="impactOutput" class="stack"><div class="empty">Select a Scene or Chapter to analyze impact.</div></div>
 </section>
 <section class="panel stack">
-<div class="topline"><h2>Candidate comparison</h2><span class="muted">Read-only comparison</span></div>
-<div class="split"><div><label>Version A</label><select id="compareA"></select></div><div><label>Version B</label><select id="compareB"></select></div></div>
-<button class="secondary" id="compare">Compare versions</button><pre id="diffOutput" class="draft"></pre>
-</section>
-<section class="panel stack">
 <div class="topline"><h2>Context Pack inspector</h2><span class="muted">Preview only — does not call the model</span></div>
 <div class="split"><div><label>Context budget (tokens)</label><input id="contextBudget" type="number" min="256" max="50000" value="6000"></div><div><label>Preview mode</label><select id="contextMode"><option>Universal</option><option>Novel</option><option>Co-writer</option></select></div></div>
 <div class="toolbar"><button class="secondary" id="previewContext">Preview context</button><span id="contextStatus" class="status"></span></div>
@@ -141,9 +148,7 @@
 <div class="topline"><h2>Continuity / integrity check</h2><span class="muted">Deterministic checks only</span></div>
 <button class="secondary" id="runAudit">Check selected Chapter / Scene</button>
 <div id="auditOutput" class="stack"></div>
-</section>
-</section>
-</main>
+</section></section></aside></main><footer class="workspace-status"><span id="workspaceStatus">Database: local SQLite · checking inference provider…</span><span>Candidate-first authoring</span></footer>
 <script>
 const $=id=>document.getElementById(id);
 let branch=null,documentUid=null,drafts=[],selected=null,targetType='freeform',targetUid=null,details=null,activeRequestUid=null,activeRoleRequestUid=null,currentAgentRequestUid=null;
@@ -224,6 +229,18 @@ $("createBranch").onclick=async()=>{try{const body={branch_uid:$("newBranch").va
 $("createDocument").onclick=async()=>{try{if(!branch)throw new Error("Select or create a branch first");const d=await api("/api/documents",{branch_uid:branch,title:$("newDocument").value.trim()||"Untitled manuscript"});documentUid=d.document.document_uid;targetType="freeform";targetUid=documentUid;$("newDocument").value="";await loadDocuments();await loadDrafts();status("genStatus","Document created")}catch(e){status("genStatus",e.message,true)}};
 $("generate").onclick=async()=>{try{if(!branch||!targetUid)throw new Error("Select a branch and a Freeform document, Chapter or Scene first");const prompt=$("prompt").value.trim();if(!prompt)throw new Error("Enter a generation instruction");$("generate").disabled=true;$("cancelGenerate").disabled=false;activeRequestUid="ui-"+Date.now()+"-"+Math.random().toString(16).slice(2);status("genStatus","Generating…");const selectedDraft=$("revision").value;const d=await api("/api/generate",{branch_uid:branch,target_type:targetType,target_uid:targetUid,prompt,mode:$("mode").value,selected_draft_uid:selectedDraft||null,request_uid:activeRequestUid});status("genStatus","Candidate created · "+(d.generation.result?.draft_uid||"ready"));await loadDrafts();await loadTimeline()}catch(e){status("genStatus",e.message,true)}finally{$("generate").disabled=false;$("cancelGenerate").disabled=true;activeRequestUid=null}};$("cancelGenerate").onclick=async()=>{if(!activeRequestUid)return;try{const r=await api("/api/generate/cancel",{request_uid:activeRequestUid});status("genStatus",r.cancelled?"Cancellation requested…":"Request is no longer active")}catch(e){status("genStatus",e.message,true)}};$("refreshTimeline").onclick=loadTimeline;
 $("saveRevision").onclick=async()=>{try{if(!branch||!targetUid)throw new Error("Select a branch and writing target first");const content=$("editor").value;if(!content.trim())throw new Error("Candidate text is empty");const d=await api("/api/drafts/manual",{branch_uid:branch,target_type:targetType,target_uid:targetUid,content,parent_draft_uid:selected,reason:$("editReason").value});selected=d.draft.draft_uid;status("genStatus","New immutable Candidate saved");await loadDrafts();const created=drafts.find(x=>x.draft_uid===selected);$("editor").value=created?.content||content}catch(e){status("genStatus",e.message,true)}};
-(async()=>{await health();try{await loadBranches();await loadCanonProposals()}catch(e){$("branches").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}})();
+
+const uiKey="novelforge.ui.v1";let inspectorTab="scene";
+function saveUIPrefs(){try{const w=$("workspace");localStorage.setItem(uiKey,JSON.stringify({nav:w.classList.contains("nav-collapsed"),inspector:w.classList.contains("inspector-collapsed"),zen:w.classList.contains("zen-mode"),theme:document.documentElement.dataset.theme||"obsidian",tab:inspectorTab}))}catch(e){}}
+function setInspectorTab(name,focus=false){inspectorTab=name;document.querySelectorAll("[data-inspector-tab]").forEach(x=>{const a=x.dataset.inspectorTab===name;x.setAttribute("aria-selected",String(a));x.tabIndex=a?0:-1});document.querySelectorAll("[data-inspector-panel]").forEach(x=>{const a=x.dataset.inspectorPanel===name;x.classList.toggle("active",a);x.hidden=!a});if(focus)document.querySelector('[data-inspector-tab="'+name+'"]')?.focus();saveUIPrefs()}
+function loadUIPrefs(){let p={};try{p=JSON.parse(localStorage.getItem(uiKey)||"{}")||{}}catch(e){}const w=$("workspace");w.classList.toggle("nav-collapsed",!!p.nav);w.classList.toggle("inspector-collapsed",!!p.inspector);w.classList.toggle("zen-mode",!!p.zen);document.documentElement.dataset.theme=["obsidian","paper","sepia"].includes(p.theme)?p.theme:"obsidian";$("themeSelect").value=document.documentElement.dataset.theme;setInspectorTab(["scene","agents","candidates","checks"].includes(p.tab)?p.tab:"scene")}
+document.querySelectorAll("[data-inspector-tab]").forEach(x=>{x.onclick=()=>setInspectorTab(x.dataset.inspectorTab);x.onkeydown=e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const a=[...document.querySelectorAll("[data-inspector-tab]")],i=a.indexOf(x),n=e.key==="Home"?0:e.key==="End"?a.length-1:(i+(e.key==="ArrowRight"?1:-1)+a.length)%a.length;setInspectorTab(a[n].dataset.inspectorTab,true)}});
+$("toggleNavigator").onclick=()=>{$("workspace").classList.toggle("nav-collapsed");saveUIPrefs()};
+$("toggleInspector").onclick=()=>{$("workspace").classList.toggle("inspector-collapsed");saveUIPrefs()};
+$("zenToggle").onclick=()=>{$("workspace").classList.toggle("zen-mode");saveUIPrefs()};
+$("themeSelect").onchange=()=>{document.documentElement.dataset.theme=$("themeSelect").value;saveUIPrefs()};loadUIPrefs();
+async function refreshWorkspaceStatus(){try{const h=await api("/api/health"),p=h.provider||h.koboldcpp||{id:"unknown"};const local=String(p.id).toLowerCase()==="koboldcpp"?"KoboldCpp local":"provider "+p.id+" (endpoint locality depends on configuration)";$("workspaceStatus").textContent="Database: local SQLite · Inference: "+local}catch(e){$("workspaceStatus").textContent="Database: local SQLite · Runtime status unavailable"}}
+
+(async()=>{await health();await refreshWorkspaceStatus();try{await loadBranches();await loadCanonProposals()}catch(e){$("branches").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}})();
 </script>
 </body></html>
