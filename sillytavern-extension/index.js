@@ -1,0 +1,262 @@
+import { getContext, extension_settings, saveSettingsDebounced } from '../../../extensions.js';
+import { eventSource, event_types, getRequestHeaders } from '../../../../script.js';
+
+const DEFAULTS = { enabled: false, mode: 'Novel' };
+const streamSnapshots = new Map();
+const preRegexSnapshots = new Map();
+let knownMessageUids = new Set();
+let formatterHookInstalled = false;
+let storagePromise = null;
+let storageChatId = null;
+
+function uuid(prefix) {
+    return `${prefix}-${crypto.randomUUID()}`;
+}
+
+function settings() {
+    extension_settings.novelforge ??= { ...DEFAULTS };
+    extension_settings.novelforge.enabled = Boolean(extension_settings.novelforge.enabled);
+    if (!['Novel', 'Co-writer', 'Universal', 'RP'].includes(extension_settings.novelforge.mode)) {
+        extension_settings.novelforge.mode = 'Novel';
+    }
+    return extension_settings.novelforge;
+}
+
+async function rpc(op, args = {}) {
+    const response = await fetch('/api/plugins/novelforge/rpc', {
+        method: 'POST',
+        headers: { ...getRequestHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op, args }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) {
+        const detail = payload.error?.message || payload.error || `HTTP ${response.status}`;
+        throw new Error(`NovelForge ${op}: ${detail}`);
+    }
+    return payload.result;
+}
+
+function getChatIdentity(ctx = getContext()) {
+    const chatId = String(ctx.chatId || ctx.getCurrentChatId?.() || '');
+    if (!chatId || !ctx.chatMetadata) return null;
+    ctx.chatMetadata.novelforge ??= {};
+    const meta = ctx.chatMetadata.novelforge;
+    if (meta.chat_id !== chatId) {
+        meta.chat_id = chatId;
+        meta.story_uid = uuid('story');
+        meta.branch_uid = uuid('branch');
+        meta.document_uid = uuid('fdoc');
+    }
+    return meta;
+}
+
+async function ensureChatStorage() {
+    const ctx = getContext();
+    const identity = getChatIdentity(ctx);
+    if (!identity) throw new Error('No active chat metadata is available');
+    if (storagePromise && storageChatId === identity.chat_id) return storagePromise;
+    storageChatId = identity.chat_id;
+    storagePromise = (async () => {
+        await rpc('ensure_branch', {
+            branch_uid: identity.branch_uid, story_uid: identity.story_uid, chat_uid: identity.chat_id,
+        });
+        await rpc('create_freeform_document', {
+            branch_uid: identity.branch_uid, document_uid: identity.document_uid,
+            title: `Freeform — ${identity.chat_id}`,
+        });
+        await ctx.saveMetadataDebounced?.();
+        return identity;
+    })();
+    try { return await storagePromise; }
+    catch (error) { storagePromise = null; storageChatId = null; throw error; }
+}
+
+function ensureMessageIdentity(message) {
+    message.extra ??= {};
+    message.extra.novelforge ??= {};
+    const messageMeta = message.extra.novelforge;
+    messageMeta.message_uid ||= uuid('msg');
+    const swipeId = Math.max(0, Number(message.swipe_id || 0));
+    message.swipe_info ??= [];
+    message.swipe_info[swipeId] ??= { extra: {} };
+    message.swipe_info[swipeId].extra ??= {};
+    message.swipe_info[swipeId].extra.novelforge ??= {};
+    const swipeMeta = message.swipe_info[swipeId].extra.novelforge;
+    swipeMeta.swipe_uid ||= uuid('swipe');
+    swipeMeta.revision ||= 1;
+    messageMeta.active_swipe_uid = swipeMeta.swipe_uid;
+    messageMeta.active_swipe_id = swipeId;
+    return {
+        message_uid: messageMeta.message_uid,
+        swipe_uid: swipeMeta.swipe_uid,
+        swipe_id: swipeId,
+        revision: swipeMeta.revision,
+        swipe_meta: swipeMeta,
+    };
+}
+
+async function persistChatIdentity(ctx = getContext()) {
+    try { await ctx.saveChat?.(); } catch (error) { console.warn('[NovelForge] Could not save message identity metadata:', error); }
+}
+
+function installCaptureHooks() {
+    const ctx = getContext();
+    if (!formatterHookInstalled && ctx.messageFormatter?.addHook) {
+        ctx.messageFormatter.addHook((message, meta) => {
+            if (meta.messageId >= 0 && !meta.isSystem && !meta.isUser && !meta.isReasoning) {
+                preRegexSnapshots.set(Number(meta.messageId), message);
+            }
+            return message;
+        }, { stage: ctx.messageFormatter.stage.BEFORE_REGEX, order: ctx.messageFormatter.hook_order?.EARLIEST ?? 0 });
+        formatterHookInstalled = true;
+    }
+    eventSource.on(event_types.STREAM_TOKEN_RECEIVED, (text) => {
+        const processor = getContext().streamingProcessor;
+        const messageId = Number(processor?.messageId);
+        if (Number.isInteger(messageId) && messageId >= 0 && typeof text === 'string') {
+            // ST 1.19.1 emits the current cumulative stream text, not an append-only token delta.
+            streamSnapshots.set(messageId, { text, type: processor?.type || '' });
+        }
+    });
+}
+
+async function onMessageReceived(messageId, generationType) {
+    const cfg = settings();
+    if (!cfg.enabled || cfg.mode === 'RP') return;
+    const ctx = getContext();
+    const message = ctx.chat?.[Number(messageId)];
+    if (!message || message.is_user || message.is_system) return;
+    const identity = await ensureChatStorage();
+    const source = ensureMessageIdentity(message);
+    const stream = streamSnapshots.get(Number(messageId));
+    const preRegex = preRegexSnapshots.get(Number(messageId));
+    const useStream = stream && generationType !== 'continue';
+    const rawText = useStream ? stream.text : (preRegex || message.mes || '');
+    const captureFidelity = useStream ? 'stream_snapshot_pre_cleanup' : 'stored_pre_regex';
+    streamSnapshots.delete(Number(messageId));
+    preRegexSnapshots.delete(Number(messageId));
+    await persistChatIdentity(ctx);
+    if (!rawText.trim()) return;
+    const result = await rpc('create_candidate_from_raw', {
+        branch_uid: identity.branch_uid, object_type: 'freeform', object_uid: identity.document_uid,
+        raw_text: rawText, mode: cfg.mode, task: 'scene_generation',
+        source_message_uid: source.message_uid, source_swipe_uid: source.swipe_uid,
+        source_revision: source.revision, capture_fidelity: captureFidelity,
+        reason: `SillyTavern generation (${generationType || 'unknown'})`,
+    });
+    if (result.status === 'rejected') {
+        console.warn('[NovelForge] Generation was not saved as a Candidate:', result.errors);
+    } else {
+        console.info(`[NovelForge] Candidate ${result.status}:`, result.candidate?.draft_uid || 'existing');
+    }
+}
+
+async function onMessageUpdated(messageId) {
+    const cfg = settings();
+    if (!cfg.enabled) return;
+    const ctx = getContext();
+    const message = ctx.chat?.[Number(messageId)];
+    if (!message || message.is_user || message.is_system) return;
+    const source = ensureMessageIdentity(message);
+    source.swipe_meta.revision = Math.max(1, Number(source.swipe_meta.revision || 1)) + 1;
+    source.revision = source.swipe_meta.revision;
+    await persistChatIdentity(ctx);
+    try { await rpc('on_edit', { message_uid: source.message_uid, new_revision: source.revision }); }
+    catch (error) { console.warn('[NovelForge] Edit lifecycle notification failed:', error); }
+}
+
+async function onMessageSwiped(messageId) {
+    const cfg = settings();
+    if (!cfg.enabled) return;
+    const ctx = getContext();
+    const message = ctx.chat?.[Number(messageId)];
+    if (!message || message.is_user || message.is_system) return;
+    const source = ensureMessageIdentity(message);
+    await persistChatIdentity(ctx);
+    try { await rpc('on_swipe', { message_uid: source.message_uid, active_swipe_uid: source.swipe_uid }); }
+    catch (error) { console.warn('[NovelForge] Swipe lifecycle notification failed:', error); }
+}
+
+async function onSwipeDeleted(payload) {
+    const cfg = settings();
+    if (!cfg.enabled || !payload) return;
+    const ctx = getContext();
+    const message = ctx.chat?.[Number(payload.messageId)];
+    if (!message || message.is_user || message.is_system) return;
+    const source = ensureMessageIdentity(message);
+    await persistChatIdentity(ctx);
+    try { await rpc('on_swipe', { message_uid: source.message_uid, active_swipe_uid: source.swipe_uid }); }
+    catch (error) { console.warn('[NovelForge] Swipe-delete reconciliation failed:', error); }
+}
+
+async function onMessagesDeleted() {
+    const cfg = settings();
+    if (!cfg.enabled) return;
+    const ctx = getContext();
+    const current = new Set((ctx.chat || []).map(message => message?.extra?.novelforge?.message_uid).filter(Boolean));
+    const removed = [...knownMessageUids].filter(uid => !current.has(uid));
+    knownMessageUids = current;
+    for (const messageUid of removed) {
+        try { await rpc('on_delete', { message_uid: messageUid }); }
+        catch (error) { console.warn('[NovelForge] Delete lifecycle notification failed:', error); }
+    }
+}
+
+async function onChatChanged() {
+    streamSnapshots.clear();
+    preRegexSnapshots.clear();
+    knownMessageUids = new Set((getContext().chat || []).map(message => message?.extra?.novelforge?.message_uid).filter(Boolean));
+    storagePromise = null;
+    storageChatId = null;
+    if (settings().enabled && settings().mode !== 'RP') {
+        try { await ensureChatStorage(); } catch (error) { console.warn('[NovelForge] Chat initialization failed:', error); }
+    }
+}
+
+async function renderSettings() {
+    const cfg = settings();
+    if (!document.getElementById('novelforge-extension-settings')) {
+        $('#extensions_settings').append(`
+            <div id="novelforge-extension-settings" class="extension_settings">
+                <div class="inline-drawer">
+                    <div class="inline-drawer-toggle inline-drawer-header">
+                        <b>NovelForge</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down"></div>
+                    </div>
+                    <div class="inline-drawer-content">
+                        <label class="checkbox_label"><input id="novelforge-enabled" type="checkbox"> Capture writing generations as Candidates</label>
+                        <label for="novelforge-mode">Writing mode</label>
+                        <select id="novelforge-mode" class="text_pole">
+                            <option value="Novel">Novel</option><option value="Co-writer">Co-writer</option>
+                            <option value="Universal">Universal</option><option value="RP">RP (no manuscript Candidate)</option>
+                        </select>
+                        <small>Freeform is used until a Scene/Chapter target selector is added. RP never creates manuscript Candidates.</small>
+                    </div>
+                </div>
+            </div>`);
+    }
+    $('#novelforge-enabled').prop('checked', cfg.enabled).off('change').on('change', async function () {
+        cfg.enabled = Boolean(this.checked);
+        saveSettingsDebounced();
+        if (cfg.enabled && cfg.mode !== 'RP') { try { await ensureChatStorage(); } catch (error) { console.warn(error); } }
+    });
+    $('#novelforge-mode').val(cfg.mode).off('change').on('change', function () {
+        cfg.mode = this.value;
+        saveSettingsDebounced();
+    });
+}
+
+export async function init() {
+    settings();
+    installCaptureHooks();
+    await renderSettings();
+    eventSource.on(event_types.CHAT_CHANGED, onChatChanged);
+    eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
+    eventSource.on(event_types.MESSAGE_UPDATED, onMessageUpdated);
+    eventSource.on(event_types.MESSAGE_SWIPED, onMessageSwiped);
+    eventSource.on(event_types.MESSAGE_SWIPE_DELETED, onSwipeDeleted);
+    eventSource.on(event_types.MESSAGE_DELETED, onMessagesDeleted);
+    knownMessageUids = new Set((getContext().chat || []).map(message => message?.extra?.novelforge?.message_uid).filter(Boolean));
+    if (settings().enabled && settings().mode !== 'RP') {
+        try { await ensureChatStorage(); } catch (error) { console.warn('[NovelForge] Startup failed:', error); }
+    }
+}
