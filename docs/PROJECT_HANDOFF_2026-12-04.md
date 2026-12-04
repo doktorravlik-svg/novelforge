@@ -527,3 +527,10 @@ Next: check CI on the implementation HEAD; if green, migrate shared navigation/r
 - Extended static/Node tests for state defaults, context snapshots, persistence exclusion and cancellation/lifecycle routing.
 
 The code and test changes are committed to the working branch. CI has not yet been confirmed for the final branch head, and Windows/browser/KoboldCPP runtime testing remains outstanding.
+
+
+## CI follow-up for navigation state slice — 2026-12-04
+
+The first CI attempt reached `tests/test_authoring_ui_js.py` and failed on Node syntax check: missing closing brace in the `loadContinuityIndex` catch guard. This was fixed in a later app commit; a source-level brace scan is balanced, and a regression assertion was added. A new passing CI run for the corrected final branch head has not yet been observed. All other earlier steps in that run before the UI syntax test passed; later workflow steps were skipped. Do not claim the whole suite passed.
+
+Next engineering step after confirming CI: split Navigator functions from the composition root, keeping branch/session state in `state.js` and passing API/render dependencies explicitly. Local Windows/KoboldCPP browser verification remains separate.
