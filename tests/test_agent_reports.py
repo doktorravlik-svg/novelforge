@@ -146,7 +146,7 @@ class AgentReportPersistenceTests(unittest.TestCase):
             try:
                 reports = other.list_agent_reports("branch-1")
                 self.assertEqual(len(reports), 1)
-                self.assertEqual(reports[0]["report"], "Evidence-backed review.")
+                self.assertEqual(reports[0]["report_text"], "Evidence-backed review.")
             finally:
                 other.close()
 
