@@ -17,13 +17,13 @@ from datetime import datetime
 # --------------------- импорт адаптера ---------------------
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from novelforge_adapter0_1_4 import Adapter, sha256
+    from novelforge_adapter0_1_4 import Adapter, sha256, ADAPTER_RELEASE
 except ImportError as e:
     print("FATAL: не удалось импортировать адаптер:", e); sys.exit(2)
 
 # --------------------- константы ---------------------
 CORE_VERSION = "2.2.4"
-ADAPTER_VERSION = "0.1.4"
+ADAPTER_VERSION = ADAPTER_RELEASE
 RUNS_PER_SCENARIO = 3
 PASS_THRESHOLD = 2  # ≥2 из 3 прогонов
 FINAL_PASS = 12     # все 12 сценариев PASS (production gate = 12/12)
@@ -347,6 +347,19 @@ def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
                 and contract_res.get("commit") in ("committed", "noop")
                 and quarantine_count == 0
             )
+            diagnostics = validation.get("diagnostics", [])
+            diagnostic_codes = {item.get("code") for item in diagnostics}
+            if contract_ok:
+                contract_failure_class = None
+            elif not validation:
+                contract_failure_class = "harness"
+            elif diagnostic_codes & {"registry", "registry_scope"}:
+                contract_failure_class = "registry"
+            elif diagnostic_codes & {"syntax", "tag_grammar", "unclosed_tag", "unclosed_block",
+                                     "unexpected_close", "misnested_tag", "arity"}:
+                contract_failure_class = "syntax"
+            else:
+                contract_failure_class = "schema_semantic"
 
             verdict, notes = evaluate_response(scenario, response)
             if not contract_ok:
@@ -366,10 +379,12 @@ def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
                 "task": scenario.get("task", "unspecified"),
                 "response_chars": len(response),
                 "response_sha256": hashlib.sha256(response.encode("utf-8")).hexdigest(),
+                "raw_response": response,
                 "response_preview": response[:200],
                 "contract_status": validation.get("status", "unavailable"),
                 "contract_diagnostics": validation.get("diagnostics", []),
                 "commit_status": contract_res.get("commit", "error"),
+                "contract_failure_class": contract_failure_class,
                 "adapter": adapter_checks,
                 "contract_ok": contract_ok,
             })
@@ -419,7 +434,7 @@ def compute_final_verdict(all_results):
     return counts, len(all_results)
 
 # --------------------- формирование отчёта ---------------------
-def build_report(all_results, profile_name, output_path):
+def build_report(all_results, profile_name, output_path, json_output_path=None):
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = []
     lines.append("=" * 70)
@@ -478,6 +493,20 @@ def build_report(all_results, profile_name, output_path):
         f.write(report)
     print("\n" + report)
     print(f"\nОтчёт сохранён в {output_path}")
+    if json_output_path:
+        payload = {
+            "core_version": CORE_VERSION,
+            "adapter_version": ADAPTER_VERSION,
+            "profile": profile_name,
+            "created_at": now,
+            "scenario_count": total,
+            "counts": counts,
+            "production_ready": production_ready,
+            "scenarios": all_results,
+        }
+        with open(json_output_path, "w", encoding="utf-8") as jf:
+            json.dump(payload, jf, ensure_ascii=False, indent=2)
+        print(f"JSON отчёт сохранён в {json_output_path}")
     return production_ready
 
 # --------------------- main ---------------------
@@ -490,6 +519,7 @@ def main():
     parser.add_argument("--api-server", default="http://127.0.0.1:5001/v1")
     parser.add_argument("--model", default="koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS")
     parser.add_argument("--output", default="behavioral_report.txt")
+    parser.add_argument("--json-output", default="behavioral_report.json")
     parser.add_argument("--runs", type=int, default=RUNS_PER_SCENARIO)
     args = parser.parse_args()
 
@@ -527,7 +557,7 @@ def main():
         all_results[sc["id"]] = results
 
     print()
-    ok = build_report(all_results, args.profile, args.output)
+    ok = build_report(all_results, args.profile, args.output, args.json_output)
     sys.exit(0 if ok else 1)
 
 if __name__ == "__main__":
