@@ -11,6 +11,7 @@ assert scripts[0], "authoring UI app.js is empty"
 assert '<script src="/app.js" defer></script>' in html, "Authoring UI must load external app.js"
 assert '<link rel="stylesheet" href="/style.css">' in html, "Authoring UI must load external style.css"
 assert "<style>" not in html and "<script>" not in html, "HTML must not embed CSS or JavaScript"
+html += "\\n" + scripts[0]  # UI behavior lives in app.js, markup remains in index.html
 assert 'id="workspace"' in html and 'id="navigatorPane"' in html and 'id="writingPane"' in html and 'id="inspectorPane"' in html, "Authoring Desk must expose the three-pane workspace"
 assert all(x in html for x in ('data-inspector-tab="scene"', 'data-inspector-tab="agents"', 'data-inspector-tab="candidates"', 'data-inspector-tab="checks"')), "Inspector must expose all four tabs"
 assert "function setInspectorTab" in html and "ArrowRight" in html, "Inspector tabs must support keyboard navigation"
