@@ -60,12 +60,14 @@ class StandaloneRuntimeTests(unittest.TestCase):
                 {"identifier": "mode_universal_hybrid", "enabled": True, "content": "UNIVERSAL"},
                 {"identifier": "mode_roleplay_strict", "enabled": False, "content": "RP"},
                 {"identifier": "mode_novel_pure", "enabled": False, "content": "NOVEL"},
+                {"identifier": "mode_cowriter", "enabled": False, "content": "COWRITER"},
             ],
             "prompt_order": [
                 {"identifier": "base", "enabled": True},
                 {"identifier": "mode_universal_hybrid", "enabled": True},
                 {"identifier": "mode_roleplay_strict", "enabled": False},
                 {"identifier": "mode_novel_pure", "enabled": False},
+                {"identifier": "mode_cowriter", "enabled": False},
             ],
         }
 
@@ -129,13 +131,35 @@ class StandaloneRuntimeTests(unittest.TestCase):
         self.assertEqual(candidate_kwargs["parent_draft_uid"], "draft-previous")
         self.assertEqual(result["context"]["selected_draft_uid"], "draft-previous")
 
+    def test_freeform_revision_injects_selected_candidate_and_parent_link(self):
+        adapter = _FakeAdapter()
+        runtime = NovelForgeRuntime(adapter, _FakeClient("A revised manuscript."),
+                                    self.core, "local-model")
+        runtime.generate("branch-1", "Revise the current manuscript.", mode="Universal",
+            task="revision", target_type="freeform", target_uid="doc-1",
+            selected_draft_uid="freeform-draft-1")
+        _, context_kwargs = adapter.writing_context_calls[0]
+        self.assertEqual(context_kwargs["object_type"], "freeform")
+        self.assertEqual(context_kwargs["selected_draft_uid"], "freeform-draft-1")
+        _, candidate_kwargs = adapter.created[0]
+        self.assertEqual(candidate_kwargs["parent_draft_uid"], "freeform-draft-1")
+
+    def test_cowriter_maps_to_adapter_context_mode(self):
+        adapter = _FakeAdapter()
+        runtime = NovelForgeRuntime(adapter, _FakeClient("A co-written scene."),
+                                    self.core, "local-model")
+        runtime.generate("branch-1", "Write collaboratively.", mode="Co-writer",
+            target_type="scene", target_uid="scene-1")
+        _, context_kwargs = adapter.writing_context_calls[0]
+        self.assertEqual(context_kwargs["mode"], "co_writer")
+
     def test_selected_draft_requires_revision_task_and_manuscript_target(self):
         runtime = NovelForgeRuntime(_FakeAdapter(), _FakeClient("A revised scene."),
                                     self.core, "local-model")
         with self.assertRaisesRegex(ValueError, "task='revision'"):
             runtime.generate("branch-1", "Revise.", target_type="scene",
                 target_uid="scene-1", selected_draft_uid="draft-1")
-        with self.assertRaisesRegex(ValueError, "manuscript target"):
+        with self.assertRaisesRegex(ValueError, "existing manuscript target UID"):
             runtime.generate("branch-1", "Revise.", selected_draft_uid="draft-1",
                 task="revision")
 

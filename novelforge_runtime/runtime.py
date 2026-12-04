@@ -76,7 +76,7 @@ class NovelForgeRuntime:
             raise ValueError("selected_draft_uid and parent_draft_uid must match for a revision")
 
         if mode != "RP" and target_type == "freeform" and selected_draft_uid and not target_uid:
-            raise ValueError("Freeform revision requires the existing document target UID")
+            raise ValueError("Freeform revision requires an existing manuscript target UID")
         if mode != "RP" and target_type == "freeform" and not target_uid:
             target_uid = self.adapter.create_freeform_document(branch_uid, title=title)["document_uid"]
 
