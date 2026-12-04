@@ -71,3 +71,11 @@ Agent Roles contract:
 - Planner, Continuity Editor, Line Editor and Reader are report-only and currently return ephemeral results.
 - Role execution is explicit; no automatic sequence or hidden multi-call chain.
 - Persisting Agent Reports requires a separately designed schema, provenance, branch snapshot and lifecycle policy.
+
+
+## Agent Roles API and UI integration
+
+- `web.py` exposes the role registry and explicit run/cancel endpoints through the existing loopback-only server.
+- `web/index.html` contains the Authoring Desk Agent Roles panel.
+- Role execution is synchronous per HTTP request but the ThreadingHTTPServer permits a separate cancellation request; provider cancellation is keyed by request UID.
+- Reports remain ephemeral and are not persisted by the UI/API.
