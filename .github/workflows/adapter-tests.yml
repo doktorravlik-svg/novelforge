@@ -1,4 +1,4 @@
-name: Adapter 0.1.10 + Strict Contract tests (isolated v35)
+name: Adapter 0.1.11 + Strict Contract tests (isolated v36)
 
 on:
   push:
@@ -19,13 +19,16 @@ jobs:
         run: |
           python -m py_compile run_behavioral_tests.py tests/test_behavioral_runner_contract.py novelforge_output_contract.py tests/test_output_contract_raw.py tests/test_output_contract_adapter.py novelforge_adapter0.1.4.py novelforge_adapter0_1_4.py novelforge_adapter0_1_5.py novelforge_adapter0_1_6.py novelforge_adapter0_1_7.py novelforge_adapter0_1_8.py novelforge_adapter0_1_9.py novelforge_adapter0_1_10.py
           python -m py_compile tests/test_adapter_015_migration.py tests/test_adapter_015_provenance.py tests/test_adapter_016_branch_manager.py tests/test_adapter_017_writing_hierarchy.py tests/test_adapter_018_writing_state.py tests/test_adapter_019_writing_drafts.py tests/test_adapter_0110_writing_context.py
-          python -m py_compile test_novelforge_complete.py compat_check.py contract_smoke_check.py
+          python -m py_compile test_novelforge_complete.py compat_check.py contract_smoke_check.py sillytavern-server-plugin/worker.py tests/test_sillytavern_worker.py
+          node --check sillytavern-server-plugin/index.mjs
       - name: Test behavioral runner Registry loading
         run: PYTHONPATH=. python tests/test_behavioral_runner_contract.py
       - name: Test strict raw output contract
         run: PYTHONPATH=. python tests/test_output_contract_raw.py
       - name: Test adapter branch-aware output validation
         run: PYTHONPATH=. python tests/test_output_contract_adapter.py
+      - name: Test persistent SillyTavern worker bridge
+        run: PYTHONPATH=. python tests/test_sillytavern_worker.py
       - name: Test schema migration
         run: python tests/test_adapter_015_migration.py
       - name: Test Writing hierarchy 0.1.7
