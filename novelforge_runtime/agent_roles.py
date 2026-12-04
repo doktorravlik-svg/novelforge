@@ -3,6 +3,7 @@
 Review roles return ephemeral reports only. Writer delegates to the existing
 immutable Candidate workflow. This module never persists reports or edits Canon.
 """
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import hashlib
 import uuid
@@ -154,23 +155,24 @@ class AgentRoleRunner:
         if source_draft_uid and not target_uid:
             raise AgentRoleError("source Candidate requires target_uid")
         adapter = self.runtime.adapter
-        start_version = adapter.get_state_version(branch_uid)
-        candidate = None
-        if source_draft_uid:
-            candidate = self._load_candidate(branch_uid, target_type, target_uid, source_draft_uid)
-
-        context = {"blocks": [], "dropped": [], "est_tokens": 0}
-        if target_uid:
-            context = adapter.build_writing_context(
-                branch_uid, pov_char=pov_char, participants=participants or [],
-                object_type=target_type, object_uid=target_uid,
-                budget=int(context_budget or self.runtime.context_budget),
-                mode={"Novel": "novel", "Co-writer": "co_writer", "Universal": "universal"}[mode],
-                task="analysis", include_notes=include_notes, include_beats=include_beats,
-                scene_window=scene_window)
-            if context.get("fail_closed"):
-                raise AgentRoleError("context builder failed closed: %s" % context.get("reason", "unknown"))
-
+        with getattr(getattr(adapter, "db", None), "lock", nullcontext()):
+            start_version = adapter.get_state_version(branch_uid)
+            candidate = None
+            if source_draft_uid:
+                candidate = self._load_candidate(branch_uid, target_type, target_uid, source_draft_uid)
+    
+            context = {"blocks": [], "dropped": [], "est_tokens": 0}
+            if target_uid:
+                context = adapter.build_writing_context(
+                    branch_uid, pov_char=pov_char, participants=participants or [],
+                    object_type=target_type, object_uid=target_uid,
+                    budget=int(context_budget or self.runtime.context_budget),
+                    mode={"Novel": "novel", "Co-writer": "co_writer", "Universal": "universal"}[mode],
+                    task="analysis", include_notes=include_notes, include_beats=include_beats,
+                    scene_window=scene_window)
+                if context.get("fail_closed"):
+                    raise AgentRoleError("context builder failed closed: %s" % context.get("reason", "unknown"))
+    
         profile = dict(self.runtime.profile)
         if profile_override is not None:
             if not isinstance(profile_override, dict):
