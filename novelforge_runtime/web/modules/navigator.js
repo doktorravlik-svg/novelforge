@@ -1,0 +1,117 @@
+// Navigator feature module. Keeps branch/document/tree navigation separate from the app composition root.
+export function createNavigator(deps) {
+  const {
+    api, $, esc, status, state,
+    selectBranch, saveUIPrefs, clearTargetDetails, updateEditorWordCount,
+    cancelActiveRoleForNavigation, loadDrafts, loadDetails, loadTimeline, loadChapterBoard,
+    ask,
+  } = deps;
+
+  async function loadBranches() {
+    const d = await api("/api/branches");
+    $("branches").innerHTML = d.branches.length
+      ? '<label for="branchSelector">Active branch</label><select id="branchSelector"><option value="">Choose a branch…</option>' + d.branches.map(b => '<option value="' + esc(b.branch_uid) + '">' + esc(b.branch_uid) + ' · ' + esc(b.story_uid) + ' · v' + esc(b.state_version) + '</option>').join("") + '</select>'
+      : '<div class="empty">No branches yet. Create one to begin.</div>';
+    if ($("branchSelector")) $("branchSelector").value = state.branch || "";
+    if ($("branchSelector")) $("branchSelector").onchange = () => {
+      if ($("branchSelector").value) selectBranch($("branchSelector").value);
+    };
+  }
+
+  async function loadHierarchy() {
+    if (!state.branch) return;
+    const branchSnapshot = state.branch;
+    const d = await api("/api/hierarchy?branch_uid=" + encodeURIComponent(branchSnapshot));
+    if (state.branch !== branchSnapshot) return;
+    const h = d.hierarchy;
+    const add = (type, id) => '<button class="secondary" data-add="' + type + '" data-parent="' + esc(id) + '">+ ' + type + '</button>';
+    const node = (type, title, actions) => '<div class="item"><div class="topline"><b>' + esc(title) + '</b><span class="pill">' + type + '</span></div><div class="toolbar">' + actions + '</div></div>';
+    let out = "";
+    if (!h.project) {
+      out = '<div class="empty">No Project yet.</div><button data-add="project" data-parent="">Create Project</button>';
+    } else {
+      out += node("project", h.project.title, add("series", h.project.project_uid) + add("book", h.project.project_uid));
+      for (const s of h.series) out += node("series", s.title, add("book", s.series_uid));
+      for (const b of h.books) out += node("book", b.title, add("arc", b.book_uid) + add("chapter", b.book_uid));
+      for (const a of h.arcs) out += node("arc", a.title, add("chapter", a.arc_uid));
+      for (const c of h.chapters) out += node("chapter", "Chapter " + c.chapter_number + " · " + c.title, '<button class="secondary" data-target="chapter" data-id="' + esc(c.chapter_uid) + '">Write in chapter</button>' + add("scene", c.chapter_uid));
+      for (const s of h.scenes) out += node("scene", "Scene " + s.scene_number + " · " + s.title, '<button class="secondary" data-target="scene" data-id="' + esc(s.scene_uid) + '">Write in scene</button>');
+    }
+    $("hierarchy").innerHTML = out;
+    document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addHierarchy(b.dataset.add, b.dataset.parent));
+    document.querySelectorAll("[data-target]").forEach(b => b.onclick = () => selectHierarchyTarget(b.dataset.target, b.dataset.id));
+  }
+
+  async function addHierarchy(type, parent) {
+    try {
+      if (!state.branch) throw new Error("Select a branch first");
+      const title = ask("Name for " + type + ":");
+      if (!title || !title.trim()) return;
+      await api("/api/hierarchy", { branch_uid: state.branch, object_type: type, parent_uid: parent || null, title: title.trim() });
+      await loadHierarchy();
+      status("genStatus", type + " created");
+    } catch (e) {
+      status("genStatus", e.message, true);
+    }
+  }
+
+  async function selectHierarchyTarget(type, uid) {
+    if (type !== state.targetType || uid !== state.targetUid) await cancelActiveRoleForNavigation();
+    state.targetType = type;
+    state.targetUid = uid;
+    saveUIPrefs();
+    state.documentUid = null;
+    clearTargetDetails();
+    $("editor").value = "";
+    updateEditorWordCount();
+    renderTarget();
+    await loadDrafts();
+    await loadDetails();
+    await loadTimeline();
+    if (state.writingView === "timeline") await loadChapterBoard();
+  }
+
+  async function loadDocuments() {
+    if (!state.branch) return;
+    const branchSnapshot = state.branch;
+    const d = await api("/api/documents?branch_uid=" + encodeURIComponent(branchSnapshot));
+    if (state.branch !== branchSnapshot) return;
+    $("documents").innerHTML = d.documents.length
+      ? d.documents.map(x => '<div class="item ' + (state.documentUid === x.document_uid ? "active" : "") + '" data-doc="' + esc(x.document_uid) + '"><b>' + esc(x.title || "Untitled document") + '</b><p class="muted">' + esc(x.document_uid) + ' · ' + esc(x.status) + '</p></div>').join("")
+      : '<div class="empty">No Freeform documents in this branch.</div>';
+    document.querySelectorAll("[data-doc]").forEach(n => n.onclick = () => selectDocument(n.dataset.doc));
+    if (state.documentUid && !d.documents.some(x => x.document_uid === state.documentUid)) state.documentUid = null;
+    renderTarget();
+    if (state.documentUid) await loadDrafts();
+    else $("drafts").innerHTML = '<div class="empty">Select a document.</div>';
+  }
+
+  async function selectDocument(uid) {
+    if (state.targetType !== "freeform" || uid !== state.targetUid) await cancelActiveRoleForNavigation();
+    state.documentUid = uid;
+    state.targetType = "freeform";
+    state.targetUid = uid;
+    saveUIPrefs();
+    clearTargetDetails();
+    $("editor").value = "";
+    updateEditorWordCount();
+    renderTarget();
+    await loadDocuments();
+    await loadDrafts();
+    $("detailsStatus").textContent = "Freeform target — structural metadata is not applicable";
+    $("notesList").innerHTML = "";
+    $("beatsList").innerHTML = "";
+  }
+
+  function renderTarget() {
+    $("targetInfo").textContent = state.targetUid ? (state.targetType + " selected") : "No target selected";
+    $("workTitle").textContent = "Writing workspace";
+    const structural = state.targetType === "scene" || state.targetType === "chapter";
+    $("loadDetails").disabled = !structural;
+    $("saveMetadata").disabled = !structural;
+    $("saveOutline").disabled = !structural;
+    $("sceneExtras").classList.toggle("hidden", state.targetType !== "scene");
+  }
+
+  return { loadBranches, loadHierarchy, addHierarchy, selectHierarchyTarget, loadDocuments, selectDocument, renderTarget };
+}
