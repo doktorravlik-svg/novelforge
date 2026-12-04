@@ -365,3 +365,11 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 - Persistent role-to-profile selection needs a backend contract: current `profile_override` supports sampling fields only, while model/provider selection remains Runtime-wide. Do not pretend localStorage alone switches models.
 - Add a scene Board / chapter timeline mode and command palette after API/data dependencies are settled.
 - Keep Windows/KoboldCPP live runtime, long-generation and actual browser interaction checks as local validation gates; GitHub CI does not cover those environments.
+
+
+### Agent Pipelines continuation — 2026-12-04
+
+- Added sequential UI Pipeline Runner presets: Planner → Writer → Continuity Editor; Line Editor → Reader. Uses existing Agent Role background jobs and status polling, not a new backend execution engine.
+- Pipeline steps have visible states and cancellation. Navigation changes request cancellation. Writer produces an immutable Candidate; downstream Continuity Editor receives the exact new Candidate UID. Candidate acceptance, Canon changes and report persistence remain explicit author actions.
+- If Writer finishes but a new Candidate cannot be identified safely, the pipeline stops rather than guessing. Planner output is bounded before forwarding to Writer.
+- Role-to-model mixing is deliberately not claimed as implemented: backend `profile_override` currently supports sampling overrides only. Model/provider routing per role needs a Runtime-level profile selection contract.

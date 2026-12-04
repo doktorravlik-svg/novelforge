@@ -42,6 +42,8 @@ assert 'data-continuity-add="event_links"' in html, "Event links must be editabl
 assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available and importable"
 assert "function renderCandidateDiff" in html and "diffMode" in html, "Candidate Diff must support two display modes"
 assert "function loadContinuityIndex" in html and "/api/continuity/index" in html, "Mention suggestions must use the branch-scoped continuity index"
+assert "async function runPipelineStep" in html and "async function runPipeline()" in html, "Agent Pipelines must run specialist steps sequentially"
+assert 'id="pipelinePreset"' in html and 'id="cancelPipeline"' in html, "Pipeline UI must expose presets and cancellation"
 assert 'bindMentionInput("agentPrompt")' in html and 'bindMentionInput("noteContent")' in html, "@ mentions must work in agent prompts and scene notes"
 assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"
 assert "const saved=restoredSession" in html and "saved.targetUid" in html, "Workspace must restore the last branch and writing target"

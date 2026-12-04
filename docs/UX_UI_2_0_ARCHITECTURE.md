@@ -167,3 +167,12 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - Added a branch-scoped `/api/continuity/index` projection from explicit scene metadata, POV and scene location fields. It returns character, location, event and fact IDs with scene/chapter source references and malformed-metadata diagnostics.
 - The index explicitly marks `natural_language_inference: false`; it does not mine prose or invent entities. The UI consumes it for `@` suggestions in generation/agent prompts and note text, with keyboard navigation and exact ID insertion.
 - The index is loaded on branch change and is not persisted in localStorage. A branch switch replaces the entire suggestion set.
+
+
+## 9. Sequential Agent Pipelines
+
+- Added two explicit UI presets: Scene pipeline (Planner → Writer → Continuity Editor) and Deep Review (Line Editor → Reader).
+- Each step is a separate `/api/agent-roles/run` job and is polled through the existing status endpoint. The UI displays step states and allows cancellation; a branch/target navigation change requests cancellation.
+- Writer output is a Candidate only. The next step receives its exact newly-created Candidate UID; if the UID cannot be identified unambiguously, the pipeline stops rather than guessing. No Candidate is accepted and no Canon Proposal is applied automatically.
+- Planner output is passed into the Writer prompt with a bounded prompt length. Review reports remain ephemeral until the author explicitly saves them.
+- Named model/provider mixing is not yet supported by this UI: current `profile_override` controls sampling fields, not model/provider selection. Do not present localStorage role labels as actual model switching.
