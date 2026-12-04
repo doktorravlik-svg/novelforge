@@ -206,6 +206,12 @@ status: active
             "branch-a", doc["document_uid"], candidate["draft_uid"],
             expected_version=self.adapter.get_state_version("branch-a"))
         self.assertEqual(reviewed["status"], "review")
+        second_candidate = self.adapter.create_freeform_draft(
+            "branch-a", doc["document_uid"], "Another alternative.",
+            expected_version=self.adapter.get_state_version("branch-a"))
+        self.adapter.review_freeform_draft(
+            "branch-a", doc["document_uid"], second_candidate["draft_uid"],
+            expected_version=self.adapter.get_state_version("branch-a"))
         rejected = self.adapter.reject_freeform_draft(
             "branch-a", doc["document_uid"], candidate["draft_uid"],
             expected_version=self.adapter.get_state_version("branch-a"),
@@ -215,7 +221,20 @@ status: active
             "SELECT accepted_draft_uid,status FROM writing_freeform_state "
             "WHERE branch_uid='branch-a' AND document_uid=?",(doc["document_uid"],))[0]
         self.assertEqual(state["accepted_draft_uid"], first["draft_uid"])
+        self.assertEqual(state["status"], "review")
+        self.adapter.reject_freeform_draft(
+            "branch-a", doc["document_uid"], second_candidate["draft_uid"],
+            expected_version=self.adapter.get_state_version("branch-a"),
+            reason="also not selected")
+        state = self.adapter.db.query(
+            "SELECT accepted_draft_uid,status FROM writing_freeform_state "
+            "WHERE branch_uid='branch-a' AND document_uid=?",(doc["document_uid"],))[0]
+        self.assertEqual(state["accepted_draft_uid"], first["draft_uid"])
         self.assertEqual(state["status"], "accepted")
+        audit_times = [r["created_at"] for r in self.adapter.db.query(
+            "SELECT created_at FROM writing_freeform_audit WHERE branch_uid='branch-a' "
+            "AND document_uid=? ORDER BY created_at",(doc["document_uid"],))]
+        self.assertEqual(audit_times, sorted(set(audit_times)))
 
     def test_freeform_candidate_can_be_explicitly_accepted(self):
         doc = self.adapter.create_freeform_document("branch-a", title="Freeform")
