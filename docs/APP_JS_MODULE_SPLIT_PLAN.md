@@ -164,3 +164,18 @@ This slice changes only the transport helper boundary and script loading mode. T
 The app entry remains mostly a monolith. This slice deliberately moved only pure DOM/formatting helpers; it did not move shared state, API workflow orchestration, Agent Roles or editor behavior.
 
 **Next slice:** map and extract UI state/session preferences separately from domain behavior. Before moving state, document all fields and cross-domain dependencies; do not mix state migration with navigator/editor extraction.
+
+
+## 12. State inventory checkpoint — 2026-12-04
+
+Before implementing `state.js`, the current `app.js` state domains and their cross-domain dependencies were recorded in [`UI_STATE_INVENTORY_2026-12-04.md`](UI_STATE_INVENTORY_2026-12-04.md).
+
+Key boundary decisions:
+- Shared navigation/request context and UI preferences belong in the explicit state object.
+- Feature-owned collections (draft lists, mention index, command closures and pipeline step results) should move with their feature modules rather than becoming a catch-all store.
+- DOM references, cursor ranges, event objects and in-flight request IDs are transient and must never be serialized.
+- Branch/target guards and explicit server-side cancellation remain authoritative.
+- Use object-property mutation on the exported state object; imported scalar bindings are read-only.
+- Do not perform a mechanical identifier replacement across `app.js`.
+
+The inventory is complete; runtime state extraction has **not** yet been implemented. Next code slice: move UI preference/session normalization and storage behind `modules/state.js`, with focused unit tests, then migrate navigation/request fields separately.
