@@ -2,12 +2,24 @@
 Реализует Этап 1 плана: 8 P0-исправлений + сохранение events/INIT/SUMMARY.
 Инфраструктурный гейт: run_infra_tests() == 100%. Интеграции: run_integration_tests().
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
-import re, os, json, hashlib, sqlite3, time, uuid, threading
+import re, os, json, hashlib, sqlite3, time, uuid, threading, importlib.util
 
 SCHEMA_VERSION = "0.1.9"
 ADAPTER_RELEASE = "0.1.10.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
+
+# Load the strict raw-output validator relative to this canonical adapter file.
+try:
+    from novelforge_output_contract import validate_raw_output as _validate_raw_output
+except ImportError:
+    _contract_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "novelforge_output_contract.py")
+    _contract_spec = importlib.util.spec_from_file_location("_novelforge_output_contract", _contract_path)
+    if _contract_spec is None or _contract_spec.loader is None:
+        raise ImportError("NovelForge strict output validator is missing: " + _contract_path)
+    _contract_module = importlib.util.module_from_spec(_contract_spec)
+    _contract_spec.loader.exec_module(_contract_module)
+    _validate_raw_output = _contract_module.validate_raw_output
 
 SCOPE = {"immutable", "mutable", "transient"}
 CERTAINTY = {"confirmed", "inferred", "rumor", "unknown", "disputed", "disproved"}
@@ -1907,6 +1919,29 @@ class Adapter:
         return True
 
     # ---------- единый orchestration (EVENT + UPDATE + INIT + SUMMARY атомарно) ----------
+    def validate_output_contract(self, branch_uid, raw_text):
+        """Validate untouched model output against Core, Schema and Registry without writes.
+
+        Branch-local event references are checked against all persisted event sequence
+        numbers in this branch. This method is intentionally side-effect-free.
+        """
+        known_event_ids = None
+        last_event_seq = None
+        if branch_uid is not None:
+            rows = self.db.query("SELECT seq FROM events WHERE branch_uid=?", (branch_uid,))
+            known_event_ids = {"E%d" % row["seq"] for row in rows}
+            last_event_seq = max((row["seq"] for row in rows), default=0)
+        registry = {
+            "fields": self.registry.fields,
+            "dynamic_path_rules": self.registry.dynamic,
+        }
+        return _validate_raw_output(
+            raw_text,
+            registry=registry,
+            known_event_ids=known_event_ids,
+            last_event_seq=last_event_seq,
+        )
+
     def orchestrate(self, branch_uid, message_uid, swipe_uid, expected_version, text,
                     user_correction=False, source_revision=None):
         """Обрабатывает разобранный ответ модели (EVENT/UPDATE/INIT/SCENE/SUMMARY) в одной транзакции.
