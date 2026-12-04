@@ -121,15 +121,19 @@ class DeclaredContinuityMixin:
         # Presence is a set of explicitly declared current locations per character.
         # This permits simultaneous/multi-location scenes without inventing travel.
         presence_state = {}
+        presence_known = set()
         for row in rows[:current_index]:
             block = self._continuity_metadata(row["metadata"])
             established_facts.update(self._knowledge_keys(block.get("establishes")))
             established_events.update(self._event_keys(block.get("establishes_events")))
             for character_uid, location_uid in self._presence_keys(block.get("establishes_presence")):
+                presence_known.add(character_uid)
                 presence_state.setdefault(character_uid, set()).add(location_uid)
             for character_uid, location_uid in self._presence_keys(block.get("departures")):
+                presence_known.add(character_uid)
                 presence_state.setdefault(character_uid, set()).discard(location_uid)
             for character_uid, location_uid in self._presence_keys(block.get("arrivals")):
+                presence_known.add(character_uid)
                 presence_state.setdefault(character_uid, set()).add(location_uid)
         current = self._continuity_metadata(rows[current_index]["metadata"])
         findings = []
@@ -144,7 +148,7 @@ class DeclaredContinuityMixin:
                 })
         for character_uid, location_uid in sorted(self._presence_keys(current.get("requires_presence"))):
             known_locations = presence_state.get(character_uid, set())
-            if not known_locations:
+            if character_uid not in presence_known:
                 findings.append({
                     "severity": "info", "code": "declared_presence_state_unknown",
                     "message": "No earlier scene declares a current location for this character; presence cannot be verified.",
