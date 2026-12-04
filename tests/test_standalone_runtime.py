@@ -59,11 +59,13 @@ class StandaloneRuntimeTests(unittest.TestCase):
                 {"identifier": "base", "enabled": True, "content": "BASE"},
                 {"identifier": "mode_universal_hybrid", "enabled": True, "content": "UNIVERSAL"},
                 {"identifier": "mode_roleplay_strict", "enabled": False, "content": "RP"},
+                {"identifier": "mode_novel_pure", "enabled": False, "content": "NOVEL"},
             ],
             "prompt_order": [
                 {"identifier": "base", "enabled": True},
                 {"identifier": "mode_universal_hybrid", "enabled": True},
                 {"identifier": "mode_roleplay_strict", "enabled": False},
+                {"identifier": "mode_novel_pure", "enabled": False},
             ],
         }
 
