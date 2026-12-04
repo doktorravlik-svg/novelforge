@@ -249,7 +249,7 @@ status: active
             source_message_uid="m-chapter", source_swipe_uid="sw1", source_revision=1,
         )
         self.assertEqual(result["status"], "candidate_created")
-        self.assertEqual(result["candidate"]["object_type"], "chapter")
+        self.assertEqual(result["candidate"]["chapter_uid"], "c1")
         self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_chapter_drafts")[0]["n"], 1)
 
     def test_rp_output_cannot_be_silently_stored_as_manuscript_candidate(self):
