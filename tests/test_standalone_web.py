@@ -6,6 +6,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from novelforge_runtime.web import create_server
+from novelforge_adapter.common import SQLiteStore
 
 
 class _Adapter:
@@ -208,6 +209,34 @@ class AuthoringWebTests(unittest.TestCase):
                       headers={"Content-Type": "application/json"} if data is not None else {})
         with urlopen(req, timeout=3) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
+
+    def test_sqlite_transaction_lock_spans_full_transaction(self):
+        store = SQLiteStore(":memory:")
+        store.exec("CREATE TABLE sample (value INTEGER)")
+        started = threading.Event()
+        completed = threading.Event()
+        errors = []
+
+        def reader():
+            started.set()
+            try:
+                store.query("SELECT 1")
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                completed.set()
+
+        store.begin()
+        worker = threading.Thread(target=reader)
+        worker.start()
+        self.assertTrue(started.wait(1))
+        time.sleep(0.05)
+        self.assertFalse(completed.is_set(), "reader interleaved with an open transaction")
+        store.commit()
+        worker.join(timeout=2)
+        self.assertTrue(completed.is_set())
+        self.assertEqual(errors, [])
+        store.close()
 
     def test_serves_ui_and_lists_empty_branches(self):
         with urlopen(self.base + "/", timeout=3) as response:
