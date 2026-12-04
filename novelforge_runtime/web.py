@@ -493,6 +493,9 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                                     current["phase"] = current["state"]
                                     current["error"] = {"type": type(exc).__name__, "message": str(exc)}
                                     current["preview"] = ""
+                        finally:
+                            with agent_role_jobs_lock:
+                                agent_role_threads.pop(request_uid, None)
 
                     worker = threading.Thread(target=run_role_job, name="NovelForgeRole-" + request_uid[:24],
                                                daemon=True)
