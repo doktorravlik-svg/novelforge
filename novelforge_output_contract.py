@@ -239,9 +239,10 @@ def _parse_event(payload: str, issues: list, offset: int) -> Optional[dict]:
         issues.append(_issue("pattern", "EVENT", "event id must be E followed by a positive integer", offset))
     if not TIME_RE.fullmatch(when):
         issues.append(_issue("pattern", "EVENT", "when must match Day N, HH:MM", offset))
-    actor_list = [x.strip() for x in actors.split(",") if x.strip()]
-    if not actor_list:
-        issues.append(_issue("required_field", "EVENT", "actors must contain at least one actor", offset))
+    actor_parts = [x.strip() for x in actors.split(",")]
+    actor_list = [x for x in actor_parts if x]
+    if not actor_list or len(actor_list) != len(actor_parts):
+        issues.append(_issue("required_field", "EVENT", "actors must be a comma-separated list without empty entries", offset))
     for name, value in (("action", action), ("outcome", outcome), ("consequence", consequence)):
         if not value:
             issues.append(_issue("required_field", "EVENT", f"{name} must not be empty", offset))
@@ -388,7 +389,10 @@ def validate_raw_output(
         elif tag.startswith("SUMMARY:"):
             kind = tag.split(":", 1)[1]
             try:
-                parts = _split_pipe(body.strip().lstrip("|"))
+                summary_body = body.strip()
+                if summary_body.startswith("|"):
+                    summary_body = summary_body[1:]
+                parts = _split_pipe(summary_body)
                 if len(parts) != SUMMARY_ARITY[kind]:
                     raise ValueError(f"expected {SUMMARY_ARITY[kind]} fields, got {len(parts)}")
                 if kind == "CHAPTER":
@@ -445,12 +449,21 @@ def validate_raw_output(
     all_event_seq = {e["seq"] for e in result["blocks"]["events"] if e.get("seq") is not None}
     for summary in result["blocks"]["summaries"]:
         last = summary.get("last_event_id")
-        if last_event_seq is not None and last is not None and last > max([last_event_seq, *all_event_seq]):
+        branch_max = max([last_event_seq or 0, *all_event_seq])
+        if known_event_ids is not None and last is not None and last != branch_max:
+            issues.append(_issue("summary_event_ref", "SUMMARY",
+                                 f"last_event_id must equal the latest branch event sequence E{branch_max}"))
+        if last_event_seq is not None and last is not None and last > branch_max:
             issues.append(_issue("summary_event_ref", "SUMMARY", f"last_event_id {last} exceeds known branch event sequence"))
         if summary.get("kind") == "chapter":
             lo, hi = [int(x[1:]) for x in summary["span"].split("-")]
             if last is not None and last < hi:
                 issues.append(_issue("summary_event_span", "SUMMARY:CHAPTER", "last_event_id precedes chapter span end"))
+            if known_event_ids is not None:
+                for seq in (lo, hi):
+                    if ("E%d" % seq) not in known_event_ids and ("E%d" % seq) not in event_ids:
+                        issues.append(_issue("summary_event_span", "SUMMARY:CHAPTER",
+                                             f"chapter span endpoint E{seq} is absent from this branch"))
 
     if issues:
         result["status"] = "invalid"
