@@ -1,0 +1,229 @@
+# NovelForge — Project Handoff / восстановление контекста
+
+**Дата:** 2026-12-04  
+**Репозиторий:** doktorravlik-svg/novelforge  
+**Рабочая ветка:** work/novelforge-output-contract-e1-e8  
+**Проверенный HEAD:** 6d48ae25201045690caafb62a1281a54b0ccb0fa  
+**PR:** #3 открыт, base=main, не объединён  
+**Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
+
+Этот документ — основной handoff при сбое, потере контекста или переходе в новый чат. Он фиксирует решения, реальное состояние реализации, ограничения и следующий порядок работы. Если сведения в старых планах расходятся с этим документом, сначала проверяй дату и HEAD: handoff отражает состояние на указанном commit.
+
+## 1. Краткая выжимка проекта
+
+NovelForge — авторская среда для написания романов и рассказов с управляемой памятью/Canon, контекстом, Candidate-версиями и проверками непрерывности. Основная задача — помогать автору писать и редактировать прозу, а не превращать проект в автономную систему генерации книг.
+
+Приоритеты продукта:
+1. Novel writing — основной сценарий.
+2. Co-writer — полноценный режим совместного письма.
+3. Universal — универсальный режим генерации/помощи.
+4. RP — отдельный дополнительный режим, изолированный от manuscript hierarchy.
+5. Replay/Recovery — дополнительная возможность, не основная цель.
+
+Самостоятельность обязательна: NovelForge должен работать напрямую с KoboldCPP без SillyTavern. SillyTavern — необязательный интерфейс/bridge. Runtime уже расширен до provider-neutral контракта: KoboldCPP плюс OpenAI-compatible Chat Completions endpoints. KoboldCPP не является единственным движком.
+
+## 2. Непереговорные архитектурные решения
+
+1. Source of truth: NovelForge владеет проектами, рукописью, Canon, ветками и авторскими данными. SillyTavern — внешний интеграционный слой, не владелец данных.
+2. User Agency: модель предлагает; автор принимает решения. Никакой скрытой автоприменяемой памяти.
+3. Candidate ≠ Accepted Manuscript ≠ Canon Proposal ≠ Canon. Это разные сущности и состояния.
+4. Генерация создаёт неизменяемый Candidate/Draft. Редактирование создаёт новую дочернюю версию, не перезаписывает старую.
+5. Review/Reject/Accept — явные операции автора. Acceptance обновляет только accepted manuscript pointer и audit; не создаёт Canon/Events/INIT/SUMMARY и не вызывает LLM.
+6. Canon Proposal extraction создаёт pending proposals. Approve не равно Apply. Только отдельный явный Apply меняет Canon/Ledger.
+7. Любая запись должна иметь проверяемую provenance/source identity; read-back, optimistic locking, idempotency и branch isolation обязательны.
+8. Ошибка генерации, невалидный блок, конфликт или отсутствие источника не могут частично менять Canon.
+9. Неизвестные данные не превращаются в подтверждённые факты. Default scope для неизвестного поля — quarantine.
+10. Branch принадлежность задаёт Adapter. Неизвестная/неразрешённая ветка не должна попадать в main.
+11. Lifecycle, assertion status и retrieval status — разные оси. not_loaded не означает удаление.
+12. POV/knowledge ACL проверяется Adapter независимо от инструкций модели.
+13. Обычная задача генерации — один model call. Дополнительный review/role call только по явному действию автора.
+14. Context Builder — read-only. Editorial/Integrity reviews — read-only.
+15. Не вводить обязательную облачную инфраструктуру, embeddings, векторную БД или скрытую многоагентную цепочку.
+16. Сохранять совместимость старых Adapter import shims и публичных API.
+17. Все изменения вести в изолированной work-ветке. Не изменять/не объединять main без явного разрешения пользователя.
+
+## 3. Текущее состояние Git и CI
+
+| Пункт | Проверенное состояние |
+|---|---|
+| Work branch | work/novelforge-output-contract-e1-e8 |
+| HEAD | 6d48ae25201045690caafb62a1281a54b0ccb0fa |
+| PR #3 | open, unmerged, base main |
+| main | a90b7351b3fe1444639428a973be2f4856c04257 |
+| Последний push CI | run 47315980434 — success |
+| Последний PR CI | run 47315987716 — success |
+| Снимок PR | 374 commits, 89 changed files |
+
+Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
+
+## 4. Что уже реализовано
+
+### 4.1 Core и Adapter
+
+- Core 2.2.4 и нормативный Output Contract.
+- Machine schema и полный Field Registry.
+- Модульный novelforge_adapter; исторический novelforge_adapter0.1.4.py — compatibility facade, не место для новой логики.
+- SQLite/WAL, миграции, optimistic locking, provenance, read-back, rollback/recovery, quarantine, idempotency.
+- Branch Manager с immutable snapshots и remapping branch-local records.
+- Lifecycle для swipe/edit/delete.
+- L1–L5 context, ACL/POV filtering.
+- Writing hierarchy: Project → optional Series → Book → optional Arc → Chapter → Scene.
+- Freeform writing без обязательного создания полной hierarchy.
+- Scene Notes/optional Beats, branch-scoped writing state.
+- Immutable Freeform/Scene/Chapter Candidate drafts, ancestry, explicit acceptance, append-only audit.
+- Writing Context Builder: bounded context, source map, dropped reasons, token estimate, explicit revision source; RP изолирован от manuscript context.
+
+### 4.2 Authoring Desk / Standalone Runtime
+
+- Standalone local CLI и loopback-only Web UI/API; SillyTavern не требуется.
+- Hierarchy CRUD и Freeform documents.
+- Novel / Co-writer / Universal generation создаёт Candidate; RP использует отдельный strict state flow.
+- Candidate list, Review/Reject/Accept, manual edit как новая child Candidate, read-only comparison.
+- Chapter/Scene details: POV, location, story time, outline, Notes, Beats, timeline.
+- Context Pack Inspector.
+- Canon Review UI: extraction from Candidate → pending → approve/reject → explicit apply.
+- Scene Continuity JSON editor и deterministic declared-continuity review.
+- Editorial Review и Integrity Audit с evidence/source refs.
+- Runtime Diagnostics: ограниченный JSONL operational metadata; не сохраняет prompt, рукопись, model output или API key.
+- Runtime Profiles, request UID, cancellation, connect/read timeouts.
+- SQLite online backup/restore с integrity/FK/schema validation; restore требует подтверждения и сохраняет pre-restore DB.
+- Windows BAT setup/menu: ежедневное использование не требует постоянной работы в PowerShell.
+
+### 4.3 Provider-neutral model Runtime
+
+Контракт Runtime использует общий client interface: chat(...), health(), cancel(request_uid).
+
+Поддержано:
+- KoboldCPP transport (с native sampling controls).
+- OpenAI-compatible Chat Completions transport.
+- Примеры конфигураций: OpenAI, OpenRouter, LM Studio, llama.cpp server, vLLM, Ollama OpenAI-compatible endpoint и совместимые пользовательские endpoints.
+- Конфигурация — data/providers.json, пример — data/providers.example.json.
+- API keys не хранятся в JSON/BAT/diagnostics: используется имя environment variable в api_key_env.
+
+Пока НЕ поддержано:
+- Native Anthropic Messages API.
+- Native Google Gemini API.
+Эти API требуют отдельных транспортов; generic OpenAI-compatible клиент не является их реализацией.
+
+### 4.4 SillyTavern
+
+- Необязательное browser extension и server plugin с persistent local Python worker.
+- Source-level audit для ST 1.19.1.
+- Автоматические тесты worker/JS syntax и Candidate lifecycle.
+- Реальный запуск внутри установленной ST 1.19.1 с проверкой interception/stream fidelity ещё не подтверждён.
+
+## 5. Continuity и Review — точные границы
+
+Реализованы author-declared metadata на Scene: requires, establishes, requires_presence, establishes_presence, arrivals, departures, requires_events, establishes_events. Проверка требований знаний, событий и присутствия выполняется по порядку сцен внутри одной книги. Arrival задаёт присутствие/текущую локацию; departure снимает присутствие в указанной локации. Неизвестное местоположение не трактуется как доказанный уход.
+
+Editorial Review агрегирует структурный Integrity Audit и declared-continuity findings, выдаёт стабильные finding IDs, severity, recommendation, evidence и source refs.
+
+Это не семантический анализ прозы. Система не читает свободный текст сцен и не делает из него достоверные выводы о перемещениях, знаниях или событиях. Нет автоматического LLM-исправления текста или Canon. Нет полной сюжетной/причинной модели всех plotlines. Отсутствие декларации не является доказательством отсутствия события.
+
+## 6. Документы и кодовые точки входа
+
+| Файл | Для чего читать |
+|---|---|
+| README.md | Установка, краткая архитектура, команды |
+| docs/ADAPTER_MODULE_MAP.md | Владение модулями, зависимости, правила изменений |
+| docs/CANDIDATE_GENERATION_WORKFLOW.md | Raw output → validation → Candidate → acceptance |
+| docs/MODEL_PROVIDERS.md | Provider config и transport boundary |
+| docs/STANDALONE_KOBOLDCPP_QUICKSTART.md | Запуск Standalone Runtime |
+| docs/STANDALONE_KOBOLDCPP_RUNTIME_PLAN.md | Изначальный runtime design |
+| docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md | Локальный behavioral gate |
+| docs/SILLYTAVERN_1_19_1_INTEGRATION_AUDIT.md | ST integration assumptions/limitations |
+| docs/ISOLATED_DEVELOPMENT_PLAN_E1_E8.md | Frozen scope E1–E8 и фазы |
+| docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md | Внешние идеи, которые решили применять избирательно |
+| novelforge_adapter/__init__.py | Composition root и public Adapter |
+| novelforge_runtime/runtime.py | Provider-neutral generation orchestration |
+| novelforge_runtime/providers.py | Provider config/factory |
+| novelforge_runtime/web.py | Local HTTP API |
+| novelforge_runtime/web/index.html | Authoring Desk UI |
+
+Модульный Adapter: common.py, schema.py, branches.py, drafts.py, ledger.py, lifecycle.py, orchestration.py, freeform.py, candidates.py, context.py, writing.py, canon_proposals.py, continuity_review.py, editorial_review.py.
+
+## 7. Оставшиеся задачи — приоритетный план
+
+### P0 — подтвердить фактическую готовность, не переписывая сделанное
+
+1. Выполнить отдельный public API/import audit для всех mixins и старых shims.
+2. Повторить полный CI и compatibility checks после каждого изменения.
+3. Локально на Windows пройти setup BAT → создать проект/ветку → Freeform → генерация → Candidate → ручная child revision → Review/Accept → Canon Proposal → approve → apply → backup → restore.
+4. Прогнать KoboldCPP/Gemma 4 12 сценариев × 3 запуска на текущем HEAD. Сохранять JSON и разбирать каждый кейс, а не только общий счёт.
+5. Проверить streaming и non-streaming raw capture; cancellation и таймауты; длинную сцену и context budget.
+6. Отдельно проверить реальный ST 1.19.1 bridge, если он используется. Это не блокирует standalone NovelForge.
+
+### P1 — Agent Roles (следующий блок разработки)
+
+Сделать роли поверх provider-neutral Runtime, без KoboldCPP-specific imports:
+
+- planner — варианты структуры/плана, без изменения outline автоматически;
+- writer — единственная роль, создающая manuscript Candidate через текущий Candidate API;
+- continuity_editor — report о continuity conflicts с evidence/source refs;
+- line_editor — предложения по стилю/ясности, не переписывает сохранённый Candidate;
+- reader — читательская реакция/неясности/темп, только отчёт.
+
+Правила:
+- Роль запускается явно пользователем; скрытая цепочка ролей не запускается по умолчанию.
+- Последовательность ролей — отдельное явное действие автора.
+- Writer вызывает существующий generation/Candidate workflow и не пишет Canon.
+- Все review roles возвращают report-only результат.
+- У отчёта должны быть role ID, provider/model, timestamp, request UID, source branch/target/Candidate UID, source hash/version, context provenance.
+- Роли используют тот же client.chat() контракт; provider меняется конфигурацией, не кодом роли.
+- Per-role sampling/profile overrides допустимы, отдельная модель не обязательна.
+- Отчёты не являются Canon и не изменяют рукопись. Персистентное хранение отчётов вводить отдельной схемой после проектирования lifecycle/branch snapshots.
+
+### P1 — улучшение authoring и continuity
+
+1. Отдельная история локаций/перемещений персонажа как timeline projection с provenance; не дублировать уже имеющиеся declarations без доказанного пробела.
+2. Связывание события с персонажами, story-time, локацией и источником.
+3. Показ последнего известного местоположения только при наличии подтверждённого arrival/presence/departure evidence.
+4. Удобный UI для структурированных continuity declarations вместо обязательного ручного JSON, сохранив JSON advanced view.
+5. Impact/stale indicators при изменении ранней главы: показать затронутые summaries/context/reviews, не переписывать их автоматически.
+6. Author Intent / Current Focus — лёгкие author-owned поля, без обязательного LLM planner call.
+
+### P2 — расширения, не блокирующие основное письмо
+
+- Native Anthropic и Gemini transports.
+- Plotlines, promises, subplot tracking и deviation log.
+- Optional narrative forecasts в отдельной ветке/плане.
+- Portable project export/import с dry-run diff, idempotency, duplicate/reference checks и optimistic version check.
+- Более глубокий semantic prose review только как opt-in report; никаких автоматических исправлений.
+
+## 8. Приёмочные критерии для Agent Roles
+
+- Unit tests для каждого role ID, unknown role, malformed output, timeout, cancellation и provider error.
+- Mock provider подтверждает, что роли используют общий client contract и не импортируют KoboldCPP client.
+- Writer создаёт Candidate через существующий workflow и не применяет предложенный Canon.
+- Reviewer roles не вызывают Candidate acceptance, не обновляют manuscript pointer, Canon, Events, INIT, SUMMARY или branch state.
+- В отчёте есть source Candidate/version/hash, branch, role, provider/model, request UID и provenance.
+- При source version conflict нет скрытого retry/regeneration; автору возвращается явная ошибка.
+- Default flow остаётся одним вызовом Writer. Дополнительные роли — opt-in.
+- CI PASS; live provider check помечается отдельно.
+
+## 9. Команды проверки и локальные gates
+
+Базовые команды из корня репозитория (точный набор уточнять по workflow):
+
+~~~bash
+python -m py_compile novelforge_adapter/*.py novelforge_runtime/*.py
+python -m unittest discover -s tests -v
+python test_novelforge_complete.py
+python compat_check.py
+python contract_smoke_check.py
+~~~
+
+Отдельный live KoboldCPP gate описан в docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md. Его нельзя заменять mock-тестом или GitHub CI. Перед запуском проверить модель, endpoint, профиль, текущий Core/Registry и свободные пути базы/отчётов.
+
+## 10. Как продолжить после сбоя / в новом чате
+
+1. Прочитать этот файл целиком.
+2. Проверить актуальные GitHub branch/PR/HEAD; не предполагать, что сохранённый SHA всё ещё последний.
+3. Проверить последние Actions runs и их head SHA.
+4. Прочитать docs/ADAPTER_MODULE_MAP.md и профильные документы по модулю, который меняется.
+5. Не просить повторно старые файлы, если они уже лежат в репозитории/Library. Не считать отсутствие копии в локальной папке отсутствием источника.
+6. Не менять main, не закрывать/не объединять PR #3 без прямого разрешения.
+7. Сначала завершить один логический блок, добавить тесты и документацию, затем перейти к следующему.
+8. В отчёте фиксировать: что изменено, commit SHA, CI run IDs, какие тесты реально запущены, что осталось только для локальной проверки.
+
+**Следующая точка продолжения:** Agent Roles design/implementation поверх provider-neutral Runtime. Не начинать новый Adapter rewrite и не переписывать Canon/Continuity/Authoring Desk — они уже существуют.
