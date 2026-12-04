@@ -4,6 +4,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .agent_roles import AgentRoleRunner
+
 _MAX_BODY = 2 * 1024 * 1024
 _UI_FILE = Path(__file__).resolve().parent / "web" / "index.html"
 
@@ -106,6 +108,8 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     profiles = getattr(runtime, "profiles", {})
                     self._send(200, {"ok": True, "active": getattr(runtime, "profile_name", "custom"),
                                      "profiles": profiles})
+                elif parsed.path == "/api/agent-roles":
+                    self._send(200, {"ok": True, "roles": AgentRoleRunner.list_roles()})
                 elif parsed.path == "/api/branches":
                     self._send(200, {"ok": True, "branches": adapter.list_branches()})
                 elif parsed.path == "/api/hierarchy":
@@ -267,6 +271,52 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         raise ValueError("unsupported writing save action")
                     self._send(200, {"ok": True, "result": result, "state_version": adapter.get_state_version(branch_uid)})
 
+                elif self.path == "/api/agent-roles/cancel":
+                    request_uid = data.get("request_uid")
+                    if not isinstance(request_uid, str) or not request_uid.strip():
+                        raise ValueError("request_uid is required")
+                    cancelled = runtime.cancel_generation(request_uid)
+                    self._send(200, {"ok": True, "request_uid": request_uid, "cancelled": cancelled})
+                elif self.path == "/api/agent-roles/run":
+                    role_id = data.get("role_id")
+                    branch_uid = data.get("branch_uid")
+                    prompt = data.get("prompt")
+                    if not isinstance(role_id, str) or not role_id:
+                        raise ValueError("role_id is required")
+                    if not isinstance(branch_uid, str) or not branch_uid.strip():
+                        raise ValueError("branch_uid is required")
+                    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 20000:
+                        raise ValueError("prompt must contain 1-20000 characters")
+                    target_type = data.get("target_type", "freeform")
+                    if target_type not in ("freeform", "scene", "chapter"):
+                        raise ValueError("target_type must be freeform, scene or chapter")
+                    request_uid = data.get("request_uid")
+                    if request_uid is not None and (
+                        not isinstance(request_uid, str) or not request_uid.strip() or len(request_uid) > 128
+                    ):
+                        raise ValueError("request_uid must be 1-128 characters")
+                    participants = data.get("participants", [])
+                    if not isinstance(participants, list) or any(
+                        not isinstance(item, str) or not item.strip() for item in participants
+                    ):
+                        raise ValueError("participants must be an array of non-empty strings")
+                    profile_override = data.get("profile_override")
+                    if profile_override is not None and not isinstance(profile_override, dict):
+                        raise ValueError("profile_override must be an object")
+                    runner = AgentRoleRunner(runtime)
+                    result = runner.run(
+                        role_id, branch_uid, prompt, target_type=target_type,
+                        target_uid=data.get("target_uid") or None,
+                        source_draft_uid=data.get("source_draft_uid") or None,
+                        mode=data.get("mode", "Novel"), pov_char=data.get("pov_char") or None,
+                        participants=participants, context_budget=data.get("context_budget"),
+                        profile_override=profile_override, request_uid=request_uid,
+                        stream=bool(data.get("stream", False)), title=data.get("title", "Untitled NovelForge Draft"),
+                        task=data.get("task", "scene_generation"),
+                        include_notes=bool(data.get("include_notes", True)),
+                        include_beats=bool(data.get("include_beats", False)),
+                        scene_window=int(data.get("scene_window", 1)))
+                    self._send(200, {"ok": True, "agent_role": result})
                 elif self.path == "/api/generate/cancel":
                     request_uid = data.get("request_uid")
                     if not isinstance(request_uid, str) or not request_uid.strip():
