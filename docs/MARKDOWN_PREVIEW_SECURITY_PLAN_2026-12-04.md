@@ -94,3 +94,16 @@ Use classic external script tags for the two pinned UMD assets before the existi
 - The current connected GitHub file-fetch capability cannot retrieve npm registry/jsDelivr/unpkg artifacts (it only accepts GitHub-hosted URLs), and the exact Marked UMD artifact was not obtained from an official source during this pass. Therefore **do not vendor a guessed, third-party mirror, or hand-built Marked bundle**. No runtime dependency or application code was added in this pass.
 - Next implementation gate: obtain the exact official `marked-18.4.0.tgz` and extract `package/lib/marked.umd.js` with its integrity metadata, or obtain an independently verifiable official artifact. Then obtain the exact DOMPurify 3.5.1 `dist/purify.min.js` and both upstream license files, record checksums, and only then commit the vendor assets and UI integration.
 - Current status is intentionally **research complete / implementation blocked on verifiable vendor artifact acquisition**, not a completed Markdown Preview feature.
+
+
+
+## Additional acquisition investigation — 2026-12-05
+
+The artifact gate was investigated beyond the package metadata:
+
+- Official Marked `v18.4.0` Git tag tree has no generated `lib/marked.umd.js` or `lib/marked.esm.js`; the generated browser files are package artifacts, not source-tree files.
+- Official GitHub release `v18.4.0` has no release assets.
+- The latest inspected upstream Marked Actions run (`47303996481`) exposes no downloadable workflow artifacts.
+- Therefore the current GitHub-only retrieval route cannot supply the exact browser UMD bytes. The remaining valid route is the official npm tarball with its registry integrity metadata (or another independently verifiable official artifact).
+- DOMPurify's official `3.5.1` source tag contains `dist/purify.min.js` (31,296 bytes), `LICENSE` and `LICENSE-MPL`. Keep its release asset provenance/checksum distinct from the Git blob/source-tree hash.
+- No assets were added and no application code changed. Do not weaken the gate or substitute an unverified mirror. Use a temporary package staging area to verify/extract Marked; the NovelForge runtime must remain npm-free and bundler-free.
