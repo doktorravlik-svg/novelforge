@@ -1,0 +1,62 @@
+"""Tests for the Adapter's public manuscript hierarchy API."""
+import os
+import tempfile
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from novelforge_adapter import Adapter, StorageError
+
+REGISTRY = {"default_scope_policy":"quarantine","dynamic_path_rules":[],"fields":{}}
+
+
+def run():
+    f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
+    a = Adapter(f.name, REGISTRY)
+    try:
+        a.ensure_branch("main", "story-1", "standalone")
+        assert a.get_writing_hierarchy("main")["project"] is None
+        project = a.create_writing_object("main", "project", "My Novel")
+        series = a.create_writing_object("main", "series", "Series", project["project_uid"])
+        book = a.create_writing_object("main", "book", "Book One", series["series_uid"])
+        arc = a.create_writing_object("main", "arc", "First Arc", book["book_uid"])
+        chapter = a.create_writing_object("main", "chapter", "Chapter One", arc["arc_uid"])
+        scene = a.create_writing_object("main", "scene", "Opening Scene", chapter["chapter_uid"])
+        tree = a.get_writing_hierarchy("main")
+        assert tree["project"]["project_uid"] == project["project_uid"]
+        assert [x["series_uid"] for x in tree["series"]] == [series["series_uid"]]
+        assert [x["book_uid"] for x in tree["books"]] == [book["book_uid"]]
+        assert [x["arc_uid"] for x in tree["arcs"]] == [arc["arc_uid"]]
+        assert [x["chapter_uid"] for x in tree["chapters"]] == [chapter["chapter_uid"]]
+        assert [x["scene_uid"] for x in tree["scenes"]] == [scene["scene_uid"]]
+        assert chapter["chapter_number"] == 1 and scene["scene_number"] == 1
+        # Optional levels: standalone Book and Chapter without Arc.
+        standalone = a.create_writing_object("main", "book", "Standalone Book", project["project_uid"])
+        ch2 = a.create_writing_object("main", "chapter", "Chapter without Arc", standalone["book_uid"])
+        a.create_writing_object("main", "scene", "Scene two", ch2["chapter_uid"])
+        # Structure is shared by all branches of the same story.
+        a.ensure_branch("fork", "story-1", "fork-chat", parent="main")
+        assert len(a.get_writing_hierarchy("fork")["books"]) == 2
+        # Cross-story parent and duplicate project must be rejected.
+        a.ensure_branch("other", "story-2", "other-chat")
+        try:
+            a.create_writing_object("other", "scene", "Wrong", chapter["chapter_uid"])
+            raise AssertionError("cross-story hierarchy reference accepted")
+        except StorageError:
+            pass
+        try:
+            a.create_writing_object("main", "project", "Duplicate")
+            raise AssertionError("duplicate project accepted")
+        except StorageError:
+            pass
+        print("Writing hierarchy API tests passed")
+    finally:
+        a.close()
+        for suffix in ("","-wal","-shm"):
+            try: os.unlink(f.name+suffix)
+            except OSError: pass
+
+
+if __name__ == "__main__":
+    run()

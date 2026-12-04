@@ -9,9 +9,10 @@ from .orchestration import OrchestrationMixin
 from .freeform import FreeformMixin
 from .candidates import CandidateMixin
 from .context import ContextMixin
+from .writing import WritingMixin
 
 class Adapter(SchemaMixin, BranchMixin, DraftMixin, LedgerMixin, LifecycleMixin,
-              OrchestrationMixin, FreeformMixin, CandidateMixin, ContextMixin):
+              OrchestrationMixin, FreeformMixin, CandidateMixin, ContextMixin, WritingMixin):
     def __init__(self, db_path, registry_dict, pov_mode="limited"):
         self.db = SQLiteStore(db_path)
         self.registry = FieldRegistry(registry_dict)
