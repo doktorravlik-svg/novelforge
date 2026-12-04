@@ -1,6 +1,6 @@
 # Adapter 0.1.8 — Chapter / Scene Engine design
 
-Status: P1.7-A/B/C implemented in Adapter 0.1.7/0.1.8/0.1.9. P1.7-C adds immutable candidate draft versions, explicit review/reject/accept, accepted-pointer integrity, append-only audit and draft-aware fork snapshot format 3. Context Builder integration and author-facing UI/API remain unimplemented.
+Status: P1.7-A/B/C/D implemented in Adapter 0.1.7/0.1.8/0.1.9/0.1.10. P1.7-D is CI-verified on PR head (run 47256441607) and again on the merge commit in main (run 47256524890). P1.7-E author-facing workflow/API and generation-to-candidate wiring remain pending. The separate live KoboldCPP Output Contract behavioral gate remains unresolved (previous report: 0/12 PASS).
 
 ## 1. Current-state audit
 
@@ -228,7 +228,7 @@ A later prompt-profile task may selectively activate chapter structure for Novel
 P1.7-A — migration and structural hierarchy.
 P1.7-B — branch-scoped chapter/scene state, notes, optional beats and Branch Snapshot extension (Adapter 0.1.8).
 P1.7-C — Scene/Chapter candidate drafts, immutable versions, explicit acceptance, audit and fork snapshot integration (Adapter 0.1.9; implemented).
-P1.7-D — bounded manuscript-aware Context Builder and source map (Adapter 0.1.10; implemented, automated CI pending).
+P1.7-D — bounded manuscript-aware Context Builder and source map (Adapter 0.1.10; implemented and CI-verified on PR head and merge commit).
 P1.7-E — Author-facing UI/API workflow, generation-to-candidate wiring and end-to-end regression (pending).
 
 Do not implement the entire editor UI, full AI Director, mandatory Beats, auto-outline generation or automatic Canon mutation in this phase.
@@ -264,4 +264,53 @@ Source review found and corrected two defects before CI verification:
 1. The branch-local `writing_object_state` row was referenced in the target descriptor before it was loaded. The lookup now occurs before the target block is assembled.
 2. RP mode previously calculated an expanded internal budget; it now passes the caller's exact budget to the existing L1-L5 builder and does not perform manuscript lookup.
 
-Additional tests now cover RP budget forwarding and invalid `scene_window` values. These are source-level corrections; do not mark the tests as passed until a workflow run executes on the current PR head.
+Additional tests now cover RP budget forwarding and invalid `scene_window` values. These corrections and their regression tests passed in GitHub Actions run 47256441607. The merge commit was independently verified by run 47256524890.
+
+
+## 13. P1.7-E — Author workflow and generation-to-candidate integration (pending)
+
+P1.7-E is the first user-facing writing workflow. It must connect the existing deterministic storage/context APIs to SillyTavern generation without turning Adapter into a second prose generator.
+
+### 13.1 Ownership and call flow
+
+1. SillyTavern extension/UI selects the active Project/Book/Chapter/Scene (selection may be absent for freeform writing).
+2. Adapter validates branch/object ownership and builds the bounded context with build_writing_context().
+3. The existing Core 2.2.4 prompt stack and configured KoboldCPP model generate prose. Adapter does not rewrite or generate manuscript prose.
+4. Capture the exact raw model response before Regex, sanitizer, postprocessor, or display transforms.
+5. Validate raw service blocks and narrative-output constraints against a dedicated Output Contract validator. Validation must distinguish malformed blocks, missing required fields, unknown fields, invalid references, duplicate/conflicting updates, and valid prose with no state mutation.
+6. If validation fails, preserve the raw response and return a structured validation result; do not partially persist Canon/Events/INIT/SUMMARY or accept a manuscript draft.
+7. If valid, create an immutable candidate draft with message/swipe/revision provenance. Candidate creation is not acceptance and must not mutate Canon.
+8. UI presents candidate text and validation status. User may accept, reject, or request a revision; revision creates a new child candidate linked to the selected parent.
+9. Canon extraction remains a separate proposal-first action after acceptance or explicit author request; it is never an implicit side effect of saving a draft.
+
+### 13.2 Required interfaces
+
+- A narrow Adapter facade for context build, raw-response validation, candidate creation, draft listing, review/reject/accept, and optional Canon proposal.
+- Explicit immutable request/result objects carrying branch UID, manuscript object identity, message UID, swipe UID, source revision, expected state version, raw response hash and validation report.
+- Idempotency key based on branch + message + swipe + revision + target object + raw content hash. A repeated identical callback must return the existing candidate; changed raw content at the same source revision must fail closed.
+- A clear distinction between valid prose-only output with no state mutation and invalid output. Ordinary prose-only turns may legitimately have no Events or TRACKER_UPDATE, if the Core contract permits that task/mode.
+- No automatic retries that silently create duplicate candidates; no mandatory multi-call LLM chain.
+
+### 13.3 Required safety and lifecycle rules
+
+- Validate the raw response before any sanitizer or Regex transformation. Service blocks must never be silently repaired or rewritten by postprocessors.
+- Do not persist partial state when any required service block is malformed.
+- Keep model output, sanitized display text, and accepted manuscript text as distinct artifacts.
+- Swipe/edit/delete must reconcile candidate provenance with the existing message lifecycle; invalidated source revisions cannot remain the active candidate for the message.
+- A branch switch or stale state version must reject the write rather than redirecting it to another branch.
+- RP mode must remain on the existing L1-L5 path unless the author explicitly selects a manuscript operation; no unsolicited chapter context or candidate creation.
+- Novel/Co-writer mode may save a candidate against an explicitly selected manuscript target; freeform generation must remain possible without creating a Book/Chapter/Scene.
+- Candidate creation must not set the accepted pointer. Only explicit author acceptance can do so.
+
+### 13.4 Acceptance gates
+
+- Unit tests for valid prose-only output, valid service blocks, malformed blocks, missing required fields, unknown fields, invalid Event references, duplicate updates, and mixed prose + service blocks.
+- Tests prove validation occurs on raw output before sanitization and that invalid output creates no partial persistence.
+- Idempotency tests for duplicate callbacks, changed response at same revision, swipe switching, edit, delete and stale revision.
+- End-to-end tests for Novel Scene generation -> candidate -> revision candidate -> explicit acceptance; Chapter candidate; freeform Novel; RP isolation; branch isolation; and crash/rollback boundaries.
+- Integration test with SillyTavern 1.19.1 + KoboldCPP, verifying the actual raw response capture point and message/swipe identifiers.
+- Live behavioral Output Contract gate must be rerun and reach its documented threshold. Infrastructure CI success alone is not evidence of prose or model-contract compliance.
+
+### 13.5 Explicit non-goals
+
+No full editor application, automatic outline generator, mandatory Beats, mandatory embeddings, cloud service, multi-agent director, automatic Canon mutation, or automatic acceptance. The primary workflow remains writing prose; RP remains supported as a separate mode and Replay remains secondary.
