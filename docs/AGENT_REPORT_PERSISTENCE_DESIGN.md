@@ -1,6 +1,6 @@
 # Agent Reports — persistence design
 
-Status: design approved for implementation planning; database migration and persistence API are not implemented yet.
+Status: implemented in Adapter schema 0.1.12 and Authoring Desk API/UI. This document records the storage contract and acceptance requirements.
 
 ## 1. Purpose and boundary
 
@@ -12,7 +12,7 @@ Saving a report must be a separate, explicit author action. Merely running a rev
 
 ## 2. Storage model
 
-Introduce a dedicated `agent_reports` table in Adapter schema 0.1.12. Do not reuse writing draft, audit, Canon Proposal or ledger tables.
+Implemented: a dedicated `agent_reports` table was added in Adapter schema 0.1.12. Do not reuse writing draft, audit, Canon Proposal or ledger tables.
 
 Proposed columns:
 
@@ -69,7 +69,7 @@ Staleness is derived, not written back into immutable report rows:
 
 ## 6. API and UI
 
-Planned endpoints:
+Implemented endpoints:
 
 - `GET /api/agent-reports?branch_uid=...` — list saved reports with metadata and derived staleness.
 - `GET /api/agent-reports/{report_uid}` — read one full report.
@@ -90,7 +90,7 @@ Authoring Desk:
 - Update schema version checks, compatibility shims, schema migration tests and module map.
 - Existing databases must retain all prior rows; no report rows are synthesized for old data.
 
-## 8. Required tests before release
+## 8. Implemented test coverage
 
 1. Fresh database creates table, indexes and immutable triggers.
 2. Upgrade from 0.1.11 preserves existing rows and reaches 0.1.12.
@@ -105,7 +105,7 @@ Authoring Desk:
 11. Backup/restore round trip retains reports and passes FK/integrity checks.
 12. API refuses browser-supplied report text; only server-cached run results can be saved.
 
-## 9. Non-goals for initial persistence
+## 9. Non-goals
 
 - No vector database, embeddings or semantic search.
 - No automatic multi-agent orchestration.
