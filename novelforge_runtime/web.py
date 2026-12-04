@@ -126,6 +126,15 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                             raise ValueError(key + " is required")
                     adapter.ensure_branch(data["branch_uid"], data["story_uid"], data["chat_uid"])
                     self._send(201, {"ok": True, "branch_uid": data["branch_uid"]})
+                elif self.path == "/api/hierarchy":
+                    branch_uid = data.get("branch_uid")
+                    object_type = data.get("object_type")
+                    title = data.get("title")
+                    if not all(isinstance(x, str) and x.strip() for x in (branch_uid, object_type, title)):
+                        raise ValueError("branch_uid, object_type and title are required")
+                    result = adapter.create_writing_object(branch_uid, object_type, title,
+                        parent_uid=data.get("parent_uid") or None)
+                    self._send(201, {"ok": True, "object": result})
                 elif self.path == "/api/documents":
                     result = adapter.create_freeform_document(
                         data.get("branch_uid", ""), title=data.get("title", ""),
@@ -133,30 +142,37 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     self._send(201, {"ok": True, "document": result})
                 elif self.path == "/api/generate":
                     branch_uid = data.get("branch_uid")
-                    document_uid = data.get("document_uid")
+                    target_uid = data.get("target_uid") or data.get("document_uid")
+                    target_type = data.get("target_type", "freeform")
                     prompt = data.get("prompt")
-                    if not all(isinstance(x, str) and x.strip() for x in (branch_uid, document_uid, prompt)):
-                        raise ValueError("branch_uid, document_uid and prompt are required")
+                    if not all(isinstance(x, str) and x.strip() for x in (branch_uid, target_uid, prompt)):
+                        raise ValueError("branch_uid, target_uid and prompt are required")
+                    if target_type not in ("freeform", "scene", "chapter"):
+                        raise ValueError("target_type must be freeform, scene or chapter")
                     mode = data.get("mode", "Novel")
                     selected = data.get("selected_draft_uid") or None
                     task = "revision" if selected else data.get("task", "scene_generation")
                     result = runtime.generate(branch_uid, prompt, mode=mode, task=task,
-                        target_type="freeform", target_uid=document_uid,
+                        target_type=target_type, target_uid=target_uid,
                         title=data.get("title", "Untitled NovelForge Draft"),
                         selected_draft_uid=selected, parent_draft_uid=selected,
                         include_notes=bool(data.get("include_notes", True)),
                         include_beats=bool(data.get("include_beats", False)))
                     self._send(200, {"ok": True, "generation": result})
                 elif self.path == "/api/drafts/manual":
-                    branch_uid, document_uid = data.get("branch_uid"), data.get("document_uid")
+                    branch_uid = data.get("branch_uid")
+                    target_uid = data.get("target_uid") or data.get("document_uid")
+                    target_type = data.get("target_type", "freeform")
                     content = data.get("content")
-                    if not all(isinstance(x, str) and x.strip() for x in (branch_uid, document_uid, content)):
-                        raise ValueError("branch_uid, document_uid and non-empty content are required")
-                    result = adapter.create_freeform_draft(
-                        branch_uid, document_uid, content, adapter.get_state_version(branch_uid),
-                        source_type="revision" if data.get("parent_draft_uid") else "manual",
-                        parent_draft_uid=data.get("parent_draft_uid") or None,
-                        reason=data.get("reason", "manual author edit"), actor="standalone_ui")
+                    if not all(isinstance(x, str) and x.strip() for x in (branch_uid, target_uid, content)):
+                        raise ValueError("branch_uid, target_uid and non-empty content are required")
+                    version = adapter.get_state_version(branch_uid)
+                    kwargs = {"source_type": "revision" if data.get("parent_draft_uid") else "manual",
+                        "parent_draft_uid": data.get("parent_draft_uid") or None,
+                        "reason": data.get("reason", "manual author edit"), "actor": "standalone_ui"}
+                    result = (adapter.create_freeform_draft(branch_uid, target_uid, content, version, **kwargs)
+                              if target_type == "freeform" else
+                              adapter.create_draft(branch_uid, target_type, target_uid, content, version, **kwargs))
                     self._send(201, {"ok": True, "draft": result})
                 elif self.path.startswith("/api/drafts/"):
                     parts = self.path.strip("/").split("/")
@@ -167,13 +183,17 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     if action not in ("review", "reject", "accept"):
                         self._send(404, {"ok": False, "error": "not found"})
                         return
-                    branch_uid, document_uid = data.get("branch_uid"), data.get("document_uid")
-                    if not branch_uid or not document_uid:
-                        raise ValueError("branch_uid and document_uid are required")
-                    method = getattr(adapter, action + "_freeform_draft")
-                    result = method(branch_uid, document_uid, draft_uid,
-                        adapter.get_state_version(branch_uid),
-                        reason=data.get("reason", ""), actor="standalone_ui")
+                    branch_uid = data.get("branch_uid")
+                    target_uid = data.get("target_uid") or data.get("document_uid")
+                    target_type = data.get("target_type", "freeform")
+                    if not branch_uid or not target_uid:
+                        raise ValueError("branch_uid and target_uid are required")
+                    method = (getattr(adapter, action + "_freeform_draft") if target_type == "freeform"
+                              else getattr(adapter, action + "_draft"))
+                    args = ((branch_uid, target_uid, draft_uid, adapter.get_state_version(branch_uid))
+                            if target_type == "freeform" else
+                            (branch_uid, target_type, target_uid, draft_uid, adapter.get_state_version(branch_uid)))
+                    result = method(*args, reason=data.get("reason", ""), actor="standalone_ui")
                     self._send(200, {"ok": True, "draft": result})
                 else:
                     self._send(404, {"ok": False, "error": "not found"})
