@@ -490,3 +490,15 @@ See `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md`. Current candidat
 2. Extract state/session preferences in a separate slice without moving business workflows.
 3. After state boundaries are explicit, extract navigator/editor/inspector/continuity/agent modules one at a time.
 4. Run actual Windows browser/CSP checks and KoboldCPP generation separately; CI does not exercise the local provider.
+
+
+## Current continuation — UI state boundary audit (2026-12-04)
+
+**Latest branch commit:** `65b88bc3900e32e04a50191c5a541caaaab50371` — documentation-only state inventory. The previous code HEAD remains `c56d15c631648960c703ceb8de7cd78235bca8dc`; the inventory commit does not change runtime behavior.
+
+- Added `docs/UI_STATE_INVENTORY_2026-12-04.md`, based on the active `app.js`, existing UI tests, static asset allowlist and session restore implementation.
+- Mapped navigation, Candidate/editor, generation, Agent Role, pipeline, mention, command palette, writing view, Inspector/layout and restored-session state.
+- Recorded cross-domain dependencies and invariants: branch/target isolation, cancellation, late-response guards, no request/DOM persistence, and validated session restore.
+- No `state.js` runtime module has been added yet. This is intentional: the first step was to establish a safe boundary and avoid a broad mechanical rewrite.
+- Next: implement preference/session state helpers in a standalone native module, add default/normalization/storage tests, update the explicit static allowlist, then move shared navigation/request fields in a separate change.
+- CI must be checked on the implementation commit. Windows/browser/KoboldCPP verification remains a local gate.
