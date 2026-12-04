@@ -1,4 +1,6 @@
 // Agent Roles, report history and Pipeline orchestration.
+import { renderMarkdownFragment } from "./markdown.js";
+
 export function createAgentFeature(deps) {
   const {
     api, $, esc, status, state, captureNavigationContext, isNavigationContextCurrent,
@@ -7,6 +9,42 @@ export function createAgentFeature(deps) {
 
   function agentReportActionsMarkup() {
     return '<div class="toolbar"><button class="secondary" id="copyAgentReport">Copy report</button><button class="secondary" id="exportAgentReport">Export Markdown</button></div>';
+  }
+
+  function agentReportBodyMarkup(value) {
+    const source = String(value ?? "");
+    return '<div class="agent-report-preview"><div class="toolbar"><button class="secondary" type="button" data-agent-report-preview>Preview</button></div><div class="agent-report-body" data-mode="plain"><pre class="draft">' + esc(source) + '</pre></div></div>';
+  }
+
+  function bindAgentReportPreview(value) {
+    const source = String(value ?? "");
+    const button = $("agentRoleOutput").querySelector("[data-agent-report-preview]");
+    const body = $("agentRoleOutput").querySelector(".agent-report-body");
+    if (!button || !body) return;
+    button.onclick = () => {
+      if (body.dataset.mode === "preview") {
+        const plain = document.createElement("pre");
+        plain.className = "draft";
+        plain.textContent = source;
+        body.replaceChildren(plain);
+        body.dataset.mode = "plain";
+        button.textContent = "Preview";
+        return;
+      }
+      try {
+        body.replaceChildren(renderMarkdownFragment(source));
+        body.dataset.mode = "preview";
+        button.textContent = "Plain text";
+      } catch (error) {
+        const plain = document.createElement("pre");
+        plain.className = "draft";
+        plain.textContent = source;
+        body.replaceChildren(plain);
+        body.dataset.mode = "plain";
+        button.textContent = "Preview";
+        status("agentRoleStatus", "Markdown preview unavailable; showing plain text: " + error.message, true);
+      }
+    };
   }
 
   function agentReportMarkdown(report) {
@@ -101,7 +139,8 @@ export function createAgentFeature(deps) {
       const r = d.report;
       state.currentAgentRequestUid = null;
       $("saveAgentReport").hidden = true;
-      $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? "Stale source" : "Saved report") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + esc(r.created_at) + '</p><p class="muted">Source Candidate: ' + esc(r.source_draft_uid || "None") + ' · branch version: ' + esc(r.branch_state_version) + '</p><p class="muted">Stale reasons: ' + esc((r.stale_reasons || []).join(", ") || "none") + '</p><details><summary>Original instruction</summary><pre>' + esc(r.prompt_text) + '</pre></details><pre>' + esc(r.report_text) + '</pre><p class="muted">Report hash: ' + esc(r.report_hash) + '</p>' + agentReportActionsMarkup() + '</div>';
+      $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? "Stale source" : "Saved report") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + esc(r.created_at) + '</p><p class="muted">Source Candidate: ' + esc(r.source_draft_uid || "None") + ' · branch version: ' + esc(r.branch_state_version) + '</p><p class="muted">Stale reasons: ' + esc((r.stale_reasons || []).join(", ") || "none") + '</p><details><summary>Original instruction</summary><pre>' + esc(r.prompt_text) + '</pre></details>' + agentReportBodyMarkup(r.report_text) + '<p class="muted">Report hash: ' + esc(r.report_hash) + '</p>' + agentReportActionsMarkup() + '</div>';
+      bindAgentReportPreview(r.report_text);
       bindAgentReportActions(r);
     } catch (e) {
       if (state.branch === branchSnapshot) status("agentRoleStatus", e.message, true);
@@ -253,7 +292,8 @@ export function createAgentFeature(deps) {
         state.currentAgentRequestUid = result.request_uid; $("saveAgentReport").hidden = false; $("saveAgentReport").disabled = false;
         status("agentRoleStatus", "Report ready · not saved to project state");
         const exportable = { ...result, role_id: result.role_id || role, branch_uid: runBranch, report: result.report };
-        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(result.label) + '</b><span class="pill">Ephemeral report</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p><p class="muted">Source: ' + esc(result.source?.draft_uid || "No Candidate") + ' · Context blocks: ' + esc(result.context?.block_count || 0) + ' · Estimated tokens: ' + esc(result.context?.estimated_tokens || 0) + '</p><pre>' + esc(result.report) + '</pre><p class="muted">Manuscript changed: no · Candidate changed: no · Canon changed: no</p>' + agentReportActionsMarkup() + '</div>';
+        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(result.label) + '</b><span class="pill">Ephemeral report</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p><p class="muted">Source: ' + esc(result.source?.draft_uid || "No Candidate") + ' · Context blocks: ' + esc(result.context?.block_count || 0) + ' · Estimated tokens: ' + esc(result.context?.estimated_tokens || 0) + '</p>' + agentReportBodyMarkup(result.report) + '<p class="muted">Manuscript changed: no · Candidate changed: no · Canon changed: no</p>' + agentReportActionsMarkup() + '</div>';
+        bindAgentReportPreview(result.report);
         bindAgentReportActions(exportable);
       }
     } catch (e) {
