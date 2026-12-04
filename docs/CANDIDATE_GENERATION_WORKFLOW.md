@@ -1,6 +1,6 @@
 # NovelForge — Raw Generation to Candidate Workflow
 
-Status: backend and first SillyTavern authoring workflow implemented on the isolated development branch.
+Status: Standalone Runtime and Authoring Desk Candidate workflow implemented on the isolated development branch; SillyTavern integration remains optional.
 
 ## Purpose
 
@@ -37,12 +37,24 @@ Separate generated manuscript prose from service-state proposals. A Candidate is
 - Required generated provenance: source_message_uid, source_swipe_uid, source_revision >= 1.
 - Service blocks are excluded from manuscript content but preserved as proposals in Candidate metadata.
 
+## Implemented since the initial workflow
+
+- Standalone Authoring Desk hierarchy creation for Project/Series/Book/Arc/Chapter/Scene.
+- Chapter/Scene details, POV/location/story-time, outline, Scene Notes/Beats and ordered Scene Timeline.
+- Candidate comparison, manual editing as a new immutable child Candidate, explicit review/reject/accept.
+- Canon Proposal extraction and review UI/API: pending → approved/rejected → explicit apply. Approval does not apply Canon.
+- Declared Continuity editor for knowledge, events, presence, arrivals and departures; deterministic review across ordered scenes.
+- Evidence-backed Editorial Review and Integrity Audit, both read-only and without model calls.
+- Provider-neutral standalone generation, Runtime diagnostics, profiles, cancellation and verified SQLite backup/restore.
+
 ## Not yet implemented / not yet verified
 
-- UI for creating Projects, Books, Chapters and Scenes; the selector lists existing targets only.
-- In-place Candidate editing and separate review/approval of proposed Canon changes.
-- Runtime validation inside a running SillyTavern 1.19.1 instance, including actual KoboldCPP streaming/non-streaming capture fidelity.
-- Live 12-scenario KoboldCPP behavioral and prose-quality run.
+- Optional Agent Roles framework (Planner, Writer, Continuity Editor, Line Editor, Reader) with explicit invocation and report-only review roles; no automatic agent chain.
+- Semantic prose/causality/voice review by an LLM; current Editorial Review is deterministic and declaration-driven.
+- Real Windows end-to-end verification with the user's installed KoboldCPP/model, including SSE capture and long-scene behavior.
+- Live 12-scenario KoboldCPP Output Contract + prose-quality gate on the current branch.
+- Live checks against real OpenAI/OpenRouter/LM Studio/llama.cpp/vLLM/Ollama endpoints.
+- Runtime validation inside a running SillyTavern 1.19.1 instance, including actual stream capture fidelity and lifecycle hooks.
 
 ## Verification
 
@@ -58,3 +70,7 @@ Automated tests cover:
 - full regression, compatibility, local worker RPC and Node syntax.
 
 CI does not prove live prose quality or ST runtime integration.
+
+## 2026-12-04 status correction
+
+The earlier not-yet-implemented list above is historical; the items explicitly listed under Implemented since the initial workflow supersede it. Canon Proposal UI, hierarchy creation, manual child-Candidate editing, declared Continuity editor/review, Editorial Review and Integrity Audit are present in the current Standalone Authoring Desk. The remaining live-verification gates are not implied to have passed by CI.
