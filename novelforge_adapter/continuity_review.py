@@ -245,9 +245,17 @@ class DeclaredContinuityMixin:
 
     def _branch_scene_rows(self, branch_uid, book_uid=None):
         """Read ordered scene declarations for one branch; no prose or cross-branch inference."""
+        if not self.db.query("SELECT 1 FROM branches WHERE branch_uid=?", (branch_uid,)):
+            raise StorageError("unknown branch")
         params = [branch_uid, branch_uid]
         book_filter = ""
         if book_uid:
+            belongs = self.db.query(
+                "SELECT 1 FROM writing_books b JOIN writing_projects p ON p.project_uid=b.project_uid "
+                "JOIN branches br ON br.story_uid=p.story_uid WHERE br.branch_uid=? AND b.book_uid=?",
+                (branch_uid, book_uid))
+            if not belongs:
+                raise StorageError("book does not belong to branch story")
             book_filter = " AND b.book_uid=?"
             params.append(book_uid)
         return [dict(row) for row in self.db.query(
@@ -361,8 +369,15 @@ class DeclaredContinuityMixin:
         for report in reports:
             direct = report.get("target_uid") == target_uid or (
                 bool(report.get("source_draft_uid")) and report.get("target_uid") in affected_ids)
-            refs_text = json.dumps(report.get("context_source_refs") or [], ensure_ascii=False, sort_keys=True)
-            referenced = any(scene_uid in refs_text for scene_uid in affected_ids)
+            def references_scene(value):
+                if isinstance(value, str):
+                    return value in affected_ids
+                if isinstance(value, dict):
+                    return any(references_scene(k) or references_scene(v) for k, v in value.items())
+                if isinstance(value, (list, tuple)):
+                    return any(references_scene(item) for item in value)
+                return False
+            referenced = references_scene(report.get("context_source_refs") or [])
             stale = bool(report.get("stale"))
             impact = ("direct_source" if direct else "context_reference" if referenced else
                       "branch_scope_unknown" if stale else "not_stale")
