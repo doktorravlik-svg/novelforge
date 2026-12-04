@@ -27,7 +27,7 @@ class SillyTavernWorkerTests(unittest.TestCase):
             text=True, encoding="utf-8", bufsize=1)
         health = self.call("health")
         self.assertEqual(health["schema_version"], "0.1.11")
-        self.assertEqual(health["adapter_release"], "0.1.11.0-rc1")
+        self.assertEqual(health["adapter_release"], "0.1.12.0-rc1")
 
     def tearDown(self):
         if self.process.poll() is None:
