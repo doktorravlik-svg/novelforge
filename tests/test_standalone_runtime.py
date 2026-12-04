@@ -273,6 +273,14 @@ class StandaloneRuntimeTests(unittest.TestCase):
             self.assertEqual(snapshot["events"][0]["request_uid"], "req-1")
             self.assertEqual(snapshot["events"][0]["elapsed_ms"], 123)
 
+    def test_diagnostics_io_failure_never_breaks_generation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / "not-a-directory"
+            blocker.write_text("x", encoding="utf-8")
+            diagnostics = RuntimeDiagnostics(blocker / "runtime.jsonl")
+            diagnostics.record("generation_started", request_uid="req-io")
+            self.assertEqual(diagnostics.snapshot()["events"], [])
+
     def test_koboldcpp_client_emits_content_free_diagnostics(self):
         payload = json.dumps({"choices": [{"message": {"content": "PRIVATE STORY TEXT"}}]}).encode()
         with tempfile.TemporaryDirectory() as tmp:

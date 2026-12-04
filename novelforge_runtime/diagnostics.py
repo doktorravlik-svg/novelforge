@@ -51,8 +51,8 @@ class RuntimeDiagnostics:
             row[key] = value
         encoded = (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._lock:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
             try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
                 if self.path.exists() and self.path.stat().st_size + len(encoded) > self.max_bytes:
                     rotated = self.path.with_suffix(self.path.suffix + ".1")
                     try:
@@ -60,10 +60,11 @@ class RuntimeDiagnostics:
                     except FileNotFoundError:
                         pass
                     self.path.replace(rotated)
+                with self.path.open("ab") as stream:
+                    stream.write(encoded)
             except OSError:
-                pass
-            with self.path.open("ab") as stream:
-                stream.write(encoded)
+                # Diagnostics are best-effort and must never interrupt authoring.
+                return
 
     def snapshot(self, limit=20):
         limit = max(1, min(int(limit), 100))
