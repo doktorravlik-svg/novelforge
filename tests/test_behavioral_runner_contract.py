@@ -32,6 +32,10 @@ class BehavioralRunnerRegistryTests(unittest.TestCase):
         self.assertNotIn(prompts["mode_novel_pure"], roleplay)
         self.assertIn(prompts["mode_universal_hybrid"], universal)
 
+    def test_unknown_mode_is_not_silently_mapped_to_universal(self):
+        with self.assertRaises(ValueError):
+            build_system_prompt(str(ROOT / "NovelForge_v2.2.4.json"), "Unknown")
+
     def test_runner_uses_current_adapter_release(self):
         self.assertEqual(ADAPTER_VERSION, "0.1.10.0-rc1")
 
