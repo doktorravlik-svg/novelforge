@@ -81,7 +81,7 @@ python st_roundtrip.py
 python -m novelforge_runtime serve
 ```
 
-UI поддерживает создание branch/Freeform document, дерево Project/Series/Book/Arc/Chapter/Scene, Novel/Co-writer/Universal generation через KoboldCPP в Freeform, Chapter и Scene, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. Полный редактор рукописи, сравнение Candidates и Canon proposal review остаются следующими этапами.
+UI поддерживает создание branch/Freeform document, дерево Project/Series/Book/Arc/Chapter/Scene, Novel/Co-writer/Universal generation через KoboldCPP в Freeform, Chapter и Scene, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. Редактор Chapter/Scene, поля POV/location/story-time, outline, Scene Notes/Beats, сравнение Candidate, Context Pack Inspector и детерминированный integrity audit теперь входят в Authoring Desk. Canon proposal review, semantic continuity review и backup/restore остаются следующими блоками.
 
 Дополнительный анализ похожих систем и решений для дальнейшего развития: [REFERENCE_PROJECTS_REVIEW_2026-12-04.md](docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md).
 

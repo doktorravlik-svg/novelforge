@@ -106,7 +106,7 @@ Initial command surface:
 - `python -m novelforge_runtime review` / `reject` / `accept` — explicit Candidate lifecycle.
 - `python -m novelforge_runtime rp` — dedicated RP turn without manuscript Candidate creation.
 
-A Freeform-first local Authoring UI/API is implemented on top of the existing Adapter and Runtime. The shared Project/Series/Book/Arc/Chapter/Scene hierarchy is now exposed through a public Adapter API and the UI can create hierarchy nodes and target Chapter/Scene Candidates. Full manuscript editing, Candidate comparison, Canon proposal review and live KoboldCPP behavioral verification remain follow-up milestones.
+A Freeform-first local Authoring UI/API is implemented on top of the existing Adapter and Runtime. The shared Project/Series/Book/Arc/Chapter/Scene hierarchy is now exposed through a public Adapter API and the UI can create hierarchy nodes and target Chapter/Scene Candidates. Chapter/Scene editor, metadata and outline editing, Scene Notes/Beats, read-only Candidate comparison, Context Pack Inspector and deterministic integrity audit are now implemented in the local UI/API. Canon proposal review, semantic continuity review, backup/restore and live KoboldCPP behavioral verification remain follow-up milestones.
 
 ## 8. Test and release gates
 
@@ -127,7 +127,8 @@ A Freeform-first local Authoring UI/API is implemented on top of the existing Ad
 - Automated: mock client, SSE accumulation, Core mode selection, generated and manual Candidate revision routing, RP separation and full Adapter regression are covered by CI.
 - Not yet verified: live KoboldCPP connection, actual Gemma 4 request parameter compatibility, live streaming, 2,500–5,000-token scene generation, long-context recovery and prose quality.
 - Implemented in the hierarchy follow-up: public Adapter API for Project/Series/Book/Arc/Chapter/Scene listing and creation; local UI tree navigation; Scene/Chapter Candidate generation, revision, review, reject and accept routes.
-- Not yet implemented: full Chapter/Scene manuscript editor, Candidate diff/comparison UI, Canon proposal review UI, configuration/profile files and backup/restore commands.
+- Implemented: Chapter/Scene editor metadata, outline, Scene Notes/Beats, read-only Candidate comparison, Context Pack preview and deterministic structural/Candidate integrity audit.
+- Not yet implemented: explicit Canon proposal storage/review, semantic continuity analysis, configuration/profile files, backup/restore commands and live KoboldCPP behavioral verification.
 
 ## 9. Implementation order
 
