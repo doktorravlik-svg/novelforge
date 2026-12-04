@@ -1255,7 +1255,6 @@ class Adapter:
                 if not old:
                     raise StorageError("accepted pointer does not resolve to an accepted draft")
                 before_hash = old[0]["content_hash"]
-                self.db.exec("UPDATE %s SET status='archived' WHERE draft_uid=?" % table,(old_uid,))
             self.db.exec("UPDATE %s SET status='accepted',accepted_at=? WHERE draft_uid=?" %
                          table,(now_ts(),draft_uid))
             self._writing_audit(branch_uid,object_type,object_uid,draft_uid,"accepted",
@@ -1274,6 +1273,9 @@ class Adapter:
                                        (branch_uid,object_type,object_uid,draft_uid,actual_hash,now_ts())).rowcount
             if changed != 1:
                 raise VersionConflict("accepted draft pointer update failed")
+            # The previous accepted version is archived only after the pointer has moved.
+            if old_uid:
+                self.db.exec("UPDATE %s SET status='archived' WHERE draft_uid=?" % table,(old_uid,))
             after = self.get_state_version(branch_uid)
             if after != expected_version + 1:
                 raise StorageError("acceptance must advance branch state_version exactly once")
