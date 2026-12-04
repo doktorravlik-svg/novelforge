@@ -94,11 +94,12 @@ No implicit repair, coercion, trimming of semantic values, or mutation is permit
 Implemented on the isolated branch:
 
 - Added novelforge_output_contract.py, a side-effect-free raw validator.
-- Added raw tag discovery and diagnostics for malformed/unsupported tags, unclosed/misnested blocks, duplicate TRACKER_UPDATE blocks and unsupported variants.
+- Added raw tag discovery and diagnostics for malformed/unsupported tags, unclosed/misnested blocks (including nested EVENT/SUMMARY), duplicate TRACKER_UPDATE blocks and unsupported variants.
 - Added strict parsers/validators for EVENT, TRACKER_UPDATE, INIT:CHARACTER, INIT:LOCATION, SCENE and SUMMARY:CHAPTER/ARC/GLOBAL.
 - Added Schema-aligned checks for required fields, enums, field/time patterns, arrays, secret metadata, summary spans and duplicate state-delta identities.
 - Added full Registry validation, including generic placeholder matching for both <entity_id> and <fact_id>. This also fixes the corresponding limitation in Adapter FieldRegistry.resolve().
-- Added branch-aware event reference and sequence checks. Existing event IDs are passed through to the persistence layer for its source/content idempotency check.
+- Added branch-aware event reference and sequence checks, summary branch-head/span checks and duplicate state-delta detection. Existing event IDs are passed through to the persistence layer for its source/content idempotency check.
+- Added raw SHA-256, prose ranges, start/end tag offsets, validator/Core/Schema version stamps, and mode/task context with an explicit no-state-change policy switch.
 - Added Adapter validate_output_contract() and orchestrate_strict(). The strict entry validates the untouched raw string before calling the existing transactional orchestrator. Invalid output returns rejected before message revisions, quarantine, events, ledger or branch version can be written. Prose-only valid output returns noop.
 - Added tests for valid/invalid raw responses, registry rules, immutable corrections, branch references, nested blocks, summary branch-head semantics, no-write rejection and valid event/state-delta persistence.
 - Reworked run_behavioral_tests.py to load the full production Registry, call orchestrate_strict(), preserve complete raw responses and diagnostics in JSON output, and classify syntax/registry/schema-semantic/harness failures separately.
@@ -108,8 +109,7 @@ Latest verified CI at a5b19244a1cf04a2acc2ff8ae517849bb6e40375: all 16 workflow 
 ### Remaining E1 work before sign-off
 
 - Add exhaustive paired/crossed/nested-tag fixtures and full valid examples for every supported block variant, including INIT:LOCATION, SUMMARY:CHAPTER/ARC and off-screen EVENT.
-- Add mode/task policy input so prose-only validity can be evaluated against the active task rather than treated as globally permitted.
-- Add raw SHA-256, explicit prose ranges and end offsets to the diagnostic contract.
+- Expand mode/task-specific policy beyond the explicit allow_no_state_change switch; preserve Core semantics for Novel, Co-writer and RP without inventing mandatory blocks.
 - Compare all parser/validator semantics against every active Core 2.2.4 prompt and the complete machine Schema, including edge cases not yet covered by fixtures.
 - Audit strict orchestration against every _stage() rejection path and add injected-failure rollback tests in Phase 2. Current CI proves the tested paths, not every persistence failure path.
 - Add task/mode-aware contract policy and classify the historical 0/12 result using actual live outputs from the target KoboldCPP setup.
