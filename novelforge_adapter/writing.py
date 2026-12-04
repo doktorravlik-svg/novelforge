@@ -329,3 +329,48 @@ class WritingMixin:
         except Exception:
             self.db.rollback()
             raise
+
+    def audit_writing_target(self, branch_uid, object_type, object_uid):
+        """Run deterministic structural/integrity checks; this is not an LLM continuity judgment."""
+        details = self.get_writing_target(branch_uid, object_type, object_uid)
+        obj, state = details["object"], details["state"] or {}
+        findings = []
+        def add(severity, code, message):
+            findings.append({"severity": severity, "code": code, "message": message})
+        if not str(obj.get("title") or "").strip():
+            add("error", "missing_title", "Writing target has no title.")
+        if not str(state.get("outline_text") or "").strip():
+            add("suggestion", "missing_outline", "No author outline or intent is recorded.")
+        if not obj.get("pov_uid"):
+            add("suggestion", "missing_pov", "POV character is not assigned.")
+        if object_type == "scene":
+            if not obj.get("story_time_anchor"):
+                add("suggestion", "missing_story_time", "Scene has no story-time anchor.")
+            if not details["notes"]:
+                add("info", "no_scene_notes", "No author notes are attached to this scene.")
+            if not details["beats"]:
+                add("suggestion", "no_scene_beats", "No scene beats are defined.")
+            table, key = "writing_scene_drafts", "scene_uid"
+        else:
+            table, key = "writing_chapter_drafts", "chapter_uid"
+            scenes = self.db.query("SELECT scene_number FROM writing_scenes WHERE chapter_uid=? ORDER BY scene_number",
+                                   (object_uid,))
+            numbers = [int(x["scene_number"]) for x in scenes]
+            if numbers and numbers != list(range(1, len(numbers)+1)):
+                add("warning", "scene_number_gap", "Scene numbering contains gaps or duplicates.")
+        drafts = [dict(x) for x in self.db.query(
+            "SELECT draft_uid,content,content_hash,status,version_no FROM %s WHERE branch_uid=? AND %s=? ORDER BY version_no"
+            % (table, key), (branch_uid, object_uid))]
+        for draft in drafts:
+            actual = hashlib.sha256(draft["content"].encode("utf-8")).hexdigest()
+            if actual != draft["content_hash"]:
+                add("error", "candidate_hash_mismatch", "Candidate %s failed its content hash check." % draft["draft_uid"])
+        accepted_uid = state.get("accepted_draft_uid")
+        if accepted_uid and not any(x["draft_uid"] == accepted_uid and x["status"] == "accepted" for x in drafts):
+            add("error", "accepted_pointer_invalid", "Accepted Candidate pointer does not resolve to an accepted version.")
+        if not drafts:
+            add("info", "no_candidates", "No Candidate versions exist yet.")
+        return {"target_type": object_type, "target_uid": object_uid,
+                "finding_count": len(findings), "findings": findings,
+                "scope": "deterministic_structure_and_candidate_integrity",
+                "semantic_continuity_checked": False}
