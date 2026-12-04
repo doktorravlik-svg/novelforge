@@ -65,7 +65,9 @@ def _dispatch(adapter, op, args):
     if op in ("review_freeform_draft", "reject_freeform_draft", "accept_freeform_draft"):
         method = getattr(adapter, op)
         return method(_required(args, "branch_uid"), _required(args, "document_uid"),
-            _required(args, "draft_uid"), _required(args, "expected_version"),
+            _required(args, "draft_uid"),
+            args.get("expected_version") if args.get("expected_version") is not None
+            else adapter.get_state_version(_required(args, "branch_uid")),
             reason=args.get("reason", ""), actor=args.get("actor", "user"))
     if op == "on_swipe":
         adapter.on_swipe(_required(args, "message_uid"), _required(args, "active_swipe_uid"))
