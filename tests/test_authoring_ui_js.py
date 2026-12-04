@@ -27,7 +27,7 @@ assert "export function createAgentFeature" in scripts[7] and "async function ru
 assert "let drafts=" not in scripts[0] and "selected=null" not in scripts[0], "Candidate state must be private to the Editor module"
 assert "captureNavigationContext" in scripts[0] and "isNavigationContextCurrent" in scripts[0], "Async UI work must guard against stale navigation context"
 assert "if(uiState.branch!==branchSnapshot)return" in scripts[0], "Branch-scoped responses must not overwrite a newly selected branch"
-assert "output was discarded" in scripts[0], "Pipeline results must not leak across navigation changes"
+assert "output was discarded" in scripts[7], "Pipeline results must not leak across navigation changes"
 assert "uiState.activeRequestUid" in scripts[0] and "uiState.activePipelineRequestUid" in scripts[0], "Generation and Pipeline request IDs must use shared state"
 assert all(x in scripts[4] for x in ("branch: null", "targetType: \"freeform\"", "activeRequestUid: null", "activeRoleRequestUid: null", "activePipelineRequestUid: null", "pipelineCancelRequested: false")), "Navigation and request lifecycle state must be centralized"
 assert "let branch=" not in scripts[0] and "let activePipelineRequestUid=" not in scripts[0], "Navigation and pipeline request state must not remain as local scalar declarations"
