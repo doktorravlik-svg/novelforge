@@ -50,7 +50,9 @@ def run():
         assert details["beats"][0]["beat_uid"] == beat["beat_uid"]
         assert a.get_writing_target("main", "chapter", chapter["chapter_uid"])["state"]["outline_text"] == "Reveal the clue."
         audit = a.audit_writing_target("main", "scene", scene["scene_uid"])
-        assert audit["scope"] == "deterministic_integrity_and_continuity_signals"
+        assert audit["scope"] == "deterministic_integrity_plus_author_declared_continuity"
+        assert audit["declared_continuity_reviewed"] is True
+        assert audit["semantic_continuity_checked"] is False
         assert audit["semantic_continuity_checked"] is False
         assert "candidate_parent_chain" in audit["checks"]
         assert set(audit["counts"]) == {"error", "warning", "suggestion", "info"}
