@@ -51,7 +51,7 @@ NovelForge — авторская среда для написания рома�
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
 | Push CI | run 47345980583 — success |
-| PR CI | run 47345986718 — pending at handoff update |
+| PR CI | run 47345986718 — success |
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
