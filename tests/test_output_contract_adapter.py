@@ -157,6 +157,75 @@ status: active
         self.assertEqual(result["commit"], "rejected")
         self.assertTrue(any(x["code"] == "branch_required" for x in result["errors"]))
 
+    def test_freeform_document_and_candidate_need_no_book_or_chapter(self):
+        document = self.adapter.create_freeform_document(
+            "branch-a", title="Standalone manuscript", document_uid="freeform-a")
+        self.assertEqual(document["title"], "Standalone manuscript")
+        expected = self.adapter.get_state_version("branch-a")
+        result = self.adapter.create_candidate_from_raw(
+            "branch-a", "freeform", "freeform-a",
+            "Ветер ударил в ставни. Путник остановился у ворот.",
+            expected_version=expected, mode="Novel", task="freeform_generation",
+            source_message_uid="m-freeform", source_swipe_uid="sw1", source_revision=1,
+        )
+        self.assertEqual(result["status"], "candidate_created")
+        self.assertEqual(result["candidate"]["document_uid"], "freeform-a")
+        self.assertEqual(result["candidate"]["status"], "candidate")
+        self.assertIn("Путник остановился", result["candidate"]["content"])
+        self.assertEqual(self.adapter.db.query(
+            "SELECT COUNT(*) AS n FROM writing_freeform_drafts WHERE branch_uid='branch-a'")[0]["n"], 1)
+        self.assertEqual(self.adapter.db.query(
+            "SELECT accepted_draft_uid FROM writing_freeform_state WHERE branch_uid='branch-a' "
+            "AND document_uid='freeform-a'")[0]["accepted_draft_uid"], None)
+
+    def test_freeform_candidate_can_be_explicitly_accepted(self):
+        doc = self.adapter.create_freeform_document("branch-a", title="Freeform")
+        expected = self.adapter.get_state_version("branch-a")
+        candidate = self.adapter.create_freeform_draft(
+            "branch-a", doc["document_uid"], "Первая законченная версия.",
+            expected_version=expected)
+        accepted = self.adapter.accept_freeform_draft(
+            "branch-a", doc["document_uid"], candidate["draft_uid"],
+            expected_version=self.adapter.get_state_version("branch-a"))
+        self.assertEqual(accepted["status"], "accepted")
+        state = self.adapter.db.query(
+            "SELECT accepted_draft_uid,status FROM writing_freeform_state "
+            "WHERE branch_uid='branch-a' AND document_uid=?",(doc["document_uid"],))[0]
+        self.assertEqual(state["accepted_draft_uid"], candidate["draft_uid"])
+        self.assertEqual(state["status"], "accepted")
+
+    def test_freeform_fork_snapshot_isolated_and_remaps_candidate_ids(self):
+        doc = self.adapter.create_freeform_document(
+            "branch-a", title="Branchable", document_uid="freeform-fork")
+        parent_candidate = self.adapter.create_freeform_draft(
+            "branch-a", doc["document_uid"], "Родительская версия.",
+            expected_version=self.adapter.get_state_version("branch-a"))
+        self.adapter.ensure_branch("branch-child", "story-a", "chat-child", parent="branch-a")
+        child_rows = self.adapter.list_freeform_drafts("branch-child", doc["document_uid"])
+        self.assertEqual(len(child_rows), 1)
+        self.assertNotEqual(child_rows[0]["draft_uid"], parent_candidate["draft_uid"])
+        self.assertEqual(child_rows[0]["content"], "Родительская версия.")
+        self.assertEqual(self.adapter.get_state_version("branch-child"), 0)
+        child_candidate = self.adapter.create_freeform_draft(
+            "branch-child", doc["document_uid"], "Только дочерняя версия.",
+            expected_version=0, parent_draft_uid=child_rows[0]["draft_uid"])
+        self.assertEqual(len(self.adapter.list_freeform_drafts("branch-a", doc["document_uid"])), 1)
+        self.assertEqual(len(self.adapter.list_freeform_drafts("branch-child", doc["document_uid"])), 2)
+        self.assertNotEqual(child_candidate["draft_uid"], parent_candidate["draft_uid"])
+
+    def test_freeform_generation_is_idempotent_by_source_identity(self):
+        doc = self.adapter.create_freeform_document("branch-a", title="Retry")
+        expected = self.adapter.get_state_version("branch-a")
+        args = ("branch-a", "freeform", doc["document_uid"], "Один и тот же текст.")
+        kwargs = dict(expected_version=expected, mode="Novel", source_message_uid="m-retry",
+                      source_swipe_uid="sw1", source_revision=1)
+        first = self.adapter.create_candidate_from_raw(*args, **kwargs)
+        second = self.adapter.create_candidate_from_raw(*args, **kwargs)
+        self.assertEqual(first["status"], "candidate_created")
+        self.assertEqual(second["status"], "existing")
+        self.assertEqual(first["candidate"]["draft_uid"], second["candidate"]["draft_uid"])
+        self.assertEqual(len(self.adapter.list_freeform_drafts("branch-a", doc["document_uid"])), 1)
+
     def test_raw_generation_creates_candidate_without_canon_mutation(self):
         self.seed_scene_target()
         tables = ("events", "ledger", "init_cards", "summaries", "scene_state")
