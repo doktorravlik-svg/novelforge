@@ -5,7 +5,7 @@ Adapter хранит канон и состояние, строит контек
 KoboldCPP поддерживается напрямую, без обязательного SillyTavern; SillyTavern остаётся дополнительным интерфейсом.
 
 > Статус на 2026-12-04: модульный Adapter 0.1.11 / Schema 0.1.10, Freeform/Scene/Chapter Candidate workflow,
-> Standalone KoboldCPP Runtime/CLI и SillyTavern bridge проходят CI. Последний CI run 47279718260 — PASS.
+> Standalone KoboldCPP Runtime/CLI и SillyTavern bridge проходят CI. Последний проверенный Authoring UI/API CI run 47281342965 — PASS.
 > Live-проверка на локальном KoboldCPP/Gemma и свежий behavioral gate Output Contract ещё не выполнены;
 > старый отчёт 0/12 не считается актуальным подтверждением текущей версии.
 
@@ -141,7 +141,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 #### 5.8 Writing hierarchy (0.1.7-A)
 
-Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. В 0.1.9 добавлены immutable draft versions, explicit acceptance, audit и draft-aware snapshot format 3. Context Builder (P1.7-D) реализован в Adapter 0.1.10. P1.7-E реализован частично: есть ST Candidate UI/API, standalone CLI и generation-to-candidate wiring; остаются ручное редактирование Candidate в UI, Canon proposal review UI и полноценный standalone GUI.
+Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. В 0.1.9 добавлены immutable draft versions, explicit acceptance, audit и draft-aware snapshot format 3. Context Builder (P1.7-D) реализован в Adapter 0.1.10. P1.7-E реализован частично: есть ST Candidate UI/API, standalone CLI, generation-to-candidate wiring и Freeform-first Standalone Authoring UI; остаются полноценное редактирование Project/Book/Chapter/Scene hierarchy, Canon proposal review UI и расширенные инструменты рукописи.
 
 
 
@@ -214,7 +214,7 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 ### 6.5. Writing Context Builder (Adapter 0.1.10)
 - `tests/test_adapter_0110_writing_context.py` checks Novel context selection, optional Beats, explicit Revision draft injection, no implicit draft injection, RP isolation, missing-outline behavior, branch-local status, source map, RP budget forwarding, scene-window validation, and fail-closed budget handling.
 - `tests/test_adapter_019_writing_drafts.py` also verifies append-only audit, atomic rollback on acceptance failure, invalid status transitions and stale competing acceptance.
-- Последние изменения Context/Runtime проверены CI run 47279718260: PASS; этот CI не заменяет live KoboldCPP behavioral gate.
+- Standalone Authoring UI/API, Adapter list methods и Runtime проходят CI run 47281342965: PASS; этот CI не заменяет live KoboldCPP behavioral gate.
 
 ### 6.6. Round-trip (`st_roundtrip.py`)
 Сравнивает `identifiers/order/content` (жёсткий гейт). `enabled`-флаги — NOTE: ST сбрасывает
@@ -274,6 +274,6 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 - Freeform documents/Candidates и явная Revision для Freeform/Scene/Chapter с immutable parent linkage: CI PASS.
 - Standalone KoboldCPP Runtime/CLI и SillyTavern extension/server worker: CI PASS.
 - Последний проверенный workflow: run 47280210309, commit `8aea6b684638da5b512b6ad180a7020d659f6d9b` — PASS (21 шаг).
-- P1.7-E реализован частично: standalone CLI уже умеет создавать ручные immutable Candidate revisions из UTF-8 файла; отсутствуют standalone GUI, in-place Candidate editor в UI, Canon proposal review UI и authoring UI для создания manuscript hierarchy.
+- P1.7-E реализован частично: standalone UI поддерживает Freeform-first authoring, генерацию, просмотр, Review/Reject/Accept и создание ручных immutable child Candidates. Отсутствуют полноценный UI для Project/Book/Chapter/Scene hierarchy, Canon proposal review UI и расширенное сравнение/редактирование версий.
 - Live KoboldCPP/Gemma generation и актуальный Output Contract behavioral gate остаются непроверенными.
 - Работа ведётся изолированно в `work/novelforge-output-contract-e1-e8`; PR #3 открыт. `main` в этой серии изменений не менялся.
