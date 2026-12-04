@@ -80,6 +80,55 @@ class DeclaredContinuityTests(unittest.TestCase):
             "requires_events": [{"event_id": "evt_council"}]}})
         self.assertEqual(self.adapter.review_declared_continuity("b1", scene3["scene_uid"])["findings"], [])
 
+
+    def test_arrival_establishes_current_location(self):
+        self._set_metadata(self.first["scene_uid"], {"continuity_review": {
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_tavern"}]}})
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "requires_presence": [{"character_uid": "char_a", "location_uid": "loc_tavern"}]}})
+        result = self.adapter.review_declared_continuity("b1", self.second["scene_uid"])
+        self.assertEqual(result["findings"], [])
+
+    def test_departure_clears_current_location(self):
+        self._set_metadata(self.first["scene_uid"], {"continuity_review": {
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_tavern"}]}})
+        chapter2 = self.adapter.create_writing_object("b1", "chapter", "Chapter 2", self.book["book_uid"])
+        scene3 = self.adapter.create_writing_object("b1", "scene", "Third", chapter2["chapter_uid"])
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "departures": [{"character_uid": "char_a", "location_uid": "loc_tavern"}]}})
+        self._set_metadata(scene3["scene_uid"], {"continuity_review": {
+            "requires_presence": [{"character_uid": "char_a", "location_uid": "loc_tavern"}]}})
+        result = self.adapter.review_declared_continuity("b1", scene3["scene_uid"])
+        self.assertEqual(result["findings"][0]["code"], "declared_presence_prerequisite_unmet")
+
+    def test_arrival_after_departure_updates_location_across_chapters(self):
+        chapter2 = self.adapter.create_writing_object("b1", "chapter", "Chapter 2", self.book["book_uid"])
+        scene3 = self.adapter.create_writing_object("b1", "scene", "Third", chapter2["chapter_uid"])
+        self._set_metadata(self.first["scene_uid"], {"continuity_review": {
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_old"}]}})
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "departures": [{"character_uid": "char_a", "location_uid": "loc_old"}],
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_new"}]}})
+        self._set_metadata(scene3["scene_uid"], {"continuity_review": {
+            "requires_presence": [{"character_uid": "char_a", "location_uid": "loc_new"}]}})
+        self.assertEqual(self.adapter.review_declared_continuity("b1", scene3["scene_uid"])["findings"], [])
+
+    def test_unknown_presence_is_not_reported_as_absent(self):
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "requires_presence": [{"character_uid": "char_unknown", "location_uid": "loc_tavern"}]}})
+        result = self.adapter.review_declared_continuity("b1", self.second["scene_uid"])
+        self.assertEqual(result["findings"][0]["code"], "declared_presence_state_unknown")
+        self.assertEqual(result["findings"][0]["severity"], "info")
+
+    def test_departure_and_arrival_metadata_validation(self):
+        version = self.adapter.get_state_version("b1")
+        self.adapter.save_continuity_metadata("b1", self.second["scene_uid"], {
+            "departures": [{"character_uid": "char_a", "location_uid": "loc_old"}],
+            "arrivals": [{"character_uid": "char_a", "location_uid": "loc_new"}]}, version)
+        with self.assertRaises(Exception):
+            self.adapter.save_continuity_metadata("b1", self.second["scene_uid"], {
+                "departures": [{"character_uid": "char_a"}]}, version + 1)
+
     def test_save_continuity_metadata_uses_optimistic_version(self):
         version = self.adapter.get_state_version("b1")
         self.adapter.save_continuity_metadata("b1", self.second["scene_uid"],

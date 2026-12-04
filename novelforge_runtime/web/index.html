@@ -69,7 +69,7 @@
 <div id="beatsList"></div>
 <div class="stack" id="continuityEditor">
 <label>Continuity metadata (JSON)</label>
-<textarea id="continuityJson" rows="8" placeholder='{"requires":[{"character_uid":"char_uid","fact_id":"knows_secret"}],"establishes":[{"character_uid":"char_uid","fact_id":"knows_secret"}],"requires_presence":[{"character_uid":"char_uid","location_uid":"loc_uid"}],"establishes_presence":[{"character_uid":"char_uid","location_uid":"loc_uid"}]}'></textarea>
+<textarea id="continuityJson" rows="10" placeholder='{"requires":[{"character_uid":"char_uid","fact_id":"knows_secret"}],"establishes":[{"character_uid":"char_uid","fact_id":"knows_secret"}],"requires_presence":[{"character_uid":"char_uid","location_uid":"loc_uid"}],"arrivals":[{"character_uid":"char_uid","location_uid":"loc_uid"}],"departures":[{"character_uid":"char_uid","location_uid":"loc_uid"}],"requires_events":[{"event_id":"evt_uid"}],"establishes_events":[{"event_id":"evt_uid"}]}'></textarea>
 <div class="muted">Explicit declarations only. Knowledge and presence requirements are checked against earlier scenes in the same book; no prose inference.</div>
 <button class="secondary" id="saveContinuity">Save continuity declarations</button>
 </div>

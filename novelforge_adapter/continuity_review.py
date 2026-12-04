@@ -44,19 +44,19 @@ class DeclaredContinuityMixin:
         """Persist author-declared continuity metadata with optimistic concurrency."""
         if not isinstance(continuity, dict):
             raise StorageError("continuity metadata must be a JSON object")
-        allowed = {"requires", "establishes", "requires_presence", "establishes_presence", "requires_events", "establishes_events"}
+        allowed = {"requires", "establishes", "requires_presence", "establishes_presence", "arrivals", "departures", "requires_events", "establishes_events"}
         if set(continuity) - allowed:
             raise StorageError("unsupported continuity metadata keys")
         for key in allowed:
             if key in continuity and not isinstance(continuity[key], list):
                 raise StorageError(key + " must be a list")
-        for key in ("requires", "establishes", "requires_presence", "establishes_presence", "requires_events", "establishes_events"):
+        for key in ("requires", "establishes", "requires_presence", "establishes_presence", "arrivals", "departures", "requires_events", "establishes_events"):
             for item in continuity.get(key, []):
                 if not isinstance(item, dict) or not isinstance(item.get("character_uid"), str) or not item["character_uid"].strip():
                     raise StorageError(key + " entries require character_uid")
                 if key in ("requires", "establishes"):
                     field = "fact_id"
-                elif key in ("requires_presence", "establishes_presence"):
+                elif key in ("requires_presence", "establishes_presence", "arrivals", "departures"):
                     field = "location_uid"
                 else:
                     field = "event_id"
@@ -117,12 +117,20 @@ class DeclaredContinuityMixin:
         current_index = next((i for i, row in enumerate(rows) if row["scene_uid"] == scene_uid), None)
         if current_index is None:
             raise StorageError("scene not found in its book")
-        established_facts, established_presence, established_events = set(), set(), set()
+        established_facts, established_events = set(), set()
+        # Presence is a set of explicitly declared current locations per character.
+        # This permits simultaneous/multi-location scenes without inventing travel.
+        presence_state = {}
         for row in rows[:current_index]:
             block = self._continuity_metadata(row["metadata"])
             established_facts.update(self._knowledge_keys(block.get("establishes")))
-            established_presence.update(self._presence_keys(block.get("establishes_presence")))
             established_events.update(self._event_keys(block.get("establishes_events")))
+            for character_uid, location_uid in self._presence_keys(block.get("establishes_presence")):
+                presence_state.setdefault(character_uid, set()).add(location_uid)
+            for character_uid, location_uid in self._presence_keys(block.get("departures")):
+                presence_state.setdefault(character_uid, set()).discard(location_uid)
+            for character_uid, location_uid in self._presence_keys(block.get("arrivals")):
+                presence_state.setdefault(character_uid, set()).add(location_uid)
         current = self._continuity_metadata(rows[current_index]["metadata"])
         findings = []
         for character_uid, fact_id in sorted(self._knowledge_keys(current.get("requires"))):
@@ -135,13 +143,24 @@ class DeclaredContinuityMixin:
                     "evidence": {"requirement": {"character_uid": character_uid, "fact_id": fact_id}},
                 })
         for character_uid, location_uid in sorted(self._presence_keys(current.get("requires_presence"))):
-            if (character_uid, location_uid) not in established_presence:
+            known_locations = presence_state.get(character_uid, set())
+            if not known_locations:
                 findings.append({
-                    "severity": "warning", "code": "declared_presence_prerequisite_unmet",
-                    "message": "A scene requires a character at a location not established in an earlier scene in this book.",
+                    "severity": "info", "code": "declared_presence_state_unknown",
+                    "message": "No earlier scene declares a current location for this character; presence cannot be verified.",
                     "source_refs": {"scene_uid": scene_uid, "character_uid": character_uid,
                                     "location_uid": location_uid, "searched_scope": "earlier_scenes_in_same_book"},
-                    "evidence": {"requirement": {"character_uid": character_uid, "location_uid": location_uid}},
+                    "evidence": {"requirement": {"character_uid": character_uid, "location_uid": location_uid},
+                                 "known_locations": []},
+                })
+            elif location_uid not in known_locations:
+                findings.append({
+                    "severity": "warning", "code": "declared_presence_prerequisite_unmet",
+                    "message": "A scene requires a character at a location that is not among their currently declared locations.",
+                    "source_refs": {"scene_uid": scene_uid, "character_uid": character_uid,
+                                    "location_uid": location_uid, "searched_scope": "earlier_scenes_in_same_book"},
+                    "evidence": {"requirement": {"character_uid": character_uid, "location_uid": location_uid},
+                                 "known_locations": sorted(known_locations)},
                 })
         for event_id in sorted(self._event_keys(current.get("requires_events"))):
             if event_id not in established_events:
@@ -152,9 +171,18 @@ class DeclaredContinuityMixin:
                                     "searched_scope": "earlier_scenes_in_same_book"},
                     "evidence": {"requirement": {"event_id": event_id}},
                 })
+        resulting_presence = {key: sorted(value) for key, value in presence_state.items() if value}
+        for character_uid, location_uid in self._presence_keys(current.get("departures")):
+            resulting_presence.setdefault(character_uid, [])
+            resulting_presence[character_uid] = [x for x in resulting_presence[character_uid] if x != location_uid]
+        for character_uid, location_uid in (self._presence_keys(current.get("arrivals")) | self._presence_keys(current.get("establishes_presence"))):
+            resulting_presence.setdefault(character_uid, [])
+            if location_uid not in resulting_presence[character_uid]:
+                resulting_presence[character_uid].append(location_uid)
+                resulting_presence[character_uid].sort()
         return {"scene_uid": scene_uid, "findings": findings,
                 "scope": "author_declared_metadata_only", "natural_language_inference": False,
-                "earlier_scene_count": current_index}
+                "earlier_scene_count": current_index, "declared_presence_after_scene": resulting_presence}
 
     @staticmethod
     def _event_keys(items):
