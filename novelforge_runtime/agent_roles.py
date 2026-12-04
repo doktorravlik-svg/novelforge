@@ -217,6 +217,7 @@ class AgentRoleRunner:
         return {
             "kind": "report", "role_id": role_id, "label": spec["label"],
             "request_uid": request_uid, "branch_uid": branch_uid,
+            "branch_state_version": start_version,
             "provider": getattr(self.runtime.client, "provider_name", "custom"),
             "model": self.runtime.model,
             "created_at": datetime.now(timezone.utc).isoformat(),
