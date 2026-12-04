@@ -1,59 +1,60 @@
 # NovelForge — Raw Generation to Candidate Workflow
 
-Status: first implementation on isolated branch work/novelforge-output-contract-e1-e8.
+Status: backend and first SillyTavern authoring workflow implemented on the isolated development branch.
 
 ## Purpose
 
-Separate generated manuscript prose from service-state proposals. A generated scene or chapter is a Candidate, not an accepted manuscript and not a Canon update.
+Separate generated manuscript prose from service-state proposals. A Candidate is not an accepted manuscript and is not a Canon update. Freeform is the default target; existing Scene and Chapter targets are optional.
 
 ## Flow
 
-1. Capture the exact raw model response before SillyTavern regex/sanitization/postprocessing.
-2. Validate it with validate_output_contract() using the branch's current event IDs and the complete field Registry.
-3. Require the legacy persistence parser to report no errors and to discover the same number of each block family.
-4. Extract prose using the validator's exact prose_ranges; do not rewrite the prose.
-5. Create an immutable Candidate for an existing Scene or Chapter target.
-6. Store the exact raw response, raw SHA-256, prose ranges, Core/Schema/validator versions, mode/task, source state version and parsed state proposals in Candidate metadata.
-7. Store source message UID, swipe UID and positive source revision. Same source identity + same raw/prose hash is idempotent; a different payload for the same identity is rejected.
-8. A revision creates a child Candidate linked to parent_draft_uid.
-9. Acceptance remains a separate explicit action.
+1. Capture the generation source before ST custom Regex. Prefer the cumulative stream snapshot before ST cleanup; otherwise record the explicitly lower-fidelity BEFORE_REGEX/stored-message fallback.
+2. Validate the captured source with validate_output_contract() using branch-local event IDs, Core 2.2.4, Schema 0.1.10 and the full field Registry.
+3. Require the legacy parser to report no errors and discover the same number of each block family.
+4. Extract manuscript prose using the validator's exact prose_ranges; do not rewrite the prose.
+5. Create an immutable Candidate for the selected Freeform document, existing Scene or existing Chapter.
+6. Store exact captured source, raw SHA-256, capture fidelity, prose ranges, Core/Schema/validator versions, mode/task, source state version and parsed state proposals in Candidate metadata.
+7. Store source message UID, swipe UID and positive source revision. Identical source retries are idempotent; conflicting payloads for the same source identity fail closed.
+8. Revisions may create child Candidates linked by parent_draft_uid.
+9. Candidate list supports explicit Review, Reject and Accept. Acceptance remains transactional and separate from Candidate creation.
 
 ## State safety
 
-- orchestrate_strict() is validation-only for state-bearing output by default.
+- orchestrate_strict() is validation-only for writing Candidate generation.
 - Canon/Events/Ledger/INIT/SUMMARY/Scene State persistence requires explicit persist_state=True.
 - create_candidate_from_raw() never enables state persistence.
-- Proposed Events/Tracker Updates/INIT/SUMMARY/Scene State remain in Candidate metadata; they are not applied to Canon.
-- Candidate creation writes only the relevant writing-draft record and audit record, and advances the branch state version through the existing draft transaction.
-- It does not set the accepted manuscript pointer.
+- Proposed state blocks remain in Candidate metadata; they are not applied to Canon.
+- Candidate creation writes only the relevant writing-draft record and audit record and advances branch state version through the existing draft transaction.
+- Candidate creation does not set the accepted manuscript pointer.
 - Invalid output, missing provenance or an invalid mode cannot create a Candidate.
-- RP output cannot be stored as a manuscript Candidate through this facade.
+- RP uses strict orchestration with explicit state persistence and does not create manuscript Candidates.
 
 ## Current supported scope
 
-- Candidate targets: existing Scene and Chapter.
-- Modes: Novel, Co-writer and Universal.
-- Required provenance: source_message_uid, source_swipe_uid, source_revision >= 1.
-- Candidate prose is extracted from raw output; service blocks are excluded from manuscript content but preserved in metadata.
+- Targets: standalone Freeform, existing Scene, existing Chapter.
+- Modes: Novel, Co-writer and Universal create manuscript Candidates; RP persists only valid state changes.
+- SillyTavern extension offers target selection and Candidate list/Review/Reject/Accept controls.
+- Required generated provenance: source_message_uid, source_swipe_uid, source_revision >= 1.
+- Service blocks are excluded from manuscript content but preserved as proposals in Candidate metadata.
 
-## Not yet implemented
+## Not yet implemented / not yet verified
 
-- Freeform Candidate objects without a Book/Chapter/Scene hierarchy. Existing draft tables require a Scene or Chapter; this needs a separate data model and branch-snapshot coverage, not a synthetic chapter.
-- A UI/workflow surface in SillyTavern for selecting targets, reviewing Candidates and accepting/rejecting them.
-- A separate review/approval workflow for the proposed Canon state changes stored in Candidate metadata.
-- Full live KoboldCPP generation tests.
+- UI for creating Projects, Books, Chapters and Scenes; the selector lists existing targets only.
+- In-place Candidate editing and separate review/approval of proposed Canon changes.
+- Runtime validation inside a running SillyTavern 1.19.1 instance, including actual KoboldCPP streaming/non-streaming capture fidelity.
+- Live 12-scenario KoboldCPP behavioral and prose-quality run.
 
 ## Verification
 
 Automated tests cover:
-- scene and chapter Candidate creation;
-- exact raw-response and state-proposal preservation;
-- no Events/Ledger/INIT/SUMMARY/Scene State mutation;
-- accepted pointer remains untouched;
+- Freeform, Scene and Chapter Candidate creation;
+- exact captured source and state-proposal preservation;
+- no Canon/Events/INIT/SUMMARY/Scene State mutation during writing Candidate creation;
+- RP state persistence without manuscript drafts;
+- accepted-pointer isolation, explicit acceptance and rejection;
 - invalid output creates no Candidate;
-- RP rejection;
-- same-source idempotency;
-- parent Candidate ancestry across revisions;
-- full regression and compatibility checks.
+- source provenance, same-source idempotency and parent Candidate ancestry;
+- Freeform branch snapshot remapping/isolation;
+- full regression, compatibility, local worker RPC and Node syntax.
 
-This is an initial backend facade, not a completed author-facing workflow.
+CI does not prove live prose quality or ST runtime integration.
