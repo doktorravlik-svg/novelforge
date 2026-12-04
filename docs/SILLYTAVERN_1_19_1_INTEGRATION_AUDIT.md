@@ -34,7 +34,7 @@ Audit target: official SillyTavern tag 1.19.1. This is a source-level audit, not
 6. Persist stable NovelForge message_uid and swipe_uid metadata in the corresponding chat message/swipe metadata. Keep the active swipe identity distinct from the message identity.
 7. On MESSAGE_UPDATED, advance the message/swipe revision and invalidate the old projection before accepting a new candidate.
 8. On MESSAGE_SWIPED, resolve the selected swipe UID and revision; do not reuse the previous swipe's provenance.
-9. On MESSAGE_SWIPE_DELETED, tombstone only the deleted swipe projection.
+9. On MESSAGE_SWIPE_DELETED, recover the deleted swipe UID from the persisted per-message swipe UID map, tombstone only that swipe's projections through on_swipe_delete(), and keep the newly selected swipe active.
 10. On MESSAGE_DELETED, reconcile the previously tracked UID set with the current chat array because the event only supplies the new chat length. Tombstone removed message projections by stable UID, not by shifted array index.
 11. On CHAT_CHANGED, discard in-memory stream buffers and reload message/swipe UID metadata for the newly selected chat.
 
