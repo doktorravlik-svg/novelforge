@@ -18,13 +18,15 @@ assert 'id="workspace"' in html and 'id="navigatorPane"' in html and 'id="writin
 assert all(x in html for x in ('data-inspector-tab="scene"', 'data-inspector-tab="agents"', 'data-inspector-tab="candidates"', 'data-inspector-tab="checks"')), "Inspector must expose all four tabs"
 assert "function setInspectorTab" in html and "ArrowRight" in html, "Inspector tabs must support keyboard navigation"
 assert "writeUIPreferences" in html and "readUIPreferences" in html and "novelforge.ui.v1" in scripts[4], "Workspace preferences must use shared state module"
+assert all(x in scripts[4] for x in ("branch: null", "targetType: \"freeform\"", "activeRequestUid: null", "activeRoleRequestUid: null", "activePipelineRequestUid: null", "pipelineCancelRequested: false")), "Navigation and request lifecycle state must be centralized"
+assert "let branch=" not in scripts[0] and "let activePipelineRequestUid=" not in scripts[0], "Navigation and pipeline request state must not remain as local scalar declarations"
 assert 'id="themeSelect"' in html and all(x in html for x in ('value="obsidian"', 'value="paper"', 'value="sepia"')), "Three writing themes must be available"
 assert 'id="workspaceStatus"' in html and "endpoint locality depends on configuration" in html, "Status bar must distinguish local storage from provider locality"
 assert 'id="branchSelector"' in html and "async function loadBranches" in html, "Project Navigator must expose the active branch selector"
 assert 'id="editorWordCount"' in html and "updateEditorWordCount" in html, "Writing Surface must show the current editor buffer word count"
 assert "cancelActiveRoleForNavigation" in html and "runBranch" in html, "Branch/target changes must not leak Agent Role output across selections"
 assert "function clearTargetDetails" in html and "agentSourceDraft" in html, "Branch changes must clear branch-scoped editor, Candidate and Inspector state"
-assert "Agent output cleared for the new writing context" in html and "currentAgentRequestUid=null" in html, "Ephemeral Agent Reports must not leak across branch or target changes"
+assert "Agent output cleared for the new writing context" in html and "uiState.currentAgentRequestUid=null" in html, "Ephemeral Agent Reports must not leak across branch or target changes"
 assert 'id="navResize"' in html and 'id="inspectorResize"' in html and "function wireResize" in html, "Workspace panes must be resizable with keyboard support"
 assert "function agentReportMarkdown" in html, "Agent Reports must have a portable Markdown export"
 assert "function copyAgentReport" in html, "Agent Reports must support copying"
@@ -54,7 +56,7 @@ assert 'id="saveRevision"' in html and 'id="generate"' in html and 'e.key.toLowe
 assert 'id="pipelinePreset"' in html and 'id="cancelPipeline"' in html, "Pipeline UI must expose presets and cancellation"
 assert 'bindMentionInput("agentPrompt")' in html and 'bindMentionInput("noteContent")' in html, "@ mentions must work in agent prompts and scene notes"
 assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"
-assert "const saved=restoredSession" in html and "saved.targetUid" in html, "Workspace must restore the last branch and writing target"
+assert "const saved=uiState.restoredSession" in html and "saved.targetUid" in html, "Workspace must restore the last branch and writing target"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)
@@ -96,6 +98,11 @@ with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=Fa
     stream.write(state_source + "\n" + """
 import assert from "node:assert/strict";
 const defaults = normalizeUIPreferences({});
+assert.equal(state.branch, null);
+assert.equal(state.targetType, "freeform");
+assert.equal(state.activeRequestUid, null);
+assert.equal(state.activePipelineRequestUid, null);
+assert.equal(state.pipelineCancelRequested, false);
 assert.equal(defaults.theme, "obsidian");
 assert.equal(defaults.tab, "scene");
 assert.equal(defaults.writingView, "editor");
