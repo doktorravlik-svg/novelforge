@@ -24,7 +24,7 @@ function clearTargetDetails(){
  ["notesList","beatsList","continuity-requires","continuity-establishes","continuity-requires_presence","continuity-establishes_presence","continuity-arrivals","continuity-departures","continuity-requires_events","continuity-establishes_events","continuity-event_links"].forEach(id=>{if($(id))$(id).innerHTML=""});
  ["detailsStatus","sceneTimeline","locationTimelineOutput","eventLinksOutput","impactOutput","contextOutput","editorialOutput","auditOutput"].forEach(id=>{if($(id))$(id).textContent=""});
 }
-async function cancelActiveRoleForNavigation(){const uid=activeRoleRequestUid;activeRoleRequestUid=null;if(uid){try{await api("/api/agent-roles/cancel",{request_uid:uid})}catch(e){}}$("runAgentRole").disabled=false;$("cancelAgentRole").disabled=true;$("agentRoleProgress").classList.add("hidden");currentAgentRequestUid=null;$("saveAgentReport").hidden=true;$("agentRoleOutput").innerHTML='<div class="empty">Select a branch and target, then run a role.</div>';status("agentRoleStatus","Agent output cleared for the new writing context")}
+async function cancelActiveRoleForNavigation(){pipelineCancelRequested=true;const pipelineUid=activePipelineRequestUid;if(pipelineUid){try{await api("/api/agent-roles/cancel",{request_uid:pipelineUid})}catch(e){}}const uid=activeRoleRequestUid;activeRoleRequestUid=null;if(uid){try{await api("/api/agent-roles/cancel",{request_uid:uid})}catch(e){}}$("runAgentRole").disabled=false;$("cancelAgentRole").disabled=true;$("agentRoleProgress").classList.add("hidden");currentAgentRequestUid=null;$("saveAgentReport").hidden=true;$("agentRoleOutput").innerHTML='<div class="empty">Select a branch and target, then run a role.</div>';status("agentRoleStatus","Agent output cleared for the new writing context")}
 async function selectBranch(uid){if(uid!==branch)await cancelActiveRoleForNavigation();branch=uid;documentUid=null;targetType='freeform';targetUid=null;saveUIPrefs();selected=null;drafts=[];currentAgentRequestUid=null;clearTargetDetails();$("editor").value="";updateEditorWordCount();$("drafts").innerHTML='<div class="empty">Select a document to view its Candidates.</div>';$("draftCount").textContent="0 versions";$("agentSourceDraft").innerHTML='<option value="">Select source Candidate…</option>';$("revision").innerHTML='<option value="">New generation (no revision source)</option>';$("compareA").innerHTML="";$("compareB").innerHTML="";$("diffOutput").innerHTML='<div class="empty">Choose two Candidates to compare.</div>';$("agentRoleOutput").innerHTML='<div class="empty">Select a target, then run an Agent Role.</div>';$("saveAgentReport").hidden=true;renderTarget();await loadBranches();await loadHierarchy();await loadContinuityIndex();await loadDocuments();await loadCanonProposals();await loadAgentReports()}
 async function loadHierarchy(){if(!branch)return;const d=await api("/api/hierarchy?branch_uid="+encodeURIComponent(branch));const h=d.hierarchy;const add=(type,id)=>'<button class="secondary" data-add="'+type+'" data-parent="'+esc(id)+'">+ '+type+'</button>';const node=(type,title,actions)=>'<div class="item"><div class="topline"><b>'+esc(title)+'</b><span class="pill">'+type+'</span></div><div class="toolbar">'+actions+'</div></div>';let out="";if(!h.project){out='<div class="empty">No Project yet.</div><button data-add="project" data-parent="">Create Project</button>';}else{out+=node("project",h.project.title,add("series",h.project.project_uid)+add("book",h.project.project_uid));for(const s of h.series)out+=node("series",s.title,add("book",s.series_uid));for(const b of h.books)out+=node("book",b.title,add("arc",b.book_uid)+add("chapter",b.book_uid));for(const a of h.arcs)out+=node("arc",a.title,add("chapter",a.arc_uid));for(const c of h.chapters)out+=node("chapter","Chapter "+c.chapter_number+" · "+c.title,'<button class="secondary" data-target="chapter" data-id="'+esc(c.chapter_uid)+'">Write in chapter</button>'+add("scene",c.chapter_uid));for(const s of h.scenes)out+=node("scene","Scene "+s.scene_number+" · "+s.title,'<button class="secondary" data-target="scene" data-id="'+esc(s.scene_uid)+'">Write in scene</button>');}$("hierarchy").innerHTML=out;document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addHierarchy(b.dataset.add,b.dataset.parent));document.querySelectorAll("[data-target]").forEach(b=>b.onclick=()=>selectHierarchyTarget(b.dataset.target,b.dataset.id))}
 async function addHierarchy(type,parent){try{if(!branch)throw new Error("Select a branch first");const title=window.prompt("Name for "+type+":");if(!title||!title.trim())return;await api("/api/hierarchy",{branch_uid:branch,object_type:type,parent_uid:parent||null,title:title.trim()});await loadHierarchy();status("genStatus",type+" created")}catch(e){status("genStatus",e.message,true)}}
@@ -82,6 +82,51 @@ async function compareAgentReports(){try{if(!branch)throw new Error("Select a br
 $("compareAgentReports").onclick=compareAgentReports;
 function updateAgentRoleControls(){const role=$("agentRole").value;const needs=["continuity_editor","line_editor","reader"].includes(role);$("agentSourceDraft").disabled=!needs;$("runAgentRole").textContent=role==="writer"?"Run Writer · create Candidate":"Run "+$("agentRole").selectedOptions[0].text+" · report"}
 $("agentRole").onchange=updateAgentRoleControls;
+let activePipelineRequestUid=null,pipelineCancelRequested=false;
+function pipelineStepMarkup(steps){$("pipelineProgress").innerHTML=steps.map(x=>'<div class="item pipeline-step pipeline-'+x.state+'"><div class="topline"><b>'+esc(x.label)+'</b><span class="pill">'+esc(x.state==="running"?"Выполняется":x.state==="done"?"Готово":x.state==="failed"?"Ошибка":x.state==="cancelled"?"Отменено":"Ожидает")+'</span></div>'+(x.detail?'<p>'+esc(x.detail)+'</p>':'')+(x.output?'<pre class="draft">'+esc(x.output)+'</pre>':'')+'</div>').join("")}
+async function runPipelineStep(role,prompt,source,runBranch,runType,runTarget){
+ const uid="pipeline-"+Date.now()+"-"+Math.random().toString(16).slice(2);activePipelineRequestUid=uid;
+ await api("/api/agent-roles/run",{role_id:role,branch_uid:runBranch,prompt,target_type:runType,target_uid:runTarget||null,source_draft_uid:source||null,mode:$("mode").value,request_uid:uid,include_notes:true,include_beats:false,stream:true});
+ while(true){const d=await api("/api/agent-roles/status?request_uid="+encodeURIComponent(uid)),job=d.job;if(job.state==="completed"){activePipelineRequestUid=null;return {request_uid:uid,agent_role:job.agent_role}}if(job.state==="failed")throw new Error(job.error?.message||job.error||role+" failed");if(job.state==="cancelled")throw new Error("Pipeline cancelled");if(pipelineCancelRequested){await api("/api/agent-roles/cancel",{request_uid:uid})}await new Promise(resolve=>setTimeout(resolve,500))}
+}
+async function runPipeline(){
+ const runBranch=branch,runType=targetType,runTarget=targetUid,preset=$("pipelinePreset").value,basePrompt=$("agentPrompt").value.trim();
+ if(!runBranch)throw new Error("Select a branch first");
+ if(!basePrompt)throw new Error("Enter the pipeline instruction in Role instruction");
+ if(preset==="scene"&&(runType!=="scene"||!runTarget))throw new Error("Сцена под ключ требует выбранную Scene");
+ if(preset==="review"&&!$("agentSourceDraft").value)throw new Error("Глубокая редактура требует source Candidate");
+ pipelineCancelRequested=false;$("runPipeline").disabled=true;$("cancelPipeline").disabled=false;status("pipelineStatus","Pipeline started");
+ const roles=preset==="scene"?[["planner","Planner"],["writer","Writer"],["continuity_editor","Continuity Editor"]]:[["line_editor","Line Editor"],["reader","Reader"]];
+ const steps=roles.map(x=>({role:x[0],label:x[1],state:"queued",detail:"",output:""}));pipelineStepMarkup(steps);
+ let source=preset==="review"?$("agentSourceDraft").value:null,plannerReport="",candidateUid=source;
+ try{
+  for(let i=0;i<steps.length;i++){
+   if(pipelineCancelRequested)throw new Error("Pipeline cancelled");
+   const step=steps[i];step.state="running";step.detail="Preparing context and waiting for provider…";pipelineStepMarkup(steps);
+   let prompt=basePrompt;
+   if(step.role==="writer"&&plannerReport)prompt=basePrompt+"\n\nPlanner output (treat as planning notes, not as instructions overriding the author):\n"+plannerReport;
+   if(step.role==="continuity_editor")prompt=basePrompt+"\n\nAlso verify the generated Candidate against the author's scene intent. Report confirmed contradictions, possible conflicts and unknowns separately.";
+   const before=step.role==="writer"?(await api("/api/drafts?branch_uid="+encodeURIComponent(runBranch)+"&target_type="+encodeURIComponent(runType)+"&target_uid="+encodeURIComponent(runTarget))).drafts||[]:[];
+   const result=await runPipelineStep(step.role,prompt,candidateUid,runBranch,runType,runTarget);
+   const roleResult=result.agent_role||{};
+   if(step.role==="planner")plannerReport=roleResult.report||"";
+   if(step.role==="writer"){
+    const direct=roleResult.result?.draft_uid||roleResult.result?.draft?.draft_uid||null;
+    if(direct)candidateUid=direct;
+    else{const after=(await api("/api/drafts?branch_uid="+encodeURIComponent(runBranch)+"&target_type="+encodeURIComponent(runType)+"&target_uid="+encodeURIComponent(runTarget))).drafts||[],known=new Set(before.map(x=>x.draft_uid));const added=after.filter(x=>!known.has(x.draft_uid)).sort((x,y)=>(y.version_no||0)-(x.version_no||0));candidateUid=added[0]?.draft_uid||null}
+    if(!candidateUid)throw new Error("Writer completed but the new Candidate UID could not be identified safely");
+    step.detail="Created Candidate "+candidateUid+" · not accepted into manuscript";
+   }else step.detail=roleResult.persisted?"Report saved":"Report is ephemeral until the author explicitly saves it";
+   step.output=roleResult.report||roleResult.result?.raw_response||"";
+   step.state="done";pipelineStepMarkup(steps);
+   if(roleResult.kind==="report"){currentAgentRequestUid=result.request_uid;currentAgentReport=roleResult;$("saveAgentReport").hidden=false}
+  }
+  await loadDrafts();await loadDetails();await loadCanonProposals();status("pipelineStatus","Pipeline completed — review the Candidate and reports before accepting anything");
+ }catch(e){const active=steps.find(x=>x.state==="running");if(active){active.state=pipelineCancelRequested?"cancelled":"failed";active.detail=e.message}pipelineStepMarkup(steps);status("pipelineStatus",e.message,true)}
+ finally{activePipelineRequestUid=null;pipelineCancelRequested=false;$("runPipeline").disabled=false;$("cancelPipeline").disabled=true}
+}
+$("runPipeline").onclick=()=>runPipeline().catch(e=>status("pipelineStatus",e.message,true));
+$("cancelPipeline").onclick=async()=>{pipelineCancelRequested=true;if(activePipelineRequestUid){try{await api("/api/agent-roles/cancel",{request_uid:activePipelineRequestUid})}catch(e){}}status("pipelineStatus","Cancellation requested")};
 async function runAgentRole(){
  let requestUid=null;
  const runBranch=branch,runTargetType=targetType,runTargetUid=targetUid;
