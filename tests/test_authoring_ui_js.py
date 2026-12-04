@@ -54,15 +54,16 @@ assert 'id="pipelinePreset"' in html and 'id="cancelPipeline"' in html, "Pipelin
 assert 'bindMentionInput("agentPrompt")' in html and 'bindMentionInput("noteContent")' in html, "@ mentions must work in agent prompts and scene notes"
 assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"
 assert "const saved=restoredSession" in html and "saved.targetUid" in html, "Workspace must restore the last branch and writing target"
-with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
-    stream.write("\n".join(scripts))
-    path = stream.name
-try:
-    result = subprocess.run(["node", "--check", path], capture_output=True, text=True)
-    if result.returncode:
-        raise AssertionError(result.stderr or result.stdout or "Node syntax check failed")
-finally:
-    Path(path).unlink(missing_ok=True)
+for source in scripts:
+    with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
+        stream.write(source)
+        path = stream.name
+    try:
+        result = subprocess.run(["node", "--check", path], capture_output=True, text=True)
+        if result.returncode:
+            raise AssertionError(result.stderr or result.stdout or "Node syntax check failed")
+    finally:
+        Path(path).unlink(missing_ok=True)
 
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
     stream.write(scripts[1] + "\n" + """
