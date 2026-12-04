@@ -255,6 +255,12 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         raise ValueError("unsupported writing save action")
                     self._send(200, {"ok": True, "result": result, "state_version": adapter.get_state_version(branch_uid)})
 
+                elif self.path == "/api/generate/cancel":
+                    request_uid = data.get("request_uid")
+                    if not isinstance(request_uid, str) or not request_uid.strip():
+                        raise ValueError("request_uid is required")
+                    cancelled = runtime.cancel_generation(request_uid)
+                    self._send(200, {"ok": True, "request_uid": request_uid, "cancelled": cancelled})
                 elif self.path == "/api/generate":
                     branch_uid = data.get("branch_uid")
                     target_uid = data.get("target_uid") or data.get("document_uid")
@@ -267,12 +273,16 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     mode = data.get("mode", "Novel")
                     selected = data.get("selected_draft_uid") or None
                     task = "revision" if selected else data.get("task", "scene_generation")
+                    request_uid = data.get("request_uid")
+                    if request_uid is not None and (not isinstance(request_uid, str) or not request_uid.strip() or len(request_uid) > 128):
+                        raise ValueError("request_uid must be 1-128 characters")
                     result = runtime.generate(branch_uid, prompt, mode=mode, task=task,
                         target_type=target_type, target_uid=target_uid,
                         title=data.get("title", "Untitled NovelForge Draft"),
                         selected_draft_uid=selected, parent_draft_uid=selected,
                         include_notes=bool(data.get("include_notes", True)),
-                        include_beats=bool(data.get("include_beats", False)))
+                        include_beats=bool(data.get("include_beats", False)),
+                        request_uid=request_uid)
                     self._send(200, {"ok": True, "generation": result})
                 elif self.path == "/api/drafts/manual":
                     branch_uid = data.get("branch_uid")
