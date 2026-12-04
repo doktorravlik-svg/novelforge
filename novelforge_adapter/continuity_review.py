@@ -273,6 +273,11 @@ class DeclaredContinuityMixin:
             " ORDER BY b.order_index,c.order_index,s.order_index,s.scene_uid", tuple(params))]
 
     def get_character_location_timeline(self, branch_uid, character_uid, book_uid=None):
+        # Keep the multi-query projection on one consistent SQLite snapshot.
+        with self.db.lock:
+            return self._get_character_location_timeline_locked(branch_uid, character_uid, book_uid)
+
+    def _get_character_location_timeline_locked(self, branch_uid, character_uid, book_uid=None):
         """Project author-declared arrivals, departures and presence with exact scene provenance."""
         if not isinstance(character_uid, str) or not character_uid.strip():
             raise StorageError("character_uid is required")
@@ -307,6 +312,10 @@ class DeclaredContinuityMixin:
                 "current_locations": sorted(state), "location_state_known": known, "timeline": timeline}
 
     def get_event_link_timeline(self, branch_uid, event_id=None):
+        with self.db.lock:
+            return self._get_event_link_timeline_locked(branch_uid, event_id)
+
+    def _get_event_link_timeline_locked(self, branch_uid, event_id=None):
         """List explicit event-to-scene/character/location/story-time links in this branch."""
         rows = self._branch_scene_rows(branch_uid)
         links = []
@@ -340,6 +349,11 @@ class DeclaredContinuityMixin:
                 "link_count": len(links), "links": links}
 
     def analyze_writing_impact(self, branch_uid, target_type, target_uid):
+        # Reviews and report classification must observe the same branch snapshot.
+        with self.db.lock:
+            return self._analyze_writing_impact_locked(branch_uid, target_type, target_uid)
+
+    def _analyze_writing_impact_locked(self, branch_uid, target_type, target_uid):
         """Read-only impact preview for continuity checks and saved reports after an earlier edit."""
         if target_type not in ("scene", "chapter"):
             raise StorageError("impact target_type must be scene or chapter")
