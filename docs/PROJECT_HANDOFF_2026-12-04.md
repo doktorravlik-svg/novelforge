@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Последний code HEAD с полным CI PASS:** 54b42e8ed09ea9abc108516b78f75018c698321f (после него — только документационные commits; текущий branch HEAD проверять перед записью)  
+**Последний code HEAD с полным CI PASS:** dad2547a4eab23bdef160a69d08c4fbba4e47304 (после него — только документационные commits; текущий branch HEAD проверять перед записью)  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -50,8 +50,8 @@ NovelForge — авторская среда для написания рома�
 | HEAD при последней проверке | 54b42e8ed09ea9abc108516b78f75018c698321f |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Push CI | run 47325805407 — success |
-| PR CI | run 47325817938 — success |
+| Push CI | run 47327636959 — success |
+| PR CI | run 47327644006 — success |
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -80,7 +80,7 @@ NovelForge — авторская среда для написания рома�
 - Hierarchy CRUD и Freeform documents.
 - Novel / Co-writer / Universal generation создаёт Candidate; RP использует отдельный strict state flow.
 - Candidate list, Review/Reject/Accept, manual edit как новая child Candidate, read-only comparison.
-- Agent Roles panel: Planner/Writer/Continuity Editor/Line Editor/Reader, explicit single-role run, Candidate source selector, cancel control, provider/model/source metadata. Review outputs are visibly marked ephemeral; Writer output creates Candidate.
+- Agent Roles panel: Planner/Writer/Continuity Editor/Line Editor/Reader, explicit single-role run, Candidate source selector, cancel control, provider/model/source metadata. Review outputs are initially ephemeral and can be explicitly saved; saved reports have branch-scoped history, stale indicators, Copy and local Markdown export. Writer output creates Candidate.
 - Chapter/Scene details: POV, location, story time, outline, Notes, Beats, timeline.
 - Context Pack Inspector.
 - Canon Review UI: extraction from Candidate → pending → approve/reject → explicit apply.
@@ -137,7 +137,7 @@ Editorial Review агрегирует структурный Integrity Audit и 
 | docs/ISOLATED_DEVELOPMENT_PLAN_E1_E8.md | Frozen scope E1–E8 и фазы |
 | docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md | Внешние идеи, которые решили применять избирательно |
 | docs/AGENT_ROLES.md | Роли, CLI, HTTP API, Authoring Desk и контракт отчётов |
-| docs/AGENT_REPORT_PERSISTENCE_DESIGN.md | Схема и lifecycle будущего сохранения Agent Reports |
+| docs/AGENT_REPORT_PERSISTENCE_DESIGN.md | Реализованная схема хранения, export/retention policy и lifecycle Agent Reports |
 | novelforge_adapter/__init__.py | Composition root и public Adapter |
 | novelforge_runtime/runtime.py | Provider-neutral generation orchestration |
 | novelforge_runtime/providers.py | Provider config/factory |
