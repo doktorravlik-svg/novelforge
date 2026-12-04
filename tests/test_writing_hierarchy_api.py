@@ -34,13 +34,17 @@ def run():
         # Editor metadata, outline, scene notes/beats and deterministic audit.
         v = a.get_state_version("main")
         a.save_writing_outline("main", "chapter", chapter["chapter_uid"], "Reveal the clue.", v)
+        assert a.get_state_version("main") == v + 1
         v = a.get_state_version("main")
         a.update_writing_metadata("main", "chapter", chapter["chapter_uid"],
                                   {"pov_uid": "detective", "story_time_start": "Day 1"}, v)
+        assert a.get_state_version("main") == v + 1
         v = a.get_state_version("main")
         note = a.add_scene_note("main", scene["scene_uid"], "continuity", "The key is in her coat.", v)
+        assert a.get_state_version("main") == v + 1
         v = a.get_state_version("main")
         beat = a.add_scene_beat("main", scene["scene_uid"], "reversal", "The witness changes their story.", v)
+        assert a.get_state_version("main") == v + 1
         details = a.get_writing_target("main", "scene", scene["scene_uid"])
         assert details["notes"][0]["note_uid"] == note["note_uid"]
         assert details["beats"][0]["beat_uid"] == beat["beat_uid"]
@@ -50,6 +54,7 @@ def run():
         assert audit["semantic_continuity_checked"] is False
         v = a.get_state_version("main")
         a.archive_scene_item("main", scene["scene_uid"], "note", note["note_uid"], v)
+        assert a.get_state_version("main") == v + 1
         assert not a.get_writing_target("main", "scene", scene["scene_uid"])["notes"]
         # Optional levels: standalone Book and Chapter without Arc.
         standalone = a.create_writing_object("main", "book", "Standalone Book", project["project_uid"])
