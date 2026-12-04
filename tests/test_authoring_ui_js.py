@@ -17,6 +17,7 @@ assert 'id="workspaceStatus"' in html and "endpoint locality depends on configur
 assert 'id="branchSelector"' in html and "async function loadBranches" in html, "Project Navigator must expose the active branch selector"
 assert 'id="editorWordCount"' in html and "updateEditorWordCount" in html, "Writing Surface must show the current editor buffer word count"
 assert "cancelActiveRoleForNavigation" in html and "runBranch" in html, "Branch/target changes must not leak Agent Role output across selections"
+assert "function clearTargetDetails" in html and "agentSourceDraft" in html, "Branch changes must clear branch-scoped editor, Candidate and Inspector state"
 assert 'id="navResize"' in html and 'id="inspectorResize"' in html and "function wireResize" in html, "Workspace panes must be resizable with keyboard support"
 assert "function agentReportMarkdown" in html, "Agent Reports must have a portable Markdown export"
 assert "function copyAgentReport" in html, "Agent Reports must support copying"
