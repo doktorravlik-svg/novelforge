@@ -2,6 +2,7 @@
 from .common import *
 
 class DraftMixin:
+    @staticmethod
     def _draft_table(object_type):
         if object_type == "scene":
             return "writing_scene_drafts", "scene_uid"
