@@ -1130,13 +1130,18 @@ class Adapter:
                        before_hash=None, after_hash=None, reason="", actor="user",
                        source_message_uid=None, source_swipe_uid=None, source_revision=None,
                        is_baseline=0):
+        # Keep audit order deterministic even when several writes happen in one clock second.
+        latest = self.db.query(
+            "SELECT COALESCE(MAX(created_at),0) AS ts FROM writing_audit WHERE branch_uid=?",
+            (branch_uid,))[0]["ts"]
+        created_at = max(now_ts(), int(latest) + 1)
         self.db.exec(
             "INSERT INTO writing_audit (audit_uid,branch_uid,object_type,object_uid,draft_uid,action,"
             "before_hash,after_hash,reason,actor,source_message_uid,source_swipe_uid,source_revision,is_baseline,created_at) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             ("waudit-"+uuid.uuid4().hex,branch_uid,object_type,object_uid,draft_uid,action,
              before_hash,after_hash,reason,actor,source_message_uid,source_swipe_uid,source_revision,
-             int(is_baseline),now_ts()))
+             int(is_baseline),created_at))
 
     def create_draft(self, branch_uid, object_type, object_uid, content, expected_version,
                      source_type="manual", parent_draft_uid=None, reason="", actor="user",
