@@ -5,13 +5,29 @@ import uuid
 from .core_prompt import build_core_prompt
 
 
+DEFAULT_PROFILE = {
+    "temperature": 0.75,
+    "top_p": 0.90,
+    "top_k": 64,
+    "min_p": 0.06,
+    "max_tokens": 8192,
+    "rep_pen": 1.1,
+    "rep_pen_range": 2048,
+    "dry_multiplier": 0.8,
+    "dry_base": 1.75,
+    "dry_allowed_length": 2,
+    "dry_penalty_last_n": 4096,
+    "reasoning_effort": "low",
+}
+
+
 class NovelForgeRuntime:
     def __init__(self, adapter, client, core_source, model, profile=None, context_budget=6000):
         self.adapter = adapter
         self.client = client
         self.core_source = core_source
         self.model = model
-        self.profile = dict(profile or {})
+        self.profile = dict(DEFAULT_PROFILE if profile is None else profile)
         self.context_budget = int(context_budget)
 
     @staticmethod
