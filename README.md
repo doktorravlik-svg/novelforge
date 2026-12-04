@@ -73,7 +73,17 @@ python st_roundtrip.py
 
 ---
 
-### Standalone Authoring UI (MVP)\n\nЗапуск локального интерфейса автора (по умолчанию `http://127.0.0.1:8765`):\n\n```bash\npython -m novelforge_runtime serve\n```\n\nUI поддерживает создание branch/Freeform document, Novel/Co-writer/Universal generation через KoboldCPP, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. Пока это Freeform-first MVP; Project/Book/Chapter/Scene authoring UI и Canon proposal review UI остаются отдельными этапами.\n\n## 4. Контракт вывода (Core 2.2.4)
+### Standalone Authoring UI (MVP)
+
+Запуск локального интерфейса автора (по умолчанию `http://127.0.0.1:8765`):
+
+```bash
+python -m novelforge_runtime serve
+```
+
+UI поддерживает создание branch/Freeform document, Novel/Co-writer/Universal generation через KoboldCPP, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. Пока это Freeform-first MVP; Project/Book/Chapter/Scene authoring UI и Canon proposal review UI остаются отдельными этапами.
+
+## 4. Контракт вывода (Core 2.2.4)
 
 - **Один `[TRACKER_UPDATE]` блок на ответ.** Записи разделяются нормативной строкой `---`.
   Повторный `type:` без `---` — ошибка парсинга.

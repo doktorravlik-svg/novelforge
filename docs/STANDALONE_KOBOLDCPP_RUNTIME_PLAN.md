@@ -46,7 +46,8 @@ Runtime must not duplicate Adapter business rules and must not import SillyTaver
 - `core_prompt.py` — reads Core JSON, follows prompt_order, selects exactly one mode and preserves enabled-module semantics.
 - `context.py` — asks Adapter for L1-L5 and optional manuscript context; does not write memory itself.
 - `runtime.py` — one-call orchestration: context → prompt → model → untouched raw response → validation → Candidate or RP state flow.
-- `cli.py` / `__main__.py` — local commands.\n- `web.py` + `web/index.html` — loopback-only standalone Authoring UI/API; UI calls Adapter/Runtime methods and never writes SQLite directly.
+- `cli.py` / `__main__.py` — local commands.
+- `web.py` + `web/index.html` — loopback-only standalone Authoring UI/API; UI calls Adapter/Runtime methods and never writes SQLite directly.
 - `profiles/*.json` — configurable local generation presets; no model-specific parameters are sent unless configured.
 
 ## 4. Runtime workflows
@@ -125,7 +126,7 @@ An initial Freeform-first local Authoring UI/API is implemented on top of the ex
 - Implemented in the isolated follow-up: Freeform/Scene/Chapter revision generation can explicitly select a source Candidate; the Adapter injects that draft through the bounded revision context and the new Candidate is linked to its parent. The CLI can list, review, reject and accept all three target types. `edit --content-file` creates a new immutable manual-revision Candidate linked to its parent; it never overwrites the original. Co-writer mode is normalized to the Adapter's `co_writer` context token.
 - Automated: mock client, SSE accumulation, Core mode selection, generated and manual Candidate revision routing, RP separation and full Adapter regression are covered by CI.
 - Not yet verified: live KoboldCPP connection, actual Gemma 4 request parameter compatibility, live streaming, 2,500–5,000-token scene generation, long-context recovery and prose quality.
-- Not yet implemented: standalone GUI, richer project/Book/Chapter/Scene authoring UI, configuration/profile files and backup/restore commands.
+- Not yet implemented: richer Project/Book/Chapter/Scene authoring UI, Canon proposal review UI, configuration/profile files and backup/restore commands.
 
 ## 9. Implementation order
 

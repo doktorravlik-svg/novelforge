@@ -72,7 +72,7 @@ def main(argv=None):
     sub.add_parser("health", help="check local KoboldCPP and Adapter storage")
 
     serve = sub.add_parser("serve", help="start the standalone local authoring UI")
-    serve.add_argument("--host", choices=["127.0.0.1", "::1"], default="127.0.0.1")
+    serve.add_argument("--host", choices=["127.0.0.1"], default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
 
     gen = sub.add_parser("generate", help="generate a Candidate without SillyTavern")
