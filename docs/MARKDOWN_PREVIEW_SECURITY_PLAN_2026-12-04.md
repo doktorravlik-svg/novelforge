@@ -84,3 +84,13 @@ Use classic external script tags for the two pinned UMD assets before the existi
 6. Update UI inventory and project handoff with the exact vendor checksums, tested browser, CI run and any remaining limitations.
 
 **Not in scope:** Fuse.js, Tom Select, new frontend frameworks, Candidate editor redesign, automatic Markdown rewriting, server-side Markdown conversion, changes to the report persistence format, or weakening CSP.
+
+
+## 7. Follow-up artifact verification — 2026-12-04
+
+- Rechecked the exact-head Actions run for documentation commit `41c36390aa494faa09f728dff257fe3d1017a524`: run **#1321** (`47387354309`) completed with **success**. This run contains no Markdown Preview implementation; it only verifies the current branch baseline and documentation update.
+- Marked 18.4.0 npm metadata confirms `browser: ./lib/marked.umd.js`, `module: ./lib/marked.esm.js`, MIT license and zero runtime dependencies. The official npm README explicitly warns that Marked does not sanitize HTML. Its browser UMD file is in the npm package tarball and is not tracked in the upstream source Git tree.
+- DOMPurify 3.5.1's signed GitHub release lists browser distribution assets and published SHA-256 values for release files. The exact tagged source tree also contains `dist/purify.min.js`; do not confuse the release asset checksums with the SHA-256 of that separate minified file. Preserve the Apache-2.0 and MPL-2.0 license texts.
+- The current connected GitHub file-fetch capability cannot retrieve npm registry/jsDelivr/unpkg artifacts (it only accepts GitHub-hosted URLs), and the exact Marked UMD artifact was not obtained from an official source during this pass. Therefore **do not vendor a guessed, third-party mirror, or hand-built Marked bundle**. No runtime dependency or application code was added in this pass.
+- Next implementation gate: obtain the exact official `marked-18.4.0.tgz` and extract `package/lib/marked.umd.js` with its integrity metadata, or obtain an independently verifiable official artifact. Then obtain the exact DOMPurify 3.5.1 `dist/purify.min.js` and both upstream license files, record checksums, and only then commit the vendor assets and UI integration.
+- Current status is intentionally **research complete / implementation blocked on verifiable vendor artifact acquisition**, not a completed Markdown Preview feature.
