@@ -49,11 +49,20 @@ class DeclaredContinuityMixin:
                 required = item.get(field)
                 if not isinstance(required, str) or not required.strip():
                     return category + " entry is missing " + field
-                if category == "event_links" and not any(
-                    isinstance(item.get(key), str) and item[key].strip()
-                    for key in ("character_uid", "location_uid", "story_time")
-                ):
-                    return "event_links entry must reference a character, location or story_time"
+                if category == "event_links":
+                    for optional in ("character_uid", "location_uid", "story_time", "relationship"):
+                        value = item.get(optional)
+                        if value is not None and (not isinstance(value, str) or not value.strip()):
+                            return "event_links " + optional + " must be non-empty text when supplied"
+                    if item.get("relationship") and item["relationship"] not in (
+                        "involves", "occurs_at", "time_anchor", "related_to"
+                    ):
+                        return "event_links relationship is unsupported"
+                    if not any(
+                        isinstance(item.get(key), str) and item[key].strip()
+                        for key in ("character_uid", "location_uid", "story_time")
+                    ):
+                        return "event_links entry must reference a character, location or story_time"
         return None
 
     @staticmethod
@@ -362,7 +371,11 @@ class DeclaredContinuityMixin:
             raise StorageError("character_uid is required")
         rows = self._branch_scene_rows(branch_uid, book_uid=book_uid)
         state, known, timeline = set(), False, []
+        metadata_issues = []
         for row in rows:
+            issue = self._continuity_metadata_issue(row.get("metadata"))
+            if issue:
+                metadata_issues.append({"scene_uid": row["scene_uid"], "message": issue})
             block = self._continuity_metadata(row.get("metadata"))
             evidence = []
             for category, verb in (("establishes_presence", "presence_established"),
@@ -388,7 +401,9 @@ class DeclaredContinuityMixin:
                 })
         return {"branch_uid": branch_uid, "character_uid": character_uid, "book_uid": book_uid,
                 "scope": "explicit_scene_declarations_only", "natural_language_inference": False,
-                "current_locations": sorted(state), "location_state_known": known, "timeline": timeline}
+                "current_locations": sorted(state), "location_state_known": known,
+                "location_state_complete": not metadata_issues, "metadata_issues": metadata_issues,
+                "timeline": timeline}
 
     def get_event_link_timeline(self, branch_uid, event_id=None):
         with self.db.lock:
@@ -398,7 +413,11 @@ class DeclaredContinuityMixin:
         """List explicit event-to-scene/character/location/story-time links in this branch."""
         rows = self._branch_scene_rows(branch_uid)
         links = []
+        metadata_issues = []
         for row in rows:
+            issue = self._continuity_metadata_issue(row.get("metadata"))
+            if issue:
+                metadata_issues.append({"scene_uid": row["scene_uid"], "message": issue})
             block = self._continuity_metadata(row.get("metadata"))
             for category in ("requires_events", "establishes_events", "event_links"):
                 items = block.get(category, [])
@@ -425,7 +444,8 @@ class DeclaredContinuityMixin:
                     })
         return {"branch_uid": branch_uid, "event_id": event_id,
                 "scope": "explicit_event_declarations_only", "natural_language_inference": False,
-                "link_count": len(links), "links": links}
+                "link_count": len(links), "links": links,
+                "metadata_issues": metadata_issues}
 
     def analyze_writing_impact(self, branch_uid, target_type, target_uid):
         # Reviews and report classification must observe the same branch snapshot.
@@ -466,7 +486,7 @@ class DeclaredContinuityMixin:
             source_target = report.get("target_uid")
             source_type = report.get("target_type")
             has_source_candidate = bool(report.get("source_draft_uid"))
-            direct = (source_target == target_uid or
+            direct = ((source_type == target_type and source_target == target_uid) or
                       (target_type == "chapter" and source_type == "scene" and source_target in changed_ids))
             def references_scene(value):
                 if isinstance(value, str):
