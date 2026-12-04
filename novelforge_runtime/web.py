@@ -11,7 +11,9 @@ from .agent_roles import AgentRoleRunner
 from novelforge_adapter.common import NotFoundError
 
 _MAX_BODY = 2 * 1024 * 1024
-_UI_FILE = Path(__file__).resolve().parent / "web" / "index.html"
+_WEB_DIR = Path(__file__).resolve().parent / "web"
+_UI_FILE = _WEB_DIR / "index.html"
+_STATIC_FILES = {"/app.js": ("app.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
 MAX_AGENT_ROLE_JOBS = 100
 MAX_CONCURRENT_AGENT_ROLE_JOBS = 8
 
@@ -55,7 +57,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:")
             self.end_headers()
             self.wfile.write(body)
 
@@ -102,13 +104,21 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
         def do_GET(self):
             if not self._check_local_host():
                 return
-            if self.path in ("/", "/index.html"):
+            parsed = urlparse(self.path)
+            if parsed.path in ("/", "/index.html"):
                 try:
                     self._send(200, _UI_FILE.read_bytes(), "text/html; charset=utf-8")
                 except OSError as exc:
                     self._error(exc)
                 return
-            parsed = urlparse(self.path)
+            static_asset = _STATIC_FILES.get(parsed.path)
+            if static_asset is not None:
+                filename, content_type = static_asset
+                try:
+                    self._send(200, (_WEB_DIR / filename).read_bytes(), content_type)
+                except OSError as exc:
+                    self._error(exc)
+                return
             query = parse_qs(parsed.query)
             try:
                 if parsed.path == "/api/health":
