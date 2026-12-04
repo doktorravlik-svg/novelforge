@@ -1955,7 +1955,7 @@ class Adapter:
 
     def orchestrate_strict(self, branch_uid, message_uid, swipe_uid, expected_version, raw_text,
                            user_correction=False, source_revision=None, mode=None, task=None,
-                           allow_no_state_change=True):
+                           allow_no_state_change=True, persist_state=False):
         """Strict entry point: validate untouched output before any persistence.
 
         Invalid output is rejected without quarantine or partial writes. A valid
@@ -2011,6 +2011,12 @@ class Adapter:
             return {
                 "events": {}, "commit": "noop", "inits": 0, "scenes": 0,
                 "summaries": 0, "errors": [], "validation": validation,
+            }
+        if not persist_state:
+            return {
+                "events": {}, "commit": "validated_no_persist", "inits": 0,
+                "scenes": 0, "summaries": 0, "errors": [],
+                "proposed_state": validation["blocks"], "validation": validation,
             }
         if branch_uid is None:
             diagnostic = {"code": "branch_required", "block": "message",
