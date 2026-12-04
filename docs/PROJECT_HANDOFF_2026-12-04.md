@@ -585,3 +585,16 @@ The subsequent commits in this checkpoint only updated project documentation. Wi
 **CI verified:** GitHub Actions run [#1314](https://github.com/doktorravlik-svg/novelforge/actions/runs/47379916700) completed successfully. Standalone UI syntax/API, full regression, compatibility checker and contract smoke check all passed.
 
 The next planned slice is a safe Markdown Preview implementation using locally served Marked + DOMPurify, with explicit sanitization tests and unchanged self-only CSP. Fuse.js remains a later optional addition for fuzzy search; do not bundle unrelated UI framework work into the preview change.
+
+
+## Markdown Preview research checkpoint — 2026-12-04
+
+- Confirmed current branch HEAD: `b6eca10c94f27138f3eba2a7ac7586cfa1a44045`; PR #3 remains open, base `main`, unmerged. The last code-bearing checkpoint remains `12d3604e8f020aa5cef2a1b3c40b38f54cc34c3f`; the latest commits are documentation-only.
+- Exact-head GitHub Actions push run **#1318** (`47380095183`) completed successfully for `b6eca10c...`. This confirms the existing source/tests at that commit, not any future Markdown changes.
+- Current UI has no Markdown renderer or preview. Agent Report bodies and Candidate text are currently rendered as escaped plain text in `<pre>`; this is safe and is not a present Markdown-XSS vulnerability.
+- Research: Marked **18.4.0** (MIT, zero runtime dependencies, generated browser build distributed in npm package; upstream warns it does not sanitize HTML); DOMPurify **3.5.1** (dual Apache-2.0/MPL-2.0; tagged `dist/purify.min.js` is 31,296 bytes). DOMPurify's ESM file is larger (89,068 bytes). Preserve both license notices if vendored.
+- Recommended first slice is an explicit Preview/Plain text toggle for Agent Reports only. Keep Candidate text semantics unchanged. Use local pinned UMD assets + a tiny native ES module wrapper, with explicit static allowlist entries; no CDN, build step, npm runtime, or CSP relaxation.
+- Security contract: Marked raw HTML renderer escapes HTML; DOMPurify runs after parsing with a strict HTML tag/attribute/protocol allowlist; images/SVG/MathML/style/forms/custom elements are excluded; insert a sanitized DocumentFragment with `replaceChildren`; fail closed to escaped plain text if sanitizer unavailable or content exceeds a size cap.
+- A real DOM sanitizer test harness is required before claiming the XSS matrix is CI-verified. Static string assertions alone are insufficient. Verify package tarball contents/checksums and Marked browser artifact size before vendoring.
+- Detailed requirements and rollout gates: `docs/MARKDOWN_PREVIEW_SECURITY_PLAN_2026-12-04.md`.
+- No Marked/DOMPurify assets or application code have been added yet. Fuse.js remains a separate later task. Manual Windows/browser/KoboldCPP gates remain unperformed.
