@@ -47,7 +47,7 @@ assert "function loadChapterBoard" in html and "writingViewTimeline" in html, "C
 assert 'id="viewEditor"' in html and 'id="viewDiff"' in html and 'id="viewTimeline"' in html, "Writing Surface must expose Editor, Diff and Timeline views"
 assert '</section></section><div id="inspectorResize"' in html, "Writing Surface views must close the writing pane before Inspector"
 assert "function openCommandPalette" in html and "commandSearch" in html, "Command palette must be searchable and keyboard-accessible"
-assert 'id="saveRevision"' in html and 'id="generate"' in html and "e.key.toLowerCase()==="s"" in html, "Editor keyboard shortcuts must map to explicit Candidate save and generation actions"
+assert 'id="saveRevision"' in html and 'id="generate"' in html and 'e.key.toLowerCase()==="s"' in html, "Editor keyboard shortcuts must map to explicit Candidate save and generation actions"
 assert 'id="pipelinePreset"' in html and 'id="cancelPipeline"' in html, "Pipeline UI must expose presets and cancellation"
 assert 'bindMentionInput("agentPrompt")' in html and 'bindMentionInput("noteContent")' in html, "@ mentions must work in agent prompts and scene notes"
 assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"
