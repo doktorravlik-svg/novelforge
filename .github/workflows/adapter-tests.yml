@@ -21,7 +21,7 @@ jobs:
           python -m py_compile tests/test_adapter_015_migration.py tests/test_adapter_015_provenance.py tests/test_adapter_016_branch_manager.py tests/test_adapter_017_writing_hierarchy.py tests/test_adapter_018_writing_state.py tests/test_adapter_019_writing_drafts.py tests/test_adapter_0110_writing_context.py
           python -m py_compile test_novelforge_complete.py compat_check.py contract_smoke_check.py
       - name: Test strict raw output contract
-        run: python tests/test_output_contract_raw.py
+        run: PYTHONPATH=. python tests/test_output_contract_raw.py
       - name: Test schema migration
         run: python tests/test_adapter_015_migration.py
       - name: Test Writing hierarchy 0.1.7
