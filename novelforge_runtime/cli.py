@@ -67,7 +67,7 @@ def main(argv=None):
     gen.add_argument("--participants", default="")
     gen.add_argument("--stream", action="store_true")
     gen.add_argument("--request-uid")
-    gen.add_argument("--selected-draft", help="existing Scene/Chapter draft included as revision source")
+    gen.add_argument("--selected-draft", help="existing Freeform/Scene/Chapter Candidate included as revision source")
     gen.add_argument("--parent-draft", help="Candidate ancestry; defaults to --selected-draft")
     gen.add_argument("--include-beats", action="store_true")
     gen.add_argument("--no-notes", action="store_true")

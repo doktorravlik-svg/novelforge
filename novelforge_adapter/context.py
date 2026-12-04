@@ -221,11 +221,18 @@ class ContextMixin:
                                                "L5":"recent_summary"}.get(x.get("layer"), "existing_narrative_context"),
                                     "token_cost": None}
                                    for x in base.get("sources", [])]}
-        if object_type not in ("scene", "chapter") or not object_uid:
+        if object_type not in ("scene", "chapter", "freeform") or not object_uid:
             return {"blocks": [], "fail_closed": True, "reason": "writing target is required",
                     "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
                     "source_map": [], "mode": mode, "writing_context": True}
-        if not self._writing_object_belongs(branch_uid, object_type, object_uid):
+        if object_type == "freeform":
+            belongs = self.db.query(
+                "SELECT 1 FROM writing_freeform_documents d JOIN branches b ON b.story_uid=d.story_uid "
+                "JOIN writing_freeform_state s ON s.branch_uid=b.branch_uid AND s.document_uid=d.document_uid "
+                "WHERE b.branch_uid=? AND d.document_uid=?", (branch_uid, object_uid))
+        else:
+            belongs = self._writing_object_belongs(branch_uid, object_type, object_uid)
+        if not belongs:
             return {"blocks": [], "fail_closed": True, "reason": "writing target does not belong to branch story",
                     "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
                     "source_map": [], "mode": mode, "writing_context": True}
@@ -233,7 +240,15 @@ class ContextMixin:
         target = None
         chapter = None
         scene = None
-        if object_type == "scene":
+        if object_type == "freeform":
+            rows = self.db.query(
+                "SELECT d.document_uid,d.title,s.status,s.accepted_draft_uid "
+                "FROM writing_freeform_documents d JOIN branches b ON b.story_uid=d.story_uid "
+                "JOIN writing_freeform_state s ON s.branch_uid=b.branch_uid AND s.document_uid=d.document_uid "
+                "WHERE b.branch_uid=? AND d.document_uid=?", (branch_uid, object_uid))
+            if rows:
+                target = dict(rows[0])
+        elif object_type == "scene":
             rows = self.db.query(
                 "SELECT s.*,c.chapter_uid,c.title AS chapter_title,c.chapter_number,c.book_uid "
                 "FROM writing_scenes s JOIN writing_chapters c ON c.chapter_uid=s.chapter_uid "
@@ -255,10 +270,13 @@ class ContextMixin:
                     "dropped": [], "est_tokens": 0, "layers": {}, "sources": [],
                     "source_map": [], "mode": mode, "writing_context": True}
 
-        state_rows = self.db.query(
-            "SELECT * FROM writing_object_state WHERE branch_uid=? AND object_type=? AND object_uid=? "
-            "AND lifecycle_state='active'", (branch_uid, object_type, object_uid))
-        state = dict(state_rows[0]) if state_rows else None
+        if object_type == "freeform":
+            state = target
+        else:
+            state_rows = self.db.query(
+                "SELECT * FROM writing_object_state WHERE branch_uid=? AND object_type=? AND object_uid=? "
+                "AND lifecycle_state='active'", (branch_uid, object_type, object_uid))
+            state = dict(state_rows[0]) if state_rows else None
 
         blocks = []
         dropped = list(base.get("dropped", []))
@@ -366,7 +384,8 @@ class ContextMixin:
                         "reason": "selected draft is only allowed for revision tasks",
                         "dropped": dropped, "est_tokens": 0, "layers": {}, "sources": [],
                         "source_map": [], "mode": mode, "writing_context": True}
-            table, object_col = self._draft_table(object_type)
+            table, object_col = (("writing_freeform_drafts", "document_uid")
+                                 if object_type == "freeform" else self._draft_table(object_type))
             draft_rows = self.db.query(
                 "SELECT * FROM %s WHERE branch_uid=? AND %s=? AND draft_uid=?" % (table, object_col),
                 (branch_uid, object_uid, selected_draft_uid))
@@ -425,7 +444,7 @@ class ContextMixin:
                 "est_tokens": used, "layers": layers, "sources": sources,
                 "source_map": sources, "mode": mode, "writing_context": True,
                 "writing": {"object_type": object_type, "object_uid": object_uid,
-                            "chapter_uid": chapter.get("chapter_uid") if chapter else object_uid,
+                            "chapter_uid": chapter.get("chapter_uid") if chapter else None,
                             "scene_uid": scene.get("scene_uid") if scene else None,
                             "task": task, "selected_draft_uid": selected_draft_uid,
                             "include_notes": bool(include_notes), "include_beats": bool(include_beats),

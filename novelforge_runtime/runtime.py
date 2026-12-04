@@ -39,11 +39,11 @@ class NovelForgeRuntime:
         if mode == "RP":
             return self.adapter.build_context(branch_uid, pov_char=pov_char,
                 participants=participants, budget=context_budget)
-        if selected_draft_uid is not None and target_type not in ("scene", "chapter"):
-            raise ValueError("selected_draft_uid is supported only for Scene or Chapter revision")
+        if selected_draft_uid is not None and target_type not in ("freeform", "scene", "chapter"):
+            raise ValueError("selected_draft_uid requires a manuscript target")
         if selected_draft_uid is not None and task != "revision":
             raise ValueError("selected_draft_uid requires task='revision'")
-        if target_type in ("scene", "chapter"):
+        if target_type in ("freeform", "scene", "chapter"):
             return self.adapter.build_writing_context(
                 branch_uid, pov_char=pov_char, participants=participants,
                 object_type=target_type, object_uid=target_uid, budget=context_budget,
@@ -75,6 +75,8 @@ class NovelForgeRuntime:
         if selected_draft_uid is not None and parent_draft_uid is not None and selected_draft_uid != parent_draft_uid:
             raise ValueError("selected_draft_uid and parent_draft_uid must match for a revision")
 
+        if mode != "RP" and target_type == "freeform" and selected_draft_uid and not target_uid:
+            raise ValueError("Freeform revision requires the existing document target UID")
         if mode != "RP" and target_type == "freeform" and not target_uid:
             target_uid = self.adapter.create_freeform_document(branch_uid, title=title)["document_uid"]
 
