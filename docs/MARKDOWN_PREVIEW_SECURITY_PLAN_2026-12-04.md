@@ -3,7 +3,7 @@
 **Date:** 2026-12-04  
 **Repository:** doktorravlik-svg/novelforge  
 **Branch:** `work/novelforge-output-contract-e1-e8`  
-**Status:** research and scope definition only; no third-party runtime assets installed yet.
+**Status:** first Agent Report Preview implementation slice is committed and CI-verified; manual Windows/browser validation remains pending.
 
 ## 1. Current-state findings
 
@@ -107,3 +107,24 @@ The artifact gate was investigated beyond the package metadata:
 - Therefore the current GitHub-only retrieval route cannot supply the exact browser UMD bytes. The remaining valid route is the official npm tarball with its registry integrity metadata (or another independently verifiable official artifact).
 - DOMPurify's official `3.5.1` source tag contains `dist/purify.min.js` (31,296 bytes), `LICENSE` and `LICENSE-MPL`. Keep its release asset provenance/checksum distinct from the Git blob/source-tree hash.
 - No assets were added and no application code changed. Do not weaken the gate or substitute an unverified mirror. Use a temporary package staging area to verify/extract Marked; the NovelForge runtime must remain npm-free and bundler-free.
+
+
+## Implementation checkpoint — 2026-12-05
+
+The first slice is implemented on `work/novelforge-output-contract-e1-e8` and verified by exact-head push/PR CI:
+
+- Push run [#1356 / 47435408802](https://github.com/doktorravlik-svg/novelforge/actions/runs/47435408802): success.
+- PR run [#1357 / 47435419130](https://github.com/doktorravlik-svg/novelforge/actions/runs/47435419130): success.
+
+### Completed rollout gates
+
+1. Official npm package tarballs for Marked 18.4.0 and DOMPurify 3.5.1 were retrieved and their SHA-512 SRI values verified against npm registry metadata before extraction.
+2. Exact UMD/minified browser assets, both DOMPurify license texts, Marked MIT license, third-party notices and `vendor-manifest.json` are committed under `novelforge_runtime/web/vendor/`. Asset sizes and SHA-256 hashes are recorded in the manifest.
+3. Local vendor scripts are loaded before the native app module. `web.py` serves them and `modules/markdown.js` only through the explicit static allowlist. CSP was not weakened.
+4. The Report-only Preview / Plain text toggle is implemented for saved and ephemeral Agent Reports. Plain text is the default; Candidate/manuscript semantics and persistence are unchanged.
+5. DOM-based sanitizer tests run with jsdom installed into the CI runner's temporary directory only. The suite verifies the required positive Markdown and hostile-input cases; no npm runtime dependency or frontend build system was added.
+6. Handoff and implementation plan record exact vendor checksums, CI runs and limitations.
+
+### Remaining rollout gate
+
+Manual review on Windows in a real browser remains outstanding: verify the Preview toggle, report length boundary, responsive layout, console/CSP behavior and a KoboldCPP-connected authoring session. Do not mark this local gate complete based on GitHub CI.
