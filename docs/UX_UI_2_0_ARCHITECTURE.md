@@ -129,6 +129,7 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 ## 7. Phase A implementation checklist
 
 - [x] Map every current DOM panel and JS handler to one of the three panes/tabs.
+- [x] Add active branch dropdown to Project Navigator.
 - [x] Add semantic layout wrappers and CSS Grid without moving API/business logic.
 - [x] Add Inspector tab state and accessible tab keyboard behavior.
 - [x] Add collapsible left/right panes, keyboard/pointer resize handles and Zen mode.
