@@ -139,6 +139,16 @@ status: active
         self.assertEqual(after, before)
         self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
 
+    def test_valid_state_blocks_are_not_persisted_without_explicit_opt_in(self):
+        before_version = self.adapter.get_state_version("branch-a")
+        before_events = self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"]
+        raw = "[EVENT|E2|Day 1, 10:05|chr_a|нашёл ключ|ключ найден|ключ у героя|P1]"
+        result = self.adapter.orchestrate_strict("branch-a", "m-candidate", "s1", 0, raw, mode="Novel", task="scene")
+        self.assertEqual(result["commit"], "validated_no_persist")
+        self.assertEqual(len(result["proposed_state"]["events"]), 1)
+        self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"], before_events)
+
     def test_strict_orchestration_rejects_invalid_response_without_any_writes(self):
         before_version = self.adapter.get_state_version("branch-a")
         before_events = self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"]
@@ -195,7 +205,7 @@ present: герой у входа
 goal: осмотреть башню
 [/SCENE]"""
         with self.assertRaises(sqlite3.IntegrityError):
-            self.adapter.orchestrate_strict("branch-a", "m-late-rollback", "s1", 0, raw)
+            self.adapter.orchestrate_strict("branch-a", "m-late-rollback", "s1", 0, raw, persist_state=True)
         after = {table: self.adapter.db.query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"]
                  for table in tables}
         self.assertEqual(after, before)
@@ -228,7 +238,7 @@ certainty: confirmed
 status: active
 [/TRACKER_UPDATE]"""
         with self.assertRaises(sqlite3.IntegrityError):
-            self.adapter.orchestrate_strict("branch-a", "m-rollback", "s1", 0, raw)
+            self.adapter.orchestrate_strict("branch-a", "m-rollback", "s1", 0, raw, persist_state=True)
         after = {
             "version": self.adapter.get_state_version("branch-a"),
             "events": self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"],
@@ -249,7 +259,7 @@ present: герой у входа
 goal: осмотреть башню
 [/SCENE]
 [SUMMARY:GLOBAL|герой нашёл башню|выяснить её тайну|тайна башни|1]"""
-        result = self.adapter.orchestrate_strict("branch-a", "m-struct", "s1", 0, raw, mode="Novel", task="scene")
+        result = self.adapter.orchestrate_strict("branch-a", "m-struct", "s1", 0, raw, mode="Novel", task="scene", persist_state=True)
         self.assertEqual(result["commit"], "committed", result.get("errors"))
         self.assertTrue(result["validation"]["valid"])
         self.assertEqual(result["inits"], 1)
@@ -272,7 +282,7 @@ when: Day 1, 10:05
 certainty: confirmed
 status: active
 [/TRACKER_UPDATE]"""
-        result = self.adapter.orchestrate_strict("branch-a", "m-valid", "s1", 0, raw)
+        result = self.adapter.orchestrate_strict("branch-a", "m-valid", "s1", 0, raw, persist_state=True)
         self.assertEqual(result["commit"], "committed")
         self.assertTrue(result["validation"]["valid"])
         self.assertEqual(self.adapter.get_state_version("branch-a"), 1)
