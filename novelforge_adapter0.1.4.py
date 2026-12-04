@@ -2325,10 +2325,14 @@ class Adapter:
                               json.dumps(metadata or {},ensure_ascii=False,sort_keys=True),now_ts(),now_ts()))
             state = self.db.query("SELECT 1 FROM writing_freeform_state WHERE branch_uid=? AND document_uid=?",
                                   (branch_uid,document_uid))
-            if not state:
-                self.db.exec("INSERT INTO writing_freeform_state "
-                             "(branch_uid,document_uid,status,accepted_draft_uid,metadata,updated_at) "
-                             "VALUES (?,?,'drafting',NULL,'{}',?)", (branch_uid,document_uid,now_ts()))
+            if state:
+                result = dict(self.db.query("SELECT * FROM writing_freeform_documents WHERE document_uid=?",
+                                            (document_uid,))[0])
+                self.db.commit()
+                return result
+            self.db.exec("INSERT INTO writing_freeform_state "
+                         "(branch_uid,document_uid,status,accepted_draft_uid,metadata,updated_at) "
+                         "VALUES (?,?,'drafting',NULL,'{}',?)", (branch_uid,document_uid,now_ts()))
             self.db.exec("INSERT INTO writing_freeform_audit "
                          "(audit_uid,branch_uid,document_uid,action,reason,actor,created_at) "
                          "VALUES (?,?,?,'document_created','',?,?)",
@@ -2392,6 +2396,67 @@ class Adapter:
             if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
                             (branch_uid,expected_version)).rowcount != 1:
                 raise VersionConflict("branch state changed during freeform Candidate creation")
+            result = dict(self.db.query("SELECT * FROM writing_freeform_drafts WHERE draft_uid=?",(draft_uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def review_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version,
+                              reason="", actor="user"):
+        """Move a Freeform Candidate into review without changing accepted content."""
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            rows = self.db.query("SELECT * FROM writing_freeform_drafts WHERE branch_uid=? "
+                                 "AND document_uid=? AND draft_uid=?",
+                                 (branch_uid,document_uid,draft_uid))
+            if not rows or rows[0]["status"] != "candidate":
+                raise StorageError("only candidate Freeform drafts can enter review")
+            draft = dict(rows[0])
+            self.db.exec("UPDATE writing_freeform_drafts SET status='review' WHERE draft_uid=?",(draft_uid,))
+            self.db.exec("UPDATE writing_freeform_state SET status='review',updated_at=? "
+                         "WHERE branch_uid=? AND document_uid=?",
+                         (now_ts(),branch_uid,document_uid))
+            self.db.exec("INSERT INTO writing_freeform_audit "
+                "(audit_uid,branch_uid,document_uid,draft_uid,action,after_hash,reason,actor,created_at) "
+                "VALUES (?,?,?,?, 'reviewed',?,?,?,?)",
+                ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,draft_uid,
+                 draft["content_hash"],reason,actor,now_ts()))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid,expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed during Freeform review")
+            result = dict(self.db.query("SELECT * FROM writing_freeform_drafts WHERE draft_uid=?",(draft_uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def reject_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version,
+                              reason="", actor="user"):
+        """Reject a Candidate while preserving accepted content and its pointer."""
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            rows = self.db.query("SELECT * FROM writing_freeform_drafts WHERE branch_uid=? "
+                                 "AND document_uid=? AND draft_uid=?",
+                                 (branch_uid,document_uid,draft_uid))
+            if not rows or rows[0]["status"] not in ("candidate","review"):
+                raise StorageError("only candidate/review Freeform drafts can be rejected")
+            draft = dict(rows[0])
+            self.db.exec("UPDATE writing_freeform_drafts SET status='rejected' WHERE draft_uid=?",(draft_uid,))
+            self.db.exec("INSERT INTO writing_freeform_audit "
+                "(audit_uid,branch_uid,document_uid,draft_uid,action,before_hash,reason,actor,created_at) "
+                "VALUES (?,?,?,?, 'rejected',?,?,?,?)",
+                ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,draft_uid,
+                 draft["content_hash"],reason,actor,now_ts()))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid,expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed during Freeform rejection")
             result = dict(self.db.query("SELECT * FROM writing_freeform_drafts WHERE draft_uid=?",(draft_uid,))[0])
             self.db.commit()
             return result
