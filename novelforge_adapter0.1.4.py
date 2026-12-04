@@ -2304,6 +2304,8 @@ class Adapter:
 
         add_writing_block("writing_target", object_type, json.dumps({
             "uid": object_uid, "title": target.get("title"), "status": target.get("status"),
+            "branch_status": state.get("status") if state else target.get("status"),
+            "accepted_draft_uid": state.get("accepted_draft_uid") if state else None,
             "pov_uid": target.get("pov_uid") if object_type == "scene" else None,
             "location_uid": target.get("location_uid") if object_type == "scene" else None,
             "story_time_anchor": target.get("story_time_anchor") if object_type == "scene" else None,
@@ -2350,9 +2352,12 @@ class Adapter:
 
             window = max(0, min(int(scene_window), 3))
             siblings = self.db.query(
-                "SELECT scene_uid,scene_number,order_index,title,status,pov_uid,location_uid,story_time_anchor "
-                "FROM writing_scenes WHERE chapter_uid=? ORDER BY order_index,scene_uid",
-                (chapter["chapter_uid"],))
+                "SELECT s.scene_uid,s.scene_number,s.order_index,s.title,s.status,"
+                "COALESCE(ws.status,s.status) AS branch_status,s.pov_uid,s.location_uid,s.story_time_anchor "
+                "FROM writing_scenes s LEFT JOIN writing_object_state ws ON ws.branch_uid=? "
+                "AND ws.object_type='scene' AND ws.object_uid=s.scene_uid AND ws.lifecycle_state='active' "
+                "WHERE s.chapter_uid=? ORDER BY s.order_index,s.scene_uid",
+                (branch_uid,chapter["chapter_uid"]))
             index = next((i for i,row in enumerate(siblings) if row["scene_uid"] == object_uid), None)
             if index is not None and window:
                 neighbor_rows = []
@@ -2364,7 +2369,7 @@ class Adapter:
                     neighbor_rows.append({
                         "relation": "current" if offset == 0 else ("previous" if offset < 0 else "next"),
                         "scene_uid": row["scene_uid"], "scene_number": row["scene_number"],
-                        "title": row["title"], "status": row["status"],
+                        "title": row["title"], "status": row["branch_status"],
                         "pov_uid": row["pov_uid"], "location_uid": row["location_uid"],
                         "story_time_anchor": row["story_time_anchor"]
                     })
@@ -2375,11 +2380,14 @@ class Adapter:
                                       "bounded_previous_current_next_scene_index")
         elif object_type == "chapter":
             scene_rows = self.db.query(
-                "SELECT scene_uid,scene_number,order_index,title,status,pov_uid,location_uid,story_time_anchor "
-                "FROM writing_scenes WHERE chapter_uid=? ORDER BY order_index,scene_uid LIMIT 12",
-                (object_uid,))
+                "SELECT s.scene_uid,s.scene_number,s.order_index,s.title,s.status,"
+                "COALESCE(ws.status,s.status) AS branch_status,s.pov_uid,s.location_uid,s.story_time_anchor "
+                "FROM writing_scenes s LEFT JOIN writing_object_state ws ON ws.branch_uid=? "
+                "AND ws.object_type='scene' AND ws.object_uid=s.scene_uid AND ws.lifecycle_state='active' "
+                "WHERE s.chapter_uid=? ORDER BY s.order_index,s.scene_uid LIMIT 12",
+                (branch_uid,object_uid))
             compact = [{"scene_uid": r["scene_uid"], "scene_number": r["scene_number"],
-                        "title": r["title"], "status": r["status"], "pov_uid": r["pov_uid"],
+                        "title": r["title"], "status": r["branch_status"], "pov_uid": r["pov_uid"],
                         "location_uid": r["location_uid"], "story_time_anchor": r["story_time_anchor"]}
                        for r in scene_rows]
             if compact:
