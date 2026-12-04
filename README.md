@@ -19,8 +19,12 @@ KoboldCPP поддерживается напрямую, без обязател
 | `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
 | `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, provenance, branch snapshots, manuscript hierarchy, branch-scoped notes/beats, immutable scene/chapter draft versions, accepted pointers и append-only audit). |
-| `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context и common infrastructure. |\n| `novelforge_adapter0.1.4.py` | Совместимый фасад исторического имени; основная реализация находится в `novelforge_adapter/`. |
-| `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта Adapter 0.1.11; Schema 0.1.10. Старые import aliases сохранены. |\n| `novelforge_runtime/` | Standalone Runtime для KoboldCPP: Core Prompt Builder, Chat Completions/SSE client, Candidate/RP orchestration и CLI. |\n| `sillytavern-extension/` | Необязательное browser extension: выбор target, Candidate list, Review/Reject/Accept и lifecycle hooks. |\n| `sillytavern-server-plugin/` | Необязательный локальный RPC bridge с постоянным Python worker. |
+| `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context и common infrastructure. |
+| `novelforge_adapter0.1.4.py` | Совместимый фасад исторического имени; основная реализация находится в `novelforge_adapter/`. |
+| `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта Adapter 0.1.11; Schema 0.1.10. Старые import aliases сохранены. |
+| `novelforge_runtime/` | Standalone Runtime для KoboldCPP: Core Prompt Builder, Chat Completions/SSE client, Candidate/RP orchestration и CLI. |
+| `sillytavern-extension/` | Необязательное browser extension: выбор target, Candidate list, Review/Reject/Accept и lifecycle hooks. |
+| `sillytavern-server-plugin/` | Необязательный локальный RPC bridge с постоянным Python worker. |
 | `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance, Branch Manager и Writing Context Builder тесты. |
 | `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
@@ -179,9 +183,8 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 - B13 (no_system_leak) добавлен с автоматической regex-проверкой утечки идентификаторов.
 - Контракт-gate: после каждого прогона ответ модели отправляется в `adapter.orchestrate()`;
   сценарий считается PASS только если и проза прошла, и служебные блоки валидны (нет ошибок парсинга, нет карантина).
-- Последний известный прогон (KoboldCPP stable): **проза 12/12 PASS, Output Contract 0/12 PASS**. Повторный live-прогон после Adapter 0.1.10 ещё не зафиксирован.
-  - Проза PASS (12): все сценарии — связная проза, без мета-ответов, без утечек идентификаторов в чистом тексте.
-  - Контракт FAIL (12): модель некорректно формирует `[TRACKER_UPDATE]`/`[EVENT]` блоки
+- Исторический KoboldCPP stable прогон показывал прозу 12/12 PASS и Output Contract 0/12 PASS. Он выполнен до текущих изменений и не воспроизведён с актуальным полным Registry и case-level diagnostics.
+- Новый live gate описан в `docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md`; его запуск требует доступного локального KoboldCPP и модели. CI проверяет валидатор/Adapter, но не соответствие реальной модели контракту.
     (нет `type:`, `scope {mutable}` вместо `scope: mutable`, отсутствует `when` с запятой,
     неверный формат `ref` и т.д.) → адаптер отправляет в карантин, память не сохраняется.
   - Это не дефект раннера — это честное состояние памяти: без валидных блоков Hybrid Memory не работает.
@@ -201,7 +204,7 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 ### 6.5. Writing Context Builder (Adapter 0.1.10)
 - `tests/test_adapter_0110_writing_context.py` checks Novel context selection, optional Beats, explicit Revision draft injection, no implicit draft injection, RP isolation, missing-outline behavior, branch-local status, source map, RP budget forwarding, scene-window validation, and fail-closed budget handling.
 - `tests/test_adapter_019_writing_drafts.py` also verifies append-only audit, atomic rollback on acceptance failure, invalid status transitions and stale competing acceptance.
-- Source review found and fixed an early state lookup and RP budget-forwarding defect. Automated CI for the new Adapter 0.1.10 changes is still pending; do not treat these tests as passed until the updated workflow completes.
+- Последние изменения Context/Runtime проверены CI run 47279718260: PASS; этот CI не заменяет live KoboldCPP behavioral gate.
 
 ### 6.6. Round-trip (`st_roundtrip.py`)
 Сравнивает `identifiers/order/content` (жёсткий гейт). `enabled`-флаги — NOTE: ST сбрасывает
@@ -244,7 +247,8 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 
 ## 9. Версии
 
-- **Adapter 0.1.11** — Schema 0.1.10: modular Adapter, Freeform documents/Candidates, explicit revision ancestry, strict raw Output Contract validation, Standalone KoboldCPP Runtime and optional SillyTavern bridge.\n- **Adapter 0.1.10** — P1.7-D: bounded manuscript-aware Context Builder, Novel/Co-writer target context, optional Beats, explicit revision draft selection, RP isolation, source map and token budget.
+- **Adapter 0.1.11** — Schema 0.1.10: modular Adapter, Freeform documents/Candidates, explicit revision ancestry, strict raw Output Contract validation, Standalone KoboldCPP Runtime and optional SillyTavern bridge.
+- **Adapter 0.1.10** — P1.7-D: bounded manuscript-aware Context Builder, Novel/Co-writer target context, optional Beats, explicit revision draft selection, RP isolation, source map and token budget.
 - **Adapter 0.1.9** — P1.7-C: immutable Scene/Chapter candidate drafts, version history, patch links, explicit review/reject/accept, accepted pointer guards, append-only audit и fork snapshot format 3 с полной изоляцией draft history.
 - **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
 - **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
@@ -253,10 +257,13 @@ Schema 0.1.10; Adapter release — 0.1.11.0-rc1. Для Freeform/Scene/Chapter �
 - Предыдущие: Core 2.2.2/2.2.3, Adapter 0.1.1/0.1.2 (в `old/`).
 
 
-## Текущий статус Adapter 0.1.10 (2026-12-04)
+## Текущий статус Adapter 0.1.11 (2026-12-04)
 
-- P1.7-D Writing Context Builder: PASS в GitHub Actions run 47256441607.
-- Merge commit main 2f8e55184cb3caa4f6248700989f08568be2dbd4: повторный CI PASS, run 47256524890.
-- P1.7-C draft/acceptance/audit, migrations, branch snapshots, provenance и full regression suite: PASS в этих запусках.
-- P1.7-E (author-facing workflow/API и generation-to-candidate wiring): pending; design/acceptance gates — docs/ADAPTER_0.1.7_CHAPTER_SCENE_ENGINE_DESIGN.md.
-- Output Contract: не считать закрытым по результатам CI. Нужен свежий KoboldCPP behavioral run с сохранённым behavioral_report.txt и диагностикой каждого contract failure.
+- Core 2.2.4 сохранён; Schema 0.1.10; Adapter release 0.1.11.0-rc1.
+- Модульный Adapter, compatibility shims, migrations, provenance, L1-L5 context, hierarchy, immutable drafts/acceptance/audit и branch snapshots: CI PASS.
+- Freeform documents/Candidates и явная Revision для Freeform/Scene/Chapter с immutable parent linkage: CI PASS.
+- Standalone KoboldCPP Runtime/CLI и SillyTavern extension/server worker: CI PASS.
+- Последний проверенный workflow: run 47279718260, commit `7d832a52b9a91a3e57209ce28bcf2935bb57c383` — PASS.
+- P1.7-E реализован частично: отсутствуют standalone GUI, ручное редактирование Candidate в UI, Canon proposal review UI и authoring UI для создания manuscript hierarchy.
+- Live KoboldCPP/Gemma generation и актуальный Output Contract behavioral gate остаются непроверенными.
+- Работа ведётся изолированно в `work/novelforge-output-contract-e1-e8`; PR #3 открыт. `main` в этой серии изменений не менялся.
