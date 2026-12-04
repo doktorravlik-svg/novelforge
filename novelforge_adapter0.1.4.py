@@ -1919,7 +1919,7 @@ class Adapter:
         return True
 
     # ---------- единый orchestration (EVENT + UPDATE + INIT + SUMMARY атомарно) ----------
-    def validate_output_contract(self, branch_uid, raw_text):
+    def validate_output_contract(self, branch_uid, raw_text, user_correction=False):
         """Validate untouched model output against Core, Schema and Registry without writes.
 
         Branch-local event references are checked against all persisted event sequence
@@ -1940,7 +1940,47 @@ class Adapter:
             registry=registry,
             known_event_ids=known_event_ids,
             last_event_seq=last_event_seq,
+            user_correction=user_correction,
         )
+
+    def orchestrate_strict(self, branch_uid, message_uid, swipe_uid, expected_version, raw_text,
+                           user_correction=False, source_revision=None):
+        """Strict entry point: validate untouched output before any persistence.
+
+        Invalid output is rejected without quarantine or partial writes. A valid
+        prose-only response is a no-op. Valid state-bearing output is delegated to
+        the existing transactional orchestrator.
+        """
+        validation = self.validate_output_contract(
+            branch_uid, raw_text, user_correction=user_correction
+        )
+        if not validation["valid"]:
+            return {
+                "events": {}, "commit": "rejected", "inits": 0, "scenes": 0,
+                "summaries": 0, "errors": validation["diagnostics"],
+                "validation": validation,
+            }
+        if validation["status"] == "valid_no_state_change":
+            return {
+                "events": {}, "commit": "noop", "inits": 0, "scenes": 0,
+                "summaries": 0, "errors": [], "validation": validation,
+            }
+        if branch_uid is None:
+            diagnostic = {"code": "branch_required", "block": "message",
+                          "message": "state-bearing output requires a known branch"}
+            validation["valid"] = False
+            validation["status"] = "invalid"
+            validation["diagnostics"].append(diagnostic)
+            return {
+                "events": {}, "commit": "rejected", "inits": 0, "scenes": 0,
+                "summaries": 0, "errors": [diagnostic], "validation": validation,
+            }
+        result = self.orchestrate(
+            branch_uid, message_uid, swipe_uid, expected_version, raw_text,
+            user_correction=user_correction, source_revision=source_revision,
+        )
+        result["validation"] = validation
+        return result
 
     def orchestrate(self, branch_uid, message_uid, swipe_uid, expected_version, text,
                     user_correction=False, source_revision=None):
