@@ -147,6 +147,7 @@ class _Client:
     provider_name = "mock-provider"
     def __init__(self):
         self.block = False
+        self.cancel_seen = False
     def health(self):
         return {"model": "mock"}
     def chat(self, messages, model, profile=None, stream=False, on_update=None,
@@ -156,6 +157,7 @@ class _Client:
         if self.block:
             while cancel_event is not None and not cancel_event.is_set():
                 time.sleep(0.005)
+            self.cancel_seen = True
             raise RuntimeError("mock provider cancelled")
         return "Mock role report"
 
@@ -505,7 +507,22 @@ class AuthoringWebTests(unittest.TestCase):
                 break
             time.sleep(0.01)
         self.server.shutdown()
-        self.assertTrue(self.runtime.client.block)
+        self.assertTrue(self.runtime.client.cancel_seen)
+
+    def test_agent_role_concurrency_limit_returns_429(self):
+        self.runtime.client.block = True
+        for index in range(8):
+            status, _ = self.request("/api/agent-roles/run", {
+                "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                "request_uid": "capacity-" + str(index), "stream": True})
+            self.assertEqual(status, 202)
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-roles/run", {
+                "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                "request_uid": "capacity-overflow", "stream": True})
+        self.assertEqual(caught.exception.code, 429)
+        self.server.shutdown()
+        self.assertTrue(self.runtime.client.cancel_seen)
 
     def test_version_conflict_maps_to_409_and_unexpected_error_to_500(self):
         from novelforge_adapter.common import VersionConflict
