@@ -147,6 +147,14 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         raise ValueError("branch_uid is required")
                     self._send(200, {"ok": True, "proposals": adapter.list_canon_proposals(
                         branch_uid, status=status, target_type=target_type, target_uid=target_uid)})
+                elif parsed.path == "/api/editorial-review":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    object_type = (query.get("target_type") or [""])[0]
+                    target_uid = (query.get("target_uid") or [""])[0]
+                    if not branch_uid or not target_uid or object_type not in ("scene", "chapter"):
+                        raise ValueError("branch_uid, target_type (scene/chapter) and target_uid are required")
+                    self._send(200, {"ok": True, "review": adapter.review_writing_target(
+                        branch_uid, object_type, target_uid)})
                 elif parsed.path == "/api/audit":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     object_type = (query.get("target_type") or [""])[0]
