@@ -38,8 +38,9 @@ For a Scene, the scope starts at that scene. For a Chapter, it starts at the fir
 1. Re-runs the deterministic declared-continuity review for each downstream scene.
 2. Lists saved Agent Reports and classifies them as:
    - `direct_source`: report source target matches the selected target or affected scene;
-   - `context_reference`: stored context provenance explicitly references an affected scene UID;
-   - `branch_scope_unknown`: report is stale due to branch version change, but provenance cannot prove a direct relationship;
+   - `context_reference`: stored context provenance explicitly references a scene in the edited target (the selected Scene, or scenes in the selected Chapter);
+   - `downstream_source`: report was generated from a Candidate in a later affected Scene, but does not explicitly reference the edited target;
+   - `branch_scope_unknown`: report is stale due to branch version change, but provenance cannot prove a direct/context/downstream relationship;
    - `not_stale`: no stale marker is currently present.
 3. Returns counts and exact report/source IDs for inspection.
 
@@ -59,3 +60,10 @@ Agent Role POST now starts a background job and returns HTTP 202 with request UI
 - Evidence comes from author-declared metadata and stored Agent Report provenance only.
 - No prose inference, hidden LLM calls, automatic Canon updates or report rewriting.
 - The projections do not claim global chronological order across books; story-time is displayed as authored.
+
+
+### Metadata integrity and classification refinement
+
+Malformed persisted Scene metadata is surfaced as an explicit `declared_continuity_metadata_malformed` finding. When earlier-scene metadata is malformed, missing knowledge/event/presence evidence is reported as unknown rather than as a confirmed unmet prerequisite. This avoids turning unreadable declarations into false continuity claims.
+
+Impact classification distinguishes an exact source on the edited target, an explicit context reference to the edited Scene/Chapter, a Candidate source in a later affected Scene, stale reports whose relationship cannot be proven, and reports with no current stale marker. Counts include `downstream_source`. Reports remain immutable and branch-scoped; classification is read-only.

@@ -460,27 +460,35 @@ class DeclaredContinuityMixin:
         reports = self.list_agent_reports(branch_uid, limit=200)
         impacted_reports = []
         affected_ids = {r["scene_uid"] for r in affected}
+        changed_ids = ({target_uid} if target_type == "scene" else
+                       {r["scene_uid"] for r in target_rows})
         for report in reports:
-            direct = report.get("target_uid") == target_uid or (
-                bool(report.get("source_draft_uid")) and report.get("target_uid") in affected_ids)
+            source_target = report.get("target_uid")
+            source_type = report.get("target_type")
+            has_source_candidate = bool(report.get("source_draft_uid"))
+            direct = (source_target == target_uid or
+                      (target_type == "chapter" and source_type == "scene" and source_target in changed_ids))
             def references_scene(value):
                 if isinstance(value, str):
-                    return value in affected_ids
+                    return value in changed_ids
                 if isinstance(value, dict):
                     return any(references_scene(k) or references_scene(v) for k, v in value.items())
                 if isinstance(value, (list, tuple)):
                     return any(references_scene(item) for item in value)
                 return False
             referenced = references_scene(report.get("context_source_refs") or [])
+            downstream_source = (has_source_candidate and source_target in affected_ids
+                                 and source_target not in changed_ids)
             stale = bool(report.get("stale"))
             impact = ("direct_source" if direct else "context_reference" if referenced else
+                      "downstream_source" if downstream_source else
                       "branch_scope_unknown" if stale else "not_stale")
             impacted_reports.append({
                 "report_uid": report["report_uid"], "role_id": report["role_id"],
                 "created_at": report["created_at"], "stale": stale,
                 "stale_reasons": report.get("stale_reasons", []), "impact": impact,
                 "source_draft_uid": report.get("source_draft_uid"),
-                "target_type": report.get("target_type"), "target_uid": report.get("target_uid"),
+                "target_type": source_type, "target_uid": source_target,
             })
         return {
             "branch_uid": branch_uid, "target_type": target_type, "target_uid": target_uid,
@@ -490,6 +498,7 @@ class DeclaredContinuityMixin:
             "report_counts": {
                 "direct_source": sum(1 for r in impacted_reports if r["impact"] == "direct_source"),
                 "context_reference": sum(1 for r in impacted_reports if r["impact"] == "context_reference"),
+                "downstream_source": sum(1 for r in impacted_reports if r["impact"] == "downstream_source"),
                 "branch_scope_unknown": sum(1 for r in impacted_reports if r["impact"] == "branch_scope_unknown"),
                 "not_stale": sum(1 for r in impacted_reports if r["impact"] == "not_stale"),
             },

@@ -44,6 +44,20 @@ class DeclaredContinuityTests(unittest.TestCase):
             "requires": [{"character_uid": "char_a", "fact_id": "knows_secret"}]}})
         self.assertEqual(self.adapter.review_declared_continuity("b1", self.second["scene_uid"])["findings"], [])
 
+    def test_malformed_prior_metadata_is_reported_without_false_absence_claim(self):
+        self._set_metadata(self.first["scene_uid"], {})
+        self.adapter.db.exec(
+            "UPDATE writing_object_state SET metadata=? WHERE branch_uid='b1' AND object_type='scene' AND object_uid=?",
+            ("{malformed-json", self.first["scene_uid"]))
+        self.adapter.db.commit()
+        self._set_metadata(self.second["scene_uid"], {"continuity_review": {
+            "requires": [{"character_uid": "char_a", "fact_id": "knows_secret"}]}})
+        result = self.adapter.review_declared_continuity("b1", self.second["scene_uid"])
+        codes = {item["code"] for item in result["findings"]}
+        self.assertIn("declared_continuity_metadata_malformed", codes)
+        self.assertIn("declared_knowledge_state_unknown_due_to_malformed_metadata", codes)
+        self.assertNotIn("declared_knowledge_prerequisite_unmet", codes)
+
     def test_reports_unmet_knowledge_requirement(self):
         self._set_metadata(self.second["scene_uid"], {"continuity_review": {
             "requires": [{"character_uid": "char_a", "fact_id": "knows_secret"}]}})
