@@ -112,7 +112,7 @@ Former E8.
 
 ---
 
-## Addendum — verified state at HEAD 6d48ae25201045690caafb62a1281a54b0ccb0fa (2026-12-04)
+## Addendum — verified state at code HEAD 6c895f2329f54abd8b7d06988ca2599048dc4e7 (2026-12-04; later commits may be documentation-only)
 
 This addendum supersedes earlier Current progress statements where they conflict with the newer implementation. Historical phase descriptions and decision log remain useful for the original E1–E8 scope.
 
@@ -156,7 +156,7 @@ This addendum supersedes earlier Current progress statements where they conflict
 | Backup/Restore | Implemented | Automated tests; real user DB restore drill still required |
 | Runtime Profiles/Diagnostics/Cancel | Implemented | Automated tests; real provider cancellation varies by endpoint |
 | SillyTavern bridge | Implemented, optional | Source/worker CI; running ST 1.19.1 validation pending |
-| Agent Roles | Not implemented | Next development block |
+| Agent Roles | Backend MVP + CLI implemented | API/UI integration and report persistence remain |
 | Live 12-scenario behavior gate | Not run on current HEAD | docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md |
 
 ### Resume protocol after interruption
