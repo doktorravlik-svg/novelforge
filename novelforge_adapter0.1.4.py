@@ -1074,7 +1074,8 @@ class Adapter:
         tables = {}
         for table in ("entities","events","ledger","init_cards","summaries","scene_state",
                       "writing_object_state","writing_scene_notes","writing_scene_beats",
-                      "writing_scene_drafts","writing_chapter_drafts","writing_audit"):
+                      "writing_scene_drafts","writing_chapter_drafts","writing_audit",
+                      "writing_freeform_state","writing_freeform_drafts","writing_freeform_audit"):
             if table == "entities":
                 rows = self.db.query("SELECT * FROM entities WHERE branch_uid=? ORDER BY entity_uid",(branch_uid,))
             elif table == "writing_scene_drafts":
@@ -1083,6 +1084,9 @@ class Adapter:
                 rows = self.db.query("SELECT * FROM writing_chapter_drafts WHERE branch_uid=? ORDER BY chapter_uid,version_no",(branch_uid,))
             elif table == "writing_audit":
                 rows = self.db.query("SELECT * FROM writing_audit WHERE branch_uid=? ORDER BY created_at,audit_uid",(branch_uid,))
+            elif table in ("writing_freeform_state","writing_freeform_drafts","writing_freeform_audit"):
+                order = {"writing_freeform_state":"document_uid", "writing_freeform_drafts":"document_uid,version_no", "writing_freeform_audit":"created_at,audit_uid"}[table]
+                rows = self.db.query("SELECT * FROM %s WHERE branch_uid=? ORDER BY %s" % (table,order),(branch_uid,))
             else:
                 rows = self.db.query("SELECT * FROM %s WHERE branch_uid=? AND lifecycle_state='active' ORDER BY rowid" % table,
                                      (branch_uid,))
@@ -1159,6 +1163,31 @@ class Adapter:
                     "draft_uid":mapping[row["draft_uid"]],"branch_uid":child_uid,
                     "parent_draft_uid":mapping.get(old_parent)})
 
+        freeform_draft_map = {r["draft_uid"]:"fdraft-"+uuid.uuid4().hex[:16]
+                              for r in tables.get("writing_freeform_drafts",[])}
+        for row in tables.get("writing_freeform_drafts",[]):
+            old_parent = row.get("parent_draft_uid")
+            if old_parent is not None and old_parent not in freeform_draft_map:
+                raise StorageError("fork snapshot has unresolved freeform parent draft reference")
+            self._insert_copied_row("writing_freeform_drafts",row,{
+                "draft_uid":freeform_draft_map[row["draft_uid"]], "branch_uid":child_uid,
+                "parent_draft_uid":freeform_draft_map.get(old_parent)})
+
+        for row in tables.get("writing_freeform_state",[]):
+            old_accepted = row.get("accepted_draft_uid")
+            if old_accepted is not None and old_accepted not in freeform_draft_map:
+                raise StorageError("fork snapshot has unresolved freeform accepted pointer")
+            self._insert_copied_row("writing_freeform_state",row,{
+                "branch_uid":child_uid,"accepted_draft_uid":freeform_draft_map.get(old_accepted)})
+
+        for row in tables.get("writing_freeform_audit",[]):
+            old_draft = row.get("draft_uid")
+            if old_draft is not None and old_draft not in freeform_draft_map:
+                raise StorageError("fork snapshot has unresolved freeform audit draft reference")
+            self._insert_copied_row("writing_freeform_audit",row,{
+                "audit_uid":"faudit-"+uuid.uuid4().hex[:16], "branch_uid":child_uid,
+                "draft_uid":freeform_draft_map.get(old_draft), "is_baseline":1})
+
         for row in tables.get("writing_audit",[]):
             mapping = scene_draft_map if row["object_type"] == "scene" else chapter_draft_map
             old_draft = row.get("draft_uid")
@@ -1179,7 +1208,8 @@ class Adapter:
     def _verify_materialized_snapshot(self, child_uid, snapshot):
         expected = snapshot["tables"]
         for table in ("entities","events","ledger","init_cards","summaries","scene_state",
-                      "writing_object_state","writing_scene_notes","writing_scene_beats","writing_scene_drafts","writing_chapter_drafts","writing_audit"):
+                      "writing_object_state","writing_scene_notes","writing_scene_beats","writing_scene_drafts","writing_chapter_drafts","writing_audit",
+                      "writing_freeform_state","writing_freeform_drafts","writing_freeform_audit"):
             count = self.db.query("SELECT COUNT(*) AS n FROM %s WHERE branch_uid=?" % table,(child_uid,))[0]["n"]
             if count != len(expected.get(table,[])):
                 raise StorageError("fork materialization row-count mismatch: "+table)
@@ -2264,6 +2294,160 @@ class Adapter:
             except sqlite3.Error: pass
             raise
 
+
+    # ---------- Freeform manuscript manager ----------
+    def create_freeform_document(self, branch_uid, title="", document_uid=None, metadata=None, actor="user"):
+        """Create a stable story-level freeform document and its branch-local state."""
+        if not self.db.query("SELECT 1 FROM branches WHERE branch_uid=?", (branch_uid,)):
+            raise StorageError("unknown branch")
+        branch = self.db.query("SELECT story_uid FROM branches WHERE branch_uid=?", (branch_uid,))[0]
+        document_uid = document_uid or ("fdoc-" + uuid.uuid4().hex)
+        if not isinstance(title, str):
+            raise StorageError("freeform document title must be text")
+        self.db.begin()
+        try:
+            existing = self.db.query("SELECT story_uid FROM writing_freeform_documents WHERE document_uid=?",
+                                     (document_uid,))
+            if existing and existing[0]["story_uid"] != branch["story_uid"]:
+                raise StorageError("freeform document belongs to another story")
+            if not existing:
+                self.db.exec("INSERT INTO writing_freeform_documents "
+                             "(document_uid,story_uid,title,metadata,created_at,updated_at) VALUES (?,?,?,?,?,?)",
+                             (document_uid,branch["story_uid"],title,
+                              json.dumps(metadata or {},ensure_ascii=False,sort_keys=True),now_ts(),now_ts()))
+            state = self.db.query("SELECT 1 FROM writing_freeform_state WHERE branch_uid=? AND document_uid=?",
+                                  (branch_uid,document_uid))
+            if not state:
+                self.db.exec("INSERT INTO writing_freeform_state "
+                             "(branch_uid,document_uid,status,accepted_draft_uid,metadata,updated_at) "
+                             "VALUES (?,?,'drafting',NULL,'{}',?)", (branch_uid,document_uid,now_ts()))
+            self.db.exec("INSERT INTO writing_freeform_audit "
+                         "(audit_uid,branch_uid,document_uid,action,reason,actor,created_at) "
+                         "VALUES (?,?,?,'document_created','',?,?)",
+                         ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,actor,now_ts()))
+            self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
+                         (branch_uid,))
+            result = dict(self.db.query("SELECT * FROM writing_freeform_documents WHERE document_uid=?",
+                                        (document_uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def create_freeform_draft(self, branch_uid, document_uid, content, expected_version,
+                              source_type="manual", parent_draft_uid=None, reason="", actor="user",
+                              source_message_uid=None, source_swipe_uid=None, source_revision=None, metadata=None):
+        """Create an immutable freeform Candidate; never changes its accepted pointer."""
+        if not isinstance(content,str) or not content.strip():
+            raise StorageError("freeform draft content must be non-empty")
+        if source_type not in ("generation","manual","revision","import"):
+            raise StorageError("invalid freeform draft source_type")
+        if source_revision is not None and (isinstance(source_revision,bool) or not isinstance(source_revision,int) or source_revision<1):
+            raise StorageError("source_revision must be a positive integer")
+        self.db.begin()
+        try:
+            current = self.get_state_version(branch_uid)
+            if current != expected_version:
+                raise VersionConflict("branch state changed: expected %d, got %d" % (expected_version,current))
+            state = self.db.query("SELECT status FROM writing_freeform_state WHERE branch_uid=? AND document_uid=?",
+                                  (branch_uid,document_uid))
+            if not state:
+                raise StorageError("freeform document must be created for this branch before adding a Candidate")
+            doc = self.db.query("SELECT 1 FROM writing_freeform_documents d JOIN branches b "
+                                "ON b.story_uid=d.story_uid WHERE d.document_uid=? AND b.branch_uid=?",
+                                (document_uid,branch_uid))
+            if not doc:
+                raise StorageError("freeform document does not belong to branch story")
+            if parent_draft_uid is not None and not self.db.query(
+                "SELECT 1 FROM writing_freeform_drafts WHERE branch_uid=? AND document_uid=? AND draft_uid=?",
+                (branch_uid,document_uid,parent_draft_uid)):
+                raise StorageError("parent freeform draft must belong to same branch and document")
+            version = self.db.query("SELECT COALESCE(MAX(version_no),0)+1 AS n FROM writing_freeform_drafts "
+                                    "WHERE branch_uid=? AND document_uid=?", (branch_uid,document_uid))[0]["n"]
+            draft_uid = "fdraft-" + uuid.uuid4().hex
+            content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+            self.db.exec("INSERT INTO writing_freeform_drafts "
+                "(draft_uid,branch_uid,document_uid,version_no,content,content_hash,status,source_type,"
+                "source_message_uid,source_swipe_uid,source_revision,parent_draft_uid,reason,metadata,created_at,accepted_at) "
+                "VALUES (?,?,?,?,?,?,'candidate',?,?,?,?,?,?,?, ?,NULL)",
+                (draft_uid,branch_uid,document_uid,version,content,content_hash,source_type,
+                 source_message_uid,source_swipe_uid,source_revision,parent_draft_uid,reason,
+                 json.dumps(metadata or {},ensure_ascii=False,sort_keys=True),now_ts()))
+            self.db.exec("INSERT INTO writing_freeform_audit "
+                "(audit_uid,branch_uid,document_uid,draft_uid,action,after_hash,reason,actor,"
+                "source_message_uid,source_swipe_uid,source_revision,created_at) "
+                "VALUES (?,?,?,? ,?,?, ?,?,?,?,?,?)",
+                ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,draft_uid,
+                 "patch_created" if parent_draft_uid else "candidate_created",content_hash,reason,actor,
+                 source_message_uid,source_swipe_uid,source_revision,now_ts()))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid,expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed during freeform Candidate creation")
+            result = dict(self.db.query("SELECT * FROM writing_freeform_drafts WHERE draft_uid=?",(draft_uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def list_freeform_drafts(self, branch_uid, document_uid):
+        return [dict(r) for r in self.db.query(
+            "SELECT * FROM writing_freeform_drafts WHERE branch_uid=? AND document_uid=? ORDER BY version_no",
+            (branch_uid,document_uid))]
+
+    def accept_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version,
+                              reason="", actor="user"):
+        """Explicitly accept one branch-local freeform Candidate."""
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            rows = self.db.query("SELECT * FROM writing_freeform_drafts WHERE branch_uid=? AND document_uid=? AND draft_uid=?",
+                                 (branch_uid,document_uid,draft_uid))
+            if not rows or rows[0]["status"] not in ("candidate","review"):
+                raise StorageError("only candidate/review freeform drafts can be accepted")
+            draft = dict(rows[0])
+            if hashlib.sha256(draft["content"].encode("utf-8")).hexdigest() != draft["content_hash"]:
+                raise StorageError("freeform draft content hash mismatch")
+            state = self.db.query("SELECT accepted_draft_uid FROM writing_freeform_state WHERE branch_uid=? AND document_uid=?",
+                                  (branch_uid,document_uid))
+            if not state:
+                raise StorageError("freeform state is missing")
+            old_uid = state[0]["accepted_draft_uid"]
+            old_hash = None
+            if old_uid:
+                old = self.db.query("SELECT content_hash FROM writing_freeform_drafts WHERE branch_uid=? "
+                                    "AND document_uid=? AND draft_uid=? AND status='accepted'",
+                                    (branch_uid,document_uid,old_uid))
+                if not old:
+                    raise StorageError("freeform accepted pointer is invalid")
+                old_hash = old[0]["content_hash"]
+            self.db.exec("UPDATE writing_freeform_drafts SET status='accepted',accepted_at=? WHERE draft_uid=?",
+                         (now_ts(),draft_uid))
+            if old_uid:
+                self.db.exec("UPDATE writing_freeform_drafts SET status='archived' WHERE draft_uid=?",(old_uid,))
+            self.db.exec("UPDATE writing_freeform_state SET accepted_draft_uid=?,status='accepted',updated_at=? "
+                         "WHERE branch_uid=? AND document_uid=?",
+                         (draft_uid,now_ts(),branch_uid,document_uid))
+            self.db.exec("INSERT INTO writing_freeform_audit "
+                "(audit_uid,branch_uid,document_uid,draft_uid,action,before_hash,after_hash,reason,actor,"
+                "source_message_uid,source_swipe_uid,source_revision,created_at) "
+                "VALUES (?,?,?,?, 'accepted',?,?,?,?,?,?,?,?)",
+                ("faudit-"+uuid.uuid4().hex,branch_uid,document_uid,draft_uid,old_hash,draft["content_hash"],
+                 reason,actor,draft.get("source_message_uid"),draft.get("source_swipe_uid"),
+                 draft.get("source_revision"),now_ts()))
+            if self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=? AND state_version=?",
+                            (branch_uid,expected_version)).rowcount != 1:
+                raise VersionConflict("branch state changed during freeform acceptance")
+            result = dict(self.db.query("SELECT * FROM writing_freeform_drafts WHERE draft_uid=?",(draft_uid,))[0])
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
+
     def create_candidate_from_raw(self, branch_uid, object_type, object_uid, raw_text,
                                   expected_version, mode="Novel", task="scene_generation",
                                   source_message_uid=None, source_swipe_uid=None,
@@ -2303,6 +2487,35 @@ class Adapter:
                             "message": "validated response contains no manuscript prose"}],
             }
 
+        if object_type == "freeform":
+            content_hash = hashlib.sha256(prose.encode("utf-8")).hexdigest()
+            existing = self.db.query(
+                "SELECT * FROM writing_freeform_drafts WHERE branch_uid=? AND document_uid=? "
+                "AND source_type='generation' AND source_message_uid=? AND source_swipe_uid=? "
+                "AND source_revision=? ORDER BY version_no DESC",
+                (branch_uid, object_uid, source_message_uid, source_swipe_uid, source_revision))
+            if existing:
+                previous = dict(existing[0])
+                previous_meta = json.loads(previous.get("metadata") or "{}")
+                if (previous.get("content_hash") == content_hash
+                        and previous_meta.get("generation", {}).get("raw_sha256") == validation.get("raw_sha256")):
+                    return {"status":"existing","candidate":previous,"validation":validation,
+                            "proposed_state":validation["blocks"]}
+                raise StorageError("generation source identity already has a different Freeform Candidate payload")
+            metadata = {
+                "generation": {"raw_response":raw_text,"raw_sha256":validation.get("raw_sha256"),
+                    "prose_ranges":validation.get("prose_ranges",[]),
+                    "validator_version":validation.get("validator_version"),
+                    "core_version":validation.get("core_version"),"schema_version":validation.get("schema_version"),
+                    "mode":mode,"task":task,"source_state_version":expected_version},
+                "proposed_state":validation["blocks"]}
+            candidate = self.create_freeform_draft(
+                branch_uid, object_uid, prose, expected_version, source_type="generation",
+                parent_draft_uid=parent_draft_uid, reason=reason, actor=actor,
+                source_message_uid=source_message_uid, source_swipe_uid=source_swipe_uid,
+                source_revision=source_revision, metadata=metadata)
+            return {"status":"candidate_created","candidate":candidate,"validation":validation,
+                    "proposed_state":validation["blocks"]}
         table, object_col = self._draft_table(object_type)
         content_hash = hashlib.sha256(prose.encode("utf-8")).hexdigest()
         if source_message_uid is not None and source_swipe_uid is not None and source_revision is not None:
