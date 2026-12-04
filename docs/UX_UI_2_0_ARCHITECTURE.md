@@ -131,7 +131,7 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - [x] Map every current DOM panel and JS handler to one of the three panes/tabs.
 - [x] Add semantic layout wrappers and CSS Grid without moving API/business logic.
 - [x] Add Inspector tab state and accessible tab keyboard behavior.
-- [x] Add collapsible left/right panes and Zen mode.
+- [x] Add collapsible left/right panes, keyboard/pointer resize handles and Zen mode.
 - [x] Add responsive layout; branch state remains managed by existing branch selection logic.
 - [x] Add status bar with local SQLite and provider-locality caveat.
 - [x] Add Paper/Obsidian/Sepia themes.

@@ -305,7 +305,7 @@ python contract_smoke_check.py
 - Standalone Authoring Desk перестроен из двух колонок в три рабочие области: Project Navigator слева (с active branch dropdown), Writing Surface по центру, Inspector справа.
 - Inspector получил четыре вкладки: Scene & Canon, Agents, Candidates, Checks. Все существующие 117 DOM IDs сохранены; проверка на потерю ID пройдена при подготовке изменения.
 - Все прежние функциональные панели и JS handlers сохранены и перемещены по назначению: Candidate list/compare, Agent Roles/Saved Reports, Canon/Scene details, timelines/events/impact/context/editorial/integrity checks.
-- Добавлены Zen mode, скрытие Navigator/Inspector, Paper/Obsidian/Sepia themes и локальное сохранение только UI preferences.
+- Добавлены Zen mode, скрытие Navigator/Inspector, Paper/Obsidian/Sepia themes, resizable pane separators (pointer + keyboard) и локальное сохранение только UI preferences.
 - Status bar явно сообщает о local SQLite и не объявляет неизвестный OpenAI-compatible endpoint локальным; для KoboldCpp показывает local inference.
 - На узких экранах интерфейс перестраивается в адаптивную колонную компоновку. Реальные drag-resize handles, dropdown branch switcher, global search и rich editor остаются следующими улучшениями, не входят в эту первую UI foundation итерацию.
 - Добавлены UI syntax/structure assertions в tests/test_authoring_ui_js.py. Не считать Phase A полностью закрытой до зелёного CI на новом HEAD и ручного визуального прогона браузера.
