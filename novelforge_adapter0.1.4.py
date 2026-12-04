@@ -2529,7 +2529,8 @@ class Adapter:
                                   expected_version, mode="Novel", task="scene_generation",
                                   source_message_uid=None, source_swipe_uid=None,
                                   source_revision=None, parent_draft_uid=None,
-                                  reason="generated candidate", actor="assistant"):
+                                  reason="generated candidate", actor="assistant",
+                                  capture_fidelity="raw_input"):
         """Validate raw generation and create an immutable prose-only Candidate.
 
         Service records remain proposals in metadata; this method never persists
@@ -2584,7 +2585,8 @@ class Adapter:
                     "prose_ranges":validation.get("prose_ranges",[]),
                     "validator_version":validation.get("validator_version"),
                     "core_version":validation.get("core_version"),"schema_version":validation.get("schema_version"),
-                    "mode":mode,"task":task,"source_state_version":expected_version},
+                    "mode":mode,"task":task,"source_state_version":expected_version,
+                    "capture_fidelity":capture_fidelity},
                 "proposed_state":validation["blocks"]}
             candidate = self.create_freeform_draft(
                 branch_uid, object_uid, prose, expected_version, source_type="generation",
@@ -2624,6 +2626,7 @@ class Adapter:
                 "mode": mode,
                 "task": task,
                 "source_state_version": expected_version,
+                "capture_fidelity": capture_fidelity,
             },
             "proposed_state": validation["blocks"],
         }
