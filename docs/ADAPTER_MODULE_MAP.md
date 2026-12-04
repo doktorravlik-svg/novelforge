@@ -81,4 +81,7 @@ Agent Roles contract:
 - Reports remain ephemeral and are not persisted by the UI/API.
 
 
-Agent Report persistence is planned as a separate Adapter subsystem and schema migration 0.1.12; it is not implemented yet. See docs/AGENT_REPORT_PERSISTENCE_DESIGN.md. Do not store reports in manuscript drafts, Canon, Ledger or branch snapshots.
+Agent Report persistence is implemented in novelforge_adapter/agent_reports.py with schema migration 0.1.12. Reports are immutable, branch-scoped auxiliary artifacts; forks do not copy them, and SQLite backup includes them. See docs/AGENT_REPORT_PERSISTENCE_DESIGN.md. Do not store reports in manuscript drafts, Canon, Ledger or branch snapshots.
+
+
+| agent_reports.py | Immutable Agent Report storage, branch/source provenance, stale detection, idempotent save/read/list; no Canon or manuscript mutation |
