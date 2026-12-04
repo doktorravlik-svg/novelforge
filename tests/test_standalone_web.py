@@ -13,6 +13,7 @@ class _Adapter:
         self.documents = []
         self.drafts = []
         self.version = 1
+        self.agent_reports = []
 
     def list_branches(self):
         return list(self.branches)
@@ -83,6 +84,22 @@ class _Adapter:
 
     def get_state_version(self, branch_uid):
         return self.version
+
+    def save_agent_report(self, report):
+        item = dict(report)
+        item["report_uid"] = "areport-" + str(len(self.agent_reports) + 1)
+        item["persisted"] = True
+        self.agent_reports.append(item)
+        return item
+
+    def list_agent_reports(self, branch_uid, role_id=None, limit=50):
+        return [x for x in self.agent_reports if x["branch_uid"] == branch_uid][:limit]
+
+    def get_agent_report(self, branch_uid, report_uid):
+        for item in self.agent_reports:
+            if item["branch_uid"] == branch_uid and item["report_uid"] == report_uid:
+                return item
+        raise ValueError("unknown Agent Report")
 
     def review_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version, **kwargs):
         return self._change(draft_uid, "review")
@@ -269,6 +286,25 @@ class AuthoringWebTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:
             self.request("/api/agent-roles/run", {
                 "role_id": "unknown", "branch_uid": "b1", "prompt": "Run"})
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_agent_report_save_requires_server_cached_result_and_history(self):
+        _, run = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1",
+            "prompt": "Suggest a scene direction", "request_uid": "persist-me"})
+        self.assertEqual(run["agent_role"]["kind"], "report")
+        status, saved = self.request("/api/agent-reports/save", {"request_uid": "persist-me"})
+        self.assertEqual(status, 201)
+        self.assertEqual(saved["report"]["report_uid"], "areport-1")
+        _, history = self.request("/api/agent-reports?branch_uid=b1")
+        self.assertEqual(len(history["reports"]), 1)
+        _, detail = self.request("/api/agent-reports/areport-1?branch_uid=b1")
+        self.assertEqual(detail["report"]["report"], "Mock role report")
+
+    def test_agent_report_save_rejects_browser_supplied_content(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-reports/save", {
+                "request_uid": "not-generated-here", "report": "forged content"})
         self.assertEqual(caught.exception.code, 400)
 
     def test_agent_role_cancel_route(self):
