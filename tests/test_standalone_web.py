@@ -30,6 +30,22 @@ class _Adapter:
     def create_draft(self, branch_uid, object_type, object_uid, content, expected_version, **kwargs):
         return {"draft_uid": "scene-draft", "status": "candidate"}
 
+    def get_writing_target(self, branch_uid, object_type, object_uid):
+        return {"object": {"title": "Scene"}, "state": {"outline_text": "Goal"},
+                "notes": [], "beats": []}
+
+    def audit_writing_target(self, branch_uid, object_type, object_uid):
+        return {"finding_count": 0, "findings": [], "scope": "deterministic_structure_and_candidate_integrity",
+                "semantic_continuity_checked": False}
+
+    def save_writing_outline(self, branch_uid, object_type, object_uid, outline_text, expected_version):
+        self.version += 1
+        return {"state": {"outline_text": outline_text}}
+
+    def update_writing_metadata(self, branch_uid, object_type, object_uid, fields, expected_version):
+        self.version += 1
+        return {"object": fields}
+
     def list_freeform_documents(self, branch_uid):
         return [x for x in self.documents if x["branch_uid"] == branch_uid]
 
@@ -87,6 +103,13 @@ class _Runtime:
         self.client = _Client()
         self.model = "mock-model"
         self.calls = []
+
+    def _build_context(self, branch_uid, mode, task, target_type, target_uid, pov_char,
+                       participants, budget, selected_draft_uid=None, include_notes=True,
+                       include_beats=False, scene_window=1):
+        return {"blocks": [{"rec_type": "writing_target", "field_path": target_type,
+                            "now_value": "Preview"}], "source_map": [], "dropped": [],
+                "est_tokens": 42, "layers": {}, "fail_closed": False}
 
     def generate(self, branch_uid, prompt, **kwargs):
         self.calls.append((branch_uid, prompt, kwargs))
@@ -147,6 +170,24 @@ class AuthoringWebTests(unittest.TestCase):
             "branch_uid": "b1", "object_type": "project", "title": "Novel"})
         self.assertEqual(status, 201)
         self.assertEqual(created["object"]["title"], "Novel")
+
+    def test_writing_details_context_preview_and_audit_routes(self):
+        self.adapter.ensure_branch("b1", "s1", "standalone")
+        _, details = self.request("/api/writing/details?branch_uid=b1&target_type=scene&target_uid=sc1")
+        self.assertEqual(details["details"]["object"]["title"], "Scene")
+        _, audit = self.request("/api/audit?branch_uid=b1&target_type=scene&target_uid=sc1")
+        self.assertFalse(audit["audit"]["semantic_continuity_checked"])
+        _, context = self.request("/api/context?branch_uid=b1&target_type=scene&target_uid=sc1")
+        self.assertEqual(context["context"]["estimated_tokens"], 42)
+        self.assertEqual(context["context"]["blocks"][0]["now_value"], "Preview")
+
+    def test_writing_save_route_uses_optimistic_version(self):
+        self.adapter.ensure_branch("b1", "s1", "standalone")
+        status, result = self.request("/api/writing/save", {"branch_uid": "b1",
+            "target_type": "chapter", "target_uid": "ch1", "expected_version": 1,
+            "action": "outline", "outline_text": "Chapter purpose"})
+        self.assertEqual(status, 200)
+        self.assertEqual(result["state_version"], 2)
 
     def test_generation_can_target_scene_or_chapter(self):
         self.request("/api/generate", {"branch_uid": "b1", "target_type": "scene",
