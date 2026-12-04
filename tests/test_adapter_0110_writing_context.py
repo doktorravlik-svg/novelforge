@@ -38,8 +38,8 @@ def test_novel_context_selects_relevant_manuscript_data():
         c=a.db.conn
         c.execute("INSERT INTO writing_object_state(branch_uid,object_type,object_uid,outline_text,updated_at) VALUES(?,?,?,?,?)",
                   ("parent","chapter","ch1","Chapter goal: reveal the hidden alliance.",2))
-        c.execute("INSERT INTO writing_object_state(branch_uid,object_type,object_uid,outline_text,updated_at) VALUES(?,?,?,?,?)",
-                  ("parent","scene","sc1","Scene goal: confront the courier.",2))
+        c.execute("INSERT INTO writing_object_state(branch_uid,object_type,object_uid,status,outline_text,updated_at) VALUES(?,?,?,?,?,?)",
+                  ("parent","scene","sc1","drafting","Scene goal: confront the courier.",2))
         c.execute("INSERT INTO writing_scene_notes VALUES(?,?,?,?,?,?,?,?,?)",
                   ("n1","parent","sc1","continuity","The courier has a broken left hand.",0,"active",2,2))
         c.execute("INSERT INTO writing_scene_beats VALUES(?,?,?,?,?,?,?,?,?,?,?)",
@@ -54,6 +54,10 @@ def test_novel_context_selects_relevant_manuscript_data():
         assert not any("The courier refuses the offer." in x for x in values), "beats are opt-in"
         assert any(x["reason"]=="bounded_previous_current_next_scene_index" for x in pack["source_map"])
         assert pack["writing_context"] is True and pack["writing"]["scene_uid"]=="sc1"
+        target_block=next(x for x in pack["blocks"] if x["rec_type"]=="writing_target")
+        assert '"branch_status": "drafting"' in target_block["now_value"]
+        neighbor_block=next(x for x in pack["blocks"] if x["rec_type"]=="writing_scene_index")
+        assert '"status": "drafting"' in neighbor_block["now_value"]
         pack_beats=a.build_writing_context("parent","pov-a",["pov-a"],object_type="scene",object_uid="sc1",
                                            budget=3000,include_beats=True)
         assert any("The courier refuses the offer." in x.get("now_value","") for x in pack_beats["blocks"])
