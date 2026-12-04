@@ -135,7 +135,7 @@ class StandaloneRuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "task='revision'"):
             runtime.generate("branch-1", "Revise.", target_type="scene",
                 target_uid="scene-1", selected_draft_uid="draft-1")
-        with self.assertRaisesRegex(ValueError, "Scene or Chapter"):
+        with self.assertRaisesRegex(ValueError, "manuscript target"):
             runtime.generate("branch-1", "Revise.", selected_draft_uid="draft-1",
                 task="revision")
 
