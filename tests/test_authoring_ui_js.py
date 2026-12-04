@@ -14,6 +14,9 @@ assert "function downloadAgentReport" in html, "Agent Reports must support Markd
 assert "agentReportCompareA" in html and "agentReportCompareB" in html, "Saved reports must have two comparison selectors"
 assert "async function compareAgentReports" in html, "Saved reports must support side-by-side comparison"
 assert "agentReportActionsMarkup" in html, "Both ephemeral and saved reports must expose export actions"
+assert 'id="continuity-requires"' in html and 'id="continuity-arrivals"' in html, "Continuity editor must expose structured declaration groups"
+assert "function collectContinuityForm" in html, "Structured continuity declarations must serialize to the existing API payload"
+assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available and importable"
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
     stream.write("\n".join(scripts))
     path = stream.name
