@@ -108,3 +108,63 @@ Former E8.
 - 2026-12-04: Execution plan consolidated from E0–E8 into four phases without dropping acceptance gates.
 - 2026-12-04: Core 2.2.4 prompts and machine Schema are both normative; conflicts must be recorded and resolved explicitly.
 - 2026-12-04: The previous 0/12 behavioral result remains unclassified until the full Registry and case-level diagnostics are used.
+
+
+---
+
+## Addendum — verified state at HEAD 6d48ae25201045690caafb62a1281a54b0ccb0fa (2026-12-04)
+
+This addendum supersedes earlier Current progress statements where they conflict with the newer implementation. Historical phase descriptions and decision log remain useful for the original E1–E8 scope.
+
+### Implemented after the earlier progress snapshot
+
+- Standalone Authoring Desk hierarchy CRUD and Chapter/Scene editing metadata.
+- Candidate comparison and manual editing create immutable child Candidate versions; they do not overwrite prior versions.
+- Canon Proposal workflow in Adapter, CLI, HTTP API and Authoring Desk: extraction from Candidate, pending review, explicit approve/reject, explicit apply. Approval is not application.
+- Declared Continuity Metadata supports knowledge, event prerequisites/establishments, presence requirements, arrivals and departures. Deterministic review walks ordered scenes in the same book; it does not infer facts from prose.
+- Editorial Review aggregates integrity and declared-continuity findings with stable finding IDs, recommendations, evidence and source references. It is read-only; no LLM call and no manuscript/Candidate/Canon mutation.
+- Standalone Runtime has verified SQLite backup/restore, named profiles, cancellation/request IDs, bounded privacy-preserving diagnostics, provider-neutral transport selection, KoboldCPP and OpenAI-compatible endpoints.
+- Windows BAT setup/menu includes provider selection/configuration; PowerShell is not a required daily interaction.
+- CI on this exact HEAD: push run 47315980434 and PR run 47315987716 both completed successfully. Main remains at frozen base a90b7351b3fe1444639428a973be2f4856c04257; PR #3 remains open and unmerged.
+
+### Corrected remaining work
+
+1. P0 — Keep this plan, README, module map, Candidate workflow and the dedicated Project Handoff synchronized. Do not treat historical pending lists as current.
+2. P0 — Execute local Windows/KoboldCPP behavioral gate and optional SillyTavern runtime checks separately. Record exact provider/model/version, command, scenario-level report and failures. CI PASS is not live-model PASS.
+3. P1 — Agent Roles: implement a provider-agnostic, opt-in role registry and execution service. Initial roles: Planner, Writer, Continuity Editor, Line Editor, Reader. Writer alone may create a manuscript Candidate through the existing Candidate workflow. Other roles return evidence-linked reports only. No automatic Canon writes, Candidate acceptance, hidden multi-call chain or default sequence.
+4. P1 — Persisted/versioned Agent Reports only after a clear schema and branch/source provenance design. Reports stay separate from manuscript drafts and Canon.
+5. P1 — Extend structured author declarations and timeline evidence only where tests demonstrate gaps. Do not introduce prose-based location/knowledge inference as a deterministic fact.
+6. P2 — Add Anthropic Messages and Google Gemini only as distinct transports with dedicated tests; never route native APIs through the OpenAI-compatible client.
+7. P2 — Add author intent/current focus, subplot/promise tracking, impact/staleness indicators and portable project export only as bounded, author-controlled workflows.
+
+### Current verification matrix
+
+| Area | State | Evidence / remaining gate |
+|---|---|---|
+| Adapter/Core/schema/registry/SQLite migrations | Implemented | Current CI success; retain migration and compatibility regression |
+| Branch snapshots and lifecycle | Implemented | Automated regression; destructive recovery scenarios remain local audit targets |
+| Freeform/Scene/Chapter Candidates | Implemented | Automated tests and UI/API coverage |
+| Candidate immutability/acceptance | Implemented | Automated tests; author UX local manual pass pending |
+| Writing Context Builder | Implemented | Unit/CI coverage; inspect real prompt with local model |
+| Standalone Runtime without ST | Implemented | Mock/CI coverage; Windows + local model live gate pending |
+| KoboldCPP transport | Implemented | No live run against user's local model in this session |
+| OpenAI-compatible transports | Implemented | Mock transport tests; real endpoints not checked |
+| Native Anthropic/Gemini | Not implemented | Separate adapters required |
+| Canon Proposals | Implemented | Adapter tests + UI/API; live author workflow manual pass pending |
+| Declared Continuity Review | Implemented | Unit tests for knowledge/event/presence/arrival/departure; no semantic prose inference |
+| Editorial Review / Integrity Audit | Implemented | Read-only deterministic tests; no LLM prose review |
+| Backup/Restore | Implemented | Automated tests; real user DB restore drill still required |
+| Runtime Profiles/Diagnostics/Cancel | Implemented | Automated tests; real provider cancellation varies by endpoint |
+| SillyTavern bridge | Implemented, optional | Source/worker CI; running ST 1.19.1 validation pending |
+| Agent Roles | Not implemented | Next development block |
+| Live 12-scenario behavior gate | Not run on current HEAD | docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md |
+
+### Resume protocol after interruption
+
+1. Read docs/PROJECT_HANDOFF_2026-12-04.md first.
+2. Confirm branch work/novelforge-output-contract-e1-e8, HEAD and PR #3 status from GitHub; never assume the saved SHA is still current.
+3. Read the latest commit and CI run; if the branch advanced, update this matrix before coding.
+4. Read docs/ADAPTER_MODULE_MAP.md before changing Adapter modules and docs/MODEL_PROVIDERS.md before changing Runtime transports.
+5. Make changes only on the work branch. Do not merge, rebase, cherry-pick or modify main.
+6. Run focused tests and CI. Record exact run IDs and commit SHA.
+7. Keep local-only gates explicitly pending until evidence is supplied by an actual local run.
