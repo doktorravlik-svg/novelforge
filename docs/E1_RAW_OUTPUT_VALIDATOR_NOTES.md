@@ -105,14 +105,14 @@ Implemented on the isolated branch:
 - Added an injected ledger-write failure test proving the transaction rolls back event insertion, ledger changes, message revision, quarantine and branch version.
 - Reworked run_behavioral_tests.py to load the full production Registry, call orchestrate_strict(), preserve complete raw responses and diagnostics in JSON output, and classify syntax/registry/schema-semantic/harness failures separately. It now selects exactly one matching Core mode prompt per scenario (Universal/Novel/RP); unknown modes fail closed.
 
-Latest verified CI run #286 at 312420ce4aaed68deacc2219713f642cb6a135f5: all 17 workflow steps passed, including behavioral Registry/JSON tests, mode-specific prompt selection, expanded block fixtures, parser parity, mixed valid/invalid zero-write proof, rollback injection and the complete pre-existing regression suite.
+Latest verified CI run #293 at d28ae917bb0c8a19c678642d7cc03b92f13e92a4: all 17 workflow steps passed, including behavioral Registry/JSON tests, mode-specific prompt selection, expanded block fixtures, parser block-count parity, mixed valid/invalid zero-write proof, early/late rollback injection and the complete pre-existing regression suite.
 
 ### Remaining E1 work before sign-off
 
-- Add exhaustive paired/crossed/nested-tag fixtures and full valid examples for every supported block variant, including INIT:LOCATION, SUMMARY:CHAPTER/ARC and off-screen EVENT.
+- Expand malformed-tag and paired/crossed/nested-block fixtures further; valid fixtures now cover INIT:LOCATION, SUMMARY:CHAPTER/ARC and off-screen EVENT.
 - Expand mode/task-specific policy beyond the explicit allow_no_state_change switch; preserve Core semantics for Novel, Co-writer and RP without inventing mandatory blocks.
 - Compare all parser/validator semantics against every active Core 2.2.4 prompt and the complete machine Schema, including edge cases not yet covered by fixtures.
-- Continue auditing strict orchestration against every _stage() rejection path and expand injected-failure rollback coverage across persistence stages. Current CI proves the tested paths, not every failure point.
+- Continue auditing strict orchestration against every _stage() rejection path and expand injected-failure rollback coverage across persistence stages. Current CI proves rollback at early Ledger and late Scene State failures, not every failure point.
 - Run the updated 12-scenario behavioral suite against the target KoboldCPP setup and classify the historical 0/12 result from per-case raw output and diagnostics.
 
 The validator is an implemented first pass, not an E1 completion claim. Live KoboldCPP Output Contract compliance and narrative quality remain unverified.
