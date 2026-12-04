@@ -239,8 +239,13 @@ class AuthoringWebTests(unittest.TestCase):
         store.close()
 
     def test_oversized_request_body_returns_payload_too_large(self):
+        # Advertise an oversized body without transmitting megabytes: the server
+        # must reject from Content-Length before trying to read the request payload.
+        req = Request(self.base + "/api/branches", data=b"",
+                      headers={"Content-Type": "application/json",
+                               "Content-Length": str(2 * 1024 * 1024 + 1)})
         with self.assertRaises(HTTPError) as caught:
-            self.request("/api/branches", {"oversized": "x" * (2 * 1024 * 1024 + 1)})
+            urlopen(req, timeout=3)
         self.assertEqual(caught.exception.code, 413)
 
     def test_serves_ui_and_lists_empty_branches(self):
