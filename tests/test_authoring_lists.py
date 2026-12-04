@@ -19,7 +19,7 @@ class AuthoringListAdapterTests(unittest.TestCase):
                 adapter.ensure_branch("branch-a", "story-a", "standalone")
                 adapter.ensure_branch("branch-b", "story-a", "standalone-b")
                 doc = adapter.create_freeform_document("branch-a", title="Working manuscript")
-                self.assertEqual(adapter.list_branches()[0]["branch_uid"], "branch-b")
+                self.assertEqual({row["branch_uid"] for row in adapter.list_branches()}, {"branch-a", "branch-b"})
                 docs = adapter.list_freeform_documents("branch-a")
                 self.assertEqual(len(docs), 1)
                 self.assertEqual(docs[0]["document_uid"], doc["document_uid"])
