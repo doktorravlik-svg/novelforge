@@ -6,18 +6,10 @@ from .core_prompt import build_core_prompt
 
 
 DEFAULT_PROFILE = {
-    "temperature": 0.75,
-    "top_p": 0.90,
-    "top_k": 64,
-    "min_p": 0.06,
-    "max_tokens": 8192,
-    "rep_pen": 1.1,
-    "rep_pen_range": 2048,
-    "dry_multiplier": 0.8,
-    "dry_base": 1.75,
-    "dry_allowed_length": 2,
-    "dry_penalty_last_n": 4096,
-    "reasoning_effort": "low",
+    "temperature": 0.75, "top_p": 0.90, "top_k": 64, "min_p": 0.06,
+    "max_tokens": 8192, "rep_pen": 1.1, "rep_pen_range": 2048,
+    "dry_multiplier": 0.8, "dry_base": 1.75, "dry_allowed_length": 2,
+    "dry_penalty_last_n": 4096, "reasoning_effort": "low",
 }
 
 
@@ -35,99 +27,97 @@ class NovelForgeRuntime:
         blocks = pack.get("blocks", [])
         if not blocks:
             return ""
-        compact = []
-        for block in blocks:
-            compact.append({
-                "layer": block.get("_layer"),
-                "type": block.get("rec_type"),
-                "field": block.get("field_path"),
-                "value": block.get("now_value"),
-            })
-        return "NovelForge context records (use as continuity facts; do not quote this wrapper):\n" + json.dumps(
+        compact = [{"layer": block.get("_layer"), "type": block.get("rec_type"),
+                    "field": block.get("field_path"), "value": block.get("now_value")}
+                   for block in blocks]
+        return "NovelForge context records (use as continuity facts; do not quote this wrapper):\\n" + json.dumps(
             compact, ensure_ascii=False, separators=(",", ":"))
 
     def _build_context(self, branch_uid, mode, task, target_type, target_uid,
-                       pov_char, participants, context_budget):
+                       pov_char, participants, context_budget, selected_draft_uid=None,
+                       include_notes=True, include_beats=False, scene_window=1):
         if mode == "RP":
-            return self.adapter.build_context(
-                branch_uid, pov_char=pov_char, participants=participants,
-                budget=context_budget)
+            return self.adapter.build_context(branch_uid, pov_char=pov_char,
+                participants=participants, budget=context_budget)
+        if selected_draft_uid is not None and target_type not in ("scene", "chapter"):
+            raise ValueError("selected_draft_uid is supported only for Scene or Chapter revision")
+        if selected_draft_uid is not None and task != "revision":
+            raise ValueError("selected_draft_uid requires task='revision'")
         if target_type in ("scene", "chapter"):
             return self.adapter.build_writing_context(
                 branch_uid, pov_char=pov_char, participants=participants,
-                object_type=target_type, object_uid=target_uid,
-                budget=context_budget, mode=mode.lower(), task=task)
-        return self.adapter.build_context(
-            branch_uid, pov_char=pov_char, participants=participants,
-            budget=context_budget)
+                object_type=target_type, object_uid=target_uid, budget=context_budget,
+                mode=mode.lower(), task=task, selected_draft_uid=selected_draft_uid,
+                include_notes=include_notes, include_beats=include_beats,
+                scene_window=scene_window)
+        return self.adapter.build_context(branch_uid, pov_char=pov_char,
+            participants=participants, budget=context_budget)
 
     def generate(self, branch_uid, prompt, mode="Universal", task="scene_generation",
                  target_type="freeform", target_uid=None, title="Untitled NovelForge Draft",
                  pov_char=None, participants=None, context_budget=None, stream=False,
-                 on_update=None, request_uid=None, capture_fidelity=None):
+                 on_update=None, request_uid=None, capture_fidelity=None,
+                 selected_draft_uid=None, parent_draft_uid=None,
+                 include_notes=True, include_beats=False, scene_window=1):
         if mode not in ("Novel", "Co-writer", "Universal", "RP"):
             raise ValueError("mode must be Novel, Co-writer, Universal or RP")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("generation prompt must not be empty")
         if mode == "RP":
             target_type = "rp"
+            if selected_draft_uid is not None or parent_draft_uid is not None:
+                raise ValueError("RP cannot use manuscript draft revision parameters")
         elif target_type not in ("freeform", "scene", "chapter"):
             raise ValueError("target_type must be freeform, scene or chapter")
         if mode != "RP" and target_type in ("scene", "chapter") and not target_uid:
             raise ValueError("scene/chapter generation requires target_uid")
+        if selected_draft_uid is not None and parent_draft_uid is not None and selected_draft_uid != parent_draft_uid:
+            raise ValueError("selected_draft_uid and parent_draft_uid must match for a revision")
 
         if mode != "RP" and target_type == "freeform" and not target_uid:
-            document = self.adapter.create_freeform_document(branch_uid, title=title)
-            target_uid = document["document_uid"]
+            target_uid = self.adapter.create_freeform_document(branch_uid, title=title)["document_uid"]
 
         expected_version = self.adapter.get_state_version(branch_uid)
         budget = int(context_budget or self.context_budget)
-        context = self._build_context(
-            branch_uid, mode, task, target_type, target_uid,
-            pov_char, participants or [], budget)
+        context = self._build_context(branch_uid, mode, task, target_type, target_uid,
+            pov_char, participants or [], budget, selected_draft_uid,
+            include_notes, include_beats, scene_window)
         if context.get("fail_closed"):
-            raise RuntimeError("Adapter failed closed while building context")
-        core_prompt = build_core_prompt(self.core_source, mode=mode)
+            raise RuntimeError("Adapter failed closed while building context: %s" %
+                               context.get("reason", "unknown reason"))
+        messages = [{"role": "system", "content": build_core_prompt(self.core_source, mode=mode)}]
         context_text = self._context_text(context)
-        messages = [{"role": "system", "content": core_prompt}]
         if context_text:
             messages.append({"role": "system", "content": context_text})
         messages.append({"role": "user", "content": prompt})
 
         request_uid = request_uid or ("nfreq-" + uuid.uuid4().hex)
         swipe_uid = request_uid + ":swipe:1"
-        raw_response = self.client.chat(
-            messages, model=self.model, profile=self.profile,
+        raw_response = self.client.chat(messages, model=self.model, profile=self.profile,
             stream=stream, on_update=on_update)
         if not raw_response or not raw_response.strip():
             raise RuntimeError("KoboldCPP returned an empty response")
 
         capture_fidelity = capture_fidelity or ("koboldcpp_sse" if stream else "koboldcpp_chat_completions")
         if mode == "RP":
-            result = self.adapter.orchestrate_strict(
-                branch_uid, request_uid, swipe_uid, expected_version, raw_response,
-                source_revision=1, mode="RP", task="rp_turn", persist_state=True)
+            result = self.adapter.orchestrate_strict(branch_uid, request_uid, swipe_uid,
+                expected_version, raw_response, source_revision=1, mode="RP",
+                task="rp_turn", persist_state=True)
         else:
-            result = self.adapter.create_candidate_from_raw(
-                branch_uid, target_type, target_uid, raw_response, expected_version,
-                mode=mode, task=task, source_message_uid=request_uid,
-                source_swipe_uid=swipe_uid, source_revision=1,
-                reason="standalone KoboldCPP generation",
-                capture_fidelity=capture_fidelity,
-                generation_metadata={"provider": "koboldcpp", "model": self.model,
-                                     "profile": self.profile, "stream": bool(stream),
-                                     "api_base": getattr(self.client, "base_url", None)})
-        return {
-            "request_uid": request_uid,
-            "branch_uid": branch_uid,
-            "target_type": target_type,
-            "target_uid": target_uid,
-            "mode": mode,
-            "model": self.model,
-            "expected_state_version": expected_version,
-            "context": {"blocks": len(context.get("blocks", [])),
-                        "estimated_tokens": context.get("est_tokens", 0),
-                        "dropped": len(context.get("dropped", []))},
-            "raw_response": raw_response,
-            "result": result,
-        }
+            result = self.adapter.create_candidate_from_raw(branch_uid, target_type, target_uid,
+                raw_response, expected_version, mode=mode, task=task,
+                source_message_uid=request_uid, source_swipe_uid=swipe_uid, source_revision=1,
+                parent_draft_uid=parent_draft_uid or selected_draft_uid,
+                reason="standalone KoboldCPP generation", capture_fidelity=capture_fidelity,
+                generation_metadata={"provider":"koboldcpp","model":self.model,
+                    "profile":self.profile,"stream":bool(stream),
+                    "api_base":getattr(self.client,"base_url",None),
+                    "selected_draft_uid":selected_draft_uid})
+        return {"request_uid":request_uid,"branch_uid":branch_uid,
+            "target_type":target_type,"target_uid":target_uid,"mode":mode,"model":self.model,
+            "expected_state_version":expected_version,
+            "context":{"blocks":len(context.get("blocks",[])),
+                "estimated_tokens":context.get("est_tokens",0),
+                "dropped":len(context.get("dropped",[])),
+                "selected_draft_uid":selected_draft_uid},
+            "raw_response":raw_response,"result":result}

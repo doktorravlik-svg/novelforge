@@ -39,12 +39,14 @@ def main(argv=None):
     init.add_argument("--chat", default="standalone")
     init.add_argument("--title", default="Untitled NovelForge Draft")
 
-    health = sub.add_parser("health", help="check local KoboldCPP and Adapter storage")
+    sub.add_parser("health", help="check local KoboldCPP and Adapter storage")
 
     gen = sub.add_parser("generate", help="generate a Candidate without SillyTavern")
     gen.add_argument("--branch", required=True)
     gen.add_argument("--prompt", required=True)
     gen.add_argument("--mode", choices=["Novel", "Co-writer", "Universal", "RP"], default="Universal")
+    gen.add_argument("--task", default="scene_generation",
+                     help="Core task label; use revision when selecting a Scene/Chapter Candidate")
     gen.add_argument("--target-type", choices=["freeform", "scene", "chapter"], default="freeform")
     gen.add_argument("--target")
     gen.add_argument("--title", default="Untitled NovelForge Draft")
@@ -52,6 +54,11 @@ def main(argv=None):
     gen.add_argument("--participants", default="")
     gen.add_argument("--stream", action="store_true")
     gen.add_argument("--request-uid")
+    gen.add_argument("--selected-draft", help="existing Scene/Chapter draft included as revision source")
+    gen.add_argument("--parent-draft", help="Candidate ancestry; defaults to --selected-draft")
+    gen.add_argument("--include-beats", action="store_true")
+    gen.add_argument("--no-notes", action="store_true")
+    gen.add_argument("--scene-window", type=int, default=1)
 
     drafts = sub.add_parser("drafts", help="list Freeform Candidates")
     drafts.add_argument("--branch", required=True)
@@ -87,14 +94,16 @@ def main(argv=None):
         elif args.command == "generate":
             client = KoboldCPPClient(cfg["api"])
             runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"])
-            result = runtime.generate(
-                args.branch, args.prompt, mode=args.mode,
-                target_type=args.target_type, target_uid=args.target,
-                title=args.title, pov_char=args.pov,
+            result = runtime.generate(args.branch, args.prompt, mode=args.mode, task=args.task,
+                target_type=args.target_type, target_uid=args.target, title=args.title,
+                pov_char=args.pov,
                 participants=[x.strip() for x in args.participants.split(",") if x.strip()],
                 stream=args.stream, request_uid=args.request_uid,
-                on_update=(lambda text: print(text, end="\r", flush=True)) if args.stream else None)
-            print("\n" + json.dumps(result, ensure_ascii=False, indent=2))
+                selected_draft_uid=args.selected_draft, parent_draft_uid=args.parent_draft,
+                include_notes=not args.no_notes, include_beats=args.include_beats,
+                scene_window=args.scene_window,
+                on_update=(lambda text: print(text, end="\\r", flush=True)) if args.stream else None)
+            print("\\n" + json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "drafts":
             print(json.dumps(adapter.list_freeform_drafts(args.branch, args.document),
                              ensure_ascii=False, indent=2))

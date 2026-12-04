@@ -1,4 +1,3 @@
-import io
 import json
 import unittest
 from unittest.mock import patch
@@ -23,6 +22,7 @@ class _FakeAdapter:
     def __init__(self):
         self.created = []
         self.strict = []
+        self.writing_context_calls = []
     def get_state_version(self, branch_uid):
         return 7
     def create_freeform_document(self, branch_uid, title=""):
@@ -31,6 +31,7 @@ class _FakeAdapter:
         return {"blocks": [{"_layer": "L1", "rec_type": "scene", "field_path": "scene",
                             "now_value": "in the library"}], "est_tokens": 12, "dropped": []}
     def build_writing_context(self, *args, **kwargs):
+        self.writing_context_calls.append((args, kwargs))
         return self.build_context("b")
     def create_candidate_from_raw(self, *args, **kwargs):
         self.created.append((args, kwargs))
@@ -67,8 +68,8 @@ class StandaloneRuntimeTests(unittest.TestCase):
         }
 
     def test_core_prompt_selects_one_mode(self):
-        self.assertEqual(build_core_prompt(self.core, "Universal"), "BASE\n\nUNIVERSAL")
-        self.assertEqual(build_core_prompt(self.core, "RP"), "BASE\n\nRP")
+        self.assertEqual(build_core_prompt(self.core, "Universal"), "BASE\\n\\nUNIVERSAL")
+        self.assertEqual(build_core_prompt(self.core, "RP"), "BASE\\n\\nRP")
 
     def test_non_streaming_koboldcpp_response(self):
         payload = json.dumps({"choices": [{"message": {"content": "raw model text"}}]}).encode()
@@ -83,9 +84,9 @@ class StandaloneRuntimeTests(unittest.TestCase):
 
     def test_streaming_sse_accumulates_raw_text(self):
         lines = [
-            b'data: {"choices":[{"delta":{"content":"Hello "}}]}\n',
-            b'data: {"choices":[{"delta":{"content":"world"}}]}\n',
-            b'data: [DONE]\n',
+            b'data: {"choices":[{"delta":{"content":"Hello "}}]}\\n',
+            b'data: {"choices":[{"delta":{"content":"world"}}]}\\n',
+            b'data: [DONE]\\n',
         ]
         class StreamResponse(_Response):
             def __iter__(self):
@@ -110,6 +111,31 @@ class StandaloneRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["source_revision"], 1)
         self.assertEqual(kwargs["mode"], "Universal")
         self.assertEqual(len(client.calls), 1)
+
+    def test_scene_revision_uses_selected_draft_as_context_and_parent(self):
+        adapter = _FakeAdapter()
+        runtime = NovelForgeRuntime(adapter, _FakeClient("A revised scene."),
+                                    self.core, "local-model")
+        result = runtime.generate("branch-1", "Revise the scene for pacing.", mode="Novel",
+            task="revision", target_type="scene", target_uid="scene-1",
+            selected_draft_uid="draft-previous")
+        self.assertEqual(result["result"]["status"], "candidate_created")
+        _, context_kwargs = adapter.writing_context_calls[0]
+        self.assertEqual(context_kwargs["selected_draft_uid"], "draft-previous")
+        self.assertEqual(context_kwargs["task"], "revision")
+        _, candidate_kwargs = adapter.created[0]
+        self.assertEqual(candidate_kwargs["parent_draft_uid"], "draft-previous")
+        self.assertEqual(result["context"]["selected_draft_uid"], "draft-previous")
+
+    def test_selected_draft_requires_revision_task_and_manuscript_target(self):
+        runtime = NovelForgeRuntime(_FakeAdapter(), _FakeClient("A revised scene."),
+                                    self.core, "local-model")
+        with self.assertRaisesRegex(ValueError, "task='revision'"):
+            runtime.generate("branch-1", "Revise.", target_type="scene",
+                target_uid="scene-1", selected_draft_uid="draft-1")
+        with self.assertRaisesRegex(ValueError, "Scene or Chapter"):
+            runtime.generate("branch-1", "Revise.", selected_draft_uid="draft-1",
+                task="revision")
 
     def test_rp_uses_state_flow_not_manuscript_candidate(self):
         adapter = _FakeAdapter()
