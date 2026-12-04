@@ -42,6 +42,8 @@ The document identity is story-shared; Candidate history, accepted pointer, and 
 - create_freeform_document(branch_uid, title, document_uid=None, metadata=None)
 - create_freeform_draft(...)
 - list_freeform_drafts(branch_uid, document_uid)
+- review_freeform_draft(...)
+- reject_freeform_draft(...)
 - accept_freeform_draft(...)
 - create_candidate_from_raw(branch_uid, 'freeform', document_uid, raw_text, ...)
 
