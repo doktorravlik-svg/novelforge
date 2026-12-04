@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Последний code HEAD с полным CI PASS:** 84377c53e23dc0796ee776c584592449e73a29f5 (включает Agent Role context snapshot locking, SQLite transaction serialization и consistent read projections)  
+**Последний code HEAD с полным CI PASS:** b7d721ae61d59b3d724e50f581e81545d9d1d872 (включает Agent Role cancellation/completion race fix, socket-level SSE cancellation, HTTP 413 body-limit handling и предыдущие concurrency safeguards)  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -47,11 +47,11 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| Implementation HEAD | 84377c53e23dc0796ee776c584592449e73a29f5 |
+| Implementation HEAD | b7d721ae61d59b3d724e50f581e81545d9d1d872 |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Push CI | run 47346767439 — success |
-| PR CI | run 47346774904 — success |
+| Push CI | run 47349972221 — success |
+| PR CI | run 47349981303 — success |
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -254,7 +254,7 @@ python contract_smoke_check.py
 
 Регрессионный тест `test_agent_role_cancel_wins_race_after_provider_returns` детерминированно задерживает runner после возврата результата, отправляет cancel и проверяет cancelled state плюс невозможность сохранить отменённый report.
 
-Проверка пока подтверждена изменениями исходников и теста в GitHub branch. До завершения нового GitHub Actions run не считать тест исполненным; локальный Windows/KoboldCPP и live-provider checks по-прежнему не выполнялись.
+Изменения и регрессионные тесты подтверждены GitHub Actions на HEAD `b7d721ae61d59b3d724e50f581e81545d9d1d872`: Push run 47349972221 — SUCCESS; PR run 47349981303 — SUCCESS. Локальный Windows/KoboldCPP и live-provider checks по-прежнему не выполнялись.
 
 Дополнительное продолжение аудита provider transport:
 - Добавлен `tests/test_provider_streaming.py` с локальным HTTP SSE сервером, который проверяет реальный urllib/socket путь: сборку нескольких SSE chunks, progress callback и cancellation во время заблокированного чтения следующего chunk.
