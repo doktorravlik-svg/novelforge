@@ -598,3 +598,13 @@ The next planned slice is a safe Markdown Preview implementation using locally s
 - A real DOM sanitizer test harness is required before claiming the XSS matrix is CI-verified. Static string assertions alone are insufficient. Verify package tarball contents/checksums and Marked browser artifact size before vendoring.
 - Detailed requirements and rollout gates: `docs/MARKDOWN_PREVIEW_SECURITY_PLAN_2026-12-04.md`.
 - No Marked/DOMPurify assets or application code have been added yet. Fuse.js remains a separate later task. Manual Windows/browser/KoboldCPP gates remain unperformed.
+
+
+### Follow-up: vendor artifact acquisition gate
+
+- Exact-head CI for documentation commit `41c36390aa494faa09f728dff257fe3d1017a524`: run #1321 (`47387354309`) completed successfully.
+- Verified Marked 18.4.0 package metadata: browser artifact path is `lib/marked.umd.js`; ESM path `lib/marked.esm.js`; MIT; zero runtime dependencies. Marked output is not sanitized by the parser.
+- Verified DOMPurify 3.5.1 signed release and its release asset checksums; its tagged source tree contains `dist/purify.min.js`. Release asset hashes are not the hash of the separate minified source-tree file. Keep both Apache-2.0/MPL-2.0 notices.
+- GitHub connector cannot fetch npm registry/CDN-hosted package artifacts; exact Marked UMD bytes have not yet been obtained from an official source. No guessed mirror or hand-built bundle will be committed. No runtime/UI code changed in this pass.
+- Next gate: acquire official `marked-18.4.0.tgz`, verify integrity and extract the exact UMD browser build; acquire exact DOMPurify minified file and license texts; compute/store checksums; then implement the Report-only Preview toggle with DOM-based XSS tests. See Section 7 of `docs/MARKDOWN_PREVIEW_SECURITY_PLAN_2026-12-04.md`.
+- Markdown Preview is **not implemented yet**. Manual Windows/browser/KoboldCPP checks remain outstanding.
