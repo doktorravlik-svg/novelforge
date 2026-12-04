@@ -7,6 +7,7 @@ from pathlib import Path
 from novelforge_adapter import Adapter
 from .koboldcpp_client import KoboldCPPClient
 from .runtime import NovelForgeRuntime
+from .web import create_server
 
 
 def _root():
@@ -70,6 +71,10 @@ def main(argv=None):
 
     sub.add_parser("health", help="check local KoboldCPP and Adapter storage")
 
+    serve = sub.add_parser("serve", help="start the standalone local authoring UI")
+    serve.add_argument("--host", choices=["127.0.0.1", "::1"], default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8765)
+
     gen = sub.add_parser("generate", help="generate a Candidate without SillyTavern")
     gen.add_argument("--branch", required=True)
     gen.add_argument("--prompt", required=True)
@@ -120,7 +125,19 @@ def main(argv=None):
     Path(cfg["db"]).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
     adapter = Adapter(cfg["db"], registry)
     try:
-        if args.command == "init":
+        if args.command == "serve":
+            client = KoboldCPPClient(cfg["api"])
+            runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"])
+            server = create_server(adapter, runtime, host=args.host, port=args.port)
+            print("NovelForge Authoring UI: http://%s:%d" % (args.host, server.server_port), flush=True)
+            print("Local-only server; keep it bound to loopback.", flush=True)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                server.server_close()
+        elif args.command == "init":
             adapter.ensure_branch(args.branch, args.story, args.chat)
             document = adapter.create_freeform_document(args.branch, title=args.title)
             print(json.dumps({"branch_uid": args.branch, "document": document}, ensure_ascii=False, indent=2))

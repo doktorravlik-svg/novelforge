@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NovelForge — Authoring Desk</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--panel:#1b1e26;--panel2:#222631;--line:#343a49;--text:#edf0f6;--muted:#a5adbd;--accent:#9bb8ff;--danger:#ff9c9c;--good:#9cddb4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 12px}main{max-width:1440px;margin:auto;padding:20px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.stack{display:grid;gap:12px}.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.grow{flex:1}label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}input,select,textarea,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}textarea{resize:vertical;min-height:120px}button{cursor:pointer;width:auto;background:#2b354a;border-color:#435578}button.secondary{background:var(--panel2)}button.danger{color:var(--danger)}button:disabled{opacity:.5;cursor:not-allowed}.muted{color:var(--muted);font-size:12px}.status{font-size:12px;color:var(--muted)}.status.good{color:var(--good)}.status.bad{color:var(--danger)}.item{padding:11px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin-bottom:8px}.item.active{border-color:var(--accent);background:#293247}.item p{margin:4px 0 0}.draft{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.draft.selected{border-color:var(--accent)}.draft pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#141720;padding:10px;border-radius:7px;font:13px/1.5 ui-monospace,monospace}.pill{font-size:11px;padding:2px 7px;border:1px solid var(--line);border-radius:20px;color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;gap:7px}.toolbar button{font-size:13px}.hidden{display:none}#editor{min-height:260px}#prompt{min-height:100px}.section{margin-bottom:16px}.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}.topline{display:flex;align-items:center;justify-content:space-between;gap:8px}.empty{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:8px}@media(max-width:850px){main{grid-template-columns:1fr;padding:12px}header{padding:14px}.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>NovelForge <span class="muted">/ Authoring Desk</span></h1><div id="connection" class="status">Connecting…</div></header>
+<main>
+<aside class="stack">
+<section class="panel stack">
+<div class="topline"><h2>Story branches</h2><button class="secondary" id="refresh">Refresh</button></div>
+<div id="branches" class="stack"><div class="empty">Loading branches…</div></div>
+<details><summary>Create branch</summary><div class="stack" style="margin-top:10px">
+<div><label>Branch UID</label><input id="newBranch" placeholder="my-story-main"></div>
+<div><label>Story UID</label><input id="newStory" placeholder="my-story"></div>
+<div><label>Chat UID</label><input id="newChat" value="standalone"></div>
+<button id="createBranch">Create branch</button></div></details>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Freeform documents</h2><button class="secondary" id="refreshDocs">Refresh</button></div>
+<div id="documents"><div class="empty">Select a branch</div></div>
+<div class="stack"><div><label>New document title</label><input id="newDocument" placeholder="Chapter draft / Working notes"></div><button id="createDocument">Create document</button></div>
+</section>
+<div class="muted">Local-only UI. NovelForge stores Candidates in its Adapter database. Accept is always an explicit action.</div>
+</aside>
+<section class="stack">
+<section class="panel stack">
+<div class="topline"><h2 id="workTitle">Writing workspace</h2><span id="targetInfo" class="pill">No document selected</span></div>
+<div><label>Generation instruction</label><textarea id="prompt" placeholder="Describe what should happen next, the scene's purpose, tone, constraints…"></textarea></div>
+<div class="split">
+<div><label>Writing mode</label><select id="mode"><option>Novel</option><option>Co-writer</option><option>Universal</option></select></div>
+<div><label>Revision source Candidate</label><select id="revision"><option value="">New generation (no revision source)</option></select></div>
+</div>
+<div class="toolbar"><button id="generate">Generate Candidate</button><span id="genStatus" class="status"></span></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Candidates</h2><span id="draftCount" class="muted">0 versions</span></div>
+<div id="drafts"><div class="empty">Select a document to view its Candidates.</div></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Candidate editor</h2><span id="editInfo" class="muted">Edits create a new version; existing versions are immutable.</span></div>
+<textarea id="editor" placeholder="Select a Candidate to inspect or edit its text…"></textarea>
+<div class="row"><div class="grow"><label>Revision reason</label><input id="editReason" value="manual author revision"></div><button id="saveRevision">Save as new Candidate</button></div>
+<div class="muted">Saving creates a child Candidate linked to the selected version. It does not change the accepted manuscript.</div>
+</section>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let branch=null,documentUid=null,drafts=[],selected=null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path,body){const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});let d;try{d=await r.json()}catch{throw new Error("Invalid server response")}if(!r.ok||d.ok===false)throw new Error(d.error?.message||d.error||r.statusText);return d}
+function status(id,msg,bad=false){$(id).textContent=msg;$(id).className="status "+(bad?"bad":"good")}
+async function health(){try{const h=await api("/api/health");$("connection").textContent=h.koboldcpp.ok?"Adapter ready · KoboldCPP connected":"Adapter ready · KoboldCPP offline";$("connection").className="status "+(h.koboldcpp.ok?"good":"bad")}catch(e){$("connection").textContent=e.message;$("connection").className="status bad"}}
+async function loadBranches(){const d=await api("/api/branches");$("branches").innerHTML=d.branches.length?d.branches.map(b=>'<div class="item '+(branch===b.branch_uid?'active':'')+'" data-branch="'+esc(b.branch_uid)+'"><b>'+esc(b.branch_uid)+'</b><p class="muted">Story: '+esc(b.story_uid)+' · v'+esc(b.state_version)+'</p></div>').join(""):'<div class="empty">No branches yet. Create one to begin.</div>';document.querySelectorAll("[data-branch]").forEach(n=>n.onclick=()=>selectBranch(n.dataset.branch))}
+async function selectBranch(uid){branch=uid;documentUid=null;selected=null;await loadBranches();await loadDocuments()}
+async function loadDocuments(){if(!branch)return;const d=await api("/api/documents?branch_uid="+encodeURIComponent(branch));$("documents").innerHTML=d.documents.length?d.documents.map(x=>'<div class="item '+(documentUid===x.document_uid?'active':'')+'" data-doc="'+esc(x.document_uid)+'"><b>'+esc(x.title||"Untitled document")+'</b><p class="muted">'+esc(x.document_uid)+' · '+esc(x.status)+'</p></div>').join(""):'<div class="empty">No Freeform documents in this branch.</div>';document.querySelectorAll("[data-doc]").forEach(n=>n.onclick=()=>selectDocument(n.dataset.doc));if(documentUid&&!d.documents.some(x=>x.document_uid===documentUid))documentUid=null;renderTarget();if(documentUid)await loadDrafts();else{$("drafts").innerHTML='<div class="empty">Select a document.</div>'}}
+async function selectDocument(uid){documentUid=uid;selected=null;await loadDocuments();await loadDrafts()}
+function renderTarget(){$("targetInfo").textContent=documentUid?documentUid:"No document selected";$("workTitle").textContent=documentUid?"Writing workspace":"Writing workspace"}
+async function loadDrafts(){if(!branch||!documentUid)return;const d=await api("/api/drafts?branch_uid="+encodeURIComponent(branch)+"&document_uid="+encodeURIComponent(documentUid));drafts=d.drafts||[];$("draftCount").textContent=drafts.length+" versions";$("revision").innerHTML='<option value="">New generation (no revision source)</option>'+drafts.map(x=>'<option value="'+esc(x.draft_uid)+'">v'+esc(x.version_no)+' · '+esc(x.status)+' · '+esc(x.draft_uid.slice(0,18))+'</option>').join("");$("drafts").innerHTML=drafts.length?drafts.slice().reverse().map(x=>'<div class="draft '+(selected===x.draft_uid?'selected':'')+'" data-draft="'+esc(x.draft_uid)+'"><div class="topline"><b>Version '+esc(x.version_no)+'</b><span class="pill">'+esc(x.status)+'</span></div><p class="muted">'+esc(x.draft_uid)+' · '+esc(x.source_type)+' · '+esc(x.created_at)+'</p><pre>'+esc(x.content)+'</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="'+esc(x.draft_uid)+'">Edit / inspect</button><button class="secondary" data-action="review" data-id="'+esc(x.draft_uid)+'">Review</button><button class="secondary danger" data-action="reject" data-id="'+esc(x.draft_uid)+'">Reject</button><button data-action="accept" data-id="'+esc(x.draft_uid)+'">Accept</button></div></div>').join(""):'<div class="empty">No Candidates yet. Write an instruction above and generate, or create a manual revision.</div>';document.querySelectorAll("[data-action]").forEach(b=>b.onclick=()=>draftAction(b.dataset.action,b.dataset.id))}
+async function draftAction(action,uid){try{if(action==="select"){selected=uid;const d=drafts.find(x=>x.draft_uid===uid);$("editor").value=d?.content||"";$("revision").value=uid;await loadDrafts();return}const reason=action==="accept"?"Author accepted Candidate":action==="reject"?"Author rejected Candidate":"Author sent Candidate to review";await api("/api/drafts/"+encodeURIComponent(uid)+"/"+action,{branch_uid:branch,document_uid:documentUid,reason});status("genStatus","Candidate "+action+" completed");await loadDrafts()}catch(e){status("genStatus",e.message,true)}}
+$("refresh").onclick=async()=>{try{await loadBranches();if(branch)await loadDocuments();await health()}catch(e){status("genStatus",e.message,true)}};
+$("refreshDocs").onclick=()=>loadDocuments().catch(e=>status("genStatus",e.message,true));
+$("createBranch").onclick=async()=>{try{const body={branch_uid:$("newBranch").value.trim(),story_uid:$("newStory").value.trim(),chat_uid:$("newChat").value.trim()||"standalone"};await api("/api/branches",body);branch=body.branch_uid;await loadBranches();await loadDocuments();status("genStatus","Branch created")}catch(e){status("genStatus",e.message,true)}};
+$("createDocument").onclick=async()=>{try{if(!branch)throw new Error("Select or create a branch first");const d=await api("/api/documents",{branch_uid:branch,title:$("newDocument").value.trim()||"Untitled manuscript"});documentUid=d.document.document_uid;$("newDocument").value="";await loadDocuments();await loadDrafts();status("genStatus","Document created")}catch(e){status("genStatus",e.message,true)}};
+$("generate").onclick=async()=>{try{if(!branch||!documentUid)throw new Error("Select a branch and Freeform document first");const prompt=$("prompt").value.trim();if(!prompt)throw new Error("Enter a generation instruction");$("generate").disabled=true;status("genStatus","Generating…");const selectedDraft=$("revision").value;const d=await api("/api/generate",{branch_uid:branch,document_uid:documentUid,prompt,mode:$("mode").value,selected_draft_uid:selectedDraft||null});status("genStatus","Candidate created · "+(d.generation.result?.draft_uid||"ready"));await loadDrafts()}catch(e){status("genStatus",e.message,true)}finally{$("generate").disabled=false}};
+$("saveRevision").onclick=async()=>{try{if(!branch||!documentUid)throw new Error("Select a branch and document first");const content=$("editor").value;if(!content.trim())throw new Error("Candidate text is empty");const d=await api("/api/drafts/manual",{branch_uid:branch,document_uid:documentUid,content,parent_draft_uid:selected,reason:$("editReason").value});selected=d.draft.draft_uid;status("genStatus","New immutable Candidate saved");await loadDrafts();const created=drafts.find(x=>x.draft_uid===selected);$("editor").value=created?.content||content}catch(e){status("genStatus",e.message,true)}};
+(async()=>{await health();try{await loadBranches()}catch(e){$("branches").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}})();
+</script>
+</body></html>

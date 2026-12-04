@@ -22,7 +22,7 @@ KoboldCPP поддерживается напрямую, без обязател
 | `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context и common infrastructure. |
 | `novelforge_adapter0.1.4.py` | Совместимый фасад исторического имени; основная реализация находится в `novelforge_adapter/`. |
 | `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта Adapter 0.1.11; Schema 0.1.10. Старые import aliases сохранены. |
-| `novelforge_runtime/` | Standalone Runtime для KoboldCPP: Core Prompt Builder, Chat Completions/SSE client, Candidate/RP orchestration и CLI. |
+| `novelforge_runtime/` | Standalone Runtime для KoboldCPP: Core Prompt Builder, Chat Completions/SSE client, Candidate/RP orchestration, CLI и loopback-only Authoring UI/API. |
 | `sillytavern-extension/` | Необязательное browser extension: выбор target, Candidate list, Review/Reject/Accept и lifecycle hooks. |
 | `sillytavern-server-plugin/` | Необязательный локальный RPC bridge с постоянным Python worker. |
 | `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance, Branch Manager и Writing Context Builder тесты. |
@@ -73,7 +73,7 @@ python st_roundtrip.py
 
 ---
 
-## 4. Контракт вывода (Core 2.2.4)
+### Standalone Authoring UI (MVP)\n\nЗапуск локального интерфейса автора (по умолчанию `http://127.0.0.1:8765`):\n\n```bash\npython -m novelforge_runtime serve\n```\n\nUI поддерживает создание branch/Freeform document, Novel/Co-writer/Universal generation через KoboldCPP, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. Пока это Freeform-first MVP; Project/Book/Chapter/Scene authoring UI и Canon proposal review UI остаются отдельными этапами.\n\n## 4. Контракт вывода (Core 2.2.4)
 
 - **Один `[TRACKER_UPDATE]` блок на ответ.** Записи разделяются нормативной строкой `---`.
   Повторный `type:` без `---` — ошибка парсинга.

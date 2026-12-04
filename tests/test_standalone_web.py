@@ -1,0 +1,142 @@
+import json
+import threading
+import unittest
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from novelforge_runtime.web import create_server
+
+
+class _Adapter:
+    def __init__(self):
+        self.branches = []
+        self.documents = []
+        self.drafts = []
+        self.version = 1
+
+    def list_branches(self):
+        return list(self.branches)
+
+    def list_freeform_documents(self, branch_uid):
+        return [x for x in self.documents if x["branch_uid"] == branch_uid]
+
+    def list_freeform_drafts(self, branch_uid, document_uid):
+        return [x for x in self.drafts if x["branch_uid"] == branch_uid and x["document_uid"] == document_uid]
+
+    def ensure_branch(self, branch_uid, story_uid, chat_uid):
+        if not any(x["branch_uid"] == branch_uid for x in self.branches):
+            self.branches.append({"branch_uid": branch_uid, "story_uid": story_uid,
+                                  "chat_uid": chat_uid, "state_version": self.version})
+
+    def create_freeform_document(self, branch_uid, title="", actor="user"):
+        doc = {"document_uid": "doc-1", "title": title, "branch_uid": branch_uid}
+        self.documents.append(doc)
+        return doc
+
+    def create_freeform_draft(self, branch_uid, document_uid, content, expected_version,
+                              source_type="manual", parent_draft_uid=None, reason="", actor="user"):
+        draft = {"draft_uid": "draft-%d" % (len(self.drafts) + 1), "branch_uid": branch_uid,
+                 "document_uid": document_uid, "content": content, "status": "candidate",
+                 "source_type": source_type, "parent_draft_uid": parent_draft_uid,
+                 "version_no": len(self.drafts) + 1}
+        self.drafts.append(draft)
+        self.version += 1
+        return draft
+
+    def get_state_version(self, branch_uid):
+        return self.version
+
+    def review_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version, **kwargs):
+        return self._change(draft_uid, "review")
+
+    def reject_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version, **kwargs):
+        return self._change(draft_uid, "rejected")
+
+    def accept_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version, **kwargs):
+        return self._change(draft_uid, "accepted")
+
+    def _change(self, uid, status):
+        for draft in self.drafts:
+            if draft["draft_uid"] == uid:
+                draft["status"] = status
+                self.version += 1
+                return draft
+        raise ValueError("unknown draft")
+
+
+class _Client:
+    def health(self):
+        return {"model": "mock"}
+
+
+class _Runtime:
+    def __init__(self):
+        self.client = _Client()
+        self.model = "mock-model"
+        self.calls = []
+
+    def generate(self, branch_uid, prompt, **kwargs):
+        self.calls.append((branch_uid, prompt, kwargs))
+        return {"result": {"draft_uid": "draft-generated"}, "raw_response": "A scene."}
+
+
+class AuthoringWebTests(unittest.TestCase):
+    def setUp(self):
+        self.adapter = _Adapter()
+        self.runtime = _Runtime()
+        self.server = create_server(self.adapter, self.runtime, port=0)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = "http://127.0.0.1:%d" % self.server.server_port
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+
+    def request(self, path, payload=None):
+        data = None if payload is None else json.dumps(payload).encode("utf-8")
+        req = Request(self.base + path, data=data,
+                      headers={"Content-Type": "application/json"} if data is not None else {})
+        with urlopen(req, timeout=3) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+
+    def test_serves_ui_and_lists_empty_branches(self):
+        with urlopen(self.base + "/", timeout=3) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("Authoring Desk", response.read().decode("utf-8"))
+        _, result = self.request("/api/branches")
+        self.assertEqual(result["branches"], [])
+
+    def test_branch_document_and_draft_workflow(self):
+        status, _ = self.request("/api/branches", {"branch_uid": "b1", "story_uid": "s1", "chat_uid": "standalone"})
+        self.assertEqual(status, 201)
+        status, doc = self.request("/api/documents", {"branch_uid": "b1", "title": "My novel"})
+        self.assertEqual(status, 201)
+        document_uid = doc["document"]["document_uid"]
+        _, docs = self.request("/api/documents?branch_uid=b1")
+        self.assertEqual(len(docs["documents"]), 1)
+        status, manual = self.request("/api/drafts/manual", {
+            "branch_uid": "b1", "document_uid": document_uid,
+            "content": "First version", "reason": "initial text"})
+        self.assertEqual(status, 201)
+        draft_uid = manual["draft"]["draft_uid"]
+        self.request("/api/drafts/" + draft_uid + "/review", {
+            "branch_uid": "b1", "document_uid": document_uid})
+        _, drafts = self.request("/api/drafts?branch_uid=b1&document_uid=" + document_uid)
+        self.assertEqual(drafts["drafts"][0]["status"], "review")
+
+    def test_generation_routes_through_runtime_and_revision_source(self):
+        payload = {"branch_uid": "b1", "document_uid": "doc-1", "prompt": "Write a scene",
+                   "mode": "Novel", "selected_draft_uid": "draft-parent"}
+        self.request("/api/generate", payload)
+        self.assertEqual(self.runtime.calls[0][2]["task"], "revision")
+        self.assertEqual(self.runtime.calls[0][2]["selected_draft_uid"], "draft-parent")
+
+    def test_rejects_non_loopback_bind(self):
+        with self.assertRaises(ValueError):
+            create_server(self.adapter, self.runtime, host="0.0.0.0")
+
+
+if __name__ == "__main__":
+    unittest.main()

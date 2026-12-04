@@ -240,3 +240,9 @@ class BranchMixin:
 
 
     # ---------- Writing Draft / Acceptance Manager ----------
+
+    def list_branches(self):
+        """Return branch metadata for local authoring clients; never expose internal DB objects."""
+        return [dict(row) for row in self.db.query(
+            "SELECT branch_uid,story_uid,chat_uid,parent_branch_uid,created_at,state_version "
+            "FROM branches ORDER BY created_at DESC,branch_uid")]

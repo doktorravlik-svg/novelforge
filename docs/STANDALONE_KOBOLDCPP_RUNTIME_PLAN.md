@@ -46,7 +46,7 @@ Runtime must not duplicate Adapter business rules and must not import SillyTaver
 - `core_prompt.py` — reads Core JSON, follows prompt_order, selects exactly one mode and preserves enabled-module semantics.
 - `context.py` — asks Adapter for L1-L5 and optional manuscript context; does not write memory itself.
 - `runtime.py` — one-call orchestration: context → prompt → model → untouched raw response → validation → Candidate or RP state flow.
-- `cli.py` / `__main__.py` — local commands.
+- `cli.py` / `__main__.py` — local commands.\n- `web.py` + `web/index.html` — loopback-only standalone Authoring UI/API; UI calls Adapter/Runtime methods and never writes SQLite directly.
 - `profiles/*.json` — configurable local generation presets; no model-specific parameters are sent unless configured.
 
 ## 4. Runtime workflows
@@ -105,11 +105,11 @@ Initial command surface:
 - `python -m novelforge_runtime review` / `reject` / `accept` — explicit Candidate lifecycle.
 - `python -m novelforge_runtime rp` — dedicated RP turn without manuscript Candidate creation.
 
-No GUI is required for the first usable release. A local UI can follow after CLI and Runtime API stabilize.
+An initial Freeform-first local Authoring UI/API is implemented on top of the existing Adapter and Runtime. Project/Book/Chapter/Scene hierarchy editing, richer manuscript navigation, Canon proposal review and live KoboldCPP behavioral verification remain follow-up milestones.
 
 ## 8. Test and release gates
 
-1. Unit tests for config, Core prompt ordering, request payload, SSE parser, error handling and raw-response fidelity.
+1. Unit tests for config, Core prompt ordering, request payload, SSE parser, error handling, raw-response fidelity and standalone UI/API routes.
 2. Mock OpenAI-compatible server tests for both streaming and non-streaming.
 3. Adapter integration tests proving invalid output creates zero writes and valid Candidate creation does not mutate Canon.
 4. RP tests proving state persistence is separate from manuscript drafts.

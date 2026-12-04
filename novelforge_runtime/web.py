@@ -1,0 +1,185 @@
+"""Loopback-only HTTP API and static authoring UI for NovelForge."""
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+_MAX_BODY = 2 * 1024 * 1024
+_UI_FILE = Path(__file__).resolve().parent / "web" / "index.html"
+
+
+def _json_default(value):
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return str(value)
+
+
+def create_server(adapter, runtime, host="127.0.0.1", port=8765):
+    """Create a loopback-only authoring server around existing Adapter/Runtime instances."""
+    if host not in ("127.0.0.1", "::1"):
+        raise ValueError("NovelForge UI may only bind to loopback (127.0.0.1 or ::1)")
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "NovelForgeAuthoring/0.1"
+
+        def log_message(self, _format, *_args):
+            # Avoid logging prompts or manuscript text.
+            return
+
+        def _send(self, status, payload, content_type="application/json; charset=utf-8"):
+            if isinstance(payload, (dict, list)):
+                body = json.dumps(payload, ensure_ascii=False, default=_json_default).encode("utf-8")
+            else:
+                body = payload if isinstance(payload, bytes) else str(payload).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _read_json(self):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                raise ValueError("invalid Content-Length")
+            if length < 0 or length > _MAX_BODY:
+                raise OverflowError("request body exceeds 2 MiB limit")
+            raw = self.rfile.read(length)
+            try:
+                value = json.loads(raw.decode("utf-8")) if raw else {}
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError("request body must be valid UTF-8 JSON") from exc
+            if not isinstance(value, dict):
+                raise ValueError("request body must be a JSON object")
+            return value
+
+        def _check_local_host(self):
+            host_header = self.headers.get("Host", "").lower()
+            if not (host_header.startswith("127.0.0.1:") or host_header.startswith("localhost:")
+                    or host_header.startswith("[::1]:") or host_header in ("127.0.0.1", "localhost", "[::1]")):
+                self._send(403, {"ok": False, "error": "local Host header required"})
+                return False
+            origin = self.headers.get("Origin")
+            if origin:
+                parsed = urlparse(origin)
+                if parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+                    self._send(403, {"ok": False, "error": "cross-origin requests are not allowed"})
+                    return False
+            return True
+
+        def _error(self, exc):
+            name = type(exc).__name__
+            status = 409 if name == "VersionConflict" else 422 if name in ("StorageError", "ValidationError") else 400 if isinstance(exc, (ValueError, KeyError)) else 500
+            self._send(status, {"ok": False, "error": {"type": name, "message": str(exc)}})
+
+        def do_GET(self):
+            if self.path in ("/", "/index.html"):
+                try:
+                    self._send(200, _UI_FILE.read_bytes(), "text/html; charset=utf-8")
+                except OSError as exc:
+                    self._error(exc)
+                return
+            parsed = urlparse(self.path)
+            query = parse_qs(parsed.query)
+            try:
+                if parsed.path == "/api/health":
+                    try:
+                        kobold = runtime.client.health()
+                        kobold_status = {"ok": True, "details": kobold}
+                    except Exception as exc:
+                        kobold_status = {"ok": False, "error": str(exc)}
+                    self._send(200, {"ok": True, "adapter": "ready",
+                        "branches": len(adapter.list_branches()),
+                        "koboldcpp": kobold_status, "model": runtime.model})
+                elif parsed.path == "/api/branches":
+                    self._send(200, {"ok": True, "branches": adapter.list_branches()})
+                elif parsed.path == "/api/documents":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    if not branch_uid:
+                        raise ValueError("branch_uid is required")
+                    self._send(200, {"ok": True, "documents": adapter.list_freeform_documents(branch_uid)})
+                elif parsed.path == "/api/drafts":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    document_uid = (query.get("document_uid") or [""])[0]
+                    if not branch_uid or not document_uid:
+                        raise ValueError("branch_uid and document_uid are required")
+                    self._send(200, {"ok": True, "drafts": adapter.list_freeform_drafts(branch_uid, document_uid)})
+                else:
+                    self._send(404, {"ok": False, "error": "not found"})
+            except Exception as exc:
+                self._error(exc)
+
+        def do_POST(self):
+            if not self._check_local_host():
+                return
+            try:
+                data = self._read_json()
+                if self.path == "/api/branches":
+                    for key in ("branch_uid", "story_uid", "chat_uid"):
+                        if not isinstance(data.get(key), str) or not data[key].strip():
+                            raise ValueError(key + " is required")
+                    adapter.ensure_branch(data["branch_uid"], data["story_uid"], data["chat_uid"])
+                    self._send(201, {"ok": True, "branch_uid": data["branch_uid"]})
+                elif self.path == "/api/documents":
+                    result = adapter.create_freeform_document(
+                        data.get("branch_uid", ""), title=data.get("title", ""),
+                        actor="standalone_ui")
+                    self._send(201, {"ok": True, "document": result})
+                elif self.path == "/api/generate":
+                    branch_uid = data.get("branch_uid")
+                    document_uid = data.get("document_uid")
+                    prompt = data.get("prompt")
+                    if not all(isinstance(x, str) and x.strip() for x in (branch_uid, document_uid, prompt)):
+                        raise ValueError("branch_uid, document_uid and prompt are required")
+                    mode = data.get("mode", "Novel")
+                    selected = data.get("selected_draft_uid") or None
+                    task = "revision" if selected else data.get("task", "scene_generation")
+                    result = runtime.generate(branch_uid, prompt, mode=mode, task=task,
+                        target_type="freeform", target_uid=document_uid,
+                        title=data.get("title", "Untitled NovelForge Draft"),
+                        selected_draft_uid=selected, parent_draft_uid=selected,
+                        include_notes=bool(data.get("include_notes", True)),
+                        include_beats=bool(data.get("include_beats", False)))
+                    self._send(200, {"ok": True, "generation": result})
+                elif self.path == "/api/drafts/manual":
+                    branch_uid, document_uid = data.get("branch_uid"), data.get("document_uid")
+                    content = data.get("content")
+                    if not all(isinstance(x, str) and x.strip() for x in (branch_uid, document_uid, content)):
+                        raise ValueError("branch_uid, document_uid and non-empty content are required")
+                    result = adapter.create_freeform_draft(
+                        branch_uid, document_uid, content, adapter.get_state_version(branch_uid),
+                        source_type="revision" if data.get("parent_draft_uid") else "manual",
+                        parent_draft_uid=data.get("parent_draft_uid") or None,
+                        reason=data.get("reason", "manual author edit"), actor="standalone_ui")
+                    self._send(201, {"ok": True, "draft": result})
+                elif self.path.startswith("/api/drafts/"):
+                    parts = self.path.strip("/").split("/")
+                    if len(parts) != 4 or parts[0] != "api" or parts[1] != "drafts":
+                        self._send(404, {"ok": False, "error": "not found"})
+                        return
+                    draft_uid, action = parts[2], parts[3]
+                    if action not in ("review", "reject", "accept"):
+                        self._send(404, {"ok": False, "error": "not found"})
+                        return
+                    branch_uid, document_uid = data.get("branch_uid"), data.get("document_uid")
+                    if not branch_uid or not document_uid:
+                        raise ValueError("branch_uid and document_uid are required")
+                    method = getattr(adapter, action + "_freeform_draft")
+                    result = method(branch_uid, document_uid, draft_uid,
+                        adapter.get_state_version(branch_uid),
+                        reason=data.get("reason", ""), actor="standalone_ui")
+                    self._send(200, {"ok": True, "draft": result})
+                else:
+                    self._send(404, {"ok": False, "error": "not found"})
+            except OverflowError as exc:
+                self._send(413, {"ok": False, "error": str(exc)})
+            except Exception as exc:
+                self._error(exc)
+
+    server = ThreadingHTTPServer((host, int(port)), Handler)
+    server.daemon_threads = True
+    return server

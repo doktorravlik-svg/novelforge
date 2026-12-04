@@ -236,3 +236,15 @@ class FreeformMixin:
             raise
 
 
+
+
+    def list_freeform_documents(self, branch_uid):
+        """List story-level Freeform documents available in one branch."""
+        return [dict(row) for row in self.db.query(
+            "SELECT d.document_uid,d.title,d.metadata,d.created_at,d.updated_at,"
+            "s.status,s.accepted_draft_uid,s.updated_at AS state_updated_at "
+            "FROM writing_freeform_documents d "
+            "JOIN writing_freeform_state s ON s.document_uid=d.document_uid "
+            "JOIN branches b ON b.branch_uid=s.branch_uid AND b.story_uid=d.story_uid "
+            "WHERE s.branch_uid=? ORDER BY d.updated_at DESC,d.document_uid",
+            (branch_uid,))]
