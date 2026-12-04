@@ -83,7 +83,10 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
 
         def _error(self, exc):
             name = type(exc).__name__
-            status = 409 if name == "VersionConflict" else 422 if name in ("StorageError", "ValidationError") else 400 if isinstance(exc, (ValueError, KeyError)) else 500
+            status = (409 if name == "VersionConflict" else
+                      422 if name in ("StorageError", "ValidationError") else
+                      413 if isinstance(exc, OverflowError) else
+                      400 if isinstance(exc, (ValueError, KeyError)) else 500)
             self._send(status, {"ok": False, "error": {"type": name, "message": str(exc)}})
 
         def do_GET(self):
