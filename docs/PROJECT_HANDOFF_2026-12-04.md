@@ -48,11 +48,11 @@ NovelForge — авторская среда для написания рома�
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
 | Latest code HEAD | b7d721ae61d59b3d724e50f581e81545d9d1d872 |
-| Latest branch HEAD (docs refreshed) | 89341cb4f3285e75e3854b726a9ac516cb76de19 |
+| Latest branch HEAD before this handoff refresh | bc306ce03b8f3e5697ccd9c10b81642c58018f32 |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Push CI | run 47350418663 — success (branch HEAD 89341cb4) |
-| PR CI | run 47350428509 — success (branch HEAD 89341cb4) |
+| Push CI | run 47350574284 — success (branch HEAD before handoff refresh: bc306ce0) |
+| PR CI | run 47350586251 — success (branch HEAD before handoff refresh: bc306ce0) |
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
@@ -272,7 +272,7 @@ python contract_smoke_check.py
 - При первом socket-level прогоне обнаружено, что `cancel()` закрывал `HTTPResponse` параллельно с потоком чтения. Исправлено: cancel теперь выставляет event и делает socket shutdown; владеющий запросом поток сам закрывает response в `finally`. Регрессионный тест проверяет, что blocked SSE read завершается как `GenerationCancelled`, а не случайной ошибкой.
 - API edge-case: превышение 2 MiB request-body теперь возвращает HTTP 413 (раньше ошибочно классифицировалось как 500); добавлен тест на oversized JSON body.
 - README/Quickstart/audit документы синхронизированы с реальной текущей реализацией: Standalone Authoring Desk существует, Agent Roles подключены к CLI/API/UI, а SillyTavern bridge реализован, но runtime ST test остаётся отдельным.
-- Новый oversized-body тест проверяет ранний отказ по `Content-Length` без отправки лишних мегабайт; Push и PR CI на branch HEAD `89341cb4f3285e75e3854b726a9ac516cb76de19` завершились SUCCESS (runs 47350418663 и 47350428509).
+- Новый oversized-body тест проверяет ранний отказ по `Content-Length` без отправки лишних мегабайт; Push и PR CI на branch HEAD `bc306ce03b8f3e5697ccd9c10b81642c58018f32` завершились SUCCESS (runs 47350574284 и 47350586251).
 
 - CI для нового HEAD должен подтвердить новый тест; до его завершения считать его добавленным, но не проверенным.
 
