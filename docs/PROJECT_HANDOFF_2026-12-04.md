@@ -255,3 +255,11 @@ python contract_smoke_check.py
 Регрессионный тест `test_agent_role_cancel_wins_race_after_provider_returns` детерминированно задерживает runner после возврата результата, отправляет cancel и проверяет cancelled state плюс невозможность сохранить отменённый report.
 
 Проверка пока подтверждена изменениями исходников и теста в GitHub branch. До завершения нового GitHub Actions run не считать тест исполненным; локальный Windows/KoboldCPP и live-provider checks по-прежнему не выполнялись.
+
+Дополнительное продолжение аудита provider transport:
+- Добавлен `tests/test_provider_streaming.py` с локальным HTTP SSE сервером, который проверяет реальный urllib/socket путь: сборку нескольких SSE chunks, progress callback и cancellation во время заблокированного чтения следующего chunk.
+- Тест намеренно не обращается к внешнему провайдеру и не заменяет live KoboldCPP/LM Studio/Ollama/OpenRouter check.
+- Workflow `.github/workflows/adapter-tests.yml` теперь компилирует и запускает этот тест отдельным шагом.
+- Подробности добавлены в `docs/MODEL_PROVIDERS.md`.
+- CI для нового HEAD должен подтвердить новый тест; до его завершения считать его добавленным, но не проверенным.
+
