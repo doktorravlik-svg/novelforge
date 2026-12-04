@@ -239,3 +239,19 @@ python contract_smoke_check.py
 **Последний завершённый блок (2026-12-04):** все четыре пункта P1 закрыты на уровне кода и CI: (1) Agent Roles background jobs + streaming progress + in-flight cancellation; (2) Character Location Timeline по arrivals/departures/establishes_presence с source refs; (3) Event Linking через author-declared event_links (character/location/story-time); (4) read-only Impact/Stale Analysis с downstream continuity re-check и report impact categories. Подробности: docs/CONTINUITY_TIMELINES_AND_IMPACT.md. Новых таблиц/миграций не добавляли; event_links хранится в текущем Scene metadata. Дополнительно сериализованы полные SQLite transactions и защищены согласованные read snapshots в background Agent Roles и multi-query projections.
 
 **Следующая точка продолжения:** провести следующий аудит API edge cases, concurrency/SQLite safety, impact report classification и UI interaction. Затем добавить реальный provider streaming/cancellation gate и выполнить Windows BAT → KoboldCPP local behavioral workflow. Эти локальные проверки нельзя объявлять выполненными по CI. Не начинать Adapter rewrite и не менять Canon foundations.
+
+
+## 11. Дополнение: API audit — Agent Role cancellation race (2026-12-04)
+
+При аудите background Agent Roles обнаружено узкое окно гонки: provider мог уже вернуть результат, но worker ещё не успел отметить job как completed. Если в этот момент приходил cancel, старый код мог сохранить report в cache и завершить job как completed, несмотря на cancel request.
+
+Исправление в `novelforge_runtime/web.py`:
+- финализация результата теперь выполняется под тем же `agent_role_jobs_lock`, что и cancel endpoint;
+- cancellation и completion становятся взаимоисключающими атомарными исходами;
+- если cancel получил lock первым, job завершается как cancelled и report не попадает в cache;
+- если completion получил lock первым, job становится terminal completed, и последующий cancel не меняет его состояние;
+- report cache заполняется до публикации состояния completed, поэтому status=completed гарантирует доступность report для явного Save.
+
+Регрессионный тест `test_agent_role_cancel_wins_race_after_provider_returns` детерминированно задерживает runner после возврата результата, отправляет cancel и проверяет cancelled state плюс невозможность сохранить отменённый report.
+
+Проверка пока подтверждена изменениями исходников и теста в GitHub branch. До завершения нового GitHub Actions run не считать тест исполненным; локальный Windows/KoboldCPP и live-provider checks по-прежнему не выполнялись.
