@@ -1,0 +1,69 @@
+"""Smoke tests for the persistent SillyTavern JSONL worker."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKER = ROOT / "sillytavern-server-plugin" / "worker.py"
+REGISTRY = ROOT / "novelforge_fields.registry.json"
+
+
+class SillyTavernWorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        env = os.environ.copy()
+        env["NOVELFORGE_DB_PATH"] = str(Path(self.temp.name) / "worker.sqlite3")
+        env["NOVELFORGE_REGISTRY_PATH"] = str(REGISTRY)
+        self.process = subprocess.Popen(
+            [sys.executable, str(WORKER)], cwd=ROOT, env=env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", bufsize=1)
+        health = self.call("health")
+        self.assertEqual(health["schema_version"], "0.1.10")
+        self.assertEqual(health["adapter_release"], "0.1.11.0-rc1")
+
+    def tearDown(self):
+        if self.process.poll() is None:
+            self.process.stdin.close()
+            self.process.wait(timeout=5)
+        self.temp.cleanup()
+
+    def call(self, op, args=None):
+        request_id = id(args) ^ hash(op)
+        self.process.stdin.write(json.dumps({"id": request_id, "op": op, "args": args or {}}, ensure_ascii=False) + "\n")
+        self.process.stdin.flush()
+        response = json.loads(self.process.stdout.readline())
+        self.assertEqual(response["id"], request_id)
+        if not response["ok"]:
+            raise AssertionError(response["error"])
+        return response["result"]
+
+    def test_persistent_worker_creates_freeform_candidate(self):
+        self.call("ensure_branch", {"branch_uid":"b1", "story_uid":"s1", "chat_uid":"c1"})
+        document = self.call("create_freeform_document", {
+            "branch_uid":"b1", "document_uid":"doc1", "title":"Standalone"})
+        self.assertEqual(document["document_uid"], "doc1")
+        result = self.call("create_candidate_from_raw", {
+            "branch_uid":"b1", "object_type":"freeform", "object_uid":"doc1",
+            "raw_text":"Дождь застучал по крыше. Путник вошёл в дом.",
+            "expected_version":1, "mode":"Novel", "task":"freeform_generation",
+            "source_message_uid":"m1", "source_swipe_uid":"sw1", "source_revision":1})
+        self.assertEqual(result["status"], "candidate_created")
+        self.assertEqual(result["candidate"]["document_uid"], "doc1")
+        drafts = self.call("list_freeform_drafts", {"branch_uid":"b1", "document_uid":"doc1"})
+        self.assertEqual(len(drafts["drafts"]), 1)
+
+    def test_worker_rejects_unknown_operation(self):
+        self.process.stdin.write(json.dumps({"id":99,"op":"shell","args":{}}) + "\n")
+        self.process.stdin.flush()
+        response = json.loads(self.process.stdout.readline())
+        self.assertFalse(response["ok"])
+        self.assertEqual(response["error"]["type"], "StorageError")
+
+
+if __name__ == "__main__":
+    unittest.main()
