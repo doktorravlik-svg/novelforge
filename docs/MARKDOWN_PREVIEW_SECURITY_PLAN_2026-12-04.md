@@ -1,0 +1,86 @@
+# Safe Markdown Preview — integration and security plan
+
+**Date:** 2026-12-04  
+**Repository:** doktorravlik-svg/novelforge  
+**Branch:** `work/novelforge-output-contract-e1-e8`  
+**Status:** research and scope definition only; no third-party runtime assets installed yet.
+
+## 1. Current-state findings
+
+- The standalone UI has no Markdown renderer or Markdown preview today.
+- Agent Reports are already exported as Markdown, but the live UI deliberately displays report text in escaped `<pre>` elements. Candidate content is also escaped in the Candidate list and edited through a textarea. This is safe plain-text presentation, not a current Markdown-XSS defect.
+- The local server uses an explicit static asset allowlist in `novelforge_runtime/web.py`; every new JS asset must be added there and tested through HTTP.
+- Response CSP is self-only for scripts/styles (`script-src 'self'; style-src 'self'`), with no `unsafe-inline`, `unsafe-eval`, CDN or dynamic script loading. Local vendor files fit this model without changing CSP.
+- Native ES modules already work without a bundler. The preview feature must not introduce a framework, build step, npm runtime requirement or changes to Adapter/Runtime APIs.
+
+## 2. Library assessment
+
+### Marked
+
+- Official project: https://github.com/markedjs/marked
+- Current release checked: **18.4.0** (2026-11-30); package metadata reports zero runtime dependencies.
+- License: **MIT**.
+- Marked supports browser use and ESM/UMD package builds. The generated browser distribution is not committed in the source Git tree; it is distributed in the npm package. Vendor the exact browser build from the pinned package release, not source files assembled by hand.
+- **Security constraint:** Marked explicitly does not sanitize HTML. Never assign its output directly to `innerHTML`; always pass output through DOMPurify.
+
+### DOMPurify
+
+- Official project: https://github.com/cure53/DOMPurify
+- Version checked: **3.5.1**.
+- License: **Apache-2.0 OR MPL-2.0** (dual-licensed; retain both upstream license texts/notices).
+- The official `dist/purify.min.js` file is **31,296 bytes** in the tagged Git tree. The ESM distribution is substantially larger (89,068 bytes); prefer the minified browser build if the UMD integration path is selected.
+- DOMPurify is DOM-based and allowlist-driven. It supports returning a DocumentFragment, which allows the UI to insert sanitized nodes with `replaceChildren` rather than assigning a string to an HTML sink.
+- Do not disable sanitization or enable unknown protocols, data URIs, SVG, MathML, custom elements, style attributes or template parsing.
+
+## 3. Recommended integration boundary
+
+Start with **Agent Report Preview only**. Agent Reports already have a Markdown export representation and currently appear as plain text. Do not silently reinterpret manuscript Candidate text as Markdown in this slice. Candidate preview can be considered separately after authoring UX review.
+
+Proposed files:
+
+- `novelforge_runtime/web/modules/markdown.js` — small wrapper exposing `renderMarkdownFragment(source)` and a documented size limit.
+- `novelforge_runtime/web/vendor/marked-18.4.0.min.js` — pinned upstream browser build.
+- `novelforge_runtime/web/vendor/purify-3.5.1.min.js` — pinned upstream minified browser build.
+- `novelforge_runtime/web/vendor/THIRD_PARTY_NOTICES.md` — exact versions, upstream URLs, licenses and local modifications (ideally none).
+- Agent Reports UI — explicit Preview / Plain text toggle; preserve Copy and Export Markdown actions.
+- `web.py` — explicit allowlist entries for the vendor assets and `modules/markdown.js`.
+
+Use classic external script tags for the two pinned UMD assets before the existing `type="module"` app entry, then import the small local wrapper from `app.js`. This avoids build tooling and avoids depending on package-internal ESM resolution. If package artifact verification reveals a compatibility issue, stop and reassess rather than hand-assembling a bundle.
+
+## 4. Rendering and security contract
+
+1. Treat every Agent Report body as untrusted model output.
+2. Configure Marked with GFM enabled and raw HTML handled by a custom `html` renderer that returns escaped text. Raw model HTML must be shown as text, never interpreted as markup.
+3. Do not enable arbitrary Marked extensions or custom renderer hooks from model data.
+4. Sanitize the generated HTML with DOMPurify **after** Marked parsing.
+5. Use an explicit HTML tag allowlist for common document structure only: paragraphs, headings, emphasis, deletion, lists, blockquotes, code/pre, horizontal rules, tables and links. Exclude images, SVG, MathML, forms, inputs, buttons, iframes, media, style and custom elements.
+6. Use an explicit attribute allowlist limited to link `href` and optional `title`; no `style`, event handlers, `id`, `name`, `target`, `src`, `srcset`, `data-*` or `aria-*`.
+7. Restrict URL protocols to HTTP(S), mailto and safe relative/hash links. Reject `javascript:`, `vbscript:`, `data:`, protocol-relative URLs and unknown schemes.
+8. Prefer DOMPurify's `RETURN_DOM_FRAGMENT` and insert with `container.replaceChildren(fragment)`. Do not add a second post-sanitization string transformation.
+9. Keep CSP unchanged. Do not add `unsafe-inline`, `unsafe-eval`, `blob:`, CDN hosts or remote image sources.
+10. Add a conservative input-length bound; oversized content stays available through the existing plain-text view/export and is not parsed into a large DOM.
+11. If the sanitizer is missing or unsupported, fail closed to escaped plain text. Never fall back to raw Marked HTML.
+
+## 5. Required security/regression coverage
+
+- Positive Markdown: headings, paragraphs, nested lists, emphasis, blockquotes, fenced code, tables and ordinary links.
+- Raw HTML: script, iframe, object/embed, SVG/MathML, custom elements and malformed/nested HTML must remain inert text or be removed.
+- Attributes: `onerror`, `onclick`, `onload`, `style`, `srcdoc`, `formaction`, `srcset`, DOM-clobbering `id/name`.
+- URLs: `javascript:`, mixed-case and whitespace-obfuscated schemes, `data:`, `vbscript:`, protocol-relative URLs, safe HTTPS/mailto/relative/hash links.
+- Image payloads: remote tracking images and data URI images must not render.
+- Mutation-XSS-oriented malformed nesting and SVG namespace cases.
+- Sanitizer unavailable / unsupported and input over the configured limit must fall back to escaped text.
+- Ensure preview toggle does not alter saved reports, Candidate state, branch state, Canon, or exported Markdown.
+- HTTP tests must verify vendor asset MIME types, exact local paths, and 404 for unlisted assets.
+- Node syntax checks must cover every new module. Add a real DOM sanitizer test harness (prefer the same DOM implementation used by DOMPurify's supported Node test path) before treating the XSS test matrix as CI-verified. Static source assertions alone are not an XSS test.
+
+## 6. Rollout gates
+
+1. Verify exact npm package tarballs, checksums, browser build filenames, file sizes and license texts for both pinned versions.
+2. Add vendor assets and the isolated wrapper; do not touch CSP.
+3. Add Preview / Plain text controls only for Agent Reports.
+4. Add sanitizer behavior tests and UI regression tests; verify CI on the exact code head.
+5. Review rendered output in a real browser on Windows and the supported local runtime. This is separate from KoboldCPP generation testing; no provider behavior should be changed.
+6. Update UI inventory and project handoff with the exact vendor checksums, tested browser, CI run and any remaining limitations.
+
+**Not in scope:** Fuse.js, Tom Select, new frontend frameworks, Candidate editor redesign, automatic Markdown rewriting, server-side Markdown conversion, changes to the report persistence format, or weakening CSP.
