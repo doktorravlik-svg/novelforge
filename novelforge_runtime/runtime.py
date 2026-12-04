@@ -106,14 +106,14 @@ class NovelForgeRuntime:
             chat_options["cancel_event"] = cancel_event
         if cancel_event is not None and cancel_event.is_set():
             from .koboldcpp_client import GenerationCancelled
-            raise GenerationCancelled("generation cancelled before KoboldCPP request")
+            raise GenerationCancelled("generation cancelled before provider request")
         chat_options["request_uid"] = request_uid
         raw_response = self.client.chat(messages, model=self.model, profile=self.profile, **chat_options)
         if cancel_event is not None and cancel_event.is_set():
             from .koboldcpp_client import GenerationCancelled
             raise GenerationCancelled("generation cancelled before Candidate persistence")
         if not raw_response or not raw_response.strip():
-            raise RuntimeError("KoboldCPP returned an empty response")
+            raise RuntimeError("%s returned an empty response" % getattr(self.client, "provider_name", "Model provider"))
 
         provider_name = getattr(self.client, "provider_name", "custom")
         capture_fidelity = capture_fidelity or (provider_name + ("_sse" if stream else "_chat_completions"))

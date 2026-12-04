@@ -18,6 +18,9 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn("restore", menu)
         self.assertIn("127.0.0.1", menu)
         self.assertIn("NOVELFORGE_DB_PATH", menu)
+        self.assertIn("NOVELFORGE_PROVIDER", menu)
+        self.assertIn("NOVELFORGE_PROVIDERS_PATH", menu)
+        self.assertNotIn('--api "%KOBOLDCPP_API%"', menu)
 
     def test_example_config_has_no_secrets_and_uses_environment(self):
         config = (ROOT / "novelforge.local.bat.example").read_text(encoding="utf-8")
