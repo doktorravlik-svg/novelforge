@@ -4,7 +4,7 @@ NovelForge предназначен прежде всего для написа�
 Adapter хранит канон и состояние, строит контекст и управляет Candidate/Accepted Manuscript.
 KoboldCPP поддерживается напрямую, без обязательного SillyTavern; SillyTavern остаётся дополнительным интерфейсом.
 
-> Статус на 2026-12-04: модульный Adapter 0.1.11 / Schema 0.1.10, Freeform/Scene/Chapter Candidate workflow,
+> Статус на 2026-12-04: модульный Adapter 0.1.11 / Schema 0.1.10, Freeform/Scene/Chapter Candidate workflow and manuscript hierarchy API,
 > Standalone KoboldCPP Runtime/CLI и SillyTavern bridge проходят CI. Последний проверенный Authoring UI/API CI run 47281342965 — PASS.
 > Live-проверка на локальном KoboldCPP/Gemma и свежий behavioral gate Output Contract ещё не выполнены;
 > старый отчёт 0/12 не считается актуальным подтверждением текущей версии.
@@ -19,7 +19,7 @@ KoboldCPP поддерживается напрямую, без обязател
 | `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
 | `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, provenance, branch snapshots, manuscript hierarchy, branch-scoped notes/beats, immutable scene/chapter draft versions, accepted pointers и append-only audit). |
-| `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context и common infrastructure. |
+| `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context, Writing hierarchy и common infrastructure. |
 | `novelforge_adapter0.1.4.py` | Совместимый фасад исторического имени; основная реализация находится в `novelforge_adapter/`. |
 | `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта Adapter 0.1.11; Schema 0.1.10. Старые import aliases сохранены. |
 | `novelforge_runtime/` | Standalone Runtime для KoboldCPP: Core Prompt Builder, Chat Completions/SSE client, Candidate/RP orchestration, CLI и loopback-only Authoring UI/API. |
@@ -81,7 +81,7 @@ python st_roundtrip.py
 python -m novelforge_runtime serve
 ```
 
-UI поддерживает создание branch/Freeform document, Novel/Co-writer/Universal generation через KoboldCPP, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. Пока это Freeform-first MVP; Project/Book/Chapter/Scene authoring UI и Canon proposal review UI остаются отдельными этапами.
+UI поддерживает создание branch/Freeform document, Novel/Co-writer/Universal generation через KoboldCPP, просмотр Candidates, ручную редакцию с созданием immutable child Candidate, Review/Reject/Accept. Сервер использует существующий Adapter и SQLite, не требует SillyTavern или дополнительных Python-зависимостей и привязывается только к loopback. UI остаётся Freeform-first, но дополнен деревом Project/Series/Book/Arc/Chapter/Scene и выбором Chapter/Scene как Candidate target. Полный manuscript editor, сравнение Candidate и Canon proposal review остаются следующими этапами.
 
 ## 4. Контракт вывода (Core 2.2.4)
 
