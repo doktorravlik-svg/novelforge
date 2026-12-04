@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Контрольная точка HEAD:** 54b42e8ed09ea9abc108516b78f75018c698321f  
+**Последний code HEAD с полным CI PASS:** 54b42e8ed09ea9abc108516b78f75018c698321f (после него — только документационные commits; текущий branch HEAD проверять перед записью)  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
