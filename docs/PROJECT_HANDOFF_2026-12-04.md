@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Последний code HEAD с полным CI PASS:** e0cc15d7d27aed1869e440d7b2e8b0fabd70a1a9 (следующие изменения после него включают scope-validation fix; итоговый CI уточнить по последнему commit)  
+**Последний code HEAD с полным CI PASS:** 350131dbd54125e14d7c32eebe8df52f99d441e7 (включает branch-scope validation и unknown-location-state correction)  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -47,11 +47,11 @@ NovelForge — авторская среда для написания рома�
 | Пункт | Проверенное состояние |
 |---|---|
 | Work branch | work/novelforge-output-contract-e1-e8 |
-| Implementation checkpoint | e0cc15d7d27aed1869e440d7b2e8b0fabd70a1a9 |
+| Implementation HEAD | 350131dbd54125e14d7c32eebe8df52f99d441e7 |
 | PR #3 | open, unmerged, base main |
 | main | a90b7351b3fe1444639428a973be2f4856c04257 |
-| Push CI | run 47345464104 — success |
-| PR CI | run 47345474584 — success |
+| Push CI | run 47345980583 — success |
+| PR CI | run 47345986718 — pending at handoff update |
 | Снимок PR | Счётчики изменяются; актуальные commits/files смотреть на странице PR #3 |
 
 Перед каждым новым блоком разработки обязательно повторно проверить HEAD, PR и CI. SHAs из handoff — контрольная точка, не разрешение писать поверх более нового commit.
