@@ -1,0 +1,1 @@
+export async function api(path,body){const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});let d;try{d=await r.json()}catch{throw new Error("Invalid server response")}if(!r.ok||d.ok===false)throw new Error(d.error?.message||d.error||r.statusText);return d}

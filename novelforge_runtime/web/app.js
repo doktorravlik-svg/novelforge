@@ -1,9 +1,9 @@
-
+import { api } from "./modules/api.js";
+import "./diff.js";
 const $=id=>document.getElementById(id);
 let branch=null,documentUid=null,drafts=[],selected=null,targetType='freeform',targetUid=null,details=null,activeRequestUid=null,activeRoleRequestUid=null,currentAgentRequestUid=null;
 let mentionItems=[],mentionActiveIndex=0,mentionTarget=null,mentionStart=-1,mentionEnd=-1;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function api(path,body){const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});let d;try{d=await r.json()}catch{throw new Error("Invalid server response")}if(!r.ok||d.ok===false)throw new Error(d.error?.message||d.error||r.statusText);return d}
 function updateEditorWordCount(){const text=$("editor").value.trim();const count=text?text.split(/\s+/).filter(Boolean).length:0;$("editorWordCount").textContent=count.toLocaleString()+" words · current editor buffer (not accepted manuscript)"}
 $("editor").addEventListener("input",updateEditorWordCount);
 function status(id,msg,bad=false){$(id).textContent=msg;$(id).className="status "+(bad?"bad":"good")}function findingTone(f){const s=String(f?.severity||"").toLowerCase();return s==="critical"||s==="error"||s==="fatal"?"critical":s==="warning"||s==="warn"?"warning":s==="success"||s==="passed"?"good":"info"}

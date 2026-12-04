@@ -279,12 +279,13 @@ class AuthoringWebTests(unittest.TestCase):
             self.assertIn("script-src 'self'", policy)
             self.assertIn("style-src 'self'", policy)
             self.assertNotIn("unsafe-inline", policy)
-            self.assertIn('<script src="/app.js" defer></script>', html)
+            self.assertIn('<script type="module" src="/app.js"></script>', html)
             self.assertIn('<link rel="stylesheet" href="/style.css">', html)
             self.assertNotIn("<style>", html)
             self.assertNotIn("<script>", html)
         for path, content_type, marker in (
-            ("/app.js", "text/javascript", "async function api("),
+            ("/app.js", "text/javascript", 'import { api }'),
+            ("/modules/api.js", "text/javascript", "export async function api("),
             ("/diff.js", "text/javascript", "diffLines"),
             ("/style.css", "text/css", ":root{"),
         ):
