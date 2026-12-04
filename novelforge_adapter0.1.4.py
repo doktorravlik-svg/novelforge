@@ -4,8 +4,8 @@
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading, importlib.util
 
-SCHEMA_VERSION = "0.1.9"
-ADAPTER_RELEASE = "0.1.10.0-rc1"
+SCHEMA_VERSION = "0.1.10"
+ADAPTER_RELEASE = "0.1.11.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
 
@@ -495,6 +495,7 @@ class Adapter:
                 ("0.1.7", self._mig_017),
                 ("0.1.8", self._mig_018),
                 ("0.1.9", self._mig_019),
+                ("0.1.10", self._mig_0110),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -921,6 +922,96 @@ class Adapter:
         fk_errors = self.db.query("PRAGMA foreign_key_check")
         if fk_errors:
             raise StorageError("foreign_key_check failed: %d violation(s)" % len(fk_errors))
+
+    def _mig_0110(self):
+        """Branch-local freeform manuscript documents, immutable candidates and acceptance."""
+        statements = [
+            """CREATE TABLE IF NOT EXISTS writing_freeform_documents (
+                document_uid TEXT PRIMARY KEY,
+                story_uid TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_freeform_drafts (
+                draft_uid TEXT PRIMARY KEY,
+                branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                document_uid TEXT NOT NULL REFERENCES writing_freeform_documents(document_uid) ON DELETE RESTRICT,
+                version_no INTEGER NOT NULL CHECK(version_no>=1),
+                content TEXT NOT NULL CHECK(length(content)>0),
+                content_hash TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'candidate'
+                    CHECK(status IN ('candidate','review','accepted','rejected','archived')),
+                source_type TEXT NOT NULL DEFAULT 'manual'
+                    CHECK(source_type IN ('generation','manual','revision','import')),
+                source_message_uid TEXT, source_swipe_uid TEXT,
+                source_revision INTEGER CHECK(source_revision IS NULL OR source_revision>=1),
+                parent_draft_uid TEXT, reason TEXT NOT NULL DEFAULT '',
+                metadata TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL, accepted_at INTEGER,
+                UNIQUE(branch_uid,document_uid,version_no),
+                UNIQUE(branch_uid,document_uid,draft_uid),
+                FOREIGN KEY(branch_uid,document_uid,parent_draft_uid)
+                    REFERENCES writing_freeform_drafts(branch_uid,document_uid,draft_uid) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_freeform_state (
+                branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                document_uid TEXT NOT NULL REFERENCES writing_freeform_documents(document_uid) ON DELETE RESTRICT,
+                status TEXT NOT NULL DEFAULT 'drafting'
+                    CHECK(status IN ('drafting','review','accepted','archived')),
+                accepted_draft_uid TEXT,
+                metadata TEXT NOT NULL DEFAULT '{}',
+                updated_at INTEGER NOT NULL,
+                PRIMARY KEY(branch_uid,document_uid),
+                FOREIGN KEY(branch_uid,document_uid,accepted_draft_uid)
+                    REFERENCES writing_freeform_drafts(branch_uid,document_uid,draft_uid) ON DELETE RESTRICT
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_freeform_audit (
+                audit_uid TEXT PRIMARY KEY,
+                branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                document_uid TEXT NOT NULL REFERENCES writing_freeform_documents(document_uid) ON DELETE RESTRICT,
+                draft_uid TEXT,
+                action TEXT NOT NULL CHECK(action IN
+                    ('document_created','candidate_created','patch_created','reviewed','rejected','accepted','fork_baseline')),
+                before_hash TEXT, after_hash TEXT, reason TEXT NOT NULL DEFAULT '',
+                actor TEXT NOT NULL DEFAULT 'user',
+                source_message_uid TEXT, source_swipe_uid TEXT, source_revision INTEGER,
+                is_baseline INTEGER NOT NULL DEFAULT 0 CHECK(is_baseline IN (0,1)),
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY(branch_uid,document_uid,draft_uid)
+                    REFERENCES writing_freeform_drafts(branch_uid,document_uid,draft_uid) ON DELETE RESTRICT
+            )""",
+            "CREATE INDEX IF NOT EXISTS idx_freeform_drafts_branch_document ON writing_freeform_drafts(branch_uid,document_uid,version_no)",
+            "CREATE INDEX IF NOT EXISTS idx_freeform_audit_branch_document ON writing_freeform_audit(branch_uid,document_uid,created_at)",
+            """CREATE TRIGGER IF NOT EXISTS trg_freeform_draft_owner_insert BEFORE INSERT ON writing_freeform_drafts BEGIN
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM writing_freeform_documents d JOIN branches b ON b.branch_uid=NEW.branch_uid
+                    WHERE d.document_uid=NEW.document_uid AND d.story_uid=b.story_uid)
+                THEN RAISE(ABORT,'freeform document does not belong to branch story') END;
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_freeform_state_owner_insert BEFORE INSERT ON writing_freeform_state BEGIN
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM writing_freeform_documents d JOIN branches b ON b.branch_uid=NEW.branch_uid
+                    WHERE d.document_uid=NEW.document_uid AND d.story_uid=b.story_uid)
+                THEN RAISE(ABORT,'freeform document does not belong to branch story') END;
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_freeform_draft_immutable BEFORE UPDATE OF
+                draft_uid,branch_uid,document_uid,version_no,content,content_hash,source_type,
+                source_message_uid,source_swipe_uid,source_revision,parent_draft_uid,reason,metadata,created_at
+                ON writing_freeform_drafts BEGIN
+                SELECT RAISE(ABORT,'freeform draft version content is immutable');
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_freeform_audit_immutable_update BEFORE UPDATE ON writing_freeform_audit BEGIN
+                SELECT RAISE(ABORT,'freeform audit is append-only');
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_freeform_audit_immutable_delete BEFORE DELETE ON writing_freeform_audit BEGIN
+                SELECT RAISE(ABORT,'freeform audit is append-only');
+            END"""
+        ]
+        for statement in statements:
+            self.db.exec(statement)
+
 
     # ---------- ветки ----------
     def ensure_branch(self, branch_uid, story_uid, chat_uid, parent=None):
