@@ -8,7 +8,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from novelforge_adapter0_1_10 import Adapter, StorageError, VersionConflict  # noqa: E402
+from novelforge_adapter0_1_10 import Adapter, StorageError, VersionConflict, SCHEMA_VERSION, ADAPTER_RELEASE  # noqa: E402
 
 
 def _required(args, key):
@@ -21,7 +21,7 @@ def _required(args, key):
 def _dispatch(adapter, op, args):
     if op == "health":
         rows = adapter.db.query("SELECT value FROM meta WHERE key='schema_version'")
-        return {"schema_version": rows[0]["value"], "adapter_release": adapter.__class__.__module__}
+        return {"schema_version": rows[0]["value"], "adapter_release": ADAPTER_RELEASE, "code_schema_version": SCHEMA_VERSION}
     if op == "ensure_branch":
         adapter.ensure_branch(_required(args, "branch_uid"), _required(args, "story_uid"),
                               _required(args, "chat_uid"), args.get("parent"))
