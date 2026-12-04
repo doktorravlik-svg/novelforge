@@ -232,3 +232,27 @@ P1.7-D — Context Builder integration, bounded manuscript retrieval and source 
 P1.7-E — Author-facing UI/API workflow and end-to-end regression.
 
 Do not implement the entire editor UI, full AI Director, mandatory Beats, auto-outline generation or automatic Canon mutation in this phase.
+
+
+## 12. P1.7-D — bounded Writing Context Builder (Adapter 0.1.10)
+
+Implemented as a deterministic local context assembly operation. Schema remains 0.1.9; this release adds no database migration.
+
+API:
+- `build_writing_context(branch_uid, pov_char, participants, object_type, object_uid, budget, tokenizer, mode, task, selected_draft_uid, include_notes, include_beats, scene_window)`.
+- Novel and Co-writer modes can request manuscript-aware context for a specific Scene or Chapter.
+- RP mode returns the existing narrative L1-L5 context without querying or injecting manuscript hierarchy, notes, beats, or drafts.
+- Current target identity is required and protected in the pack.
+- Chapter and Scene outline text is included only when present; absent outline/notes/beats never blocks writing.
+- Scene Notes for the selected Scene are included by default; Scene Beats are opt-in and skipped beats are excluded.
+- Neighboring scenes are a compact previous/current/next index, bounded by `scene_window` (maximum 3 each side); full neighboring scene text is never injected.
+- Chapter target receives a compact scene index (maximum 12 entries).
+- A full draft is included only when the caller explicitly selects a draft for a revision task; branch/object mismatch or hash mismatch fails closed.
+- Existing L1-L5 context is combined with manuscript context and re-ranked under one token budget. L1, NEVER_DROP records, target identity and explicitly selected revision source are required. If required content exceeds the budget, the builder fails closed instead of silently truncating a revision source.
+- Every retained source has a source-map entry with layer, inclusion reason and token cost; excluded sources carry a reason.
+
+No model call, cloud dependency, embedding provider, automatic outline, mandatory Beats, or Canon mutation is introduced.
+
+Acceptance tests cover Novel context, optional Beats, explicit revision selection, no implicit draft injection, RP isolation, missing-outline behavior, branch isolation, invalid targets, and fail-closed budget handling.
+
+P1.7-E remains pending: author-facing workflow/API wiring, generation-to-candidate persistence, and end-to-end regression with SillyTavern/KoboldCPP.
