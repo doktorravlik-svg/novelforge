@@ -103,7 +103,7 @@ class OpenAICompatibleClient:
             if not chunk:
                 break
             chunks.append(chunk)
-        KoboldCPPClient._check_cancel(cancel_event)
+        OpenAICompatibleClient._check_cancel(cancel_event)
         return b"".join(chunks)
 
     def chat(self, messages, model, profile=None, stream=False, on_update=None,
