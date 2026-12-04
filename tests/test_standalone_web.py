@@ -359,10 +359,19 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 400)
 
     def test_agent_report_save_requires_server_cached_result_and_history(self):
-        _, run = self.request("/api/agent-roles/run", {
+        status, run = self.request("/api/agent-roles/run", {
             "role_id": "planner", "branch_uid": "b1",
             "prompt": "Suggest a scene direction", "request_uid": "persist-me"})
-        self.assertEqual(run["agent_role"]["kind"], "report")
+        self.assertEqual(status, 202)
+        job = None
+        for _ in range(30):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=persist-me")
+            job = snapshot["job"]
+            if job["state"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "completed", job)
+        self.assertEqual(job["agent_role"]["kind"], "report")
         status, saved = self.request("/api/agent-reports/save", {"request_uid": "persist-me"})
         self.assertEqual(status, 201)
         self.assertEqual(saved["report"]["report_uid"], "areport-1")
