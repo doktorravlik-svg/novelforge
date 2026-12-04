@@ -1903,6 +1903,13 @@ class Adapter:
                 "AND lifecycle_state IN ('active','inactive') "
                 "AND lifecycle_state<>CASE WHEN swipe_uid=? THEN 'active' ELSE 'inactive' END",
                 (active_swipe_uid,message_uid,branch_uid,deleted_swipe_uid,active_swipe_uid)).rowcount
+            affected += self.db.exec(
+                "UPDATE ledger SET lifecycle_state='invalidated' WHERE branch_uid=? "
+                "AND lifecycle_state IN ('active','inactive') AND record_uid IN "
+                "(SELECT child_record_uid FROM record_deps WHERE parent_record_uid IN "
+                "(SELECT record_uid FROM ledger WHERE branch_uid=? AND source_message_uid=? "
+                "AND source_swipe_uid=? AND lifecycle_state='tombstoned'))",
+                (branch_uid,branch_uid,message_uid,deleted_swipe_uid)).rowcount
             if affected:
                 self.db.exec("UPDATE branches SET state_version=state_version+1 WHERE branch_uid=?",
                              (branch_uid,))
