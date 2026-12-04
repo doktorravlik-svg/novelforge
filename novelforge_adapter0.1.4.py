@@ -1241,6 +1241,14 @@ class Adapter:
             (child_uid,))[0]["n"]
         if dangling:
             raise StorageError("fork materialization contains dangling accepted draft pointers")
+        dangling = self.db.query(
+            "SELECT COUNT(*) AS n FROM writing_freeform_state s "
+            "LEFT JOIN writing_freeform_drafts d ON d.branch_uid=s.branch_uid "
+            "AND d.document_uid=s.document_uid AND d.draft_uid=s.accepted_draft_uid "
+            "WHERE s.branch_uid=? AND s.accepted_draft_uid IS NOT NULL AND d.draft_uid IS NULL",
+            (child_uid,))[0]["n"]
+        if dangling:
+            raise StorageError("fork materialization contains dangling freeform accepted pointers")
 
 
     # ---------- Writing Draft / Acceptance Manager ----------
