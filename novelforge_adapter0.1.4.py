@@ -1976,11 +1976,28 @@ class Adapter:
         # Parser parity gate: even a raw-validator success is rejected if the
         # persistence parser interprets the same untouched source differently.
         parser_result = parse_message(raw_text)
-        if parser_result.errors:
+        parity_counts = {
+            "events": len(parser_result.events),
+            "updates": len(parser_result.updates),
+            "inits": len(parser_result.inits),
+            "summaries": len(parser_result.summaries),
+            "scenes": len(parser_result.scenes),
+        }
+        expected_counts = {
+            name: len(validation["blocks"][name])
+            for name in ("events", "updates", "inits", "summaries", "scenes")
+        }
+        if parser_result.errors or parity_counts != expected_counts:
             for block, reason, raw in parser_result.errors:
                 validation["diagnostics"].append({
                     "code": "parser_disagreement", "block": block,
                     "message": reason, "raw_preview": raw[:160],
+                })
+            if parity_counts != expected_counts:
+                validation["diagnostics"].append({
+                    "code": "parser_count_disagreement", "block": "message",
+                    "message": "raw validator and persistence parser discovered different block counts",
+                    "expected": expected_counts, "parsed": parity_counts,
                 })
             validation["valid"] = False
             validation["status"] = "invalid"
