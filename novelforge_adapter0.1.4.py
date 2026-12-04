@@ -1972,6 +1972,24 @@ class Adapter:
                 "summaries": 0, "errors": validation["diagnostics"],
                 "validation": validation,
             }
+
+        # Parser parity gate: even a raw-validator success is rejected if the
+        # persistence parser interprets the same untouched source differently.
+        parser_result = parse_message(raw_text)
+        if parser_result.errors:
+            for block, reason, raw in parser_result.errors:
+                validation["diagnostics"].append({
+                    "code": "parser_disagreement", "block": block,
+                    "message": reason, "raw_preview": raw[:160],
+                })
+            validation["valid"] = False
+            validation["status"] = "invalid"
+            return {
+                "events": {}, "commit": "rejected", "inits": 0, "scenes": 0,
+                "summaries": 0, "errors": validation["diagnostics"],
+                "validation": validation,
+            }
+
         if validation["status"] == "valid_no_state_change":
             return {
                 "events": {}, "commit": "noop", "inits": 0, "scenes": 0,
