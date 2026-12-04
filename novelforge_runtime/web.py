@@ -355,14 +355,16 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     request_uid = data.get("request_uid")
                     if not isinstance(request_uid, str) or not request_uid.strip():
                         raise ValueError("request_uid is required")
+                    requested = False
                     with agent_role_jobs_lock:
                         job = agent_role_jobs.get(request_uid)
                         if job is not None and job.get("state") not in ("completed", "failed", "cancelled"):
                             job["cancel_event"].set()
                             job["cancel_requested"] = True
+                            requested = True
                     cancelled = runtime.cancel_generation(request_uid)
                     self._send(200, {"ok": True, "request_uid": request_uid,
-                                     "cancelled": bool(cancelled or job is not None)})
+                                     "cancelled": bool(cancelled or requested)})
                 elif self.path == "/api/agent-roles/run":
                     role_id = data.get("role_id")
                     branch_uid = data.get("branch_uid")
