@@ -47,7 +47,11 @@ function getChatIdentity(ctx = getContext()) {
         meta.story_uid = uuid('story');
         meta.branch_uid = uuid('branch');
         meta.document_uid = uuid('fdoc');
+        meta.target_type = 'freeform';
+        meta.target_uid = meta.document_uid;
     }
+    meta.target_type ??= 'freeform';
+    meta.target_uid ||= meta.document_uid;
     return meta;
 }
 
@@ -159,6 +163,51 @@ function installCaptureHooks() {
     });
 }
 
+async function resolveSelectedTarget() {
+    const identity = await ensureChatBranch();
+    const meta = getChatIdentity();
+    if (meta.target_type === 'freeform') {
+        const writing = await ensureChatStorage();
+        return { branch_uid: writing.branch_uid, object_type: 'freeform', object_uid: writing.document_uid };
+    }
+    if (!['scene', 'chapter'].includes(meta.target_type) || !meta.target_uid) {
+        throw new Error('Select an existing Scene or Chapter target, or choose Freeform.');
+    }
+    return { branch_uid: identity.branch_uid, object_type: meta.target_type, object_uid: meta.target_uid };
+}
+
+async function refreshTargets() {
+    const identity = await ensureChatBranch();
+    const meta = getChatIdentity();
+    const result = await rpc('list_writing_targets', { branch_uid: identity.branch_uid });
+    const type = $('#novelforge-target-type');
+    const target = $('#novelforge-target-id');
+    type.val(meta.target_type);
+    target.empty();
+    if (meta.target_type === 'freeform') {
+        target.append($('<option>').val(meta.document_uid).text('Current chat Freeform document'));
+        target.val(meta.document_uid).prop('disabled', true).closest('label').hide();
+        meta.target_uid = meta.document_uid;
+    } else {
+        const rows = meta.target_type === 'scene' ? (result.scenes || []) : (result.chapters || []);
+        target.prop('disabled', false).closest('label').show();
+        target.append($('<option>').val('').text(rows.length ? 'Select target…' : 'No targets available'));
+        for (const row of rows) {
+            const label = meta.target_type === 'scene'
+                ? [row.project_title, row.book_title, 'Ch ' + row.chapter_number, 'Scene ' + row.scene_number, row.title].join(' / ')
+                : [row.project_title, row.book_title, 'Chapter ' + row.chapter_number, row.title].join(' / ');
+            const uid = meta.target_type === 'scene' ? row.scene_uid : row.chapter_uid;
+            target.append($('<option>').val(uid).text(label));
+        }
+        if (rows.some(row => (meta.target_type === 'scene' ? row.scene_uid : row.chapter_uid) === meta.target_uid)) {
+            target.val(meta.target_uid);
+        } else {
+            meta.target_uid = '';
+            target.val('');
+        }
+    }
+    await getContext().saveMetadataDebounced?.();
+}
 function renderCandidates(drafts) {
     const root = $('#novelforge-candidate-list').empty();
     if (!drafts.length) {
@@ -187,22 +236,32 @@ function renderCandidates(drafts) {
 }
 
 async function refreshCandidates() {
-    const identity = await ensureChatStorage();
-    const result = await rpc('list_freeform_drafts', {
-        branch_uid: identity.branch_uid, document_uid: identity.document_uid,
-    });
+    let selected;
+    try { selected = await resolveSelectedTarget(); }
+    catch (error) { renderCandidates([]); return; }
+    const op = selected.object_type === 'freeform' ? 'list_freeform_drafts' : 'list_drafts';
+    const uidKey = selected.object_type === 'freeform' ? 'document_uid' : 'object_uid';
+    const args = { branch_uid: selected.branch_uid, object_type: selected.object_type };
+    args[uidKey] = selected.object_uid;
+    const result = await rpc(op, args);
     renderCandidates(result.drafts || []);
 }
 
 async function actOnCandidate(action, draftUid) {
-    const identity = await ensureChatStorage();
-    const op = { review: 'review_freeform_draft', reject: 'reject_freeform_draft',
-        accept: 'accept_freeform_draft' }[action];
+    const selected = await resolveSelectedTarget();
+    const freeform = selected.object_type === 'freeform';
+    const prefix = freeform ? 'freeform_' : '';
+    const op = { review: 'review_' + prefix + 'draft', reject: 'reject_' + prefix + 'draft',
+        accept: 'accept_' + prefix + 'draft' }[action];
     if (!op) return;
-    await rpc(op, { branch_uid: identity.branch_uid, document_uid: identity.document_uid,
-        draft_uid: draftUid, reason: 'SillyTavern Candidate ' + action, actor: 'user' });
+    const uidKey = freeform ? 'document_uid' : 'object_uid';
+    const args = { branch_uid: selected.branch_uid, object_type: selected.object_type, draft_uid: draftUid,
+        reason: 'SillyTavern Candidate ' + action, actor: 'user' };
+    args[uidKey] = selected.object_uid;
+    await rpc(op, args);
     await refreshCandidates();
 }
+
 async function onMessageReceived(messageId, generationType) {
     const cfg = settings();
     if (!cfg.enabled) {
@@ -246,9 +305,9 @@ async function onMessageReceived(messageId, generationType) {
         console.info('[NovelForge] RP state processing:', result.commit || result.status);
         return;
     }
-    const writingIdentity = await ensureChatStorage();
+    const target = await resolveSelectedTarget();
     const result = await rpc('create_candidate_from_raw', {
-        branch_uid: writingIdentity.branch_uid, object_type: 'freeform', object_uid: writingIdentity.document_uid,
+        branch_uid: target.branch_uid, object_type: target.object_type, object_uid: target.object_uid,
         raw_text: rawText, mode: cfg.mode, task: 'freeform_generation',
         source_message_uid: source.message_uid, source_swipe_uid: source.swipe_uid,
         source_revision: source.revision, capture_fidelity: captureFidelity,
@@ -347,7 +406,7 @@ async function onChatChanged() {
     if (settings().enabled) {
         try {
             await ensureChatBranch();
-            if (settings().mode !== 'RP') { await ensureChatStorage(); await refreshCandidates(); }
+            if (settings().mode !== 'RP') { await refreshTargets(); await refreshCandidates(); }
         } catch (error) { console.warn('[NovelForge] Chat initialization failed:', error); }
     }
 }
@@ -363,12 +422,20 @@ async function renderSettings() {
                     </div>
                     <div class="inline-drawer-content">
                         <label class="checkbox_label"><input id="novelforge-enabled" type="checkbox"> Enable NovelForge processing for this chat</label>
+                        <label for="novelforge-target-type">Manuscript target</label>
+                        <select id="novelforge-target-type" class="text_pole">
+                            <option value="freeform">Freeform (no hierarchy)</option>
+                            <option value="chapter">Existing Chapter</option>
+                            <option value="scene">Existing Scene</option>
+                        </select>
+                        <label for="novelforge-target-id">Target object</label>
+                        <select id="novelforge-target-id" class="text_pole"></select>
                         <label for="novelforge-mode">Writing mode</label>
                         <select id="novelforge-mode" class="text_pole">
                             <option value="Novel">Novel</option><option value="Co-writer">Co-writer</option>
                             <option value="Universal">Universal</option><option value="RP">RP (state updates, no manuscript Candidate)</option>
                         </select>
-                        <small>Freeform is used until a Scene/Chapter target selector is added. RP validates and persists allowed state updates without creating manuscript Candidates.</small>
+                        <small>Choose Freeform or an existing Chapter/Scene. RP validates and persists allowed state updates without creating manuscript Candidates.</small>
                         <div class="novelforge-candidate-toolbar">
                             <b>Freeform Candidates</b>
                             <button id="novelforge-refresh-candidates" type="button" class="menu_button">Refresh</button>
@@ -386,6 +453,22 @@ async function renderSettings() {
             catch (error) { console.warn(error); }
         }
     });
+    $('#novelforge-target-type').off('change').on('change', async function () {
+        const meta = getChatIdentity();
+        if (!meta) return;
+        meta.target_type = this.value;
+        meta.target_uid = this.value === 'freeform' ? meta.document_uid : '';
+        await getContext().saveMetadataDebounced?.();
+        try { await refreshTargets(); await refreshCandidates(); }
+        catch (error) { console.warn('[NovelForge] Target refresh failed:', error); }
+    });
+    $('#novelforge-target-id').off('change').on('change', async function () {
+        const meta = getChatIdentity();
+        if (!meta) return;
+        meta.target_uid = this.value;
+        await getContext().saveMetadataDebounced?.();
+        try { await refreshCandidates(); } catch (error) { console.warn(error); }
+    });
     $('#novelforge-mode').val(cfg.mode).off('change').on('change', function () {
         cfg.mode = this.value;
         saveSettingsDebounced();
@@ -397,7 +480,7 @@ async function renderSettings() {
         }
     });
     $('#novelforge-refresh-candidates').off('click').on('click', async () => {
-        try { await refreshCandidates(); }
+        try { await refreshTargets(); await refreshCandidates(); }
         catch (error) { console.warn('[NovelForge] Candidate refresh failed:', error); }
     });
     $('#novelforge-candidate-list').off('click', 'button[data-action]').on('click', 'button[data-action]', async function () {
@@ -422,7 +505,7 @@ export async function init() {
     if (settings().enabled) {
         try {
             await ensureChatBranch();
-            if (settings().mode !== 'RP') { await ensureChatStorage(); await refreshCandidates(); }
+            if (settings().mode !== 'RP') { await refreshTargets(); await refreshCandidates(); }
         } catch (error) { console.warn('[NovelForge] Startup failed:', error); }
     }
 }
