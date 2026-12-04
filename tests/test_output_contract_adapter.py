@@ -73,6 +73,51 @@ status: active
         self.assertEqual(result["status"], "invalid")
         self.assertTrue(any(x["code"] == "unresolved_event_ref" for x in result["diagnostics"]))
 
+    def test_strict_orchestration_rejects_invalid_response_without_any_writes(self):
+        before_version = self.adapter.get_state_version("branch-a")
+        before_events = self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"]
+        before_ledger = self.adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='branch-a'")[0]["n"]
+        before_quarantine = self.adapter.db.query("SELECT COUNT(*) AS n FROM quarantine")[0]["n"]
+        before_revisions = self.adapter.db.query("SELECT COUNT(*) AS n FROM message_revisions")[0]["n"]
+        raw = "[EVENT|E2|Day 1 10:05|chr_a|нашёл дверь|дверь найдена|путь открыт|P1]"
+        result = self.adapter.orchestrate_strict("branch-a", "m-invalid", "s1", 0, raw)
+        self.assertEqual(result["commit"], "rejected")
+        self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"], before_events)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='branch-a'")[0]["n"], before_ledger)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM quarantine")[0]["n"], before_quarantine)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM message_revisions")[0]["n"], before_revisions)
+
+    def test_strict_orchestration_accepts_prose_only_as_noop(self):
+        before_version = self.adapter.get_state_version("branch-a")
+        result = self.adapter.orchestrate_strict("branch-a", "m-prose", "s1", 0, "Он посмотрел на дверь.")
+        self.assertEqual(result["commit"], "noop")
+        self.assertEqual(result["validation"]["status"], "valid_no_state_change")
+        self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
+
+    def test_strict_orchestration_persists_valid_event_and_delta(self):
+        raw = """Он забрал ключ со стола.
+[EVENT|E2|Day 1, 10:05|chr_a|забрал ключ|ключ оказался у героя|герой получил доступ|P1]
+[TRACKER_UPDATE]
+type: item
+id: key_a
+field: owner
+scope: mutable
+ref: E2
+was: nobody
+now: chr_a
+cause: герой забрал ключ
+when: Day 1, 10:05
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.adapter.orchestrate_strict("branch-a", "m-valid", "s1", 0, raw)
+        self.assertEqual(result["commit"], "committed")
+        self.assertTrue(result["validation"]["valid"])
+        self.assertEqual(self.adapter.get_state_version("branch-a"), 1)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"], 2)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM ledger WHERE branch_uid='branch-a'")[0]["n"], 1)
+
     def test_validation_does_not_write_or_increment_branch(self):
         before_version = self.adapter.get_state_version("branch-a")
         before_events = self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"]
