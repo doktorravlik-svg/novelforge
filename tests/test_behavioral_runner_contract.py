@@ -1,13 +1,15 @@
 """Behavioral runner must load the complete production field registry."""
+import json
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from run_behavioral_tests import load_registry, ADAPTER_VERSION
+from run_behavioral_tests import load_registry, ADAPTER_VERSION, build_report
 
 class BehavioralRunnerRegistryTests(unittest.TestCase):
     def test_loads_full_repository_registry(self):
@@ -19,6 +21,21 @@ class BehavioralRunnerRegistryTests(unittest.TestCase):
 
     def test_runner_uses_current_adapter_release(self):
         self.assertEqual(ADAPTER_VERSION, "0.1.10.0-rc1")
+
+    def test_json_report_preserves_raw_response_and_diagnostics(self):
+        runs = [{
+            "run": 1, "verdict": "PASS", "notes": [], "contract_ok": True,
+            "raw_response": "Сцена написана.", "contract_status": "valid_no_state_change",
+            "contract_diagnostics": [], "mode": "Novel", "task": "scene",
+        }] * 3
+        with tempfile.TemporaryDirectory() as folder:
+            text_path = str(Path(folder) / "report.txt")
+            json_path = str(Path(folder) / "report.json")
+            self.assertTrue(build_report({"B01": runs}, "stable", text_path, json_path))
+            with open(json_path, encoding="utf-8") as handle:
+                payload = json.load(handle)
+            self.assertEqual(payload["scenarios"]["B01"][0]["raw_response"], "Сцена написана.")
+            self.assertEqual(payload["scenarios"]["B01"][0]["contract_status"], "valid_no_state_change")
 
 if __name__ == "__main__":
     unittest.main()
