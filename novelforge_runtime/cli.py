@@ -24,6 +24,19 @@ def _settings(args):
     }
 
 
+def _add_draft_target_arguments(command):
+    command.add_argument("--branch", required=True)
+    command.add_argument("--target-type", choices=["freeform", "scene", "chapter"], default="freeform")
+    command.add_argument("--document", "--target", dest="target_uid",
+                         help="Freeform document UID, or Scene/Chapter UID according to --target-type")
+
+
+def _resolve_draft_target(args, parser):
+    if not args.target_uid:
+        parser.error("--document is required for Freeform; --target is required for Scene/Chapter")
+    return args.target_uid
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="novelforge", description="Standalone local NovelForge Runtime")
     parser.add_argument("--db")
@@ -46,7 +59,7 @@ def main(argv=None):
     gen.add_argument("--prompt", required=True)
     gen.add_argument("--mode", choices=["Novel", "Co-writer", "Universal", "RP"], default="Universal")
     gen.add_argument("--task", default="scene_generation",
-                     help="Core task label; use revision when selecting a Scene/Chapter Candidate")
+                     help="Core task label; use revision when selecting an existing Scene/Chapter Candidate")
     gen.add_argument("--target-type", choices=["freeform", "scene", "chapter"], default="freeform")
     gen.add_argument("--target")
     gen.add_argument("--title", default="Untitled NovelForge Draft")
@@ -60,14 +73,12 @@ def main(argv=None):
     gen.add_argument("--no-notes", action="store_true")
     gen.add_argument("--scene-window", type=int, default=1)
 
-    drafts = sub.add_parser("drafts", help="list Freeform Candidates")
-    drafts.add_argument("--branch", required=True)
-    drafts.add_argument("--document", required=True)
+    drafts = sub.add_parser("drafts", help="list Freeform, Scene or Chapter Candidates")
+    _add_draft_target_arguments(drafts)
 
     for command in ("review", "reject", "accept"):
         item = sub.add_parser(command)
-        item.add_argument("--branch", required=True)
-        item.add_argument("--document", required=True)
+        _add_draft_target_arguments(item)
         item.add_argument("--draft", required=True)
         item.add_argument("--reason", default="")
 
@@ -102,16 +113,26 @@ def main(argv=None):
                 selected_draft_uid=args.selected_draft, parent_draft_uid=args.parent_draft,
                 include_notes=not args.no_notes, include_beats=args.include_beats,
                 scene_window=args.scene_window,
-                on_update=(lambda text: print(text, end="\r", flush=True)) if args.stream else None)
-            print("\n" + json.dumps(result, ensure_ascii=False, indent=2))
+                on_update=(lambda text: print(text, end="\\r", flush=True)) if args.stream else None)
+            print("\\n" + json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "drafts":
-            print(json.dumps(adapter.list_freeform_drafts(args.branch, args.document),
-                             ensure_ascii=False, indent=2))
+            target_uid = _resolve_draft_target(args, parser)
+            if args.target_type == "freeform":
+                result = adapter.list_freeform_drafts(args.branch, target_uid)
+            else:
+                result = adapter.list_drafts(args.branch, args.target_type, target_uid)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
-            method = getattr(adapter, args.command + "_freeform_draft")
-            result = method(args.branch, args.document, args.draft,
-                            adapter.get_state_version(args.branch),
-                            reason=args.reason, actor="standalone_cli")
+            target_uid = _resolve_draft_target(args, parser)
+            expected_version = adapter.get_state_version(args.branch)
+            if args.target_type == "freeform":
+                method = getattr(adapter, args.command + "_freeform_draft")
+                result = method(args.branch, target_uid, args.draft, expected_version,
+                                reason=args.reason, actor="standalone_cli")
+            else:
+                method = getattr(adapter, args.command + "_draft")
+                result = method(args.branch, args.target_type, target_uid, args.draft,
+                                expected_version, reason=args.reason, actor="standalone_cli")
             print(json.dumps(result, ensure_ascii=False, indent=2))
     finally:
         adapter.close()
