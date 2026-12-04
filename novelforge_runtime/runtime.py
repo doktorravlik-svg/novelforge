@@ -102,6 +102,7 @@ class NovelForgeRuntime:
         if not raw_response or not raw_response.strip():
             raise RuntimeError("KoboldCPP returned an empty response")
 
+        capture_fidelity = capture_fidelity or ("koboldcpp_sse" if stream else "koboldcpp_chat_completions")
         if mode == "RP":
             result = self.adapter.orchestrate_strict(
                 branch_uid, request_uid, swipe_uid, expected_version, raw_response,
@@ -112,7 +113,10 @@ class NovelForgeRuntime:
                 mode=mode, task=task, source_message_uid=request_uid,
                 source_swipe_uid=swipe_uid, source_revision=1,
                 reason="standalone KoboldCPP generation",
-                capture_fidelity=capture_fidelity)
+                capture_fidelity=capture_fidelity,
+                generation_metadata={"provider": "koboldcpp", "model": self.model,
+                                     "profile": self.profile, "stream": bool(stream),
+                                     "api_base": getattr(self.client, "base_url", None)})
         return {
             "request_uid": request_uid,
             "branch_uid": branch_uid,
