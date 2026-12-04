@@ -3,7 +3,7 @@
 **Дата:** 2026-12-04  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Последний проверенный code HEAD:** 12d3604e8f020aa5cef2a1b3c40b38f54cc34c3f (включает Agent Role cancellation/completion race fix, socket-level SSE cancellation, HTTP 413 body-limit handling и предыдущие concurrency safeguards)  
+**Последний проверенный code HEAD:** bd531a1591ed4316c6453dee118a287d82e5cd43 (включает локальный безопасный Markdown Preview Agent Reports; exact-head push/PR CI #1356/#1357 прошли)  
 **PR:** #3 открыт, base=main, не объединён  
 **Frozen main:** a90b7351b3fe1444639428a973be2f4856c04257
 
@@ -641,3 +641,44 @@ These runs verify the existing branch baseline and documentation-only commits. T
 - Once the tarball is available, verify `package/lib/marked.umd.js`, package metadata, MIT license and hashes; then stage the pinned DOMPurify asset with both license texts and recorded hashes.
 - Only after that should implementation begin: Report-only Preview toggle, Marked raw-HTML escaping, DOMPurify strict allowlist, DOMFragment insertion, fail-closed plain-text fallback and real DOM XSS tests.
 - No runtime, UI, CSP or dependency files were changed in this checkpoint. Markdown Preview remains **not implemented**. Manual Windows/browser/KoboldCPP interaction checks remain outstanding.
+
+
+## Safe Markdown Preview implementation checkpoint — 2026-12-05
+
+**Verified code/test HEAD:** `bd531a1591ed4316c6453dee118a287d82e5cd43`  
+**Push CI:** [#1356 / 47435408802](https://github.com/doktorravlik-svg/novelforge/actions/runs/47435408802) — success.  
+**PR CI:** [#1357 / 47435419130](https://github.com/doktorravlik-svg/novelforge/actions/runs/47435419130) — success.  
+Both runs completed all workflow steps, including the new DOM sanitizer test, standalone UI syntax/API, full regression, compatibility checker and contract smoke check.
+
+### Verified local vendor assets
+
+The official npm package tarballs were fetched in a one-time GitHub Actions staging job. The job compared the SHA-512 SRI values returned by npm registry metadata against the downloaded tarball bytes before extracting the exact browser files. No npm package was installed into the NovelForge runtime and no build was performed.
+
+| Package | Extracted browser asset | Size | Asset SHA-256 | npm SHA-512 SRI |
+|---|---|---:|---|---|
+| Marked 18.4.0 | `vendor/marked-18.4.0.umd.js` | 57,464 bytes | `ab94b9fb8f0be18b3f0e3e25982653014149e36edde6a16367e327f10e273bdc` | `sha512-evbvoaiBPFO2lk2kSkIbrwjPMuX/HjKyefPdZbtwccsJWY91xlLF/SzB5hRsAOwStztmKC09i+IGsUcTYMt//A==` |
+| DOMPurify 3.5.1 | `vendor/purify-3.5.1.min.js` | 31,296 bytes | `a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64` | `sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==` |
+
+Tarball SHA-256 values and complete package metadata are also stored in `novelforge_runtime/web/vendor/vendor-manifest.json`. Upstream license texts are preserved unmodified:
+- `LICENSE-Marked-MIT.txt`
+- `LICENSE-DOMPurify-Apache-2.0.txt`
+- `LICENSE-DOMPurify-MPL-2.0.txt`
+- `THIRD_PARTY_NOTICES.md`
+
+The temporary staging workflow was removed after the verified assets were committed.
+
+### Implemented behavior and boundaries
+
+- Added `novelforge_runtime/web/modules/markdown.js`: bounded 64 KiB input; local Marked parser; raw HTML renderer escapes raw HTML to text; DOMPurify runs after parsing with explicit tag/attribute allowlists; images, SVG, MathML, forms, media, style, custom tags and DOM-clobbering attributes are excluded; surviving links are narrowed to HTTP(S), mailto and relative/hash URLs; result is a sanitized DocumentFragment.
+- If Marked, DOMPurify or a supported DOM is unavailable, or the report exceeds the size cap, the renderer throws and the UI remains in escaped plain-text mode. It never falls back to raw Marked HTML.
+- Added explicit Preview / Plain text toggle for both ephemeral and saved Agent Reports. Plain text remains the initial/default view. Candidate text, manuscript content, report persistence schema, export and copy behavior are unchanged.
+- Loaded pinned vendor scripts before the native `app.js` module. Added explicit static allowlist entries in `web.py`; CSP remains self-only with no `unsafe-inline`, `unsafe-eval`, CDN, remote images or bundler.
+- Added `tests/test_markdown_preview_security.cjs`, using an isolated temporary jsdom test dependency in CI only. The test exercises valid Markdown structure, raw HTML inertness, SVG/MathML and malformed nesting, unsafe/mixed-case URL schemes, image removal, safe HTTP(S)/mailto/relative/hash links, attribute stripping, size-limit handling and sanitizer-unavailable fail-closed behavior.
+- Updated standalone UI syntax/static asset tests and added runtime hash checks against the vendor manifest.
+- The jsdom test dependency is installed under the CI runner's temporary directory; it is not a NovelForge runtime or persistent project dependency.
+
+### Remaining validation
+
+- GitHub Actions verifies source, HTTP asset serving/MIME, CSP assertions, DOM sanitizer behavior, UI syntax/API and the complete automated regression suite.
+- **Not yet performed:** manual Windows browser review of the Preview toggle, long reports, narrow/mobile layout, CSP console output and actual KoboldCPP-connected authoring session. CI does not replace these local checks.
+- PR #3 remains open, base `main`, unmerged. `main` remains frozen at `a90b7351b3fe1444639428a973be2f4856c04257`.
