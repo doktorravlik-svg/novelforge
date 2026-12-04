@@ -32,6 +32,18 @@ class AdapterOutputContractTests(unittest.TestCase):
             "consequence": "ключ у героя", "priority": "P1",
         }], None)
 
+    def seed_scene_target(self):
+        conn = self.adapter.db.conn
+        conn.execute("INSERT INTO writing_projects VALUES(?,?,?,?,?,?,?)",
+                     ("p1", "story-a", "Project", "", "{}", 1, 1))
+        conn.execute("INSERT INTO writing_books VALUES(?,?,?,?,?,?,?,?,?)",
+                     ("b1", "p1", None, "Book", 0, "planned", "{}", 1, 1))
+        conn.execute("INSERT INTO writing_chapters VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                     ("c1", "b1", None, 1, 0, "Chapter", "planned", None, None, None, "{}", 1, 1))
+        conn.execute("INSERT INTO writing_scenes VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                     ("sc1", "c1", 1, 0, "Scene", "planned", None, None, None, "{}", 1, 1))
+        conn.commit()
+
     def tearDown(self):
         self.adapter.close()
         for suffix in ("", "-wal", "-shm"):
@@ -144,6 +156,87 @@ status: active
         result = self.adapter.orchestrate_strict("missing-branch", "m-x", "s1", 0, raw)
         self.assertEqual(result["commit"], "rejected")
         self.assertTrue(any(x["code"] == "branch_required" for x in result["errors"]))
+
+    def test_raw_generation_creates_candidate_without_canon_mutation(self):
+        self.seed_scene_target()
+        tables = ("events", "ledger", "init_cards", "summaries", "scene_state")
+        before = {table: self.adapter.db.query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"]
+                  for table in tables}
+        raw = """Кай поднял ключ со стола и убрал его в карман.
+[EVENT|E2|Day 1, 10:05|chr_a|поднял ключ|ключ оказался у Кая|Кай получил доступ к башне|P1]
+[TRACKER_UPDATE]
+type: item
+id: key_a
+field: owner
+scope: mutable
+ref: E2
+was: nobody
+now: chr_a
+cause: Кай поднял ключ
+when: Day 1, 10:05
+certainty: confirmed
+status: active
+[/TRACKER_UPDATE]"""
+        result = self.adapter.create_candidate_from_raw(
+            "branch-a", "scene", "sc1", raw, expected_version=0,
+            mode="Novel", task="scene_generation",
+            source_message_uid="m-candidate", source_swipe_uid="sw1", source_revision=1,
+        )
+        self.assertEqual(result["status"], "candidate_created")
+        candidate = result["candidate"]
+        self.assertEqual(candidate["status"], "candidate")
+        self.assertEqual(candidate["source_type"], "generation")
+        self.assertEqual(candidate["source_message_uid"], "m-candidate")
+        self.assertIn("Кай поднял ключ", candidate["content"])
+        self.assertNotIn("[EVENT", candidate["content"])
+        self.assertNotIn("[TRACKER_UPDATE", candidate["content"])
+        metadata = __import__("json").loads(candidate["metadata"])
+        self.assertEqual(metadata["generation"]["raw_response"], raw)
+        self.assertEqual(len(metadata["proposed_state"]["events"]), 1)
+        self.assertEqual(len(metadata["proposed_state"]["updates"]), 1)
+        after = {table: self.adapter.db.query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"]
+                 for table in tables}
+        self.assertEqual(after, before)
+        self.assertEqual(self.adapter.get_state_version("branch-a"), 1)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 1)
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_audit")[0]["n"], 1)
+
+    def test_raw_generation_candidate_is_idempotent_for_same_source(self):
+        self.seed_scene_target()
+        raw = "Сцена: Кай входит в башню и закрывает дверь."
+        first = self.adapter.create_candidate_from_raw(
+            "branch-a", "scene", "sc1", raw, expected_version=0,
+            mode="Novel", source_message_uid="m-idem", source_swipe_uid="sw1", source_revision=1,
+        )
+        second = self.adapter.create_candidate_from_raw(
+            "branch-a", "scene", "sc1", raw, expected_version=0,
+            mode="Novel", source_message_uid="m-idem", source_swipe_uid="sw1", source_revision=1,
+        )
+        self.assertEqual(first["status"], "candidate_created")
+        self.assertEqual(second["status"], "existing")
+        self.assertEqual(first["candidate"]["draft_uid"], second["candidate"]["draft_uid"])
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 1)
+        self.assertEqual(self.adapter.get_state_version("branch-a"), 1)
+
+    def test_invalid_raw_generation_creates_no_candidate(self):
+        self.seed_scene_target()
+        result = self.adapter.create_candidate_from_raw(
+            "branch-a", "scene", "sc1",
+            "[EVENT|E1|Day 1 10:00|chr_a|action|outcome|consequence|P1]",
+            expected_version=0, mode="Novel",
+        )
+        self.assertEqual(result["status"], "rejected")
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 0)
+        self.assertEqual(self.adapter.get_state_version("branch-a"), 0)
+
+    def test_rp_output_cannot_be_silently_stored_as_manuscript_candidate(self):
+        self.seed_scene_target()
+        with self.assertRaises(Exception):
+            self.adapter.create_candidate_from_raw(
+                "branch-a", "scene", "sc1", "RP reply text",
+                expected_version=0, mode="RP",
+            )
+        self.assertEqual(self.adapter.db.query("SELECT COUNT(*) AS n FROM writing_scene_drafts")[0]["n"], 0)
 
     def test_valid_state_blocks_are_not_persisted_without_explicit_opt_in(self):
         before_version = self.adapter.get_state_version("branch-a")
