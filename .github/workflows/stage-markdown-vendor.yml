@@ -1,0 +1,148 @@
+name: Stage verified Markdown vendor assets
+
+on:
+  push:
+    branches:
+      - work/novelforge-output-contract-e1-e8
+    paths:
+      - .github/workflows/stage-markdown-vendor.yml
+
+permissions:
+  contents: write
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the exact branch revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: true
+
+      - name: Download and verify official npm package tarballs
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          mkdir -p /tmp/novelforge-vendor-stage
+          npm view marked@18.4.0 dist.integrity --json > /tmp/novelforge-vendor-stage/marked-integrity.json
+          npm pack marked@18.4.0 --ignore-scripts --json --pack-destination /tmp/novelforge-vendor-stage > /tmp/novelforge-vendor-stage/marked-pack.json
+          npm view dompurify@3.5.1 dist.integrity --json > /tmp/novelforge-vendor-stage/dompurify-integrity.json
+          npm pack dompurify@3.5.1 --ignore-scripts --json --pack-destination /tmp/novelforge-vendor-stage > /tmp/novelforge-vendor-stage/dompurify-pack.json
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import pathlib
+          import tarfile
+
+          stage = pathlib.Path("/tmp/novelforge-vendor-stage")
+          repo = pathlib.Path("novelforge_runtime/web/vendor")
+          repo.mkdir(parents=True, exist_ok=True)
+
+          def load_json(path):
+              return json.loads(path.read_text(encoding="utf-8"))
+
+          def verify_package(name, version, expected_file, output_name, license_field):
+              integrity = load_json(stage / f"{name}-integrity.json")
+              pack = load_json(stage / f"{name}-pack.json")
+              if not isinstance(pack, list) or len(pack) != 1:
+                  raise SystemExit(f"Unexpected npm pack result for {name}: {pack!r}")
+              tarball = stage / pack[0]["filename"]
+              tarball_bytes = tarball.read_bytes()
+              if not integrity.startswith("sha512-"):
+                  raise SystemExit(f"Unsupported or missing npm SRI for {name}: {integrity!r}")
+              actual_sri = "sha512-" + base64.b64encode(hashlib.sha512(tarball_bytes).digest()).decode("ascii")
+              if actual_sri != integrity:
+                  raise SystemExit(f"npm integrity mismatch for {name}@{version}")
+              with tarfile.open(tarball, "r:gz") as archive:
+                  pkg = json.load(archive.extractfile("package/package.json"))
+                  if pkg.get("name") != name or pkg.get("version") != version:
+                      raise SystemExit(f"Package identity mismatch for {name}@{version}")
+                  if pkg.get("license") != license_field:
+                      raise SystemExit(f"Unexpected license metadata for {name}: {pkg.get('license')!r}")
+                  member = archive.getmember("package/" + expected_file)
+                  payload = archive.extractfile(member).read()
+                  if not payload or b"sourceMappingURL=" in payload[-500:]:
+                      raise SystemExit(f"Unexpected browser asset contents: {name}/{expected_file}")
+                  try:
+                      payload.decode("utf-8")
+                  except UnicodeDecodeError as exc:
+                      raise SystemExit(f"Browser asset is not UTF-8: {name}") from exc
+                  (repo / output_name).write_bytes(payload)
+                  license_paths = ["package/LICENSE"]
+                  if name == "dompurify":
+                      license_paths.append("package/LICENSE-MPL")
+                  licenses = {}
+                  for license_path in license_paths:
+                      license_member = archive.getmember(license_path)
+                      license_bytes = archive.extractfile(license_member).read()
+                      licenses[pathlib.PurePosixPath(license_path).name] = license_bytes
+                  return {
+                      "name": name,
+                      "version": version,
+                      "npm_integrity": integrity,
+                      "tarball_sha256": hashlib.sha256(tarball_bytes).hexdigest(),
+                      "asset_path_in_package": expected_file,
+                      "asset_file": output_name,
+                      "asset_size_bytes": len(payload),
+                      "asset_sha256": hashlib.sha256(payload).hexdigest(),
+                      "license": license_field,
+                      "license_files": sorted(licenses),
+                  }, licenses
+
+          marked, marked_licenses = verify_package(
+              "marked", "18.4.0", "lib/marked.umd.js",
+              "marked-18.4.0.umd.js", "MIT"
+          )
+          dompurify, dompurify_licenses = verify_package(
+              "dompurify", "3.5.1", "dist/purify.min.js",
+              "purify-3.5.1.min.js", "(MPL-2.0 OR Apache-2.0)"
+          )
+
+          (repo / "LICENSE-Marked-MIT.txt").write_bytes(marked_licenses["LICENSE"])
+          (repo / "LICENSE-DOMPurify-Apache-2.0.txt").write_bytes(dompurify_licenses["LICENSE"])
+          (repo / "LICENSE-DOMPurify-MPL-2.0.txt").write_bytes(dompurify_licenses["LICENSE-MPL"])
+
+          manifest = {
+              "source": "official npm registry package tarballs; npm SRI sha512 verified before extraction",
+              "packages": [marked, dompurify],
+          }
+          (repo / "vendor-manifest.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          notices = """# Third-party notices
+
+          These files are unmodified browser distributions extracted from the exact npm package tarballs.
+          Each tarball's SHA-512 Subresource Integrity value was compared with the official npm registry
+          metadata before extraction. Exact asset SHA-256 hashes and byte sizes are recorded in
+          `vendor-manifest.json`.
+
+          ## Marked 18.4.0
+
+          - Upstream: https://github.com/markedjs/marked
+          - Package asset: `package/lib/marked.umd.js`
+          - License: MIT; see `LICENSE-Marked-MIT.txt`.
+
+          ## DOMPurify 3.5.1
+
+          - Upstream: https://github.com/cure53/DOMPurify
+          - Package asset: `package/dist/purify.min.js`
+          - Dual license: MPL-2.0 OR Apache-2.0; see both accompanying license files.
+          """
+          (repo / "THIRD_PARTY_NOTICES.md").write_text(notices, encoding="utf-8")
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Commit only verified vendor assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add novelforge_runtime/web/vendor/
+          git diff --cached --check
+          git commit -m "vendor: add integrity-verified Markdown browser assets"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
