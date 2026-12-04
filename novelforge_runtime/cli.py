@@ -88,6 +88,15 @@ def main(argv=None):
     restore.add_argument("--confirm-restore", action="store_true",
                          help="required confirmation; the previous DB is preserved as .pre-restore")
 
+    canon = sub.add_parser("canon", help="review and explicitly apply Canon Proposals")
+    canon.add_argument("action", choices=["list", "extract", "approve", "reject", "apply"])
+    canon.add_argument("--branch", required=True)
+    canon.add_argument("--target-type", choices=["freeform", "scene", "chapter"])
+    canon.add_argument("--target")
+    canon.add_argument("--draft")
+    canon.add_argument("--proposal")
+    canon.add_argument("--reason", default="")
+
     serve = sub.add_parser("serve", help="start the standalone local authoring UI")
     serve.add_argument("--host", choices=["127.0.0.1"], default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
@@ -168,7 +177,28 @@ def main(argv=None):
     Path(cfg["db"]).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
     adapter = Adapter(cfg["db"], registry)
     try:
-        if args.command == "serve":
+        if args.command == "canon":
+            if args.action == "list":
+                result = adapter.list_canon_proposals(args.branch)
+            elif args.action == "extract":
+                if not all((args.target_type, args.target, args.draft)):
+                    parser.error("canon extract requires --target-type, --target and --draft")
+                result = adapter.create_canon_proposals_from_candidate(
+                    args.branch, args.target_type, args.target, args.draft,
+                    adapter.get_state_version(args.branch), actor="standalone_cli")
+            elif args.action in ("approve", "reject"):
+                if not args.proposal:
+                    parser.error("canon approve/reject requires --proposal")
+                result = adapter.review_canon_proposal(
+                    args.branch, args.proposal, "approved" if args.action == "approve" else "rejected",
+                    adapter.get_state_version(args.branch), reason=args.reason, actor="standalone_cli")
+            else:
+                if not args.proposal:
+                    parser.error("canon apply requires --proposal")
+                result = adapter.apply_canon_proposal(args.branch, args.proposal,
+                    adapter.get_state_version(args.branch), reason=args.reason, actor="standalone_cli")
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        elif args.command == "serve":
             client = KoboldCPPClient(cfg["api"])
             runtime = NovelForgeRuntime(adapter, client, cfg["core"], cfg["model"],
                                         profile=get_profile(cfg["profiles"], args.profile_name))

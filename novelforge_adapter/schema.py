@@ -56,6 +56,7 @@ class SchemaMixin:
                 ("0.1.8", self._mig_018),
                 ("0.1.9", self._mig_019),
                 ("0.1.10", self._mig_0110),
+                ("0.1.11", self._mig_0111),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -408,7 +409,7 @@ class SchemaMixin:
                            "scene_state","message_revisions","branch_snapshots",
                             "writing_projects","writing_series","writing_books","writing_arcs",
                             "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats",
-                            "writing_scene_drafts","writing_chapter_drafts","writing_audit"}
+                            "writing_scene_drafts","writing_chapter_drafts","writing_audit","writing_canon_proposals","writing_canon_proposal_audit"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
@@ -442,6 +443,8 @@ class SchemaMixin:
             "writing_scene_drafts": {"draft_uid","branch_uid","scene_uid","version_no","content","content_hash","status","source_type","parent_draft_uid","created_at","accepted_at"},
             "writing_chapter_drafts": {"draft_uid","branch_uid","chapter_uid","version_no","content","content_hash","status","source_type","parent_draft_uid","created_at","accepted_at"},
             "writing_audit": {"audit_uid","branch_uid","object_type","object_uid","draft_uid","action","before_hash","after_hash","reason","actor","is_baseline","created_at"},
+            "writing_canon_proposals": {"proposal_uid","branch_uid","target_type","target_uid","source_draft_uid","source_hash","proposed_record","rationale","status","created_by","created_at","reviewed_by","review_reason","reviewed_at","applied_record_uid","applied_at"},
+            "writing_canon_proposal_audit": {"audit_uid","proposal_uid","branch_uid","action","actor","reason","created_at"},
         }
         for table, need in required_cols.items():
             have = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
@@ -459,7 +462,7 @@ class SchemaMixin:
                              "idx_writing_notes_scene_order","idx_writing_notes_branch_scene",
                              "idx_writing_beats_scene_order","idx_writing_beats_branch_scene","idx_writing_object_state_lookup",
                             "idx_scene_drafts_version","idx_scene_drafts_branch_object","idx_chapter_drafts_version",
-                            "idx_chapter_drafts_branch_object","idx_writing_audit_branch_object"}
+                            "idx_chapter_drafts_branch_object","idx_writing_audit_branch_object","idx_canon_proposals_branch_status","idx_canon_proposals_source"}
         indexes = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='index'")}
         missing_indexes = required_indexes - indexes
         if missing_indexes:
@@ -475,7 +478,7 @@ class SchemaMixin:
                              "trg_writing_accept_scene_update","trg_writing_accept_chapter_update",
                              "trg_writing_audit_owner_insert","trg_scene_draft_status_transition","trg_chapter_draft_status_transition",
                              "trg_writing_audit_immutable_update",
-                             "trg_writing_audit_immutable_delete"}
+                             "trg_writing_audit_immutable_delete","trg_canon_proposal_immutable","trg_canon_proposal_status","trg_canon_proposal_no_delete","trg_canon_proposal_audit_immutable_update","trg_canon_proposal_audit_immutable_delete"}
         triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
         if required_triggers - triggers:
             raise StorageError("missing writing ownership triggers: " + ",".join(sorted(required_triggers - triggers)))
@@ -574,3 +577,60 @@ class SchemaMixin:
 
 
     # ---------- ветки ----------
+
+
+    def _mig_0111(self):
+        """Explicit Canon Proposal review/application with append-only proposal audit."""
+        statements = [
+            """CREATE TABLE IF NOT EXISTS writing_canon_proposals (
+                proposal_uid TEXT PRIMARY KEY,
+                branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                target_type TEXT NOT NULL CHECK(target_type IN ('freeform','scene','chapter')),
+                target_uid TEXT NOT NULL,
+                source_draft_uid TEXT NOT NULL,
+                source_hash TEXT NOT NULL,
+                proposed_record TEXT NOT NULL,
+                rationale TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending','approved','rejected','applied')),
+                created_by TEXT NOT NULL DEFAULT 'user',
+                created_at INTEGER NOT NULL,
+                reviewed_by TEXT,
+                review_reason TEXT NOT NULL DEFAULT '',
+                reviewed_at INTEGER,
+                applied_record_uid TEXT,
+                applied_at INTEGER,
+                UNIQUE(branch_uid,source_draft_uid,source_hash)
+            )""",
+            """CREATE TABLE IF NOT EXISTS writing_canon_proposal_audit (
+                audit_uid TEXT PRIMARY KEY,
+                proposal_uid TEXT NOT NULL REFERENCES writing_canon_proposals(proposal_uid) ON DELETE RESTRICT,
+                branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
+                action TEXT NOT NULL CHECK(action IN ('created','approved','rejected','applied')),
+                actor TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL
+            )""",
+            "CREATE INDEX IF NOT EXISTS idx_canon_proposals_branch_status ON writing_canon_proposals(branch_uid,status,created_at)",
+            "CREATE INDEX IF NOT EXISTS idx_canon_proposals_source ON writing_canon_proposals(branch_uid,source_draft_uid)",
+            """CREATE TRIGGER IF NOT EXISTS trg_canon_proposal_immutable BEFORE UPDATE OF
+                proposal_uid,branch_uid,target_type,target_uid,source_draft_uid,source_hash,
+                proposed_record,rationale,created_by,created_at ON writing_canon_proposals BEGIN
+                SELECT RAISE(ABORT,'Canon Proposal source and payload are immutable');
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_canon_proposal_status BEFORE UPDATE OF status ON writing_canon_proposals
+            WHEN NOT ((OLD.status='pending' AND NEW.status IN ('approved','rejected')) OR
+                      (OLD.status='approved' AND NEW.status='applied'))
+            BEGIN SELECT RAISE(ABORT,'invalid Canon Proposal status transition'); END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_canon_proposal_no_delete BEFORE DELETE ON writing_canon_proposals BEGIN
+                SELECT RAISE(ABORT,'Canon Proposals are retained for audit');
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_canon_proposal_audit_immutable_update
+                BEFORE UPDATE ON writing_canon_proposal_audit BEGIN
+                SELECT RAISE(ABORT,'Canon Proposal audit is append-only');
+            END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_canon_proposal_audit_immutable_delete
+                BEFORE DELETE ON writing_canon_proposal_audit BEGIN
+                SELECT RAISE(ABORT,'Canon Proposal audit is append-only');
+            END"""
+        ]
+        for statement in statements:
+            self.db.exec(statement)

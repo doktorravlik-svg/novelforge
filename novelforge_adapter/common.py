@@ -4,8 +4,8 @@
 НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading, importlib.util
 
-SCHEMA_VERSION = "0.1.10"
-ADAPTER_RELEASE = "0.1.11.0-rc1"
+SCHEMA_VERSION = "0.1.11"
+ADAPTER_RELEASE = "0.1.12.0-rc1"
 CORE_COMPAT = ">=2.2.4,<2.3"
 ROLLBACK_MAX_RETRIES = 3
 

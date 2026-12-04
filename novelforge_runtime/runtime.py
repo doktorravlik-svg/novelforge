@@ -35,7 +35,7 @@ class NovelForgeRuntime:
 
     def _build_context(self, branch_uid, mode, task, target_type, target_uid,
                        pov_char, participants, context_budget, selected_draft_uid=None,
-                       include_notes=True, include_beats=False, scene_window=1):
+                       include_notes=True, include_beats=False, scene_window=1, cancel_event=None):
         if mode == "RP":
             return self.adapter.build_context(branch_uid, pov_char=pov_char,
                 participants=participants, budget=context_budget)
@@ -84,7 +84,7 @@ class NovelForgeRuntime:
         budget = int(context_budget or self.context_budget)
         context = self._build_context(branch_uid, mode, task, target_type, target_uid,
             pov_char, participants or [], budget, selected_draft_uid,
-            include_notes, include_beats, scene_window)
+            include_notes, include_beats, scene_window, cancel_event)
         if context.get("fail_closed"):
             raise RuntimeError("Adapter failed closed while building context: %s" %
                                context.get("reason", "unknown reason"))
@@ -96,8 +96,10 @@ class NovelForgeRuntime:
 
         request_uid = request_uid or ("nfreq-" + uuid.uuid4().hex)
         swipe_uid = request_uid + ":swipe:1"
-        raw_response = self.client.chat(messages, model=self.model, profile=self.profile,
-            stream=stream, on_update=on_update)
+        chat_options = {"stream": stream, "on_update": on_update}
+        if cancel_event is not None:
+            chat_options["cancel_event"] = cancel_event
+        raw_response = self.client.chat(messages, model=self.model, profile=self.profile, **chat_options)
         if not raw_response or not raw_response.strip():
             raise RuntimeError("KoboldCPP returned an empty response")
 

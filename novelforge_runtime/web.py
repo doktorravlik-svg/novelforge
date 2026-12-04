@@ -129,6 +129,15 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     target_uid = (query.get("target_uid") or [""])[0]
                     self._send(200, {"ok": True, "details": adapter.get_writing_target(
                         branch_uid, object_type, target_uid)})
+                elif parsed.path == "/api/canon-proposals":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    status = (query.get("status") or [None])[0]
+                    target_type = (query.get("target_type") or [None])[0]
+                    target_uid = (query.get("target_uid") or [None])[0]
+                    if not branch_uid:
+                        raise ValueError("branch_uid is required")
+                    self._send(200, {"ok": True, "proposals": adapter.list_canon_proposals(
+                        branch_uid, status=status, target_type=target_type, target_uid=target_uid)})
                 elif parsed.path == "/api/audit":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     object_type = (query.get("target_type") or [""])[0]
@@ -171,6 +180,29 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                             raise ValueError(key + " is required")
                     adapter.ensure_branch(data["branch_uid"], data["story_uid"], data["chat_uid"])
                     self._send(201, {"ok": True, "branch_uid": data["branch_uid"]})
+                elif self.path == "/api/canon-proposals":
+                    branch_uid = data.get("branch_uid")
+                    action = data.get("action")
+                    expected = data.get("expected_version")
+                    if not isinstance(branch_uid, str) or not branch_uid:
+                        raise ValueError("branch_uid is required")
+                    if isinstance(expected, bool) or not isinstance(expected, int):
+                        raise ValueError("expected_version must be an integer")
+                    if action == "extract":
+                        result = adapter.create_canon_proposals_from_candidate(
+                            branch_uid, data.get("target_type"), data.get("target_uid"),
+                            data.get("draft_uid"), expected, actor="standalone_ui")
+                    elif action == "review":
+                        result = adapter.review_canon_proposal(
+                            branch_uid, data.get("proposal_uid"), data.get("decision"), expected,
+                            reason=data.get("reason", ""), actor="standalone_ui")
+                    elif action == "apply":
+                        result = adapter.apply_canon_proposal(
+                            branch_uid, data.get("proposal_uid"), expected,
+                            reason=data.get("reason", ""), actor="standalone_ui")
+                    else:
+                        raise ValueError("action must be extract, review or apply")
+                    self._send(200, {"ok": True, "result": result})
                 elif self.path == "/api/hierarchy":
                     branch_uid = data.get("branch_uid")
                     object_type = data.get("object_type")

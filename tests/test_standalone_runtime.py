@@ -7,7 +7,7 @@ from unittest.mock import patch
 from novelforge_runtime.cli import _create_manual_revision
 
 from novelforge_runtime.core_prompt import build_core_prompt
-from novelforge_runtime.koboldcpp_client import KoboldCPPClient
+from novelforge_runtime.koboldcpp_client import KoboldCPPClient, GenerationCancelled
 from novelforge_runtime.runtime import NovelForgeRuntime
 
 
@@ -112,6 +112,14 @@ class StandaloneRuntimeTests(unittest.TestCase):
             value = client.chat([], "local-model", stream=True, on_update=updates.append)
         self.assertEqual(value, "Hello world")
         self.assertEqual(updates, ["Hello ", "Hello world"])
+
+    def test_streaming_cancellation_is_propagated(self):
+        import threading
+        event = threading.Event()
+        event.set()
+        client = KoboldCPPClient()
+        with self.assertRaises(GenerationCancelled):
+            client.chat([], "local-model", stream=True, cancel_event=event)
 
     def test_novel_generation_creates_candidate_without_state_commit(self):
         adapter = _FakeAdapter()

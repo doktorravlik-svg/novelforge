@@ -316,3 +316,34 @@ python -m novelforge_runtime profile show --name my-novel
 ```
 
 Built-in profiles cannot be overwritten or deleted. Custom values are validated against supported KoboldCPP sampling fields and safe ranges before use.
+
+
+### Windows double-click launcher
+
+For Windows users, run `setup_novelforge.bat` once, edit the generated `novelforge.local.bat` if your KoboldCPP endpoint or file paths differ, then double-click `novelforge_menu.bat`.
+
+The menu provides:
+- Start the local Authoring UI (loopback only, `127.0.0.1:8765`)
+- Check KoboldCPP and required local files
+- Initialize a story branch and first Freeform document
+- Create a verified database backup
+- Restore a verified backup after explicit confirmation
+- List Runtime profiles
+- Open the repository folder
+
+The launcher uses the existing Python CLI; it does not require PowerShell. It expects Python 3.10+ available as `python`, and KoboldCPP to be started separately. The generated `novelforge.local.bat` is local configuration and should not be committed if it contains machine-specific paths.
+
+### Canon Proposal workflow (Adapter Schema 0.1.11)
+
+Candidate state blocks can be extracted into immutable, pending Canon Proposals. Each proposal retains its source Candidate and payload hash. Review is explicit; rejection is terminal; approval does not mutate Canon. Only the separate `apply` action commits an approved record through the existing branch-aware Ledger validator and event-reference checks. Proposal lifecycle actions are append-only audited.
+
+CLI examples:
+
+```bat
+python -m novelforge_runtime canon extract --branch main --target-type freeform --target DOCUMENT_UID --draft CANDIDATE_UID
+python -m novelforge_runtime canon list --branch main
+python -m novelforge_runtime canon approve --branch main --proposal PROPOSAL_UID --reason "Checked against manuscript"
+python -m novelforge_runtime canon apply --branch main --proposal PROPOSAL_UID --reason "Explicit author approval"
+```
+
+The local API exposes `GET/POST /api/canon-proposals` for the same workflow. No Candidate acceptance or generation action invokes proposal extraction or Canon application implicitly.

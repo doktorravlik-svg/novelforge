@@ -8,6 +8,11 @@ class KoboldCPPError(RuntimeError):
     pass
 
 
+class GenerationCancelled(KoboldCPPError):
+    """Raised when the caller requests cancellation during streaming generation."""
+    pass
+
+
 class KoboldCPPClient:
     def __init__(self, base_url="http://127.0.0.1:5001/v1", timeout=600):
         self.base_url = base_url.rstrip("/")
@@ -37,7 +42,7 @@ class KoboldCPPClient:
         except Exception as exc:
             return {"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)}
 
-    def chat(self, messages, model, profile=None, stream=False, on_update=None):
+    def chat(self, messages, model, profile=None, stream=False, on_update=None, cancel_event=None):
         profile = dict(profile or {})
         payload = {
             "model": model,
@@ -58,6 +63,8 @@ class KoboldCPPClient:
             headers={"Content-Type": "application/json", "Accept": "text/event-stream" if stream else "application/json"},
             method="POST",
         )
+        if cancel_event is not None and cancel_event.is_set():
+            raise GenerationCancelled("generation cancelled before request was sent")
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 if not stream:
@@ -65,6 +72,8 @@ class KoboldCPPClient:
                     return self._content(data)
                 accumulated = []
                 for raw_line in response:
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise GenerationCancelled("generation cancelled by caller")
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line or line.startswith(":") or not line.startswith("data:"):
                         continue
