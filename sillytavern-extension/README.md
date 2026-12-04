@@ -2,7 +2,7 @@
 
 Install this folder as `public/scripts/extensions/third-party/novelforge` in SillyTavern 1.19.1. The local server bridge in `plugins/novelforge/sillytavern-server-plugin` must also be installed and enabled.
 
-After restarting ST, open Extensions → NovelForge and enable “Capture writing generations as Candidates”. Choose Novel, Co-writer or Universal. RP mode deliberately creates no manuscript Candidates.
+After restarting ST, open Extensions → NovelForge and enable “Capture writing generations as Candidates”. Choose Novel, Co-writer, Universal or RP. RP mode validates and persists allowed state changes through strict orchestration but deliberately creates no manuscript Candidates.
 
 When enabled, the extension:
 - creates a stable NovelForge story/branch/Freeform document identity in the current chat metadata;
@@ -11,7 +11,8 @@ When enabled, the extension:
 - assigns persistent message and per-swipe UIDs and a per-swipe revision number;
 - creates a Freeform Candidate after finalized assistant message receipt;
 - forwards edit, swipe, swipe-delete and message-delete lifecycle events to the local Adapter;
-- never accepts a Candidate automatically and makes no Canon changes during Candidate creation.
+- never accepts a Candidate automatically and makes no Canon changes during writing Candidate creation;
+- in RP mode, persists only validated state-bearing output and does not create manuscript drafts.
 
 Capture fidelity is stored in Candidate metadata:
 - stream_snapshot_pre_cleanup: ST's current cumulative stream text before cleanUpMessage/Regex;
