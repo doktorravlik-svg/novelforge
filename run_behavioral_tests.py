@@ -579,6 +579,8 @@ def main():
         _core = json.load(_f)
     _enabled = [(i+1, p["identifier"], len(p["content"])) for i, p in enumerate(_core["prompts"]) if p["enabled"]]
     print("Prompt Itemization (enabled modules, file order):")
+    for mode in system_prompts:
+        print(f"  Selected mode {mode}: {MODE_PROMPT_IDS.get(mode, 'default')}")
     for _idx, _ident, _size in _enabled:
         print(f"  {_idx:2d}. {_ident:<45} {_size:>6} chars")
     print(f"  Total enabled: {len(_enabled)} modules, ~{sum(s for _,_,s in _enabled)//4} tokens (chars/4 est.)")
