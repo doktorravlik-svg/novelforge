@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from run_behavioral_tests import load_registry, ADAPTER_VERSION, build_report
+from run_behavioral_tests import load_registry, ADAPTER_VERSION, build_report, build_system_prompt
 
 class BehavioralRunnerRegistryTests(unittest.TestCase):
     def test_loads_full_repository_registry(self):
@@ -18,6 +18,19 @@ class BehavioralRunnerRegistryTests(unittest.TestCase):
         patterns = {x["pattern"] for x in registry.get("dynamic_path_rules", [])}
         self.assertIn("character.knows.<fact_id>", patterns)
         self.assertIn("relationship.trust.<entity_id>", patterns)
+
+    def test_system_prompt_uses_exact_selected_mode_module(self):
+        core_path = str(ROOT / "NovelForge_v2.2.4.json")
+        with open(core_path, encoding="utf-8") as handle:
+            prompts = {p["identifier"]: p["content"] for p in __import__("json").load(handle)["prompts"]}
+        novel = build_system_prompt(core_path, "Novel")
+        roleplay = build_system_prompt(core_path, "RP")
+        universal = build_system_prompt(core_path, "Universal")
+        self.assertIn(prompts["mode_novel_pure"], novel)
+        self.assertNotIn(prompts["mode_roleplay_strict"], novel)
+        self.assertIn(prompts["mode_roleplay_strict"], roleplay)
+        self.assertNotIn(prompts["mode_novel_pure"], roleplay)
+        self.assertIn(prompts["mode_universal_hybrid"], universal)
 
     def test_runner_uses_current_adapter_release(self):
         self.assertEqual(ADAPTER_VERSION, "0.1.10.0-rc1")
