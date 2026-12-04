@@ -148,10 +148,12 @@ class _Client:
     def __init__(self):
         self.block = False
         self.cancel_seen = False
+        self.started = threading.Event()
     def health(self):
         return {"model": "mock"}
     def chat(self, messages, model, profile=None, stream=False, on_update=None,
              cancel_event=None, request_uid=None):
+        self.started.set()
         if on_update:
             on_update("Mock role report")
         if self.block:
@@ -501,11 +503,7 @@ class AuthoringWebTests(unittest.TestCase):
             "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
             "request_uid": "shutdown-role", "stream": True})
         self.assertEqual(status, 202)
-        for _ in range(50):
-            _, snapshot = self.request("/api/agent-roles/status?request_uid=shutdown-role")
-            if snapshot["job"]["state"] == "running":
-                break
-            time.sleep(0.01)
+        self.assertTrue(self.runtime.client.started.wait(timeout=2))
         self.server.shutdown()
         self.assertTrue(self.runtime.client.cancel_seen)
 
