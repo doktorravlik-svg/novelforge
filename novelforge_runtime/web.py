@@ -124,6 +124,12 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     target_uid = (query.get("target_uid") or [""])[0]
                     self._send(200, {"ok": True, "details": adapter.get_writing_target(
                         branch_uid, object_type, target_uid)})
+                elif parsed.path == "/api/audit":
+                    branch_uid = (query.get("branch_uid") or [""])[0]
+                    object_type = (query.get("target_type") or [""])[0]
+                    target_uid = (query.get("target_uid") or [""])[0]
+                    self._send(200, {"ok": True, "audit": adapter.audit_writing_target(
+                        branch_uid, object_type, target_uid)})
                 elif parsed.path == "/api/context":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     object_type = (query.get("target_type") or [""])[0]
