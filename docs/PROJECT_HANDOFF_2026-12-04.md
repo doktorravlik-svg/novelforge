@@ -327,3 +327,41 @@ Phase A UI Foundation implemented in the current branch: three-pane layout, bran
 - `web.py` serves `/diff.js` only through the static allowlist. CSP remains self-only for scripts/styles; no `unsafe-inline`, CDN, bundler or frontend framework.
 - Git tree integrity note: all subsequent commits must use the current HEAD tree SHA as `base_tree_sha`, not the original baseline tree, so newly added assets are retained.
 - Current CI must be checked on the final repair commit. CI does not replace local Windows/KoboldCPP validation.
+
+
+## Verified continuation checkpoint — 2026-12-04 (UI stabilization)
+
+**Verified code commit:** `3e1207a4c91fd93387bf6f14c92a677d4025b104`
+
+- Push workflow: PASS — [47364902877](https://github.com/doktorravlik-svg/novelforge/actions/runs/47364902877)
+- PR workflow: PASS — [47364913403](https://github.com/doktorravlik-svg/novelforge/actions/runs/47364913403)
+- Both runs target the same code commit above.
+- PR #3 remains OPEN, base `main`, not merged.
+- `main` was not changed; observed main HEAD: `a90b7351b3fe1444639428a973be2f4856c04257`.
+
+### Included in this checkpoint
+
+1. Local Myers line-diff helper `web/diff.js`, loaded under CSP, with Inline and Side-by-side Candidate comparison.
+2. Node syntax validation and executable reconstruction tests for paragraph insertion, deletion and repeated lines.
+3. Session persistence for branch + target type/UID, with guarded restore when the saved branch exists.
+4. Severity-aware Audit / Editorial Review cards; evidence and source refs remain expandable.
+5. Vertical evidence-linked Location and Event timelines.
+6. Canon Proposal cards with labelled record fields and a Raw JSON disclosure. Review and Apply remain separate author actions.
+7. Static allowlist includes `/diff.js`; no CDN, framework, build tool or `unsafe-inline`.
+
+### UI library decision
+
+- Keep the existing native HTML + custom CSS + vanilla JS foundation.
+- A dependency-free Myers implementation was selected instead of shipping jsdiff.
+- SortableJS remains optional for a later drag-and-drop hierarchy editor, but only after Adapter exposes/validates legal moves.
+- autoComplete.js remains optional; @-mention completion should use a branch-scoped authoritative index, not guess IDs from prose.
+- Avoid adopting Bootstrap/Pico or a full component framework at this stage. Pico is archived; the current three-pane CSS is already established.
+
+### Remaining work from the user's requested stages
+
+- Build a branch-scoped continuity index API for @-mentions. Current per-character location timeline does not provide a complete global character/fact index by itself.
+- Complete the visual continuity form audit against all supported declaration categories and keep Raw JSON as an advanced disclosure.
+- Implement a safe front-end Pipeline Runner with explicit step state, cancellation, source Candidate tracking, failure stop and no auto-accept/Canon mutation.
+- Persistent role-to-profile selection needs a backend contract: current `profile_override` supports sampling fields only, while model/provider selection remains Runtime-wide. Do not pretend localStorage alone switches models.
+- Add a scene Board / chapter timeline mode and command palette after API/data dependencies are settled.
+- Keep Windows/KoboldCPP live runtime, long-generation and actual browser interaction checks as local validation gates; GitHub CI does not cover those environments.
