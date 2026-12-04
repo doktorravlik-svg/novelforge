@@ -31,6 +31,26 @@ def run():
         assert [x["chapter_uid"] for x in tree["chapters"]] == [chapter["chapter_uid"]]
         assert [x["scene_uid"] for x in tree["scenes"]] == [scene["scene_uid"]]
         assert chapter["chapter_number"] == 1 and scene["scene_number"] == 1
+        # Editor metadata, outline, scene notes/beats and deterministic audit.
+        v = a.get_state_version("main")
+        a.save_writing_outline("main", "chapter", chapter["chapter_uid"], "Reveal the clue.", v)
+        v = a.get_state_version("main")
+        a.update_writing_metadata("main", "chapter", chapter["chapter_uid"],
+                                  {"pov_uid": "detective", "story_time_start": "Day 1"}, v)
+        v = a.get_state_version("main")
+        note = a.add_scene_note("main", scene["scene_uid"], "continuity", "The key is in her coat.", v)
+        v = a.get_state_version("main")
+        beat = a.add_scene_beat("main", scene["scene_uid"], "reversal", "The witness changes their story.", v)
+        details = a.get_writing_target("main", "scene", scene["scene_uid"])
+        assert details["notes"][0]["note_uid"] == note["note_uid"]
+        assert details["beats"][0]["beat_uid"] == beat["beat_uid"]
+        assert a.get_writing_target("main", "chapter", chapter["chapter_uid"])["state"]["outline_text"] == "Reveal the clue."
+        audit = a.audit_writing_target("main", "scene", scene["scene_uid"])
+        assert audit["scope"] == "deterministic_structure_and_candidate_integrity"
+        assert audit["semantic_continuity_checked"] is False
+        v = a.get_state_version("main")
+        a.archive_scene_item("main", scene["scene_uid"], "note", note["note_uid"], v)
+        assert not a.get_writing_target("main", "scene", scene["scene_uid"])["notes"]
         # Optional levels: standalone Book and Chapter without Arc.
         standalone = a.create_writing_object("main", "book", "Standalone Book", project["project_uid"])
         ch2 = a.create_writing_object("main", "chapter", "Chapter without Arc", standalone["book_uid"])
