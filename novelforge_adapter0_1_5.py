@@ -17,5 +17,5 @@ if globals().get("SCHEMA_VERSION") not in ("0.1.6", "0.1.7", "0.1.8", "0.1.9"):
     raise ImportError("legacy shim loaded incompatible adapter SCHEMA_VERSION=%r"
                       % globals().get("SCHEMA_VERSION"))
 # Adapter 0.1.6 release marker.
-if globals().get("ADAPTER_RELEASE") not in ("0.1.6.0-rc1", "0.1.7.0-rc1", "0.1.8.0-rc1", "0.1.9.0-rc1"):
+if globals().get("ADAPTER_RELEASE") not in ("0.1.6.0-rc1", "0.1.7.0-rc1", "0.1.8.0-rc1", "0.1.9.0-rc1", "0.1.10.0-rc1"):
     raise ImportError("legacy shim loaded unexpected adapter release %r" % globals().get("ADAPTER_RELEASE"))
