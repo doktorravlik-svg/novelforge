@@ -139,6 +139,12 @@ status: active
         self.assertEqual(after, before)
         self.assertEqual(self.adapter.get_state_version("branch-a"), before_version)
 
+    def test_state_bearing_output_requires_existing_branch_even_when_not_persisted(self):
+        raw = "[EVENT|E1|Day 1, 10:00|chr_a|действие|результат|последствие|P1]"
+        result = self.adapter.orchestrate_strict("missing-branch", "m-x", "s1", 0, raw)
+        self.assertEqual(result["commit"], "rejected")
+        self.assertTrue(any(x["code"] == "branch_required" for x in result["errors"]))
+
     def test_valid_state_blocks_are_not_persisted_without_explicit_opt_in(self):
         before_version = self.adapter.get_state_version("branch-a")
         before_events = self.adapter.db.query("SELECT COUNT(*) AS n FROM events WHERE branch_uid='branch-a'")[0]["n"]
