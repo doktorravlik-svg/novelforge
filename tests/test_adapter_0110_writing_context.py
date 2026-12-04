@@ -91,6 +91,33 @@ def test_rp_has_no_unsolicited_manuscript_context_and_missing_outline_is_ok():
         assert any(x["rec_type"]=="writing_target" for x in novel["blocks"])
     finally: close(a,p)
 
+def test_rp_uses_requested_budget_without_manuscript_lookup():
+    a,p=setup()
+    try:
+        captured={}
+        def fake_context(branch_uid,pov_char,participants,budget,tokenizer=None):
+            captured["budget"]=budget
+            return {"blocks":[],"dropped":[],"est_tokens":0,"layers":{},"sources":[]}
+        a.build_context=fake_context
+        rp=a.build_writing_context("parent",mode="rp",budget=777)
+        assert captured["budget"]==777
+        assert rp["writing_context"] is False and rp["writing"] is None
+        assert rp["est_tokens"]==0
+    finally: close(a,p)
+
+def test_scene_window_validation_fails_closed():
+    a,p=setup()
+    try:
+        for value in (-1,4,1.5,"2"):
+            failed=False
+            try:
+                a.build_writing_context("parent","pov-a",["pov-a"],object_type="scene",
+                                        object_uid="sc1",scene_window=value)
+            except StorageError:
+                failed=True
+            assert failed, "invalid scene_window must be rejected"
+    finally: close(a,p)
+
 def test_budget_fail_closed_for_required_revision_and_branch_scope():
     a,p=setup()
     try:
@@ -111,5 +138,7 @@ if __name__=="__main__":
     test_novel_context_selects_relevant_manuscript_data()
     test_revision_injects_only_explicit_selected_draft()
     test_rp_has_no_unsolicited_manuscript_context_and_missing_outline_is_ok()
+    test_rp_uses_requested_budget_without_manuscript_lookup()
+    test_scene_window_validation_fails_closed()
     test_budget_fail_closed_for_required_revision_and_branch_scope()
     print("All P1.7-D Writing Context tests passed.")
