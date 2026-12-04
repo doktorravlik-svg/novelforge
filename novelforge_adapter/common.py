@@ -414,16 +414,28 @@ class SQLiteStore:
             self.conn.executescript(sql)
 
     def begin(self):
-        with self.lock:
+        # Hold the re-entrant lock for the full transaction, not only BEGIN.
+        # Adapter methods issue multiple exec/query calls between begin/commit;
+        # per-call locking alone lets another HTTP/background thread interleave
+        # statements on this shared SQLite connection.
+        self.lock.acquire()
+        try:
             self.conn.execute("BEGIN IMMEDIATE")
+        except Exception:
+            self.lock.release()
+            raise
 
     def commit(self):
-        with self.lock:
+        try:
             self.conn.commit()
+        finally:
+            self.lock.release()
 
     def rollback(self):
-        with self.lock:
+        try:
             self.conn.rollback()
+        finally:
+            self.lock.release()
 
     def close(self):
         with self.lock:
