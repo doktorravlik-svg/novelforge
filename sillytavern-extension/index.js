@@ -230,7 +230,11 @@ async function onSwipeDeleted(payload) {
     message.extra ??= {};
     message.extra.novelforge ??= {};
     const messageMeta = message.extra.novelforge;
-    const swipeMap = Array.isArray(messageMeta.swipe_uid_map) ? messageMeta.swipe_uid_map : [];
+    const savedSwipeMap = (message.swipe_info || [])
+        .map(info => info?.extra?.novelforge?.swipe_uid_map)
+        .find(Array.isArray);
+    const swipeMap = Array.isArray(messageMeta.swipe_uid_map)
+        ? messageMeta.swipe_uid_map : (savedSwipeMap ? [...savedSwipeMap] : []);
     const deletedSwipeUid = swipeMap[Number(payload.swipeId)];
     swipeMap.splice(Number(payload.swipeId), 1);
     messageMeta.swipe_uid_map = swipeMap;
