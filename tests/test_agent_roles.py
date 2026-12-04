@@ -1,5 +1,9 @@
 import hashlib
 import unittest
+import io
+from contextlib import redirect_stdout
+
+from novelforge_runtime.cli import main
 
 from novelforge_runtime.agent_roles import AgentRoleRunner, AgentRoleError
 
@@ -103,6 +107,14 @@ class AgentRoleTests(unittest.TestCase):
     def test_rp_is_not_an_agent_role_mode(self):
         with self.assertRaises(AgentRoleError):
             self.runner.run("planner", "branch-1", "Plan RP.", mode="RP")
+
+    def test_cli_can_list_roles_without_database_or_provider(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(["role", "list"])
+        self.assertEqual(code, 0)
+        self.assertIn("continuity_editor", output.getvalue())
+        self.assertIn("writer", output.getvalue())
 
     def test_unknown_role_is_rejected(self):
         with self.assertRaises(AgentRoleError):
