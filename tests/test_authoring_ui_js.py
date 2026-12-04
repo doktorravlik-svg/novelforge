@@ -6,9 +6,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="utf-8")
-scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8")]
+scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "api.js").read_text(encoding="utf-8")]
 assert scripts[0], "authoring UI app.js is empty"
-assert '<script src="/app.js" defer></script>' in html and '<script src="/diff.js" defer></script>' in html, "Authoring UI must load external scripts"
+assert '<script type="module" src="/app.js"></script>' in html, "Authoring UI must load its native ES module entry"
+assert 'import { api } from "./modules/api.js";' in scripts[0] and 'import "./diff.js";' in scripts[0], "App entry must import local API and Diff modules"
 assert '<link rel="stylesheet" href="/style.css">' in html, "Authoring UI must load external style.css"
 assert "<style>" not in html and "<script>" not in html, "HTML must not embed CSS or JavaScript"
 html += "\\n" + scripts[0]  # UI behavior lives in app.js, markup remains in index.html
@@ -53,7 +54,7 @@ assert 'id="pipelinePreset"' in html and 'id="cancelPipeline"' in html, "Pipelin
 assert 'bindMentionInput("agentPrompt")' in html and 'bindMentionInput("noteContent")' in html, "@ mentions must work in agent prompts and scene notes"
 assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"
 assert "const saved=restoredSession" in html and "saved.targetUid" in html, "Workspace must restore the last branch and writing target"
-with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
+with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
     stream.write("\n".join(scripts))
     path = stream.name
 try:
