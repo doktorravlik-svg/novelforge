@@ -4,7 +4,7 @@ NovelForge предназначен прежде всего для написа�
 Adapter хранит канон и состояние, строит контекст и управляет Candidate/Accepted Manuscript.
 KoboldCPP поддерживается напрямую, без обязательного SillyTavern; SillyTavern остаётся дополнительным интерфейсом.
 
-> Актуальный статус на 2026-12-04: рабочая ветка work/novelforge-output-contract-e1-e8, PR #3 открыт, main не изменён. Проверяйте актуальный HEAD и CI runs по ссылкам на ветку/PR; исторические SHA и run IDs из предыдущих этапов не являются статусом текущего кода. Реализованы модульный Adapter, Standalone Runtime с KoboldCPP и OpenAI-compatible provider transports, Authoring Desk, Canon Proposals/Review, structured Continuity Declarations, Character Location Timeline, Event Linking, Impact/Stale Analysis, Agent Role progress/cancellation, Editorial Review, Integrity Audit, Diagnostics, Profiles и Backup/Restore. Live-проверки локальных/внешних провайдеров, свежий behavioral gate и запуск внутри реального SillyTavern остаются отдельными проверками; см. docs/PROJECT_HANDOFF_2026-12-04.md.
+> Актуальный статус на 2026-12-05: рабочая ветка work/novelforge-output-contract-e1-e8, PR #3 открыт, main не изменён. Исправлены local test runner PYTHONPATH и Windows SQLite/subprocess cleanup; Writer Candidate auto-open и компактный результат; Writer drafting prompt; переключение writing views, контраст тем, Inspector layout и короткие viewport. Подробный handoff с перечнем изменений, CI и локальных шагов: docs/PROJECT_HANDOFF_2026-12-05.md. Windows/KoboldCpp live-проверки после этих исправлений ещё нужно выполнить локально.
 
 ---
 
