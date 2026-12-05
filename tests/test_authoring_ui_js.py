@@ -56,6 +56,7 @@ assert 'id="themeSelect"' in html and all(x in html for x in ('value="obsidian"'
 assert 'id="workspaceStatus"' in html and "endpoint locality depends on configuration" in html, "Status bar must distinguish local storage from provider locality"
 assert 'id="branchSelector"' in html and "async function loadBranches" in html, "Project Navigator must expose the active branch selector"
 assert 'id="editorWordCount"' in html and "updateEditorWordCount" in html, "Writing Surface must show the current editor buffer word count"
+assert "editorInstance.getMarkdown()" in scripts[0] and 'editorInstance.setMarkdown(markdown||"")' in scripts[0], "WYSIWYG editor must preserve the Adapter Markdown content contract"
 assert "cancelActiveRoleForNavigation" in html and "runBranch" in html, "Branch/target changes must not leak Agent Role output across selections"
 assert 'api("/api/generate/cancel",{request_uid:generationUid})' in html, "Navigation must cancel an in-flight generation request"
 assert "await selectBranch(body.branch_uid)" in html and "await selectDocument(d.document.document_uid)" in html, "New branch/document creation must use the navigation lifecycle"
