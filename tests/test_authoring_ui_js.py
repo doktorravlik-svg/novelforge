@@ -38,7 +38,7 @@ assert "export function createNavigator" in scripts[5] and "async function loadH
 assert "export function createEditor" in scripts[6] and "async function loadDrafts" in scripts[6] and "function renderCandidateDiff" in scripts[6], "Editor module must own Candidate loading and Diff rendering"
 assert "export function createAgentFeature" in scripts[7] and "async function runPipeline" in scripts[7] and "async function runAgentRole" in scripts[7], "Agent module must own Agent Roles and Pipeline orchestration"
 assert "let drafts=" not in scripts[0] and "selected=null" not in scripts[0], "Candidate state must be private to the Editor module"
-assert "captureNavigationContext" in scripts[0] and "isNavigationContextCurrent" in scripts[0], "Async UI work must guard against stale navigation context"
+assert "captureNavigationContext" in scripts[0] and "isNavigationContextCurrent" in scripts[0], "Async UI work must guard against stale navigation context"\nassert "navigationEpoch" in scripts[4] and "advanceNavigationContext" in scripts[4], "Navigation context must invalidate stale requests even when returning to the same target"
 assert "if(uiState.branch!==branchSnapshot)return" in scripts[0], "Branch-scoped responses must not overwrite a newly selected branch"
 assert "output was discarded" in scripts[7], "Pipeline results must not leak across navigation changes"
 assert "uiState.activeRequestUid" in scripts[0] and "uiState.activePipelineRequestUid" in scripts[0], "Generation and Pipeline request IDs must use shared state"
