@@ -152,6 +152,8 @@ assert.equal(state.pipelineCancelRequested, false);
 assert.equal(defaults.theme, "obsidian");
 assert.equal(defaults.tab, "scene");
 assert.equal(defaults.writingView, "editor");
+assert.equal(defaults.runtimeProfile, "stable");
+assert.equal(normalizeUIPreferences({runtimeProfile: "creative"}).runtimeProfile, "creative");
 assert.equal(defaults.navWidth, 260);
 assert.equal(defaults.inspectorWidth, 360);
 const bounded = normalizeUIPreferences({navWidth: 999, inspectorWidth: 1, theme: "bad", tab: "bad", writingView: "bad"});
@@ -162,10 +164,11 @@ assert.equal(bounded.tab, "scene");
 assert.equal(bounded.writingView, "editor");
 const memory = {value: "{broken", getItem() { return this.value; }, setItem(_key, value) { this.value = value; }};
 assert.equal(readUIPreferences(memory).writingView, "editor");
-writeUIPreferences(memory, UI_STORAGE_KEY, {theme: "paper", branchUid: "b1", activeRequestUid: "transient"});
+writeUIPreferences(memory, UI_STORAGE_KEY, {theme: "paper", branchUid: "b1", runtimeProfile: "creative", activeRequestUid: "transient"});
 const saved = JSON.parse(memory.value);
 assert.equal(saved.theme, "paper");
 assert.equal(saved.branchUid, "b1");
+assert.equal(saved.runtimeProfile, "creative");
 assert.equal("activeRequestUid" in saved, false);
 """)
     state_test_path = stream.name
