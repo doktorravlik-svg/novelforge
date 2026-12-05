@@ -249,6 +249,25 @@ class AuthoringWebTests(unittest.TestCase):
             self.assertNotIn("PRIVATE", raw)
             self.assertNotIn("project", raw)
 
+    def test_early_asset_load_failures_are_logged_without_full_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.diagnostics = diagnostics
+            status, payload = self.request("/api/diagnostics/ui", {
+                "event_type": "asset_load_error",
+                "error_type": "AssetLoadError",
+                "source": "C:\\private\\project\\modules\\app.js",
+                "message": "PRIVATE SOURCE",
+            })
+            self.assertEqual(status, 202)
+            self.assertTrue(payload["recorded"])
+            event = diagnostics.snapshot()["events"][0]
+            self.assertEqual(event["event"], "ui_error")
+            self.assertEqual(event["route"], "app.js")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("private", raw.lower())
+            self.assertNotIn("PRIVATE", raw)
+
     def test_api_validation_failures_are_logged_without_error_message(self):
         with tempfile.TemporaryDirectory() as temp:
             diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
@@ -327,6 +346,8 @@ class AuthoringWebTests(unittest.TestCase):
             self.assertIn("script-src 'self'", policy)
             self.assertIn("style-src 'self'", policy)
             self.assertNotIn("unsafe-inline", policy)
+            self.assertIn('<script src="/modules/diagnostics-bootstrap.js"></script>', html)
+            self.assertLess(html.index('<script src="/modules/diagnostics-bootstrap.js"></script>'), html.index('<script src="/vendor/marked-18.4.0.umd.js"></script>'))
             self.assertIn('<script src="/vendor/marked-18.4.0.umd.js"></script>', html)
             self.assertIn('<script src="/vendor/purify-3.5.1.min.js"></script>', html)
             self.assertIn('<script type="module" src="/app.js"></script>', html)
@@ -342,6 +363,7 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/editor.js", "text/javascript", "export function createEditor"),
             ("/modules/agents.js", "text/javascript", "export function createAgentFeature"),
             ("/modules/markdown.js", "text/javascript", "export function renderMarkdownFragment"),
+            ("/modules/diagnostics-bootstrap.js", "text/javascript", "reportAssetFailure"),
             ("/vendor/marked-18.4.0.umd.js", "text/javascript", "marked v18.4.0"),
             ("/vendor/purify-3.5.1.min.js", "text/javascript", "DOMPurify 3.5.1"),
             ("/diff.js", "text/javascript", "diffLines"),
