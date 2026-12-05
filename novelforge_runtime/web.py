@@ -611,13 +611,23 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     request_uid = data.get("request_uid")
                     if request_uid is not None and (not isinstance(request_uid, str) or not request_uid.strip() or len(request_uid) > 128):
                         raise ValueError("request_uid must be 1-128 characters")
+                    profile_override = data.get("profile_override")
+                    if profile_override is not None and not isinstance(profile_override, dict):
+                        raise ValueError("profile_override must be an object")
+                    allowed_profile_keys = {
+                        "temperature", "top_p", "top_k", "min_p", "max_tokens", "rep_pen",
+                        "rep_pen_range", "dry_multiplier", "dry_base", "dry_allowed_length",
+                        "dry_penalty_last_n", "reasoning_effort",
+                    }
+                    if profile_override is not None and set(profile_override) - allowed_profile_keys:
+                        raise ValueError("profile_override contains unsupported keys")
                     result = runtime.generate(branch_uid, prompt, mode=mode, task=task,
                         target_type=target_type, target_uid=target_uid,
                         title=data.get("title", "Untitled NovelForge Draft"),
                         selected_draft_uid=selected, parent_draft_uid=selected,
                         include_notes=bool(data.get("include_notes", True)),
                         include_beats=bool(data.get("include_beats", False)),
-                        request_uid=request_uid)
+                        request_uid=request_uid, profile_override=profile_override)
                     self._send(200, {"ok": True, "generation": result})
                 elif self.path == "/api/drafts/manual":
                     branch_uid = data.get("branch_uid")
