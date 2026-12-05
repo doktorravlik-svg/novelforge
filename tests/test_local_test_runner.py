@@ -11,10 +11,11 @@ import local_test_runner
 
 class LocalTestRunnerTests(unittest.TestCase):
     def test_redaction_removes_tokens_credentials_and_home_path(self):
-        source = "Bearer abc.def token=secret https://user:pass@example.test/v1?api_key=hidden " + str(Path.home())
+        source = 'Bearer abc.def token=secret "api_key": "json-secret" https://user:pass@example.test/v1?api_key=hidden ' + str(Path.home())
         result = local_test_runner.redact(source)
         self.assertNotIn("abc.def", result)
         self.assertNotIn("token=secret", result)
+        self.assertNotIn("json-secret", result)
         self.assertNotIn("user:pass", result)
         self.assertNotIn("api_key=hidden", result)
         if str(Path.home()) not in ("/", "\\"):
