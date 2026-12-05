@@ -36,7 +36,7 @@ MANUAL_CHECKLIST = [
     "Open Candidate Diff in both available modes; verify additions/deletions and selection remain correct.",
     "Accept one test Candidate only in a disposable test branch; confirm manuscript/version changes exactly once.",
     "Reject a separate test Candidate; confirm the accepted manuscript does not change.",
-    "Open a saved and an unsaved Agent Report; toggle Preview/Plain text; verify tables, lists, code and long text.",
+    "Open a saved and an unsaved Agent Report; test Markdown Preview and the Preview/Plain text toggle with tables, lists, code and long text.",
     "Verify unsafe HTML, scripts, SVG/MathML, remote images and javascript: links are inert or absent in Preview.",
     "Start a long generation and cancel it; confirm cancellation completes, no partial Candidate is accepted, and UI remains responsive.",
     "Retry generation after cancellation; confirm exactly one new Candidate is persisted and no stale response overwrites the current target.",
@@ -47,7 +47,7 @@ MANUAL_CHECKLIST = [
 def redact(value: str) -> str:
     text = str(value)
     text = re.sub(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+", "Bearer [REDACTED]", text)
-    text = re.sub(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)(\s*[=:]\s*)([^&\s,;\"']+)", r"\1\2[REDACTED]", text)
+    text = re.sub(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|secret)(\s*[=:]\s*)([^&\s,;\"']+)", r"\1\2[REDACTED]", text)
     text = re.sub(r"(https?://)[^/@\s]+:[^/@\s]+@", r"\1[REDACTED]@", text)
     text = re.sub(r"([?&](?:token|key|api_key|password|secret)=)[^&\s]+", r"\1[REDACTED]", text, flags=re.I)
     home = str(Path.home())
