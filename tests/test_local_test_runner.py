@@ -57,6 +57,30 @@ class LocalTestRunnerTests(unittest.TestCase):
         for phrase in ("koboldcpp", "candidate", "cancel", "retry", "markdown", "csp", "console"):
             self.assertIn(phrase, joined)
 
+    def test_rotated_diagnostics_are_included_in_export(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "runtime.jsonl"
+            rotated = source.with_suffix(source.suffix + ".1")
+            target = Path(temp) / "export.jsonl"
+            rotated.write_text(json.dumps({"event": "older_event", "elapsed_ms": 1}) + "\\n", encoding="utf-8")
+            source.write_text(json.dumps({"event": "newer_event", "elapsed_ms": 2}) + "\\n", encoding="utf-8")
+            result = local_test_runner.export_diagnostics(source, target)
+            rows = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(result["rotated_file_included"])
+            self.assertEqual([row["event"] for row in rows], ["older_event", "newer_event"])
+
+    def test_guided_manual_checklist_records_pass_fail_skip_and_redacted_evidence(self):
+        answers = iter(["p", "UI opened", "f", "Bearer abc.def leaked", "s", ""])
+        results = local_test_runner.collect_manual_results(
+            local_test_runner.GUIDED_MANUAL_CASES[:3],
+            input_fn=lambda _prompt: next(answers),
+            output_fn=lambda _line: None,
+        )
+        self.assertEqual([item["status"] for item in results], ["passed", "failed", "skipped"])
+        self.assertEqual(len(results[0]["id"]), 3)
+        self.assertNotIn("abc.def", results[1]["note"])
+        self.assertGreaterEqual(len(local_test_runner.GUIDED_MANUAL_CASES), 25)
+
 
 if __name__ == "__main__":
     unittest.main()
