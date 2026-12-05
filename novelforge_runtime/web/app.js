@@ -3,6 +3,7 @@ import { state as uiState, UI_STORAGE_KEY, readUIPreferences, writeUIPreferences
 import { createNavigator } from "./modules/navigator.js";
 import { createEditor } from "./modules/editor.js";
 import { createAgentFeature } from "./modules/agents.js";
+import { handleWorkspaceShortcut } from "./modules/shortcuts.js";
 import { $, esc, status, findingTone, findingCards, canonRecordMarkup } from "./modules/dom.js";
 import "./diff.js";
 
@@ -73,7 +74,7 @@ function openCommandPalette(){buildCommandItems();$("commandPalette").hidden=fal
 function closeCommandPalette(){$("commandPalette").hidden=true}
 $("commandSearch").addEventListener("input",()=>{commandIndex=0;renderCommandResults()});
 $("commandSearch").addEventListener("keydown",e=>{const options=[...$("commandResults").querySelectorAll("[data-command-index]")];if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();commandIndex=(commandIndex+(e.key==="ArrowDown"?1:-1)+options.length)%options.length;options.forEach((x,i)=>x.setAttribute("aria-selected",String(i===commandIndex)));options[commandIndex]?.scrollIntoView({block:"nearest"})}else if(e.key==="Enter"&&options[commandIndex]){e.preventDefault();options[commandIndex].click()}else if(e.key==="Escape")closeCommandPalette()});
-document.addEventListener("keydown",e=>{const mod=e.ctrlKey||e.metaKey;if(mod&&e.key.toLowerCase()==="k"){e.preventDefault();openCommandPalette();return}if(mod&&e.key.toLowerCase()==="s"){e.preventDefault();$("saveRevision").click();return}if(mod&&e.key==="Enter"){e.preventDefault();$("generate").click();return}if(e.key==="Escape"&&!$("commandPalette").hidden)closeCommandPalette()});
+document.addEventListener("keydown",e=>handleWorkspaceShortcut(e,{openCommandPalette,closeCommandPalette,isCommandPaletteOpen:()=>$("commandPalette").hidden===false,saveCandidate:()=>$("saveRevision").click(),generateCandidate:()=>$("generate").click()}));
 $("commandPalette").addEventListener("click",e=>{if(e.target===$("commandPalette"))closeCommandPalette()});
 function applyWritingView(){const views={editor:$("writingViewEditor"),diff:$("writingViewDiff"),timeline:$("writingViewTimeline")};for(const [name,node] of Object.entries(views)){node.hidden=name!==uiState.writingView;const tab=$("view"+name[0].toUpperCase()+name.slice(1));if(tab)tab.setAttribute("aria-selected",String(name===uiState.writingView))}}
 function setWritingView(name){if(!["editor","diff","timeline"].includes(name))return;uiState.writingView=name;applyWritingView();saveUIPrefs();if(name==="timeline")loadChapterBoard()}
