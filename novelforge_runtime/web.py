@@ -132,6 +132,8 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     except Exception as exc:
                         provider_status = {"ok": False, "error": str(exc)}
                     provider_name = getattr(runtime.client, "provider_name", "custom")
+                    if provider_name == "koboldcpp" and hasattr(runtime.client, "version_info"):
+                        provider_status["version_info"] = runtime.client.version_info()
                     diagnostics = getattr(runtime.client, "diagnostics", None)
                     diagnostic_state = diagnostics.snapshot(12) if diagnostics else {"events": []}
                     payload = {"ok": True, "adapter": "ready", "branches": len(adapter.list_branches()),
