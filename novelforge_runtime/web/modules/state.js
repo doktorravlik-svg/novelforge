@@ -8,6 +8,7 @@ export const state = {
   writingView: "editor",
   restoredSession: {},
   branch: null,
+  navigationEpoch: 0,
   documentUid: null,
   targetType: "freeform",
   targetUid: null,
@@ -60,8 +61,14 @@ export function writeUIPreferences(storage, key, value) {
   storage.setItem(key, JSON.stringify(normalized));
 }
 
+export function advanceNavigationContext(current) {
+  current.navigationEpoch = (Number(current.navigationEpoch) || 0) + 1;
+  return current.navigationEpoch;
+}
+
 export function captureNavigationContext(current) {
   return {
+    epoch: Number(current.navigationEpoch) || 0,
     branch: current.branch,
     targetType: current.targetType,
     targetUid: current.targetUid,
@@ -70,6 +77,7 @@ export function captureNavigationContext(current) {
 
 export function isNavigationContextCurrent(current, snapshot) {
   return Boolean(snapshot)
+    && (Number(current.navigationEpoch) || 0) === snapshot.epoch
     && current.branch === snapshot.branch
     && current.targetType === snapshot.targetType
     && current.targetUid === snapshot.targetUid;
