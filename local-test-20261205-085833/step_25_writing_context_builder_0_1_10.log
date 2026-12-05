@@ -1,7 +1,0 @@
-COMMAND: python.exe tests/test_adapter_0110_writing_context.py
-
-STDOUT:
-All P1.7-D Writing Context tests passed.
-
-
-STDERR:

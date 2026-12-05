@@ -1,7 +1,0 @@
-COMMAND: python.exe tests/test_adapter_015_provenance.py
-
-STDOUT:
-All P0-B/C/D tests passed.
-
-
-STDERR:

@@ -1,6 +1,0 @@
-COMMAND: node.EXE --check novelforge_runtime/web/vendor/marked-18.4.0.umd.js
-
-STDOUT:
-
-
-STDERR:

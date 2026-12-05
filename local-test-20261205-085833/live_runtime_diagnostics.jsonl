@@ -1,1 +1,0 @@
-{"timestamp":"2026-12-05T06:58:14Z","event":"provider_health_passed","http_status":200,"elapsed_ms":35,"endpoint":"http://127.0.0.1:5001","provider":"koboldcpp","result_kind":"models_available"}

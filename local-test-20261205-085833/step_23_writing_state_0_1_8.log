@@ -1,7 +1,0 @@
-COMMAND: python.exe tests/test_adapter_018_writing_state.py
-
-STDOUT:
-All Adapter 0.1.9 writing state regression tests passed.
-
-
-STDERR:
