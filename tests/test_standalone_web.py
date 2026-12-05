@@ -490,6 +490,20 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(call["target_type"], "scene")
         self.assertEqual(call["target_uid"], "scene-1")
 
+    def test_generation_route_passes_validated_runtime_profile_override(self):
+        payload = {"branch_uid": "b1", "document_uid": "doc-1", "prompt": "Write a scene",
+                   "profile_override": {"temperature": 1.1, "top_p": 0.91}}
+        self.request("/api/generate", payload)
+        override = self.runtime.calls[-1][2]["profile_override"]
+        self.assertEqual(override, {"temperature": 1.1, "top_p": 0.91})
+
+    def test_profiles_api_lists_loaded_profiles(self):
+        self.runtime.profile_name = "balanced"
+        self.runtime.profiles = {"stable": {"temperature": 0.7}, "balanced": {"temperature": 0.95}}
+        _, result = self.request("/api/profiles")
+        self.assertEqual(result["active"], "balanced")
+        self.assertEqual(result["profiles"], self.runtime.profiles)
+
     def test_generation_routes_through_runtime_and_revision_source(self):
         payload = {"branch_uid": "b1", "document_uid": "doc-1", "prompt": "Write a scene",
                    "mode": "Novel", "selected_draft_uid": "draft-parent"}
