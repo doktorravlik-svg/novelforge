@@ -46,6 +46,8 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/novelforge-markdown-test/node_modules
         run: node tests/test_markdown_preview_security.cjs
+      - name: Test local test runner and diagnostics export
+        run: PYTHONPATH=. python tests/test_local_test_runner.py
       - name: Test standalone Authoring UI JavaScript syntax
         run: PYTHONPATH=. python tests/test_authoring_ui_js.py
       - name: Test standalone Authoring UI and API
