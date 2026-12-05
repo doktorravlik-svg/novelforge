@@ -104,7 +104,10 @@ def verify_vendor_assets() -> dict:
     manifest_path = vendor / "vendor-manifest.json"
     if not manifest_path.is_file():
         return {"status": "failed", "reason": "vendor manifest missing"}
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"status": "failed", "reason": "vendor manifest is unreadable or invalid"}
     verified = []
     for package in manifest.get("packages", []):
         asset = vendor / package["asset_file"]
@@ -147,7 +150,11 @@ def export_diagnostics(source: Path, destination: Path) -> dict:
     }
     rows = []
     malformed = 0
-    for line in source.read_text(encoding="utf-8", errors="replace").splitlines()[-5000:]:
+    try:
+        source_lines = source.read_text(encoding="utf-8", errors="replace").splitlines()[-5000:]
+    except OSError:
+        return {"status": "unreadable"}
+    for line in source_lines:
         try:
             item = json.loads(line)
             if not isinstance(item, dict):
@@ -209,6 +216,13 @@ def live_generation_smoke(out_dir: Path) -> dict:
             return {"status": "failed", "stage": "sandbox_init", "exit_code": initialized.returncode}
         init_data = json.loads(initialized.stdout)
         document_uid = init_data["document"]["document_uid"]
+        from novelforge_adapter import Adapter
+        registry_data = json.loads(registry.read_text(encoding="utf-8"))
+        adapter = Adapter(str(db_path), registry_data)
+        try:
+            initial_state_version = adapter.get_state_version(branch)
+        finally:
+            adapter.close()
         generated = invoke([
             "generate", "--branch", branch, "--target-type", "freeform",
             "--target", document_uid, "--mode", "Universal",
@@ -223,23 +237,27 @@ def live_generation_smoke(out_dir: Path) -> dict:
         if not isinstance(raw_response, str) or not raw_response.strip():
             return {"status": "failed", "stage": "generation", "detail": "Provider returned an empty response"}
         # Read back through a fresh Adapter instance; this checks actual SQLite persistence.
-        from novelforge_adapter import Adapter
-        registry_data = json.loads(registry.read_text(encoding="utf-8"))
         adapter = Adapter(str(db_path), registry_data)
         try:
             drafts = adapter.list_freeform_drafts(branch, document_uid)
             state_version = adapter.get_state_version(branch)
         finally:
             adapter.close()
-        if not drafts:
-            return {"status": "failed", "stage": "candidate_readback", "detail": "No Candidate found after generation"}
+        if len(drafts) != 1:
+            return {"status": "failed", "stage": "candidate_readback",
+                    "detail": "Expected exactly one persisted Candidate; found %s" % len(drafts)}
+        if state_version != initial_state_version:
+            return {"status": "failed", "stage": "candidate_integrity",
+                    "detail": "Candidate generation unexpectedly changed the accepted manuscript state version"}
         return {
             "status": "passed",
             "provider_id": provider,
             "model": health_data.get("provider", {}).get("model"),
             "generated_characters": len(raw_response),
             "candidate_count": len(drafts),
+            "state_version_before_generation": initial_state_version,
             "state_version_after_generation": state_version,
+            "accepted_manuscript_unchanged": state_version == initial_state_version,
             "database": "temporary sandbox (removed after run)",
             "manuscript_database_modified": False,
             "note": "Raw model output was used only in memory and was not added to the diagnostic bundle",
@@ -334,6 +352,8 @@ def main() -> int:
     if node:
         js_files = [
             "novelforge_runtime/web/app.js", "novelforge_runtime/web/diff.js",
+            "novelforge_runtime/web/vendor/marked-18.4.0.umd.js",
+            "novelforge_runtime/web/vendor/purify-3.5.1.min.js",
             *[str(p.relative_to(ROOT)) for p in sorted((ROOT / "novelforge_runtime" / "web" / "modules").glob("*.js"))],
         ]
         for js_file in js_files:
