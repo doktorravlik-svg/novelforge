@@ -54,6 +54,7 @@ class OpenAICompatibleClient:
         raise ProviderError("Unsupported Chat Completions content type")
 
     def health(self):
+        started_at = time.monotonic()
         headers = dict(self.extra_headers)
         if self.api_key:
             headers["Authorization"] = "Bearer " + self.api_key
@@ -61,8 +62,17 @@ class OpenAICompatibleClient:
         try:
             with urllib.request.urlopen(request, timeout=min(self.connect_timeout, 15)) as response:
                 data = json.loads(response.read().decode("utf-8"))
+                http_status = getattr(response, "status", 200)
+            if self.diagnostics is not None:
+                self.diagnostics.record("provider_health_passed", provider=self.provider_name,
+                    endpoint=self.base_url, elapsed_ms=int((time.monotonic() - started_at) * 1000),
+                    http_status=http_status, result_kind="models_available")
             return {"ok": True, "models": data.get("data", [])}
         except Exception as exc:
+            if self.diagnostics is not None:
+                self.diagnostics.record("provider_health_failed", provider=self.provider_name,
+                    endpoint=self.base_url, elapsed_ms=int((time.monotonic() - started_at) * 1000),
+                    http_status=getattr(exc, "code", None), error_type=type(exc).__name__)
             return {"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)}
 
     def cancel(self, request_uid):
