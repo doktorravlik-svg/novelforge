@@ -302,7 +302,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     source = data.get("source", "")
                     if not isinstance(source, str):
                         source = ""
-                    source = source.replace("\\\\", "/").rsplit("/", 1)[-1][:80]
+                    source = source.replace(chr(92), "/").rsplit("/", 1)[-1][:80]
                     diagnostics = getattr(runtime.client, "diagnostics", None)
                     if diagnostics is not None:
                         diagnostics.record("ui_error", stage="browser", route=source,
