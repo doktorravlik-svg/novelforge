@@ -407,3 +407,10 @@ Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
 3. Re-run the live generation smoke and check Candidate SQLite read-back in the disposable DB.
 4. Reproduce M16–M18, M24–M25, M30–M31 with current UI; implement behavioral tests for any confirmed defect before changing behavior.
 5. Keep PR #3 open and `main` untouched; no merge without explicit permission.
+
+
+### Verification update — commit `a3eca8a208bf88f7a0489b6e226edf561194e3ab`
+
+- Push CI #1721: SUCCESS — https://github.com/doktorravlik-svg/novelforge/actions/runs/47556803992
+- PR CI #1722: SUCCESS — https://github.com/doktorravlik-svg/novelforge/actions/runs/47556809379
+- The Windows socket teardown change is therefore CI-verified on the hosted runner. This does **not** replace the required Windows 11 / KoboldCpp 1.126 socket cancellation run.
