@@ -232,7 +232,7 @@ def export_diagnostics(source: Path, destination: Path) -> dict:
             except json.JSONDecodeError:
                 malformed += 1
     rows = rows[-5000:]
-    destination.write_text("".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows), encoding="utf-8")
+    destination.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
     return {"status": "exported", "events": len(rows), "malformed_lines": malformed,
             "rotated_file_included": rotated in existing_sources}
 
