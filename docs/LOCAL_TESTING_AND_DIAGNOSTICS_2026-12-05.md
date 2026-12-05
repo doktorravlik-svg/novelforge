@@ -23,15 +23,17 @@ Provide one repeatable Windows entry point for local validation of the standalon
 - `runtime_candidate_persisted`
 - `runtime_generation_failed` — stage and exception type only
 - `runtime_generation_cancelled` — stage and cancellation marker
+- `api_request_failed` — Web API route, HTTP status, exception type and stage
+- `ui_error` — browser error/unhandled rejection/API failure type, source filename only, line/column and HTTP status where relevant
 
-Metadata may include provider, model, profile, stream flag, target type, task, stage and result kind. Endpoint logging/export now keeps only scheme + host + port; path, username/password and query parameters are excluded.
+The UI reports only allowlisted event types to the loopback-only `/api/diagnostics/ui` endpoint. Error messages, stacks, source paths, prompts and response bodies are not sent. Metadata may include provider, model, profile, stream flag, target type, task, stage and result kind. Endpoint logging/export now keeps only scheme + host + port; path, username/password and query parameters are excluded.
 
 **Never log:** prompts, assembled system/context messages, manuscript prose, generated output, Candidate text, Agent Report bodies, HTTP request/response bodies, API keys, Authorization headers, cookies or full provider config.
 
 ### Existing gaps (do not mistake these for implemented features)
 
-- Browser JavaScript exceptions and unhandled promise rejections are not yet sent to the backend diagnostic log.
-- General HTTP/API route failures outside the provider transport are not comprehensively logged as structured events.
+- Browser runtime errors, unhandled promise rejections, API network failures and non-2xx API responses are now logged after `modules/api.js` has loaded. A syntax error or failed load of the entry module itself occurs before that instrumentation is active and must still be checked in DevTools.
+- Exceptions handled by the Web API error path are logged with route/status/type. Deliberate direct 404 responses and failures before the local server is reachable may not produce a structured event.
 - This runner's live-provider option verifies a successful generation and SQLite Candidate read-back in a disposable database. It does **not** yet automate the timing-sensitive cancel-during-live-generation/retry scenario.
 - Browser visual checks, DevTools Console/Network review and real KoboldCPP cancellation remain human-confirmed gates.
 
