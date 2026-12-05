@@ -184,3 +184,47 @@ try:
         raise AssertionError(result.stderr or result.stdout or "UI state preference tests failed")
 finally:
     Path(state_test_path).unlink(missing_ok=True)
+
+
+# Behavioral regression tests for workspace shortcuts (no browser required).
+shortcut_script = scripts[10] + r'''
+import assert from "node:assert/strict";
+const calls = [];
+let prevented = 0;
+const actions = {
+  openCommandPalette: () => calls.push("open"),
+  closeCommandPalette: () => calls.push("close"),
+  isCommandPaletteOpen: () => true,
+  saveCandidate: () => calls.push("save"),
+  generateCandidate: () => calls.push("generate")
+};
+function fire(key, targetId = "", extra = {}) {
+  return handleWorkspaceShortcut({
+    key, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false,
+    defaultPrevented: false, isComposing: false, repeat: false,
+    target: { id: targetId, closest: () => null },
+    preventDefault() { prevented += 1; },
+    ...extra
+  }, actions);
+}
+assert.equal(fire("s"), true);
+assert.equal(fire("k"), true);
+assert.equal(fire("Enter", "prompt"), true);
+assert.equal(fire("Enter", "agentPrompt"), false);
+assert.equal(fire("Enter", "noteContent"), false);
+assert.equal(fire("Enter", "prompt", {isComposing: true}), false);
+assert.equal(fire("Enter", "prompt", {repeat: true}), false);
+assert.deepEqual(calls, ["save", "open", "generate"]);
+assert.equal(prevented, 3);
+assert.equal(handleWorkspaceShortcut({key: "Escape", defaultPrevented: false}, actions), true);
+assert.equal(calls.at(-1), "close");
+'''
+with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
+    stream.write(shortcut_script)
+    shortcut_test_path = stream.name
+try:
+    result = subprocess.run(["node", shortcut_test_path], capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stderr or result.stdout or "Workspace shortcut behavioral tests failed")
+finally:
+    Path(shortcut_test_path).unlink(missing_ok=True)
