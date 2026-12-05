@@ -139,6 +139,7 @@ def main(argv=None):
     gen.add_argument("--pov")
     gen.add_argument("--participants", default="")
     gen.add_argument("--stream", action="store_true")
+    gen.add_argument("--quiet-stream", action="store_true", help="consume SSE chunks without echoing model text to stdout (for automation)")
     gen.add_argument("--request-uid")
     gen.add_argument("--selected-draft", help="existing Freeform/Scene/Chapter Candidate included as revision source")
     gen.add_argument("--parent-draft", help="Candidate ancestry; defaults to --selected-draft")
@@ -228,7 +229,7 @@ def main(argv=None):
                 source_draft_uid=args.draft, mode=args.mode, pov_char=args.pov,
                 participants=[x.strip() for x in args.participants.split(",") if x.strip()],
                 stream=args.stream, request_uid=args.request_uid,
-                on_update=(lambda text: print(text, end="\\r", flush=True)) if args.stream else None)
+                on_update=(lambda text: print(text, end="\r", flush=True)) if args.stream and not args.quiet_stream else None)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "canon":
             if args.action == "list":
