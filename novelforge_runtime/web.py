@@ -590,6 +590,38 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     worker.start()
                     self._send(202, {"ok": True, "request_uid": request_uid,
                                      "job": {"state": "queued", "phase": "queued"}})
+                elif self.path == "/api/provider/test":
+                    started = time.monotonic()
+                    request_uid = "provider-probe-" + uuid.uuid4().hex
+                    provider_name = getattr(runtime.client, "provider_name", "custom")
+                    diagnostics = getattr(runtime.client, "diagnostics", None)
+                    try:
+                        profile = dict(getattr(runtime, "profile", {}) or {})
+                        profile["max_tokens"] = 1
+                        response = runtime.client.chat(
+                            [{"role": "user", "content": "Reply with exactly OK."}],
+                            model=runtime.model, profile=profile, stream=False,
+                            request_uid=request_uid)
+                        responded = isinstance(response, str) and bool(response.strip())
+                        elapsed_ms = int((time.monotonic() - started) * 1000)
+                        if diagnostics is not None:
+                            diagnostics.record("provider_probe_completed", provider=provider_name,
+                                model=runtime.model, elapsed_ms=elapsed_ms,
+                                result_kind="non_empty" if responded else "empty")
+                        self._send(200, {"ok": True, "provider_test": {
+                            "ok": responded, "provider": provider_name, "model": runtime.model,
+                            "elapsed_ms": elapsed_ms, "response_received": responded,
+                            "candidate_created": False, "manuscript_changed": False}})
+                    except Exception as exc:
+                        elapsed_ms = int((time.monotonic() - started) * 1000)
+                        if diagnostics is not None:
+                            diagnostics.record("provider_probe_failed", provider=provider_name,
+                                model=runtime.model, elapsed_ms=elapsed_ms,
+                                error_type=type(exc).__name__)
+                        self._send(200, {"ok": True, "provider_test": {
+                            "ok": False, "provider": provider_name, "model": runtime.model,
+                            "elapsed_ms": elapsed_ms, "error_type": type(exc).__name__,
+                            "candidate_created": False, "manuscript_changed": False}})
                 elif self.path == "/api/generate/cancel":
                     request_uid = data.get("request_uid")
                     if not isinstance(request_uid, str) or not request_uid.strip():
