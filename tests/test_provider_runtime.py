@@ -45,6 +45,27 @@ class ProviderRuntimeTests(unittest.TestCase):
         self.assertIsInstance(provider,KoboldCPPClient)
         self.assertTrue(provider.native_parameters)
 
+    def test_koboldcpp_version_endpoint_reports_version_and_capabilities(self):
+        payload=json.dumps({"version":"1.126","llm":True,"vision":False,"jinja":True,
+                            "mcp":False,"parallelrequests":2,"ignored_secret":"never expose"}).encode()
+        client=KoboldCPPClient("http://127.0.0.1:5001/v1")
+        with patch("urllib.request.urlopen",return_value=_Response(payload)) as opened:
+            info=client.version_info()
+            cached=client.version_info()
+        self.assertEqual(info["version"],"1.126")
+        self.assertEqual(info["capabilities"],{"llm":True,"vision":False,"jinja":True,"mcp":False})
+        self.assertEqual(info["parallelrequests"],2)
+        self.assertNotIn("ignored_secret",info)
+        self.assertEqual(cached,info)
+        self.assertEqual(opened.call_count,1)
+        self.assertEqual(opened.call_args.args[0].full_url,"http://127.0.0.1:5001/api/extra/version")
+
+    def test_koboldcpp_version_failure_is_nonfatal_and_sanitized(self):
+        client=KoboldCPPClient("http://127.0.0.1:5001/v1")
+        with patch("urllib.request.urlopen",side_effect=OSError("sensitive endpoint detail")):
+            info=client.version_info()
+        self.assertEqual(info,{"available":False,"error_type":"OSError"})
+
     def test_unknown_provider_fails_closed(self):
         with self.assertRaises(ProviderConfigError):
             load_provider_config(selected="missing",environ={})
