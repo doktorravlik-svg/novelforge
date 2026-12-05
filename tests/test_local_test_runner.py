@@ -16,13 +16,14 @@ import local_test_runner
 class LocalTestRunnerTests(unittest.TestCase):
     def test_git_snapshot_reports_revision_and_worktree_state(self):
         completed = [
-            __import__("subprocess").CompletedProcess([], 0, "a" * 40 + "\\n", ""),
+            __import__("subprocess").CompletedProcess([], 0, "a" * 40 + "\n", ""),
             __import__("subprocess").CompletedProcess([], 0, "", ""),
         ]
         with patch("local_test_runner.subprocess.run", side_effect=completed):
             result = local_test_runner.git_snapshot()
         self.assertEqual(result["source_revision"], "a" * 40)
         self.assertTrue(result["working_tree_clean"])
+
     def test_child_environment_prepends_repo_root_and_preserves_existing_pythonpath(self):
         env = local_test_runner.build_child_environment({"PYTHONPATH": "custom-path"})
         paths = env["PYTHONPATH"].split(os.pathsep)
