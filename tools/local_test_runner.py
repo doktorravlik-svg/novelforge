@@ -212,7 +212,7 @@ def check_local_ui_server() -> dict:
     except (OSError, ValueError, urllib.error.URLError):
         return {"status": "skipped", "server_reachable": False, "reason": "Start NovelForge UI to include the live /api/health check"}
 
-def export_diagnostics(source: Path, destination: Path) -> dict:
+def export_diagnostics(source: Path, destination: Path, run_started_at: datetime | None = None) -> dict:
     rotated = source.with_suffix(source.suffix + ".1")
     existing_sources = [path for path in (rotated, source) if path.is_file()]
     if not existing_sources:
@@ -253,8 +253,31 @@ def export_diagnostics(source: Path, destination: Path) -> dict:
                 malformed += 1
     rows = rows[-5000:]
     destination.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
-    return {"status": "exported", "events": len(rows), "malformed_lines": malformed,
-            "rotated_file_included": rotated in existing_sources}
+    result = {"status": "exported", "events": len(rows), "malformed_lines": malformed,
+              "rotated_file_included": rotated in existing_sources}
+    parsed_times = []
+    for row in rows:
+        stamp = row.get("timestamp")
+        if not isinstance(stamp, str):
+            continue
+        try:
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            parsed_times.append(parsed.astimezone(timezone.utc))
+        except ValueError:
+            continue
+    if parsed_times:
+        latest = max(parsed_times)
+        result["latest_event_timestamp"] = latest.isoformat()
+        if run_started_at is not None:
+            started = run_started_at if run_started_at.tzinfo else run_started_at.replace(tzinfo=timezone.utc)
+            result["fresh_for_run"] = latest >= started.astimezone(timezone.utc)
+            result["latest_event_age_seconds"] = max(0, int((started.astimezone(timezone.utc) - latest).total_seconds()))
+    elif run_started_at is not None:
+        result["fresh_for_run"] = False
+        result["latest_event_age_seconds"] = None
+    return result
 
 def live_generation_smoke(out_dir: Path) -> dict:
     """Exercise the real provider and Candidate persistence in a disposable DB."""
@@ -373,9 +396,10 @@ def main() -> int:
     out_dir = base / ("local-test-" + stamp)
     out_dir.mkdir(parents=True, exist_ok=False)
 
+    run_started_at = datetime.now(timezone.utc)
     report = {
         "schema_version": "1.0",
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": run_started_at.isoformat(),
         "suite": args.suite,
         "environment": {
             "os": platform.platform(),
@@ -471,7 +495,7 @@ def main() -> int:
         report["manual_tests"] = collect_manual_results(GUIDED_MANUAL_CASES)
 
     diagnostics_source = Path(os.environ.get("NOVELFORGE_DIAGNOSTICS_PATH", str(DEFAULT_DIAGNOSTICS))).expanduser()
-    diagnostics_export = export_diagnostics(diagnostics_source, out_dir / "runtime_diagnostics_sanitized.jsonl")
+    diagnostics_export = export_diagnostics(diagnostics_source, out_dir / "runtime_diagnostics_sanitized.jsonl", run_started_at=run_started_at)
     report["diagnostics_export"] = diagnostics_export
     report["summary"] = {
         "passed": sum(1 for x in report["checks"] if x["status"] == "passed"),
