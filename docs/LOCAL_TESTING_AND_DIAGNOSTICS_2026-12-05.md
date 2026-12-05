@@ -29,6 +29,8 @@ The launcher menu's basic **Check selected model provider and local files** acti
 - `runtime_candidate_persisted`
 - `runtime_generation_failed` — stage and exception type only
 - `runtime_generation_cancelled` — stage and cancellation marker
+- `provider_health_passed` / `provider_health_failed` — provider `/models` reachability, elapsed time, HTTP status and exception type only
+- `web_server_started` / `web_server_stopped` — loopback host/port, provider/profile and lifecycle stage
 - `api_request_failed` — Web API route, HTTP status, exception type and stage
 - `ui_error` — browser error/unhandled rejection/API failure type, source filename only, line/column and HTTP status where relevant
 
@@ -51,7 +53,7 @@ Double-click `local_test_runner.bat` and choose:
 
 1. **Quick checks** — compile + focused Runtime/provider/UI/launcher tests; no model generation.
 2. **Full checks** — broader automated regression and diagnostic export; no model generation.
-3. **Full + LIVE provider generation** — same full checks plus one real streaming request to the configured provider. The live test uses a disposable DB and removes it afterward.
+3. **Full + LIVE streaming provider generation** — same full checks plus one real streaming request to the configured provider. The live test uses a disposable DB and removes it afterward.
 4. **Full + guided manual checklist** — full automation, then 28 guided Windows/browser cases. For each case choose P (pass), F (fail) or S (skip), then optionally enter a short evidence note. Results are saved in `report.json`.
 5. **Full + LIVE + guided** — combines the real streaming provider smoke with the 28 guided manual cases.
 
