@@ -7,7 +7,7 @@ import { $, esc, status, findingTone, findingCards, canonRecordMarkup } from "./
 import "./diff.js";
 
 let mentionItems=[],mentionActiveIndex=0,mentionTarget=null,mentionStart=-1,mentionEnd=-1;
-function updateEditorWordCount(){const text=$("editor").value.trim();const count=text?text.split(/\s+/).filter(Boolean).length:0;$("editorWordCount").textContent=count.toLocaleString()+" words · current editor buffer (not accepted manuscript)"}
+function updateEditorWordCount(){const text=$("editor").value.trim();const count=text?text.split(/\s+/).filter(Boolean).length:0;$("editorWordCount").textContent=count.toLocaleString()+" "+(count===1?"word":"words")+" · current editor buffer (not accepted manuscript)"}
 $("editor").addEventListener("input",updateEditorWordCount);
 
 async function health(){try{const h=await api("/api/health");const p=h.provider||h.koboldcpp||{id:"unknown",ok:false};$("connection").textContent="Adapter ready · "+p.id+" "+(p.ok?"connected":"offline");$("connection").className="status "+(p.ok?"good":"bad");$("diagnosticsOutput").textContent=(h.diagnostics?.events||[]).map(x=>JSON.stringify(x)).join("\\n")||"No Runtime requests recorded yet."}catch(e){$("connection").textContent=e.message;$("connection").className="status bad"}}
