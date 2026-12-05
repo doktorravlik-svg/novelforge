@@ -115,9 +115,10 @@ export function createAgentFeature(deps) {
   async function loadAgentReports() {
     if (!state.branch) { $("agentReportsHistory").innerHTML = '<div class="empty">Select a branch.</div>'; return; }
     const branchSnapshot = state.branch;
+    const navigationEpoch = state.navigationEpoch;
     try {
       const d = await api("/api/agent-reports?branch_uid=" + encodeURIComponent(branchSnapshot));
-      if (state.branch !== branchSnapshot) return;
+      if (state.branch !== branchSnapshot || state.navigationEpoch !== navigationEpoch) return;
       const items = d.reports || [];
       const option = r => '<option value="' + esc(r.report_uid) + '">' + esc(r.role_id) + ' · ' + esc(r.created_at) + ' · ' + esc(r.report_uid) + (r.stale ? " · stale" : "") + '</option>';
       for (const id of ["agentReportCompareA", "agentReportCompareB"]) {
@@ -136,9 +137,10 @@ export function createAgentFeature(deps) {
 
   async function openAgentReport(uid) {
     const branchSnapshot = state.branch;
+    const navigationEpoch = state.navigationEpoch;
     try {
       const d = await api("/api/agent-reports/" + encodeURIComponent(uid) + "?branch_uid=" + encodeURIComponent(branchSnapshot));
-      if (state.branch !== branchSnapshot) return;
+      if (state.branch !== branchSnapshot || state.navigationEpoch !== navigationEpoch) return;
       const r = d.report;
       state.currentAgentRequestUid = null;
       $("saveAgentReport").hidden = true;
@@ -152,6 +154,7 @@ export function createAgentFeature(deps) {
 
   async function compareAgentReports() {
     const branchSnapshot = state.branch;
+    const navigationEpoch = state.navigationEpoch;
     try {
       if (!branchSnapshot) throw new Error("Select a branch first");
       const a = $("agentReportCompareA").value, b = $("agentReportCompareB").value;
@@ -161,7 +164,7 @@ export function createAgentFeature(deps) {
         api("/api/agent-reports/" + encodeURIComponent(a) + "?branch_uid=" + encodeURIComponent(branchSnapshot)),
         api("/api/agent-reports/" + encodeURIComponent(b) + "?branch_uid=" + encodeURIComponent(branchSnapshot)),
       ]);
-      if (state.branch !== branchSnapshot) return;
+      if (state.branch !== branchSnapshot || state.navigationEpoch !== navigationEpoch) return;
       const render = r => '<div class="item"><b>' + esc(r.role_id) + '</b><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + esc(r.created_at) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || "None") + ' · branch v' + esc(r.branch_state_version) + ' · ' + (r.stale ? "Stale: " + esc((r.stale_reasons || []).join(", ")) : "Current") + '</p><pre>' + esc(r.report_text) + '</pre></div>';
       $("agentReportComparison").innerHTML = '<div class="split">' + render(left.report) + render(right.report) + '</div><p class="muted">Read-only comparison · no model call · no project state changes</p>';
     } catch (e) {
