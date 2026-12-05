@@ -1,0 +1,43 @@
+{
+"default_scope_policy": "quarantine",
+"dynamic_path_rules": [
+{"pattern": "relationship.trust.<entity_id>", "scope": "mutable", "note": "trust toward a specific entity"},
+{"pattern": "relationship.debt.<entity_id>", "scope": "mutable"},
+{"pattern": "character.knows.<fact_id>", "scope": "mutable"},
+{"pattern": "secret.known_by.<entity_id>", "scope": "mutable"}
+],
+"fields": {
+"character.identity.birth_place": "immutable",
+"character.history.injury_event": "immutable",
+"character.body.left_arm_present": "mutable",
+"character.current_location": "mutable",
+"character.allegiance": "mutable",
+"item.owner": "mutable",
+"item.condition": "mutable",
+"item.location": "mutable",
+"relationship.trust": "mutable",
+"relationship.debt": "mutable",
+"relationship.affection": "mutable",
+"relationship.fear": "mutable",
+"relationship.tension": "mutable",
+"promise.status": "mutable",
+"promise.deadline": "mutable",
+"promise.terms": "mutable",
+"secret.known_by": "mutable",
+"secret.reveal_condition": "mutable",
+"knowledge.belief": "mutable",
+"clue.status": "mutable",
+"clue.reliability": "mutable",
+"thread.status": "mutable",
+"thread.stakes": "mutable",
+"seed.status": "mutable",
+"quest.status": "mutable",
+"quest.progress": "mutable",
+"faction.stance_to_player": "mutable",
+"faction.relations": "mutable",
+"wound.condition": "mutable",
+"wound.severity": "mutable",
+"resource.amount": "mutable",
+"timeline.deadline": "mutable"
+  }
+}

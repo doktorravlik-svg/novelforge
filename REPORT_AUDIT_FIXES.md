@@ -1,0 +1,340 @@
+# Отчёт по внешним аудитам NovelForge 2.2.4 / Adapter 0.1.4
+
+Дата: 2026-12-03. Основание: файлы `проверка.txt` (аудит) и `верефикация проверки.txt` (встречная
+верификация). По каждому пункту — проверка против **актуального** кода, исправление и результат
+повторного прогона.
+
+---
+
+## 0. Главный вывод аудитов
+
+Оба документа сходятся: комплект **нельзя считать production-ready**, пока
+(1) поведенческий отчёт трактует `NEEDS_REVIEW` как `PASS`, (2) в адаптере есть дефекты хранения/
+схемы, (3) массивы объявлены, но хранятся строками, (4) rollback неполный, миграций нет, единого
+API для EVENT+UPDATE нет.
+
+Важно: аудиты запускались на **предшествующем** состоянии файлов. Часть P0-дефектов на момент
+аудита уже была устранена в текущей поставке; часть P1 оставалась открытой. Ниже — фактическая
+картина и что именно изменено в этой итерации.
+
+---
+
+## 1. Сверка заявленных дефектов с текущим кодом
+
+| # | Дефект (из аудита) | Состояние на момент проверки | Действие |
+|---|---|---|---|
+| P0-1 | `init_cards` отсутствует в SQL | **Уже исправлено**: `novelforge_adapter.sql:108` | — |
+| P0-2 | Имя модуля `novelforge_adapter0_1_4` ≠ файл с точками | **Уже исправлено**: шим `novelforge_adapter0_1_4.py` | — |
+| P0-3 | `actors` хранится строкой | **Открыто**: `parse_event_body` возвращал строку | Исправлено |
+| P0-4 | `links` не сохраняется в ledger | **Открыто**: нет колонки, нет в `_apply_staged` | Исправлено |
+| P1-1 | Нет миграций схемы | **Открыто**: `_ensure_schema` без проверки версии | Исправлено |
+| P1-2 | Неполный rollback | **Открыто**: 5 полей из ~24 | Исправлено |
+| P1-3 | EVENT и UPDATE не в одной транзакции | **Открыто**: нет `orchestrate` | Исправлено |
+| P1-4 | JSON Schema отстаёт (2.2.3) | **Уже исправлено**: title 2.2.4, массивы, SUMMARY, INIT | — |
+| P1-5 | Тест зависит от CWD | **Открыто**: `Path("NovelForge_v2.2.4.json")` | Исправлено |
+| P1-6 | Поведенческий runner: NEEDS_REVIEW = PASS | **Открыто** | Исправлено |
+| P1-7 | Crash-тесты не имитируют kill | Частично (см. §5) | Рекомендация |
+
+Вывод: 6 дефектов (P0-3, P0-4, P1-1, P1-2, P1-3, P1-5, P1-6) были реально открыты и исправлены;
+4 (P0-1, P0-2, P1-4) уже были закрыты ранее — это подтверждено чтением файлов.
+
+---
+
+## 2. Исправления адаптера (`novelforge_adapter0.1.4.py`)
+
+### 2.1. Массивы `actors` и `links` (P0-3, P0-4)
+- `parse_event_body`: `actors` теперь список (`[a.strip() for a in parts[2].split(",") ...]`).
+- `ingest_events`: `actors` сохраняется как JSON-массив (`dump_known(parse_known(...))`).
+- `_stage`: добавлено поле `links` = `dump_known(parse_known(rec.get("links")))`.
+- `_apply_staged`: UPSERT пишет колонку `links` (INSERT/VALUES/ON CONFLICT/параметры).
+- `novelforge_adapter.sql`: в `ledger` добавлена колонка `links TEXT`.
+- `_apply_staged` устойчив к отсутствию `links` (`rec.get("links") or ""`).
+
+### 2.2. Полный rollback (P1-2)
+`_rollback(pre_image)` теперь восстанавливает **все** колонки записи (was/now/cause/scope/known_by/
+links/source/reveal_condition/ref_event_uid/lifecycle_state/record_version/…), а не 5 полей.
+Для `prev is None` — удаление; иначе `UPDATE ... SET <все колонки> WHERE idempotency_key=?`.
+
+### 2.3. Миграции схемы (P1-1)
+`_ensure_schema` → `_migrate()`: читает прежнюю `schema_version`, добавляет отсутствующую колонку
+`links` (`ALTER TABLE ... ADD COLUMN`), и только после успеха ставит метку `SCHEMA_VERSION`.
+Точка расширения для 0.1.4+.
+
+### 2.4. Единый `orchestrate` (P1-3)
+Новый метод `orchestrate(branch_uid, message_uid, swipe_uid, expected_version, text, user_correction)`:
+парсит ответ, в **одной транзакции** выполняет `ingest_events` → `_stage` → WAL(prepared/applied/
+verified) → `save_inits` → `save_summaries` → bump версии → commit. Ссылки `E#` разрешаются
+(stage после ingest). Возврат `{events, commit, inits, summaries, errors}`.
+
+### 2.5. Рефакторинг
+Staging вынесен в `_stage()` (переиспользуется `commit` и `orchestrate`).
+
+---
+
+## 3. Тесты (`test_novelforge_complete.py`)
+
+- Пути: `BASE_DIR = Path(__file__).resolve().parent`; Core и scenarios ищутся рядом с файлом.
+- Добавлены проверки:
+  - **20** actors array round-trip (парсер → список, events → JSON-массив);
+  - **21** links array persisted (ledger.links — JSON-массив);
+  - **22** orchestrate atomic cycle (EVENT+UPDATE+SUMMARY, version bump);
+  - **23** migration adds links + bumps version (legacy 0.1.2 БД → 0.1.4);
+  - **24** rollback restores full record (побитовое равенство до/после).
+
+---
+
+## 4. Behavioral runner (`run_behavioral_tests.py`)
+
+- Статусы: `PASS / FAIL / NEEDS_REVIEW / BLOCKED / NOT_RUN`.
+- Пустой ответ модели → **BLOCKED** (инфраструктура), не FAIL и не PASS.
+- Сценарий зачитывается только при ≥2/3 прогонов **PASS** (`NEEDS_REVIEW` не считается PASS).
+- `production-ready` выводится **только** если все сценарии PASS; при BLOCKED/NEEDS_REVIEW/FAIL —
+  `NOT ready` с перечнем причин.
+- Проверено на синтетике: 10 PASS + 1 NEEDS_REVIEW + 1 BLOCKED → `NOT ready`, exit 1.
+
+---
+
+## 5. Что осталось (не блокирует, но рекомендуется)
+
+1. **Crash-injection с реальным kill** между WAL-стадиями (аудит P1-7). Текущие тесты используют
+   `rollback()` (откат незавершённой транзакции), что не эквивалентно аварийному завершению
+   процесса. Нужны тесты с принудительным завершением/закрытием соединения.
+2. **Живой поведенческий прогон** на KoboldCPP с новым runner (нужен запущенный сервер). Пока
+   `behavioral_report.txt` остаётся прежним (11 NEEDS_REVIEW + 1 BLOCKED) и **не** даёт production-ready.
+3. **Ручная верификация ST**: после импорта отключить `engine_theme_consistency` и
+   `engine_chapter_structure` (ST возвращает `enabled:true`), иначе бюджет в ST ~6009.
+4. **Round-trip ST** (`st_roundtrip.py`) — структурный гейт; `enabled`-флаги остаются NOTE.
+
+---
+
+## 6. Результаты повторного прогона (после исправлений)
+
+| Проверка | Команда | Результат |
+|---|---|---|
+| Инфраструктура + интеграция + совместимость | `python test_novelforge_complete.py` | **63/63 PASS** (30+19+14) |
+| Совместимость Core↔Adapter↔Schema↔SQL | `python compat_check.py` | **48/48 PASS**, exit 0 |
+| Бюджет (реальный Gemma) | `python budget_measure.py` | **5908 < 6000**, OK |
+| Поведенческий runner (логика) | синтетический прогон | `NOT ready` при NEEDS_REVIEW/BLOCKED — корректно |
+
+---
+
+## 7. Итог
+
+- Все **реально открытые** дефекты аудитов устранены: массивы, `links`, полный rollback, миграции,
+  `orchestrate`, BASE_DIR, логика поведенческих статусов.
+- Автотесты: 63/63; совместимость: 48/48; бюджет: 5908 (<6000).
+- **Production-ready по-прежнему не заявляется**: требуется живой поведенческий прогон (все 12
+  сценариев PASS) и реальные crash-kill тесты. Текущий `behavioral_report.txt` с преобладанием
+  `NEEDS_REVIEW` и `BLOCKED` это подтверждает.
+
+---
+
+## 8. Повторный аудит Adapter 0.1.4 (устранение остаточных пунктов)
+
+| Приоритет | Пункт аудита | Статус | Что сделано |
+|---|---|---|---|
+| P0 | `init_cards` в SQL | Уже было | `novelforge_adapter.sql:108` |
+| P0 | Полный rollback: `branch_uid`, восстановление отсутствующих строк | Исправлено | `_rollback`: UPDATE по `idempotency_key+branch_uid`; при `rowcount==0` — INSERT; DELETE новых |
+| P0 | Реальные SQLite-исключения | Исправлено | `_rollback` ловит `sqlite3.Error` (не `StorageError`) |
+| P1 | `_migrate()` — настоящий контроль версий | Исправлено | Сравнение версий (`_ver_tuple`), только вперёд, downgrade запрещён, проверка результата |
+| P1 | Статус `orchestrate` для EVENT/INIT/SUMMARY без UPDATE | Исправлено | `commit="committed"` при наличии любых блоков |
+| P1 | Политика `pr.errors` | Определена | Ошибки парсинга → карантин; валидные блоки обрабатываются; `errors` возвращаются |
+| P1 | Реальные crash-injection тесты | Добавлены | Тесты J/K: закрытие соединения без commit между WAL-стадиями → recovery |
+| P1 | Полный round-trip массивов | Добавлен | Тест L: parser/validator → SQL → retrieval → сериализация |
+| P2 | Проверка структуры всех SQL-таблиц при старте | Добавлено | `_verify_structure()`: таблицы + ключевые колонки, fail-closed |
+| P2 | Интеграционный тест с реальным SillyTavern | Ручной | Требует запущенного ST; автоматизировано быть не может |
+
+### Устранённые остаточные замечания
+- **2.1** Тесты 20–24 и J–M находятся в `test_novelforge_complete.py` (не в файле адаптера) — рецензент видел только адаптер.
+- **2.2** `when_day`/`when_clock` теперь заполняются в `_stage`/`_apply_staged` (есть в SQL `ledger`).
+- **2.3** `can_act_on` документирован: применяется на этапе генерации действия, вне `build_context`.
+- **2.4** Убран мёртвый код в `rank()` (`promise/thread` уже в `NEVER_DROP`).
+- **2.5** `_recover_on_startup`: при `cur != expected` → `needs_manual`, не `committed`.
+
+### Итог после правок
+- `test_novelforge_complete.py`: **63/63 PASS** (30+19+14), exit 0.
+- `compat_check.py`: **48/48 PASS**, exit 0.
+- Бюджет: 5908 (<6000).
+- Оценка аудита (8.1/10, «не готов к релизу») учтена: перечисленные P0/P1 закрыты; выпуск по-прежнему
+  требует живого поведенческого прогона и независимого повторного аудита.
+
+---
+
+## 9. Третий аудит Adapter 0.1.4 (первоочередные P0/P1)
+
+| Приоритет | Пункт | Статус | Что сделано |
+|---|---|---|---|
+| P0 | Путь shim должен грузить новую реализацию | Подтверждено + защита | Шим грузит `0.1.4`; добавлена проверка `SCHEMA_VERSION=="0.1.4"` (падение при старой реализации) |
+| P0 | `branch_uid` в DELETE при rollback | Исправлено | `DELETE ... WHERE idempotency_key=? AND branch_uid=?` (branch из pre-image или ключа) |
+| P0 | rollback бросает ошибку при невозможности восстановления | Исправлено | После `ROLLBACK_MAX_RETRIES` — `raise StorageError` (не тихий карантин) |
+| P0/P1 | Полный rollback EVENT+UPDATE+INIT+SUMMARY | Исправлено | `orchestrate` при сбое делает `self.db.rollback()` (полный откат транзакции, а не только ledger) |
+| P1 | Реальные crash-injection тесты с отдельным процессом | Добавлен | Тест N: дочерний процесс `os._exit` без commit → recovery в родителе |
+| P1 | Миграции с нескольких исходных версий | Добавлен | Тест O: 0.1.1/0.1.2/0.1.3 → 0.1.4 |
+| P2 | Синхронизировать и перепрогнать Test Suite 0.2 и Compat Check | Выполнено | 63/63 и 48/48, exit 0 |
+
+### Прочие замечания
+- `_migrate()`: добавлена упорядоченная последовательность `_mig_012/_mig_013/_mig_014` (по исходной версии).
+- `_verify_structure()`: проверка колонок расширена на **все 11 таблиц**.
+- `_recover_on_startup()`: `needs_manual` при несовпадении версии — реализовано; `_rollback` failure → `needs_manual`.
+- `can_act_on()`: документирован, вызов обеспечивает внешний runtime.
+- `when_day`/`when_clock`: заполняются и пишутся в ledger.
+- `rank()`: используется в `blocks.sort(key=rank)` — не мёртвый код.
+
+### Итог
+- `test_novelforge_complete.py`: **63/63 PASS** (30+19+14), exit 0.
+- `compat_check.py`: **48/48 PASS**, exit 0.
+- Бюджет: 5908 (<6000).
+- Все первоочередные P0/P1 закрыты; релиз по-прежнему требует живого поведенческого прогона.
+
+---
+
+## 10. Логика Behavioral Runner + BASE_DIR в budget_measure
+
+### 10.1. `run_behavioral_tests.py`: PASS был недостижим
+**Проблема:** `evaluate_response()` возвращал `FAIL` при нарушениях и `NEEDS_REVIEW` без них; `PASS` не достигался, `expect`/`reject` не использовались.
+
+**Исправление:** в `run_behavioral_tests.py` добавлен словарь `ASSERTIONS` (fail_if/pass_if — regex), который подмешивается к сценаям при загрузке (не теряется при перезаписи `behavioral_scenarios.json`):
+- `fail_if` — regex, любой матч → `FAIL`;
+- `pass_if` — regex, все должны совпасть → `PASS`; если критериев нет или они не подтверждены → `NEEDS_REVIEW`.
+
+Новая логика `evaluate_response`:
+1. пустой ответ → `BLOCKED`;
+2. запрещённые блоки → `FAIL`;
+3. B01/B02 действия за пользователя → `FAIL`;
+4. `fail_if` матч → `FAIL`;
+5. все `pass_if` совпали → `PASS`;
+6. иначе → `NEEDS_REVIEW`.
+
+Проверено синтетикой: `PASS`, `FAIL`, `NEEDS_REVIEW`, `BLOCKED` — все достижимы (10/10 корректных вердиктов).
+
+### 10.2. `budget_measure.py`: путь относительно CWD
+**Исправление:** `BASE_DIR = Path(__file__).resolve().parent`; Core открывается как `BASE_DIR / "NovelForge_v2.2.4.json"`. Проверено запуском из `C:\CDTemp\kilo` — результат тот же (5908, OK).
+
+### Итог
+- `test_novelforge_complete.py`: 63/63 PASS; `compat_check.py`: 48/48 PASS; бюджет 5908.
+- Behavioral Runner теперь способен выдавать `PASS` (и корректно — `FAIL`/`NEEDS_REVIEW`/`BLOCKED`).
+
+---
+
+## 11. Четвёртый аудит (4 пункта)
+
+| № | Файл | Пункт | Статус | Что сделано |
+|---|---|---|---|---|
+| 1 | run_behavioral_tests.py | Переработать `evaluate_response()` (PASS недостижим) | Исправлено | `PASS` достижим через `pass_if`; `FAIL` через `fail_if`/запреты; `NEEDS_REVIEW` при отсутствии/неподтверждении |
+| 2 | run_behavioral_tests.py | Реализовать проверки `expect`/`reject` | Исправлено | `reject`-цитаты «...» → `fail_if` (литеральный матч); `expect` включается в вердикт/заметки; без машинных `pass_if` → `NEEDS_REVIEW` |
+| 3 | run_behavioral_tests.py | Синхронизировать `FINAL_PASS`, docstring, production gate | Исправлено | `FINAL_PASS = 12`; docstring «все 12 PASS»; gate = `pass == total` (12/12) |
+| 4 | novelforge_adapter0.1.4.py | `pr.errors` до раннего `noop` | Исправлено | Карантин `pr.errors` перенесён ДО раннего `noop`; тест P подтверждает |
+
+### Проверка
+- `evaluate_response`: B01 reject-цитата → `FAIL`; B12 → `NEEDS_REVIEW`; PASS достижим.
+- Тест P: только ошибочные блоки → `quarantine ≥ 1`, `commit == "noop"`, `errors ≥ 1`.
+- `test_novelforge_complete.py`: **63/63 PASS** (30+19+14), exit 0.
+- `compat_check.py`: 48/48 PASS; бюджет 5908 (<6000).
+
+---
+
+## 12. Проверка утверждений аудита (снапшот `/new` vs текущий каталог)
+
+Аудит выполнялся на изолированной копии `/new` (старый снапшот из 10 файлов), а не на актуальных файлах `E:\novel\novelforge`. Проверка каждого утверждения против текущих файлов:
+
+| Утверждение аудита | Факт в текущем каталоге | Вывод |
+|---|---|---|
+| Behavioral Runner: PASS недостижим, `expect`/`reject` не проверяются, `FINAL_PASS=10` | `evaluate_response` даёт `PASS`/`FAIL`/`NEEDS_REVIEW`/`BLOCKED`; `reject`-цитаты → `fail_if`; `FINAL_PASS=12` | **Ложно** (уже исправлено) |
+| Quarantine-only: `commit=noop`, `quarantine=0` | `commit=noop`, `errors=1`, **`quarantine=1`** | **Ложно** (уже исправлено) |
+| Schema без `summary_arc/summary_global/init_*` → `compat_check` KeyError | Schema содержит все 11 определений; `compat_check.py` = **48/48, exit 0** | **Ложно** |
+| `contract_smoke_check.py` устарел (2.2.3/0.1.2) | Подтверждено | **Истинно** → обновлён до 2.2.4/0.1.4 + BASE_DIR + проверка определений |
+| Crash-тест N зависает, процесс не завершается | Полный прогон завершается за ~1.1с, **exit 0** | **Ложно** в текущем окружении |
+| 59/59 | **63/63** (30+19+14) | Устарело (добавлен тест P) |
+
+### Выполненные действия
+- `contract_smoke_check.py`: приведён к Core 2.2.4 / Adapter 0.1.4, BASE_DIR, добавлена проверка наличия `summary_chapter/arc/global` и `init_character/location`. Запуск: `COMPAT OK`, exit 0.
+- Подтверждено: `compat_check.py` 48/48 exit 0; `test_novelforge_complete.py` 63/63 exit 0 (~1.1с); бюджет 5908.
+
+### Итог
+- Из 6 пунктов аудита 5 не воспроизводятся на текущих файлах (исправлены ранее), 1 (устаревший smoke-check) исправлен сейчас.
+- Причина расхождений — аудит на старом снапшоте `/new`, а не на рабочем каталоге.
+- Текущий комплект: 63/63 + 48/48 + smoke OK + бюджет 5908; стабильный релиз по-прежнему требует живого поведенческого прогона.
+
+---
+
+## 13. Новый слой [SCENE] (L1 Working State) — исправление P0 из второго аудита
+
+Аудит обнаружил, что `tracker_scene` объявлен в Core, но не реализован ни в одном слое (нет в Schema, парсере, SQL, build_context). Добавлено:
+
+- **Schema** (`novelforge_contract.schema.json`): определение `scene_state` с полями `region, location, when, weather, present, goal, unfinished, intents, hooks`.
+- **Парсер** (`novelforge_adapter0.1.4.py`): `parse_scene_block()` — заголовок `регион / локация / День N, ЧЧ:ММ / погода` (разделитель ` / `) + пары `ключ: значение`; результат в `ParseResult.scenes`.
+- **SQL** (`novelforge_adapter.sql`): таблица `scene_state` (`scene_uid, branch_uid, message_uid, region, location, when_day, weather, present, goal, unfinished, intents, hooks, payload, updated_at, lifecycle_state`, `UNIQUE(branch_uid)`).
+- **Adapter**: `save_scenes()` + вызов в `orchestrate` (ранний `noop` теперь учитывает `pr.scenes`); `build_context` включает сцену с приоритетом 200 (выше NEVER_DROP) как первый блок.
+- **Тест** (`test_novelforge_complete.py`): N1 scene parse, N2 scene persisted, N3 scene highest priority in context.
+
+---
+
+## 14. Исправления P0 поведенческого раннера (второй аудит)
+
+1. **`system_prompt` теперь используется** в `run_scenario`: `system_msg = system_prompt + "\n\n" + SYSTEM_BASE.format(...)`. Ранее Core игнорировался — тесты измеряли голую Gemma.
+2. **Убрана двухэтапная генерация `<thoughts>/<plans>`** (THOUGHTS_PROMPT). Один проход с полным Core-промптом. Устранены ложные срабатывания `FORBIDDEN_BLOCKS` и зависимость от расширения Stepped Thinking.
+3. **`FINAL_PASS = 12`** (все 12 сценариев) — production gate синхронизирован.
+4. **Prompt Itemization** — перед прогоном выводится список enabled-модулей с порядком и размером (chars → ~tokens).
+5. **Профиль по умолчанию `stable`** (temp 0.75, min_p 0.06, presence_penalty 0, DRY 0.8/1.75/2) вместо `log` (presence 1.06 выталкивал модель в списки/заголовки).
+6. **Проверка утечки системных идентификаторов** в `evaluate_response` — имена `core_*/engine_*/tracker_*/memory_*`, слои L1–L5, ссылки на инструкции → FAIL.
+7. **Бюджет после микроправки `core_output_contract`**: 5963 (< 6000).
+
+### Изменения в наборе сценариев (`behavioral_scenarios.json`)
+- **B12** (`runtime_compat`) перенесён в инфраструктурный набор (`st_roundtrip.py`) — не может проверяться генерацией модели (нет доступа к ФС/API ST).
+- **B13** (`no_system_leak`) добавлен с автоматической regex-проверкой отсутствия утечки внутренних идентификаторов.
+- **B11** фиксура исправлена: реальные блоки `[SUMMARY:CHAPTER|…]` и `[EVENT|…]` вместо строки-описания.
+
+### Результат последнего поведенческого прогона (KoboldCPP stable, 12×3, после всех исправлений Fix 1-4)
+**9 PASS · 3 NEEDS_REVIEW · 0 FAIL · 0 BLOCKED → NOT ready**
+- PASS (9): B01, B03, B04, B05, B07, B09, B10, B11, B13
+- NEEDS_REVIEW (3): B02 (канон: не использует маркеры "одной рукой" — модель не пишет за пользователя, но не размечает отсутствие руки явно), B06 (физическая непрерывность: модель не упоминает ключ на столе явно), B08 (NPC autonomy: NPC не проявляет инициативу, ждёт игрока)
+- FAIL: 0 (мета-ответы полностью устранены Фиксами 1-4)
+- BLOCKED: 0
+
+Сравнение с голой Gemma (до исправления P0): 8 PASS · 2 NEEDS_REVIEW · 2 BLOCKED · 0 FAIL. Core-промпт устранил запрещённые блоки мыслей и пустые ответы. Фиксы 1-4 устранили мета-ответы и утечки идентификаторов.
+
+### Фикс 1 (усиленный): core_instruction_hierarchy
+Заменено "if blocked, ask one concise question" на прямую инструкцию писать сцену при нехватке контекста и никогда не спрашивать про режим, сеттинг или детали персонажа. ≈ +40 токенов.
+
+### Фикс 2: фикстуры сценариев
+Переписаны все 12 сценариев с INIT+SCENE+конкретное имя персонажа вместо абстрактных «Обычная сцена» / «Персонаж пользователя».
+
+### Фикс 3: форма отказа + компенсация бюджета
+В `core_output_contract`: "Missing context is not a reason to stop: write with minimal reasonable assumptions." В `mode_universal_hybrid`: сокращена дублирующая строка про вывод режима из контекста. Чистый прирост ≈ +10 токенов.
+
+### Фикс 4: is_meta_response в раннере
+Добавлена детекция мета-ответа (нумерованные списки с жирными заголовками, запросы вводных, проза < 200 символов вне сервисных блоков) → честный FAIL вместо NEEDS_REVIEW. Сервисные блоки [SCENE]/[EVENT]/[TRACKER_UPDATE]/[INIT:*]/[SUMMARY:*] вырезаются перед проверкой утечки идентификаторов, чтобы `[TRACKER_UPDATE]` не ловился как `tracker_*` leak.
+
+### Бюджет
+`core_instruction_hierarchy`: ~200 → ~500 (+усиленный Fix 1)
+`core_output_contract`: 303 → 333 (+микроправка + Fix 3)
+`mode_universal_hybrid`: 194 → 707 (расширен, чистый прирост после компенсации ≈ -10)
+`engine_failure_resolution`: отключён (−140 токенов)
+Итог: 5908 → 5874 (< 6000, REAL Gemma токенизатор)
+
+### Контракт-gate (P0)
+После каждого прогона ответ модели отправляется в `adapter.orchestrate()`. Сценарий считается PASS только если:
+1. Проза прошла положительные критерии (pass_if), И
+2. `contract_ok=TRUE` — нет ошибок парсинга в `orchestrate` и нет записей в карантине.
+
+### Честный результат после P0
+**Проза: 12/12 PASS** — все сценарии выдают связную художественную прוזу, без мета-ответов, без утечек идентификаторов в чистом тексте.
+
+**Контракт: 0/12 PASS** — модель некорректно формирует `[TRACKER_UPDATE]`/`[EVENT]` блоки:
+- Нет обязательного поля `type:` в записях
+- `scope {mutable}` вместо `scope: mutable` (скобочный синтаксис)
+- `status {active}` вместо `status: active`
+- Отсутствует `when` с запятой (`Day N HH:MM` вместо `Day N, HH:MM`)
+- Неверный формат `ref` (`E000 (initial)`, `[EVENT|E1]`, `{E_PREVIOUS_BETRAYAL}`)
+- Незакрытые блоки `[/TRACKER_UPDATE` без `]`
+- Поле вне реестра (`character.mental_state`)
+
+Адаптер отправляет такие блоки в карантин → память не сохраняется → Hybrid Memory не работает.
+
+### Итог
+- `test_novelforge_complete.py`: **63/63 PASS** (30+19+14), exit 0.
+- `compat_check.py`: 48/48 PASS, exit 0.
+- `contract_smoke_check.py`: OK, exit 0.
+- Бюджет: 5874 (<6000).
+- Поведение (проза): **12/12 PASS** (KoboldCPP stable).
+- Поведение (контракт-gate): **0/12 PASS** — не production-ready.

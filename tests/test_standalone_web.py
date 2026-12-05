@@ -1,0 +1,773 @@
+import hashlib
+import json
+import threading
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from novelforge_runtime.web import create_server
+from novelforge_runtime.diagnostics import RuntimeDiagnostics
+from novelforge_adapter.common import SQLiteStore, NotFoundError
+
+
+class _Adapter:
+    def __init__(self):
+        self.branches = []
+        self.documents = []
+        self.drafts = []
+        self.version = 1
+        self.agent_reports = []
+
+    def list_branches(self):
+        return list(self.branches)
+
+    def get_writing_hierarchy(self, branch_uid):
+        return {"story_uid": "s1", "project": None, "series": [], "books": [],
+                "arcs": [], "chapters": [], "scenes": []}
+
+    def create_writing_object(self, branch_uid, object_type, title, parent_uid=None):
+        return {"object_type": object_type, "title": title, "parent_uid": parent_uid}
+
+    def list_drafts(self, branch_uid, object_type, object_uid):
+        return []
+
+    def create_draft(self, branch_uid, object_type, object_uid, content, expected_version, **kwargs):
+        return {"draft_uid": "scene-draft", "status": "candidate"}
+
+    def get_scene_timeline(self, branch_uid, chapter_uid):
+        return {"branch_uid": branch_uid, "chapter_uid": chapter_uid,
+                "scene_count": 1, "scenes": [{"scene_uid": "scene-1"}]}
+
+    def get_continuity_index(self, branch_uid):
+        return {"branch_uid": branch_uid, "scope": "explicit_scene_metadata_only",
+                "natural_language_inference": False, "characters": [{"id": "char-1"}],
+                "locations": [{"id": "loc-1"}], "events": [{"id": "evt-1"}],
+                "facts": [{"id": "fact-1"}], "metadata_issues": []}
+
+    def get_character_location_timeline(self, branch_uid, character_uid, book_uid=None):
+        return {"branch_uid": branch_uid, "character_uid": character_uid,
+                "scope": "explicit_scene_declarations_only", "natural_language_inference": False,
+                "current_locations": ["loc-1"], "location_state_known": True,
+                "timeline": [{"scene_uid": "scene-1", "scene_title": "Scene",
+                              "evidence": [{"action": "arrived", "location_uid": "loc-1"}]}]}
+
+    def get_event_link_timeline(self, branch_uid, event_id=None):
+        return {"branch_uid": branch_uid, "event_id": event_id,
+                "scope": "explicit_event_declarations_only", "natural_language_inference": False,
+                "link_count": 1, "links": [{"event_id": event_id or "evt-1",
+                    "character_uid": "char-1", "location_uid": "loc-1",
+                    "story_time": "day-1", "scene_uid": "scene-1"}]}
+
+    def analyze_writing_impact(self, branch_uid, target_type, target_uid):
+        return {"branch_uid": branch_uid, "target_type": target_type, "target_uid": target_uid,
+                "read_only": True, "model_called": False, "mutates_manuscript": False,
+                "mutates_canon": False, "affected_scene_count": 1, "continuity": [],
+                "reports": [], "report_counts": {"direct_source": 0, "context_reference": 0,
+                    "branch_scope_unknown": 0, "not_stale": 0}}
+
+
+    def get_writing_target(self, branch_uid, object_type, object_uid):
+        return {"object": {"title": "Scene"}, "state": {"outline_text": "Goal"},
+                "notes": [], "beats": []}
+
+    def audit_writing_target(self, branch_uid, object_type, object_uid):
+        return {"finding_count": 0, "findings": [], "scope": "deterministic_structure_and_candidate_integrity",
+                "semantic_continuity_checked": False}
+
+    def review_writing_target(self, branch_uid, object_type, object_uid):
+        return {"target_type": object_type, "target_uid": object_uid, "finding_count": 0,
+                "findings": [], "semantic_prose_review": False, "model_called": False,
+                "mutates_manuscript": False, "mutates_candidates": False, "mutates_canon": False}
+
+    def save_writing_outline(self, branch_uid, object_type, object_uid, outline_text, expected_version):
+        self.version += 1
+        return {"state": {"outline_text": outline_text}}
+
+    def update_writing_metadata(self, branch_uid, object_type, object_uid, fields, expected_version):
+        self.version += 1
+        return {"object": fields}
+
+    def list_freeform_documents(self, branch_uid):
+        return [x for x in self.documents if x["branch_uid"] == branch_uid]
+
+    def list_freeform_drafts(self, branch_uid, document_uid):
+        return [x for x in self.drafts if x["branch_uid"] == branch_uid and x["document_uid"] == document_uid]
+
+    def ensure_branch(self, branch_uid, story_uid, chat_uid):
+        if not any(x["branch_uid"] == branch_uid for x in self.branches):
+            self.branches.append({"branch_uid": branch_uid, "story_uid": story_uid,
+                                  "chat_uid": chat_uid, "state_version": self.version})
+
+    def create_freeform_document(self, branch_uid, title="", actor="user"):
+        doc = {"document_uid": "doc-1", "title": title, "branch_uid": branch_uid}
+        self.documents.append(doc)
+        return doc
+
+    def create_freeform_draft(self, branch_uid, document_uid, content, expected_version,
+                              source_type="manual", parent_draft_uid=None, reason="", actor="user"):
+        draft = {"draft_uid": "draft-%d" % (len(self.drafts) + 1), "branch_uid": branch_uid,
+                 "document_uid": document_uid, "content": content, "status": "candidate",
+                 "source_type": source_type, "parent_draft_uid": parent_draft_uid,
+                 "version_no": len(self.drafts) + 1}
+        self.drafts.append(draft)
+        self.version += 1
+        return draft
+
+    def get_state_version(self, branch_uid):
+        return self.version
+
+    def save_agent_report(self, report):
+        item = dict(report)
+        item["report_uid"] = "areport-" + str(len(self.agent_reports) + 1)
+        item["persisted"] = True
+        self.agent_reports.append(item)
+        return item
+
+    def list_agent_reports(self, branch_uid, role_id=None, limit=50):
+        return [x for x in self.agent_reports if x["branch_uid"] == branch_uid][:limit]
+
+    def get_agent_report(self, branch_uid, report_uid):
+        for item in self.agent_reports:
+            if item["branch_uid"] == branch_uid and item["report_uid"] == report_uid:
+                return item
+        raise NotFoundError("unknown Agent Report for this branch")
+
+    def review_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version, **kwargs):
+        return self._change(draft_uid, "review")
+
+    def reject_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version, **kwargs):
+        return self._change(draft_uid, "rejected")
+
+    def accept_freeform_draft(self, branch_uid, document_uid, draft_uid, expected_version, **kwargs):
+        return self._change(draft_uid, "accepted")
+
+    def _change(self, uid, status):
+        for draft in self.drafts:
+            if draft["draft_uid"] == uid:
+                draft["status"] = status
+                self.version += 1
+                return draft
+        raise ValueError("unknown draft")
+
+
+class _Client:
+    provider_name = "mock-provider"
+    def __init__(self):
+        self.block = False
+        self.cancel_seen = False
+        self.started = threading.Event()
+    def health(self):
+        return {"model": "mock"}
+    def chat(self, messages, model, profile=None, stream=False, on_update=None,
+             cancel_event=None, request_uid=None):
+        self.started.set()
+        if on_update:
+            on_update("Mock role report")
+        if self.block:
+            while cancel_event is not None and not cancel_event.is_set():
+                time.sleep(0.005)
+            self.cancel_seen = True
+            raise RuntimeError("mock provider cancelled")
+        return "Mock role report"
+
+
+class _Runtime:
+    def __init__(self):
+        self.client = _Client()
+        self.model = "mock-model"
+        self.profile = {"temperature": 0.7}
+        self.context_budget = 1000
+        self.calls = []
+        self.adapter = None
+
+    @staticmethod
+    def _context_text(context):
+        return ""
+
+    def _build_context(self, branch_uid, mode, task, target_type, target_uid, pov_char,
+                       participants, budget, selected_draft_uid=None, include_notes=True,
+                       include_beats=False, scene_window=1):
+        return {"blocks": [{"rec_type": "writing_target", "field_path": target_type,
+                            "now_value": "Preview"}], "source_map": [], "dropped": [],
+                "est_tokens": 42, "layers": {}, "fail_closed": False}
+
+    def cancel_generation(self, request_uid):
+        return request_uid == "req-active"
+
+    def generate(self, branch_uid, prompt, **kwargs):
+        self.calls.append((branch_uid, prompt, kwargs))
+        return {"result": {"draft_uid": "draft-generated"}, "raw_response": "A scene."}
+
+
+class AuthoringWebTests(unittest.TestCase):
+    def setUp(self):
+        self.adapter = _Adapter()
+        self.runtime = _Runtime()
+        self.runtime.adapter = self.adapter
+        self.server = create_server(self.adapter, self.runtime, port=0)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = "http://127.0.0.1:%d" % self.server.server_port
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+
+    def request(self, path, payload=None):
+        data = None if payload is None else json.dumps(payload).encode("utf-8")
+        req = Request(self.base + path, data=data,
+                      headers={"Content-Type": "application/json"} if data is not None else {})
+        with urlopen(req, timeout=3) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+
+    def test_health_exposes_koboldcpp_version_and_records_safe_capabilities(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.provider_name = "koboldcpp"
+            self.runtime.client.diagnostics = diagnostics
+            self.runtime.client.version_info = lambda: {
+                "available": True, "version": "1.126",
+                "capabilities": {"llm": True, "vision": False, "jinja": True}
+            }
+            status, payload = self.request("/api/health")
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["provider"]["version_info"]["version"], "1.126")
+            self.assertEqual(payload["koboldcpp"]["version_info"]["version"], "1.126")
+            event = diagnostics.snapshot()["events"][-1]
+            self.assertEqual(event["event"], "provider_version_detected")
+            self.assertEqual(event["provider_version"], "1.126")
+            self.assertEqual(event["provider_capabilities"], "jinja,llm")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("PRIVATE", raw)
+
+    def test_browser_diagnostics_endpoint_records_only_allowlisted_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.diagnostics = diagnostics
+            status, payload = self.request("/api/diagnostics/ui", {
+                "event_type": "window_error",
+                "error_type": "TypeError",
+                "source": "C:\\private\\project\\app.js",
+                "line": 17,
+                "column": 4,
+                "message": "PRIVATE PROMPT AND MANUSCRIPT",
+                "stack": "PRIVATE STACK",
+            })
+            self.assertEqual(status, 202)
+            self.assertTrue(payload["recorded"])
+            events = diagnostics.snapshot()["events"]
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["event"], "ui_error")
+            self.assertEqual(events[0]["stage"], "browser")
+            self.assertEqual(events[0]["route"], "app.js")
+            self.assertEqual(events[0]["error_type"], "TypeError")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("PRIVATE", raw)
+            self.assertNotIn("project", raw)
+
+    def test_early_asset_load_failures_are_logged_without_full_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.diagnostics = diagnostics
+            status, payload = self.request("/api/diagnostics/ui", {
+                "event_type": "asset_load_error",
+                "error_type": "AssetLoadError",
+                "source": "C:\\private\\project\\modules\\app.js",
+                "message": "PRIVATE SOURCE",
+            })
+            self.assertEqual(status, 202)
+            self.assertTrue(payload["recorded"])
+            event = diagnostics.snapshot()["events"][0]
+            self.assertEqual(event["event"], "ui_error")
+            self.assertEqual(event["route"], "app.js")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("private", raw.lower())
+            self.assertNotIn("PRIVATE", raw)
+
+    def test_api_validation_failures_are_logged_without_error_message(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.diagnostics = diagnostics
+            request = Request(self.base + "/api/branches",
+                data=json.dumps({"branch_uid": "only-one-field"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"})
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(request, timeout=3)
+            self.assertEqual(caught.exception.code, 400)
+            events = diagnostics.snapshot()["events"]
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["event"], "api_request_failed")
+            self.assertEqual(events[0]["route"], "/api/branches")
+            self.assertEqual(events[0]["http_status"], 400)
+            self.assertEqual(events[0]["error_type"], "ValueError")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("only-one-field", raw)
+
+    def test_sqlite_transaction_lock_spans_full_transaction(self):
+        store = SQLiteStore(":memory:")
+        store.exec("CREATE TABLE sample (value INTEGER)")
+        started = threading.Event()
+        completed = threading.Event()
+        errors = []
+
+        def reader():
+            started.set()
+            try:
+                store.query("SELECT 1")
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                completed.set()
+
+        store.begin()
+        worker = threading.Thread(target=reader)
+        worker.start()
+        self.assertTrue(started.wait(1))
+        time.sleep(0.05)
+        self.assertFalse(completed.is_set(), "reader interleaved with an open transaction")
+        store.commit()
+        worker.join(timeout=2)
+        self.assertTrue(completed.is_set())
+        self.assertEqual(errors, [])
+        store.close()
+
+    def test_oversized_request_body_returns_payload_too_large(self):
+        # Advertise an oversized body without transmitting megabytes: the server
+        # must reject from Content-Length before trying to read the request payload.
+        req = Request(self.base + "/api/branches", data=b"",
+                      headers={"Content-Type": "application/json",
+                               "Content-Length": str(2 * 1024 * 1024 + 1)})
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(req, timeout=3)
+        self.assertEqual(caught.exception.code, 413)
+
+    def test_continuity_index_api_is_branch_scoped_and_explicit(self):
+        status, result = self.request("/api/continuity/index?branch_uid=b1")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["index"]["branch_uid"], "b1")
+        self.assertFalse(result["index"]["natural_language_inference"])
+        self.assertEqual(result["index"]["characters"][0]["id"], "char-1")
+
+    def test_serves_ui_and_lists_empty_branches(self):
+        with urlopen(self.base + "/", timeout=3) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("Authoring Desk", response.read().decode("utf-8"))
+        _, result = self.request("/api/branches")
+        self.assertEqual(result["branches"], [])
+
+    def test_serves_external_ui_assets_with_restricted_csp(self):
+        with urlopen(self.base + "/", timeout=3) as response:
+            html = response.read().decode("utf-8")
+            policy = response.headers.get("Content-Security-Policy", "")
+            self.assertIn("script-src 'self'", policy)
+            self.assertIn("style-src 'self' 'unsafe-inline'", policy)
+            self.assertIn('<script src="/modules/diagnostics-bootstrap.js"></script>', html)
+            self.assertLess(html.index('<script src="/modules/diagnostics-bootstrap.js"></script>'), html.index('<script src="/vendor/marked-18.4.0.umd.js"></script>'))
+            self.assertIn('<script src="/vendor/marked-18.4.0.umd.js"></script>', html)
+            self.assertIn('<script src="/vendor/purify-3.5.1.min.js"></script>', html)
+            self.assertIn('<script type="module" src="/app.js"></script>', html)
+            self.assertIn('<link rel="stylesheet" href="/style.css">', html)
+            self.assertNotIn("<style>", html)
+            self.assertNotIn("<script>", html)
+        for path, content_type, marker in (
+            ("/app.js", "text/javascript", 'import { api }'),
+            ("/modules/api.js", "text/javascript", "export async function api("),
+            ("/modules/dom.js", "text/javascript", "export const $"),
+            ("/modules/state.js", "text/javascript", "export const state"),
+            ("/modules/navigator.js", "text/javascript", "export function createNavigator"),
+            ("/modules/editor.js", "text/javascript", "export function createEditor"),
+            ("/modules/agents.js", "text/javascript", "export function createAgentFeature"),
+            ("/modules/markdown.js", "text/javascript", "export function renderMarkdownFragment"),
+            ("/modules/diagnostics-bootstrap.js", "text/javascript", "reportAssetFailure"),
+            ("/vendor/marked-18.4.0.umd.js", "text/javascript", "marked v18.4.0"),
+            ("/vendor/purify-3.5.1.min.js", "text/javascript", "DOMPurify 3.5.1"),
+            ("/diff.js", "text/javascript", "diffLines"),
+            ("/style.css", "text/css", ":root{"),
+        ):
+            with urlopen(self.base + path, timeout=3) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn(content_type, response.headers.get("Content-Type", ""))
+                self.assertIn(marker, response.read().decode("utf-8"))
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(self.base + "/web.py", timeout=3)
+        self.assertEqual(caught.exception.code, 404)
+
+        vendor = Path(__file__).resolve().parents[1] / "novelforge_runtime" / "web" / "vendor"
+        manifest = json.loads((vendor / "vendor-manifest.json").read_text(encoding="utf-8"))
+        for package in manifest["packages"]:
+            payload = (vendor / package["asset_file"]).read_bytes()
+            self.assertEqual(len(payload), package["asset_size_bytes"])
+            self.assertEqual(hashlib.sha256(payload).hexdigest(), package["asset_sha256"])
+
+    def test_branch_document_and_draft_workflow(self):
+        status, _ = self.request("/api/branches", {"branch_uid": "b1", "story_uid": "s1", "chat_uid": "standalone"})
+        self.assertEqual(status, 201)
+        status, doc = self.request("/api/documents", {"branch_uid": "b1", "title": "My novel"})
+        self.assertEqual(status, 201)
+        document_uid = doc["document"]["document_uid"]
+        _, docs = self.request("/api/documents?branch_uid=b1")
+        self.assertEqual(len(docs["documents"]), 1)
+        status, manual = self.request("/api/drafts/manual", {
+            "branch_uid": "b1", "document_uid": document_uid,
+            "content": "First version", "reason": "initial text"})
+        self.assertEqual(status, 201)
+        draft_uid = manual["draft"]["draft_uid"]
+        self.request("/api/drafts/" + draft_uid + "/review", {
+            "branch_uid": "b1", "document_uid": document_uid})
+        _, drafts = self.request("/api/drafts?branch_uid=b1&document_uid=" + document_uid)
+        self.assertEqual(drafts["drafts"][0]["status"], "review")
+
+    def test_hierarchy_api_lists_and_creates_project(self):
+        self.adapter.ensure_branch("b1", "s1", "standalone")
+        _, result = self.request("/api/hierarchy?branch_uid=b1")
+        self.assertIsNone(result["hierarchy"]["project"])
+        status, created = self.request("/api/hierarchy", {
+            "branch_uid": "b1", "object_type": "project", "title": "Novel"})
+        self.assertEqual(status, 201)
+        self.assertEqual(created["object"]["title"], "Novel")
+
+    def test_writing_details_context_preview_and_audit_routes(self):
+        self.adapter.ensure_branch("b1", "s1", "standalone")
+        _, details = self.request("/api/writing/details?branch_uid=b1&target_type=scene&target_uid=sc1")
+        self.assertEqual(details["details"]["object"]["title"], "Scene")
+        _, audit = self.request("/api/audit?branch_uid=b1&target_type=scene&target_uid=sc1")
+        self.assertFalse(audit["audit"]["semantic_continuity_checked"])
+        _, context = self.request("/api/context?branch_uid=b1&target_type=scene&target_uid=sc1")
+        self.assertEqual(context["context"]["estimated_tokens"], 42)
+        self.assertEqual(context["context"]["blocks"][0]["now_value"], "Preview")
+
+    def test_editorial_review_route_is_read_only(self):
+        self.adapter.ensure_branch("b1", "s1", "standalone")
+        _, result = self.request("/api/editorial-review?branch_uid=b1&target_type=scene&target_uid=sc1")
+        self.assertFalse(result["review"]["semantic_prose_review"])
+        self.assertFalse(result["review"]["model_called"])
+        self.assertFalse(result["review"]["mutates_manuscript"])
+        self.assertFalse(result["review"]["mutates_candidates"])
+        self.assertFalse(result["review"]["mutates_canon"])
+
+    def test_writing_save_route_uses_optimistic_version(self):
+        self.adapter.ensure_branch("b1", "s1", "standalone")
+        status, result = self.request("/api/writing/save", {"branch_uid": "b1",
+            "target_type": "chapter", "target_uid": "ch1", "expected_version": 1,
+            "action": "outline", "outline_text": "Chapter purpose"})
+        self.assertEqual(status, 200)
+        self.assertEqual(result["state_version"], 2)
+
+    def test_character_location_timeline_route(self):
+        _, result = self.request("/api/continuity/locations?branch_uid=b1&character_uid=char-1")
+        self.assertEqual(result["timeline"]["current_locations"], ["loc-1"])
+        self.assertFalse(result["timeline"]["natural_language_inference"])
+
+    def test_event_link_timeline_route(self):
+        _, result = self.request("/api/continuity/events?branch_uid=b1&event_id=evt-1")
+        self.assertEqual(result["timeline"]["links"][0]["event_id"], "evt-1")
+
+    def test_impact_analysis_route_is_read_only(self):
+        _, result = self.request("/api/impact?branch_uid=b1&target_type=scene&target_uid=scene-1")
+        self.assertTrue(result["impact"]["read_only"])
+        self.assertFalse(result["impact"]["model_called"])
+
+    def test_scene_timeline_route(self):
+        _, result = self.request("/api/writing/timeline?branch_uid=b1&chapter_uid=chapter-1")
+        self.assertEqual(result["timeline"]["scene_count"], 1)
+        self.assertEqual(result["timeline"]["scenes"][0]["scene_uid"], "scene-1")
+
+    def test_provider_probe_checks_real_response_without_creating_candidate(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.diagnostics = diagnostics
+            before = list(self.adapter.drafts)
+            _, result = self.request("/api/provider/test", {})
+            probe = result["provider_test"]
+            self.assertTrue(probe["ok"])
+            self.assertTrue(probe["response_received"])
+            self.assertFalse(probe["candidate_created"])
+            self.assertFalse(probe["manuscript_changed"])
+            self.assertEqual(self.adapter.drafts, before)
+            event = diagnostics.snapshot()["events"][-1]
+            self.assertEqual(event["event"], "provider_probe_completed")
+            self.assertTrue(event["request_uid"].startswith("provider-probe-"))
+            self.assertEqual(event["result_kind"], "non_empty")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("Reply with exactly OK", raw)
+            self.assertNotIn("Mock role report", raw)
+
+    def test_generation_cancel_route(self):
+        _, result = self.request("/api/generate/cancel", {"request_uid": "req-active"})
+        self.assertTrue(result["cancelled"])
+        _, result = self.request("/api/generate/cancel", {"request_uid": "unknown"})
+        self.assertFalse(result["cancelled"])
+
+    def test_generation_can_target_scene_or_chapter(self):
+        self.request("/api/generate", {"branch_uid": "b1", "target_type": "scene",
+            "target_uid": "scene-1", "prompt": "Write scene"})
+        call = self.runtime.calls[-1][2]
+        self.assertEqual(call["target_type"], "scene")
+        self.assertEqual(call["target_uid"], "scene-1")
+
+    def test_generation_route_passes_validated_runtime_profile_override(self):
+        payload = {"branch_uid": "b1", "document_uid": "doc-1", "prompt": "Write a scene",
+                   "profile_override": {"temperature": 1.1, "top_p": 0.91}}
+        self.request("/api/generate", payload)
+        override = self.runtime.calls[-1][2]["profile_override"]
+        self.assertEqual(override, {"temperature": 1.1, "top_p": 0.91})
+
+    def test_profiles_api_lists_loaded_profiles(self):
+        self.runtime.profile_name = "balanced"
+        self.runtime.profiles = {"stable": {"temperature": 0.7}, "balanced": {"temperature": 0.95}}
+        _, result = self.request("/api/profiles")
+        self.assertEqual(result["active"], "balanced")
+        self.assertEqual(result["profiles"], self.runtime.profiles)
+
+    def test_generation_routes_through_runtime_and_revision_source(self):
+        payload = {"branch_uid": "b1", "document_uid": "doc-1", "prompt": "Write a scene",
+                   "mode": "Novel", "selected_draft_uid": "draft-parent"}
+        self.request("/api/generate", payload)
+        self.assertEqual(self.runtime.calls[0][2]["task"], "revision")
+        self.assertEqual(self.runtime.calls[0][2]["selected_draft_uid"], "draft-parent")
+
+    def test_agent_roles_list_and_planner_report_api_with_progress(self):
+        _, roles = self.request("/api/agent-roles")
+        self.assertEqual({item["role_id"] for item in roles["roles"]},
+                         {"planner", "writer", "continuity_editor", "line_editor", "reader"})
+        status, result = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1",
+            "prompt": "Suggest three scene directions", "request_uid": "role-123", "stream": True})
+        self.assertEqual(status, 202)
+        self.assertEqual(result["request_uid"], "role-123")
+        job = None
+        for _ in range(30):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=role-123")
+            job = snapshot["job"]
+            if job["state"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "completed", job)
+        report = job["agent_role"]
+        self.assertEqual(report["kind"], "report")
+        self.assertEqual(report["provider"], "mock-provider")
+        self.assertEqual(report["request_uid"], "role-123")
+        self.assertFalse(report["mutates_manuscript"])
+        self.assertFalse(report["mutates_canon"])
+        self.assertEqual(report["report"], "Mock role report")
+        self.assertGreaterEqual(job["progress_chars"], len("Mock role report"))
+
+    def test_agent_role_cancel_interrupts_background_job(self):
+        self.runtime.client.block = True
+        status, started = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+            "request_uid": "role-cancel-me", "stream": True})
+        self.assertEqual(status, 202)
+        _, cancelled = self.request("/api/agent-roles/cancel", {"request_uid": "role-cancel-me"})
+        self.assertTrue(cancelled["cancelled"])
+        job = None
+        for _ in range(30):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=role-cancel-me")
+            job = snapshot["job"]
+            if job["state"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "cancelled", job)
+
+    def test_agent_role_api_rejects_unknown_role(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-roles/run", {
+                "role_id": "unknown", "branch_uid": "b1", "prompt": "Run"})
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_agent_report_save_requires_server_cached_result_and_history(self):
+        status, run = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1",
+            "prompt": "Suggest a scene direction", "request_uid": "persist-me"})
+        self.assertEqual(status, 202)
+        job = None
+        for _ in range(30):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=persist-me")
+            job = snapshot["job"]
+            if job["state"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "completed", job)
+        self.assertEqual(job["agent_role"]["kind"], "report")
+        status, saved = self.request("/api/agent-reports/save", {"request_uid": "persist-me"})
+        self.assertEqual(status, 201)
+        self.assertEqual(saved["report"]["report_uid"], "areport-1")
+        _, history = self.request("/api/agent-reports?branch_uid=b1")
+        self.assertEqual(len(history["reports"]), 1)
+        _, detail = self.request("/api/agent-reports/areport-1?branch_uid=b1")
+        self.assertEqual(detail["report"]["report"], "Mock role report")
+
+    def test_agent_report_save_rejects_browser_supplied_content(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-reports/save", {
+                "request_uid": "not-generated-here", "report": "forged content"})
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_agent_role_run_rejects_malformed_typed_fields_before_queueing(self):
+        bad_payloads = [
+            {"scene_window": "not-an-integer"},
+            {"target_uid": {"unexpected": "object"}},
+            {"stream": "false"},
+            {"context_budget": True},
+        ]
+        for index, extra in enumerate(bad_payloads):
+            payload = {"role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                       "request_uid": "malformed-" + str(index)}
+            payload.update(extra)
+            with self.assertRaises(HTTPError) as caught:
+                self.request("/api/agent-roles/run", payload)
+            self.assertEqual(caught.exception.code, 400)
+
+    def test_saved_agent_report_is_not_visible_from_another_branch(self):
+        status, _ = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1",
+            "prompt": "Suggest a scene direction", "request_uid": "branch-private"})
+        self.assertEqual(status, 202)
+        job = None
+        for _ in range(50):
+            _, snapshot = self.request("/api/agent-roles/status?request_uid=branch-private")
+            job = snapshot["job"]
+            if job["state"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "completed", job)
+        _, saved = self.request("/api/agent-reports/save", {"request_uid": "branch-private"})
+        report_uid = saved["report"]["report_uid"]
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-reports/" + report_uid + "?branch_uid=another-branch")
+        self.assertEqual(caught.exception.code, 404)
+
+    def test_missing_saved_agent_report_returns_404(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-reports/not-a-report?branch_uid=b1")
+        self.assertEqual(caught.exception.code, 404)
+
+    def test_agent_roles_can_run_in_parallel(self):
+        from threading import Barrier
+        class ParallelClient(_Client):
+            def __init__(self):
+                super().__init__()
+                self.barrier = Barrier(2)
+            def chat(self, messages, model, profile=None, stream=False, on_update=None,
+                     cancel_event=None, request_uid=None):
+                self.barrier.wait(timeout=2)
+                return "Parallel report"
+        self.runtime.client = ParallelClient()
+        for uid in ("parallel-a", "parallel-b"):
+            status, _ = self.request("/api/agent-roles/run", {
+                "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                "request_uid": uid, "stream": False})
+            self.assertEqual(status, 202)
+        terminal = {}
+        for _ in range(100):
+            for uid in ("parallel-a", "parallel-b"):
+                if uid not in terminal:
+                    _, snapshot = self.request("/api/agent-roles/status?request_uid=" + uid)
+                    state = snapshot["job"]["state"]
+                    if state in ("completed", "failed", "cancelled"):
+                        terminal[uid] = state
+            if len(terminal) == 2:
+                break
+            time.sleep(0.02)
+        self.assertEqual(terminal, {"parallel-a": "completed", "parallel-b": "completed"})
+
+    def test_shutdown_cancels_active_agent_roles(self):
+        self.runtime.client.block = True
+        status, _ = self.request("/api/agent-roles/run", {
+            "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+            "request_uid": "shutdown-role", "stream": True})
+        self.assertEqual(status, 202)
+        self.assertTrue(self.runtime.client.started.wait(timeout=2))
+        self.server.shutdown()
+        self.assertTrue(self.runtime.client.cancel_seen)
+
+    def test_agent_role_concurrency_limit_returns_429(self):
+        self.runtime.client.block = True
+        for index in range(8):
+            status, _ = self.request("/api/agent-roles/run", {
+                "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                "request_uid": "capacity-" + str(index), "stream": True})
+            self.assertEqual(status, 202)
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/agent-roles/run", {
+                "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                "request_uid": "capacity-overflow", "stream": True})
+        self.assertEqual(caught.exception.code, 429)
+        self.server.shutdown()
+        self.assertTrue(self.runtime.client.cancel_seen)
+
+    def test_version_conflict_maps_to_409_and_unexpected_error_to_500(self):
+        from novelforge_adapter.common import VersionConflict
+        self.adapter.save_writing_outline = lambda *args: (_ for _ in ()).throw(VersionConflict("changed"))
+        with self.assertRaises(HTTPError) as conflict:
+            self.request("/api/writing/save", {"branch_uid": "b1", "target_type": "chapter",
+                "target_uid": "ch1", "expected_version": 1, "action": "outline", "outline_text": "x"})
+        self.assertEqual(conflict.exception.code, 409)
+        self.adapter.list_branches = lambda: (_ for _ in ()).throw(RuntimeError("unexpected"))
+        with self.assertRaises(HTTPError) as failure:
+            self.request("/api/branches")
+        self.assertEqual(failure.exception.code, 500)
+
+    def test_agent_role_cancel_wins_race_after_provider_returns(self):
+        from threading import Event
+        from unittest.mock import patch
+        from novelforge_runtime import web
+
+        provider_returned = Event()
+        release_runner = Event()
+
+        class DelayedRunner:
+            def __init__(self, runtime):
+                self.runtime = runtime
+
+            @staticmethod
+            def list_roles():
+                return [{"role_id": "planner", "label": "Planner", "kind": "report",
+                         "requires_candidate": False}]
+
+            def run(self, *args, **kwargs):
+                provider_returned.set()
+                release_runner.wait(2)
+                return {
+                    "kind": "report", "role_id": "planner", "request_uid": "role-race",
+                    "branch_uid": "b1", "report": "must not be cached",
+                    "persisted": False, "mutates_canon": False,
+                }
+
+        with patch.object(web, "AgentRoleRunner", DelayedRunner):
+            status, _ = self.request("/api/agent-roles/run", {
+                "role_id": "planner", "branch_uid": "b1", "prompt": "Plan.",
+                "request_uid": "role-race"})
+            self.assertEqual(status, 202)
+            self.assertTrue(provider_returned.wait(1))
+            _, cancelled = self.request("/api/agent-roles/cancel", {"request_uid": "role-race"})
+            self.assertTrue(cancelled["cancelled"])
+            release_runner.set()
+
+            job = None
+            for _ in range(50):
+                _, snapshot = self.request("/api/agent-roles/status?request_uid=role-race")
+                job = snapshot["job"]
+                if job["state"] in ("completed", "failed", "cancelled"):
+                    break
+                time.sleep(0.02)
+            self.assertEqual(job["state"], "cancelled", job)
+            with self.assertRaises(HTTPError) as caught:
+                self.request("/api/agent-reports/save", {"request_uid": "role-race"})
+            self.assertEqual(caught.exception.code, 400)
+
+    def test_agent_role_cancel_route(self):
+        _, result = self.request("/api/agent-roles/cancel", {"request_uid": "req-active"})
+        self.assertTrue(result["cancelled"])
+
+    def test_rejects_non_loopback_bind(self):
+        with self.assertRaises(ValueError):
+            create_server(self.adapter, self.runtime, host="0.0.0.0")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,90 @@
+name: Adapter 0.1.11 + Strict Contract tests (isolated v43)
+
+on:
+  push:
+    branches: [main, work/adapter-0.1.5-p0-spec, work/novelforge-output-contract-e1-e8]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Show runner Python
+        run: python --version
+      - name: Compile adapter and test modules
+        run: |
+          python -m py_compile novelforge_adapter/agent_reports.py novelforge_adapter/writing.py novelforge_adapter/continuity_review.py novelforge_adapter/editorial_review.py tests/test_editorial_review.py novelforge_adapter/canon_proposals.py tests/test_declared_continuity.py tests/test_canon_proposals.py tests/test_writing_hierarchy_api.py novelforge_runtime/providers.py novelforge_runtime/agent_roles.py tests/test_agent_roles.py novelforge_runtime/__init__.py novelforge_runtime/koboldcpp_client.py novelforge_runtime/core_prompt.py novelforge_runtime/runtime.py novelforge_runtime/cli.py novelforge_runtime/backup.py novelforge_runtime/profiles.py novelforge_runtime/web.py novelforge_runtime/__main__.py tests/test_windows_launcher.py tests/test_standalone_runtime.py tests/test_provider_runtime.py tests/test_provider_streaming.py tests/test_standalone_backup.py tests/test_runtime_profiles.py tests/test_standalone_web.py tests/test_agent_reports.py tests/test_authoring_ui_js.py tests/test_authoring_lists.py tests/test_writing_hierarchy_api.py run_behavioral_tests.py tests/test_behavioral_runner_contract.py novelforge_output_contract.py tests/test_output_contract_raw.py tests/test_output_contract_adapter.py novelforge_adapter0.1.4.py novelforge_adapter0_1_4.py novelforge_adapter0_1_5.py novelforge_adapter0_1_6.py novelforge_adapter0_1_7.py novelforge_adapter0_1_8.py novelforge_adapter0_1_9.py novelforge_adapter0_1_10.py
+          python -m py_compile tests/test_adapter_015_migration.py tests/test_adapter_015_provenance.py tests/test_adapter_016_branch_manager.py tests/test_adapter_017_writing_hierarchy.py tests/test_adapter_018_writing_state.py tests/test_adapter_019_writing_drafts.py tests/test_adapter_0110_writing_context.py
+          python -m py_compile test_novelforge_complete.py compat_check.py contract_smoke_check.py sillytavern-server-plugin/worker.py tests/test_sillytavern_worker.py
+          node --check sillytavern-server-plugin/index.mjs
+          node --check sillytavern-extension/index.js
+      - name: Test Windows double-click launcher files
+        run: PYTHONPATH=. python tests/test_windows_launcher.py
+      - name: Test immutable Agent Report persistence
+        run: PYTHONPATH=. python tests/test_agent_reports.py
+      - name: Test Canon Proposal workflow
+        run: PYTHONPATH=. python tests/test_canon_proposals.py
+      - name: Test provider-neutral Runtime and KoboldCPP compatibility
+        run: PYTHONPATH=. python tests/test_standalone_runtime.py
+      - name: Test provider-neutral Agent Roles
+        run: PYTHONPATH=. python tests/test_agent_roles.py
+      - name: Test provider registry and OpenAI-compatible transport
+        run: PYTHONPATH=. python tests/test_provider_runtime.py
+      - name: Test real-socket SSE streaming and cancellation
+        run: PYTHONPATH=. python tests/test_provider_streaming.py
+      - name: Test verified SQLite backup and restore
+        run: PYTHONPATH=. python tests/test_standalone_backup.py
+      - name: Test named Runtime profiles
+        run: PYTHONPATH=. python tests/test_runtime_profiles.py
+      - name: Install isolated Markdown DOM test dependency
+        run: npm install --prefix "$RUNNER_TEMP/novelforge-markdown-test" --no-save --ignore-scripts --no-audit --no-fund jsdom@29.1.1
+      - name: Test Markdown preview DOM sanitizer
+        env:
+          NODE_PATH: ${{ runner.temp }}/novelforge-markdown-test/node_modules
+        run: node tests/test_markdown_preview_security.cjs
+      - name: Test local test runner and diagnostics export
+        run: PYTHONPATH=. python tests/test_local_test_runner.py
+      - name: Test standalone Authoring UI JavaScript syntax
+        run: PYTHONPATH=. python tests/test_authoring_ui_js.py
+      - name: Test standalone Authoring UI and API
+        run: PYTHONPATH=. python tests/test_standalone_web.py
+      - name: Test Adapter authoring list methods
+        run: PYTHONPATH=. python tests/test_authoring_lists.py
+      - name: Test author-declared continuity review
+        run: PYTHONPATH=. python tests/test_declared_continuity.py
+      - name: Test evidence-backed editorial review
+        run: PYTHONPATH=. python tests/test_editorial_review.py
+      - name: Test public writing hierarchy API
+        run: PYTHONPATH=. python tests/test_writing_hierarchy_api.py
+      - name: Test behavioral runner Registry loading
+        run: PYTHONPATH=. python tests/test_behavioral_runner_contract.py
+      - name: Test strict raw output contract
+        run: PYTHONPATH=. python tests/test_output_contract_raw.py
+      - name: Test adapter branch-aware output validation
+        run: PYTHONPATH=. python tests/test_output_contract_adapter.py
+      - name: Test persistent SillyTavern worker bridge
+        run: PYTHONPATH=. python tests/test_sillytavern_worker.py
+      - name: Test schema migration
+        run: python tests/test_adapter_015_migration.py
+      - name: Test Writing hierarchy 0.1.7
+        run: python tests/test_adapter_017_writing_hierarchy.py
+      - name: Test Writing state and snapshot isolation 0.1.8
+        run: python tests/test_adapter_018_writing_state.py
+      - name: Test Writing drafts, versions and acceptance 0.1.9
+        run: python tests/test_adapter_019_writing_drafts.py
+      - name: Test Writing Context Builder 0.1.10
+        run: python tests/test_adapter_0110_writing_context.py
+      - name: Test source provenance
+        run: python tests/test_adapter_015_provenance.py
+      - name: Test Branch Manager snapshots and isolation
+        run: python tests/test_adapter_016_branch_manager.py
+      - name: Run full regression suite
+        run: python test_novelforge_complete.py
+      - name: Run compatibility checker
+        run: python compat_check.py
+      - name: Run contract smoke check
+        run: python contract_smoke_check.py
