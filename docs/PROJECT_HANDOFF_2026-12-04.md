@@ -682,3 +682,48 @@ The temporary staging workflow was removed after the verified assets were commit
 - GitHub Actions verifies source, HTTP asset serving/MIME, CSP assertions, DOM sanitizer behavior, UI syntax/API and the complete automated regression suite.
 - **Not yet performed:** manual Windows browser review of the Preview toggle, long reports, narrow/mobile layout, CSP console output and actual KoboldCPP-connected authoring session. CI does not replace these local checks.
 - PR #3 remains open, base `main`, unmerged. `main` remains frozen at `a90b7351b3fe1444639428a973be2f4856c04257`.
+
+
+## Local Test & Diagnostics checkpoint — 2026-12-05
+
+**Verified implementation HEAD:** `27b0040a00db4719ff78b054036622b21e8ec122`  
+**Exact-head push CI:** [#1427 / 47463373485](https://github.com/doktorravlik-svg/novelforge/actions/runs/47463373485) — success.  
+**Exact-head PR CI:** [#1428 / 47463378477](https://github.com/doktorravlik-svg/novelforge/actions/runs/47463378477) — success.  
+The workflow completed all steps, including Runtime/provider, Web API, Windows launcher contract, local runner/redaction tests, Markdown DOM/XSS tests, full regression, compatibility and contract smoke checks.
+
+### Existing logging audit
+
+The project already had `novelforge_runtime/diagnostics.py`, default `data/runtime_diagnostics.jsonl`, 512 KiB rotation with one `.1` backup, best-effort writes, and a recent snapshot through `/api/health`. Provider diagnostics already covered generation start/completion/cancellation/failure, duration, request UID, model, endpoint and HTTP/error metadata.
+
+### Logging enhancements
+
+- Added Runtime stage events: `runtime_generation_started`, `runtime_context_built`, `runtime_candidate_persisted`, `runtime_generation_failed`, `runtime_generation_cancelled`.
+- Context metadata contains only estimated tokens, block count and dropped count. It never records context or prompt text.
+- Endpoint records now keep scheme + host + port only; no URL path, userinfo or query.
+- Web API exception path emits `api_request_failed` with route/status/error type only.
+- Browser module `modules/api.js` reports runtime JS errors, unhandled promise rejections, API network errors and non-2xx API responses to loopback-only `/api/diagnostics/ui`. Only event/error type, basename, line/column and HTTP status are sent; no message, stack, full source path or payload.
+- Diagnostic allowlist and test-bundle export now include safe stage/browser metadata fields.
+- Tests verify no prompt/generated content, API validation message, source paths, credentials or secrets enter logs.
+
+### New semi-automated local validation
+
+- `tools/local_test_runner.py` — quick/full test suites, vendor hash verification, optional running UI health probe, sanitized diagnostic export, JSON report and ZIP bundle.
+- `local_test_runner.bat` — double-click menu: quick, full, or full + opt-in live provider generation.
+- Main `novelforge_menu.bat` now exposes **10. Local diagnostics and tests**.
+- The optional live generation runs one short prompt against the configured provider using a disposable SQLite database, then reads the Candidate back and verifies accepted manuscript state version did not change. The sandbox DB is deleted; raw model text is not included in the report.
+- Default quick/full modes do not call the model and do not modify the user's story database.
+- Local outputs under `data/local_test_runs/` and Runtime JSONL logs are ignored by Git.
+
+### Documentation
+
+New guide: `docs/LOCAL_TESTING_AND_DIAGNOSTICS_2026-12-05.md`. It contains Windows setup, command line usage, automated coverage, interpretation of PASS/FAIL/SKIPPED, output bundle contents and a detailed manual checklist for three-panel UI, Context Builder, Runtime profiles, Agent Roles/Pipelines, Candidate accept/reject integrity, real KoboldCPP long generation/cancellation/retry, Markdown Preview, CSP/DevTools and shutdown.
+
+### Known limits / remaining local gate
+
+- No separate `NOVELFORGE_DEBUG=1` mode: privacy-limited technical logging is always on; no prompt/context/manuscript verbose mode is planned.
+- Browser instrumentation starts only after `modules/api.js` loads. Entry-module syntax/load failures must be checked in DevTools.
+- The live runner's optional provider test verifies one successful real generation + Candidate SQLite read-back. It does not automate the timing-sensitive live cancel/retry scenario.
+- **Not performed in this environment:** Windows execution of `local_test_runner.bat`, real KoboldCPP inference, real socket cancellation/retry, browser visual review and DevTools Console/Network inspection. These remain required on the user's machine.
+- Do not mark local smoke checks complete based on GitHub CI alone.
+
+PR #3 remains open, base `main`, unmerged. `main` remains unchanged.
