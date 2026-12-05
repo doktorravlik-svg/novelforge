@@ -95,3 +95,5 @@ button:not(.secondary):not(.danger){color:#fff}
 #agentRoleStatus{min-width:0;overflow-wrap:anywhere}
 #agentRoleOutput{min-width:0;overflow-wrap:anywhere}
 .agent-role-progress,.agent-role-progress *{min-width:0;overflow-wrap:anywhere}
+
+@media(max-height:650px){main.workspace-grid{min-height:0;height:calc(100vh - 126px)}}
