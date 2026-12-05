@@ -31,10 +31,15 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn("--suite quick", launcher)
         self.assertIn("--suite full", launcher)
         self.assertIn("--live-generation", launcher)
+        self.assertIn("--interactive-manual", launcher)
+        self.assertIn("guided manual checklist", launcher)
         self.assertIn("temporary SQLite database", launcher)
+        self.assertIn("GUIDED_MANUAL_CASES", runner)
+        self.assertIn("manual_failed", runner)
         self.assertIn("runtime_diagnostics.jsonl", runner)
         self.assertIn("manuscript_database_modified", runner)
         self.assertIn("runtime_diagnostics_sanitized.jsonl", runner)
+        self.assertIn('"--stream"', runner)
 
     def test_example_config_has_no_secrets_and_uses_environment(self):
         config = (ROOT / "novelforge.local.bat.example").read_text(encoding="utf-8")
