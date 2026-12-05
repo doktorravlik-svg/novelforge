@@ -477,6 +477,16 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(result["timeline"]["scene_count"], 1)
         self.assertEqual(result["timeline"]["scenes"][0]["scene_uid"], "scene-1")
 
+    def test_provider_probe_checks_real_response_without_creating_candidate(self):
+        before = list(self.adapter.drafts)
+        _, result = self.request("/api/provider/test", {})
+        probe = result["provider_test"]
+        self.assertTrue(probe["ok"])
+        self.assertTrue(probe["response_received"])
+        self.assertFalse(probe["candidate_created"])
+        self.assertFalse(probe["manuscript_changed"])
+        self.assertEqual(self.adapter.drafts, before)
+
     def test_generation_cancel_route(self):
         _, result = self.request("/api/generate/cancel", {"request_uid": "req-active"})
         self.assertTrue(result["cancelled"])
