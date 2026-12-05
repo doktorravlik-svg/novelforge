@@ -86,7 +86,7 @@ assert "async function runPipelineStep" in html and "async function runPipeline(
 assert "function loadChapterBoard" in html and "writingViewTimeline" in html, "Chapter Board view must use the writing timeline API"
 assert 'id="viewEditor"' in html and 'id="viewDiff"' in html and 'id="viewTimeline"' in html, "Writing Surface must expose Editor, Diff and Timeline views"
 assert "[hidden]{display:none!important}" in css, "Hidden writing views must not be forced visible by the stack display rule"
-assert "button:not(.secondary):not(.danger){color:#fff}" in css, "Primary buttons must remain legible in light themes"
+assert "button:not(.secondary):not(.danger):not(.an-btn):not([role=\"tab\"]){color:#fff}" in css, "Primary buttons must remain legible in light themes"
 assert html.index("Candidate editor") < html.index("Generation instruction"), "Candidate editor must precede compact generation controls"
 assert ">Editor</button>" in html and ">Chapter Timeline</button>" in html, "Writing view labels must use one language"
 assert "async function openDraft(uid)" in scripts[6] and "return { loadDrafts" in scripts[6], "Editor must expose safe Candidate selection to feature modules"

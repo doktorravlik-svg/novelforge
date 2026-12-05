@@ -80,7 +80,8 @@ class OpenAICompatibleClient:
         """Signal cancellation and shut down the active socket to interrupt a blocked read.
 
         The request-owning thread closes the HTTPResponse in its finally block. Closing
-        the response here as well can race with its iterator and produce AttributeError.
+        the response here as well can race with its iterator and produce AttributeError,
+        which is caught and converted to GenerationCancelled by the streaming path.
         """
         with self._active_lock:
             active = self._active.get(request_uid)
@@ -89,20 +90,16 @@ class OpenAICompatibleClient:
             event, response = active
             event.set()
         if response is not None:
-            socket_interrupted = False
             try:
                 sock = response.fp.raw._sock
-                sock.shutdown(socket.SHUT_RDWR)
-                socket_interrupted = True
+                sock.settimeout(0.5)
+                sock.shutdown(socket.SHUT_RD)
             except (AttributeError, OSError):
                 pass
-            # Custom/test response objects may not expose an underlying socket.
-            # Preserve their close-based cancellation hook as a compatibility fallback.
-            if not socket_interrupted:
-                try:
-                    response.close()
-                except Exception:
-                    pass
+            try:
+                response.close()
+            except Exception:
+                pass
         return True
 
     @staticmethod

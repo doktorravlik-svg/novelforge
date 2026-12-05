@@ -1,6 +1,7 @@
 """Smoke tests for the persistent SillyTavern JSONL worker."""
 import json
 import os
+import time
 from contextlib import contextmanager
 import subprocess
 import sqlite3
@@ -52,7 +53,18 @@ class SillyTavernWorkerTests(unittest.TestCase):
         for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
             if stream and not stream.closed:
                 stream.close()
-        self.temp.cleanup()
+        # On Windows, SQLite file locks can linger briefly after process exit.
+        # Retry the temp-dir cleanup to avoid spurious PermissionError.
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            try:
+                self.temp.cleanup()
+                return
+            except PermissionError:
+                time.sleep(0.3)
+        import shutil
+        shutil.rmtree(self.temp.name, ignore_errors=True)
+        self.temp._closed = True
 
     def call(self, op, args=None):
         request_id = self.next_id

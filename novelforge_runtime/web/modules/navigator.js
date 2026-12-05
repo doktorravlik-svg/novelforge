@@ -4,7 +4,7 @@ export function createNavigator(deps) {
     api, $, esc, status, state,
     selectBranch, saveUIPrefs, clearTargetDetails, clearEditorSelection, updateEditorWordCount,
     cancelActiveRoleForNavigation, loadDrafts, loadDetails, loadTimeline, loadChapterBoard,
-    advanceNavigationContext, ask,
+    advanceNavigationContext, ask, setEditorContent,
   } = deps;
   async function loadBranches() {
     const d = await api("/api/branches");
@@ -66,7 +66,7 @@ export function createNavigator(deps) {
     state.documentUid = null;
     clearEditorSelection();
     clearTargetDetails();
-    $("editor").value = "";
+    setEditorContent("");
     updateEditorWordCount();
     renderTarget();
     await loadDrafts();
@@ -102,7 +102,7 @@ export function createNavigator(deps) {
     saveUIPrefs();
     clearEditorSelection();
     clearTargetDetails();
-    $("editor").value = "";
+    setEditorContent("");
     updateEditorWordCount();
     renderTarget();
     await loadDocuments();

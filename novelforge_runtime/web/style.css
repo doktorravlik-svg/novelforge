@@ -81,7 +81,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* UI 2.0 visual regression fixes: hidden views, theme contrast and narrow panes. */
 [hidden]{display:none!important}
-button:not(.secondary):not(.danger){color:#fff}
+button:not(.secondary):not(.danger):not(.an-btn):not([role="tab"]){color:#fff}
 .inspector-tabs button[aria-selected="true"],
 .writing-view-tabs button[aria-selected="true"]{color:#fff}
 .inspector-tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;padding:7px 2px}
@@ -97,3 +97,13 @@ button:not(.secondary):not(.danger){color:#fff}
 .agent-role-progress,.agent-role-progress *{min-width:0;overflow-wrap:anywhere}
 
 @media(max-height:650px){main.workspace-grid{min-height:0;height:calc(100vh - 126px)}}
+
+/* Sheet style customizer: typography variables (colors via themeVars) */
+:root{--ed-font:ui-serif,Georgia,serif;--ed-size:16px;--ed-line:1.75;--ed-max-w:100%}
+.autumnnote-editor .an-editable{font-family:var(--ed-font);font-size:var(--ed-size);line-height:var(--ed-line);max-width:var(--ed-max-w);margin-left:auto;margin-right:auto}
+/* Sheet style popover */
+.editor-style-popover{margin:0;inset:auto;top:110px;right:370px;width:270px;padding:14px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #00000073}
+.editor-style-popover::backdrop{background:transparent}
+.style-pop-grid{display:grid;gap:10px}
+.style-pop-grid label{font-size:12px;color:var(--muted)}
+.style-pop-grid select,.style-pop-grid input{font-size:13px;padding:7px 8px}

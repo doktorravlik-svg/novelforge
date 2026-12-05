@@ -1,6 +1,6 @@
 // Editor/Candidate feature module. Candidate state is private to this domain.
 export function createEditor(deps) {
-  const { api, $, esc, status, state, captureNavigationContext, isNavigationContextCurrent, updateEditorWordCount, diff } = deps;
+  const { api, $, esc, status, state, captureNavigationContext, isNavigationContextCurrent, updateEditorWordCount, diff, getEditorContent, setEditorContent } = deps;
   let drafts = [];
   let selected = null;
 
@@ -31,7 +31,7 @@ export function createEditor(deps) {
       if (action === "select") {
         selected = uid;
         const d = drafts.find(x => x.draft_uid === uid);
-        $("editor").value = d?.content || "";
+        setEditorContent(d?.content || "");
         updateEditorWordCount();
         $("revision").value = uid;
         await loadDrafts();
@@ -85,7 +85,7 @@ export function createEditor(deps) {
   async function saveRevision() {
     try {
       if (!state.branch || !state.targetUid) throw new Error("Select a branch and writing target first");
-      const content = $("editor").value;
+      const content = getEditorContent();
       if (!content.trim()) throw new Error("Candidate text is empty");
       const context = captureNavigationContext(state);
       const d = await api("/api/drafts/manual", { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, content, parent_draft_uid: selected, reason: $("editReason").value });
@@ -94,7 +94,7 @@ export function createEditor(deps) {
       status("genStatus", "New immutable Candidate saved");
       await loadDrafts();
       const created = drafts.find(x => x.draft_uid === selected);
-      $("editor").value = created?.content || content;
+      setEditorContent(created?.content || content);
       updateEditorWordCount();
     } catch (e) {
       status("genStatus", e.message, true);
@@ -113,7 +113,7 @@ export function createEditor(deps) {
     const draft = drafts.find(item => item.draft_uid === uid);
     if (!draft) return null;
     selected = uid;
-    $("editor").value = draft.content || "";
+    setEditorContent(draft.content || "");
     $("revision").value = uid;
     updateEditorWordCount();
     await loadDrafts();

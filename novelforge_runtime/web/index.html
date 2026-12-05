@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NovelForge — Authoring Desk</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/vendor/autumnnote.css">
 </head>
 <body>
 <header><h1>NovelForge <span class="muted">/ Authoring Desk</span></h1><div class="row"><details><summary class="muted">Runtime diagnostics</summary><pre id="diagnosticsOutput" class="diagnostics-output"></pre></details><div id="connection" class="status">Connecting…</div><button type="button" class="secondary" id="testProvider">Test model response</button><span id="providerTestStatus" class="muted">No inference test run yet</span></div></header>
@@ -31,8 +32,37 @@
 <div class="muted">Local SQLite database. Inference may use a local or remote provider. Candidate acceptance is explicit.</div>
 </aside><div id="navResize" class="resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize Project Navigator" aria-valuemin="200" aria-valuemax="400" aria-valuenow="260" tabindex="0"></div><section id="writingPane" class="pane writing-pane stack"><div class="writing-toolbar"><div><span class="eyebrow">NOVELFORGE WORKSPACE</span><h2>Writing Surface</h2><span id="editorWordCount" class="status">0 words · editor buffer</span></div><div class="workspace-controls"><button class="secondary" id="toggleNavigator">Navigator</button><button class="secondary" id="toggleInspector">Inspector</button><button class="secondary" id="zenToggle">Zen</button><select id="themeSelect"><option value="obsidian">Obsidian</option><option value="paper">Paper</option><option value="sepia">Sepia</option></select></div></div><div class="writing-view-tabs" role="tablist" aria-label="Writing views"><button id="viewEditor" role="tab" aria-selected="true">Editor</button><button id="viewDiff" role="tab" aria-selected="false">Diff</button><button id="viewTimeline" role="tab" aria-selected="false">Chapter Timeline</button></div><div id="writingViewEditor">
 <section class="panel stack">
-<div class="topline"><h2>Candidate editor</h2><span id="editInfo" class="muted">Edits create a new version; existing versions are immutable.</span></div>
-<textarea id="editor" placeholder="Select a Candidate to inspect or edit its text…"></textarea>
+<div class="topline"><h2>Candidate editor</h2><div class="row" style="margin-left:auto;gap:8px"><button type="button" id="btnEditorStyle" class="secondary" popovertarget="editorStylePopover">Aa Sheet style</button><span id="editInfo" class="muted">Edits create a new version; existing versions are immutable.</span></div></div>
+<div id="editorStylePopover" popover="auto" class="editor-style-popover">
+<div class="style-pop-grid">
+<label>Sheet background
+<select id="cfgEditorBg">
+<option value="theme">Match interface theme</option>
+<option value="sepia">Warm paper (#f8f1e5)</option>
+<option value="paper">Clean sheet (#fcfbf8)</option>
+<option value="slate">Soft graphite (#1b1e26)</option>
+<option value="oled">Deep night (#0d0f12)</option>
+</select>
+</label>
+<label>Text font
+<select id="cfgEditorFont">
+<option value="ui-serif, Georgia, serif">Literary (Serif)</option>
+<option value="system-ui, -apple-system, sans-serif">Modern (Sans)</option>
+<option value="ui-monospace, Consolas, monospace">Typewriter (Mono)</option>
+</select>
+</label>
+<div class="split"><div><label>Font size (px)</label><input type="number" id="cfgEditorSize" min="13" max="24" value="16"></div><div><label>Line height</label><select id="cfgEditorLine"><option value="1.5">1.5 (Compact)</option><option value="1.75" selected>1.75 (Book)</option><option value="2.0">2.0 (Airy)</option></select></div></div>
+<label>Text width
+<select id="cfgEditorWidth">
+<option value="680px">Book column (680px)</option>
+<option value="860px">Wide column (860px)</option>
+<option value="100%">Full width</option>
+</select>
+</label>
+<button type="button" id="btnResetEditorStyle" class="secondary">Reset to defaults</button>
+</div>
+</div>
+<div id="editor" class="autumnnote-editor"></div>
 <div class="row"><div class="grow"><label>Revision reason</label><input id="editReason" value="manual author revision"></div><button id="saveRevision">Save as new Candidate</button></div>
 <div class="muted">Saving creates a child Candidate linked to the selected version. It does not change the accepted manuscript.</div>
 </section><section class="panel stack">
@@ -133,5 +163,7 @@
 <script src="/modules/diagnostics-bootstrap.js"></script>
 <script src="/vendor/marked-18.4.0.umd.js"></script>
 <script src="/vendor/purify-3.5.1.min.js"></script>
+<script src="/vendor/autumnnote.umd.js"></script>
+<script src="/vendor/uk.umd.js"></script>
 <script type="module" src="/app.js"></script>
 </body></html>

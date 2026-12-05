@@ -292,7 +292,7 @@ export function createAgentFeature(deps) {
         const candidate = draftUid ? await openDraft(draftUid) : null;
         if (candidate) showEditor();
         const versionLabel = candidate?.version_no ? "Candidate v" + candidate.version_no + " created" : "Candidate created";
-        const preview = candidate?.content ? candidate.content.split(/\\r?\\n/).slice(0, 3).join("\\n") : "";
+        const preview = candidate?.content ? candidate.content.split(/\r?\n/).slice(0, 3).join("\n") : "";
         status("agentRoleStatus", versionLabel + (draftUid ? " · " + draftUid : ""));
         $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(versionLabel) + '</b><span class="pill">Not accepted</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p>' +
           (preview ? '<pre class="draft candidate-result-preview">' + esc(preview) + '</pre>' : '<p class="muted">The Candidate was created. Open it in the editor to inspect its text.</p>') +

@@ -293,7 +293,7 @@ def main(argv=None):
                 selected_draft_uid=args.selected_draft, parent_draft_uid=args.parent_draft,
                 include_notes=not args.no_notes, include_beats=args.include_beats,
                 scene_window=args.scene_window,
-                on_update=(lambda text: print(text, end="\\r", flush=True)) if args.stream else None)
+                on_update=(lambda text: print(text, end="\r", flush=True)) if args.stream else None)
             print("\\n" + json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "drafts":
             target_uid = _resolve_draft_target(args, parser)

@@ -1,6 +1,34 @@
 {
   "packages": [
     {
+      "asset_file": "autumnnote.umd.js",
+      "asset_path_in_package": "dist/autumnnote.umd.js",
+      "asset_sha256": "6d35bd93daae472c5f9c11d234da5f8f5374855629e47a94e776fa7741c8eeff",
+      "asset_size_bytes": 336115,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "name": "autumnnote-plus",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "uk.umd.js",
+      "asset_path_in_package": "dist/i18n/uk.umd.js",
+      "asset_sha256": "771fac717f4676f1f7eeeac5893bc9fc3f51884fce4e363ac36ded14e73a08bd",
+      "asset_size_bytes": 12797,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "name": "autumnnote-plus",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
       "asset_file": "marked-18.4.0.umd.js",
       "asset_path_in_package": "lib/marked.umd.js",
       "asset_sha256": "ab94b9fb8f0be18b3f0e3e25982653014149e36edde6a16367e327f10e273bdc",

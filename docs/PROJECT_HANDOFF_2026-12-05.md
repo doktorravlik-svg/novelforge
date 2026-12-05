@@ -151,6 +151,32 @@ CI проверяет код на GitHub runner. Он не заменяет Wind
 6. Run `python tools/local_test_runner.py --suite full`; then run live generation only against a disposable database. Confirm the report includes the actual KoboldCpp version and capability snapshot.
 7. Capture new screenshots for Obsidian, Paper and Sepia at normal and short viewport heights. Do not reuse the old screenshots as evidence for the new UI.
 
+### AutumnNote Plus integration (2026-12-05)
+
+**Редактор:** AutumnNote Plus v4.3.1 (MIT, 0 deps, vanilla JS WYSIWYG).
+- Файлы: `vendor/autumnnote.umd.js` (336 KB), `vendor/autumnnote.css` (81 KB), `vendor/uk.umd.js` (13 KB, украинский locale).
+- `<textarea id="editor">` заменён на `<div id="editor" class="autumnnote-editor">`.
+- `initEditor()` создаёт экземпляр с `bubbleToolbar:true`, `codeHighlight:false` (без CDN Prism).
+- `getEditorContent()` / `setEditorContent()` — обёртки над `getHTML()` / `setHTML()`.
+
+**Sheet style customizer** — панель настройки внешнего вида листа (кнопка `Aa Sheet style` в заголовке Candidate editor).
+- 5 параметров: фон листа (theme/sepia/paper/slate/oled), шрифт (serif/sans/mono), кегль (13–24px), интервал (1.5/1.75/2.0), ширина текста (680px/860px/100%).
+- Сохраняется в `localStorage["nf_editor_style"]`.
+- Цвета применяются через `editorInstance.updateOptions({ themeVars: { bg, text, "bg-toolbar", "statusbar-bg", "line-height" } })` — официальный API AutumnNote, без `!important`.
+- Типографика применяется через CSS-переменные `--ed-font/size/line/max-w` (через `root.setProperty()`).
+
+**CSP:** `style-src 'self' 'unsafe-inline'` — разрешает `root.setProperty()` для CSS-переменных. `script-src 'self'` остаётся строгим.
+
+**Исправленные баги:**
+- `cli.py:232,296` — `\\r` → `\r` (carriage return в streaming callback).
+- `koboldcpp_client.py` — `cancel()` теперь прерывает заблокированный `readline()` через `settimeout(0.5)` + `shutdown(SHUT_RD)` + `response.close()`.
+- `behavioral_scenarios.json` — добавлены `task` и `persist_state` в B01/B02.
+- `test_sillytavern_worker.py` — retry cleanup для Windows SQLite file lock.
+- `app.js:13` — `.join("\\n")` → `.join("\n")` (real newline в diagnostics).
+- `agents.js:295` — `.split(/\\r?\\n/)` → `.split(/\r?\n/)` (CR/LF в preview).
+- Глобальное правило кнопок: `button:not(.secondary):not(.danger):not(.an-btn):not([role="tab"]){color:#fff}` — исключает кнопки редактора и вкладки.
+- SVG-иконки AutumnNote: `color`, `fill`, `stroke` — все три переопределены для любой темы.
+
 ### Git boundary
 
 PR #3 remains open against `main`. Work only on `work/novelforge-output-contract-e1-e8`; do not modify `main` or merge the PR without explicit permission.
