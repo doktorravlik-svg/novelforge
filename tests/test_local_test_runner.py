@@ -91,7 +91,7 @@ class LocalTestRunnerTests(unittest.TestCase):
             source = Path(temp) / "runtime.jsonl"
             target = Path(temp) / "export.jsonl"
             source.write_text(json.dumps({"event": "provider_health_passed",
-                "timestamp": "2026-12-05T07:42:32Z"}) + "\\n", encoding="utf-8")
+                "timestamp": "2026-12-05T07:42:32Z"}) + "\n", encoding="utf-8")
             started = datetime(2026, 12, 5, 17, 2, tzinfo=timezone.utc)
             result = local_test_runner.export_diagnostics(source, target, run_started_at=started)
             self.assertFalse(result["fresh_for_run"])
