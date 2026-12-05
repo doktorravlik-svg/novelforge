@@ -11,3 +11,8 @@ backups/
 # Python cache
 __pycache__/
 *.py[cod]
+
+# Local diagnostic and test artifacts (may contain machine-specific metadata)
+data/runtime_diagnostics.jsonl
+data/runtime_diagnostics.jsonl.1
+data/local_test_runs/
