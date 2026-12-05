@@ -91,3 +91,7 @@ button:not(.secondary):not(.danger){color:#fff}
 .agent-role-output,.agent-role-output .item{min-width:0;overflow-wrap:anywhere}
 .candidate-result-preview{max-height:7.5em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .nav-pane{min-height:0;overflow:auto}
+
+#agentRoleStatus{min-width:0;overflow-wrap:anywhere}
+#agentRoleOutput{min-width:0;overflow-wrap:anywhere}
+.agent-role-progress,.agent-role-progress *{min-width:0;overflow-wrap:anywhere}
