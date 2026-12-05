@@ -3,8 +3,22 @@
     {
       "asset_file": "autumnnote.umd.js",
       "asset_path_in_package": "dist/autumnnote.umd.js",
-      "asset_sha256": "6d35bd93daae472c5f9c11d234da5f8f5374855629e47a94e776fa7741c8eeff",
-      "asset_size_bytes": 336115,
+      "asset_sha256": "9c088ef89444941c66c95282fedc5efaa37c6869a59aea2f2ee215f606964d7e",
+      "asset_size_bytes": 336684,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "name": "autumnnote-plus",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "autumnnote.css",
+      "asset_path_in_package": "dist/autumnnote.css",
+      "asset_sha256": "691ca594f99ff4c44cec57904d7ce5b5883c47824972d6aefe67da1564ab7e10",
+      "asset_size_bytes": 81414,
       "license": "MIT",
       "license_files": [
         "LICENSE"
