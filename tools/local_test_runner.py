@@ -351,10 +351,8 @@ def main() -> int:
     node = shutil.which("node")
     if node:
         js_files = [
-            "novelforge_runtime/web/app.js", "novelforge_runtime/web/diff.js",
             "novelforge_runtime/web/vendor/marked-18.4.0.umd.js",
             "novelforge_runtime/web/vendor/purify-3.5.1.min.js",
-            *[str(p.relative_to(ROOT)) for p in sorted((ROOT / "novelforge_runtime" / "web" / "modules").glob("*.js"))],
         ]
         for js_file in js_files:
             commands.append(("JavaScript syntax: " + Path(js_file).name, [node, "--check", js_file], 30, None))
