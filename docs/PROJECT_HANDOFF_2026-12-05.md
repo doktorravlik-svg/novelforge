@@ -251,3 +251,70 @@ AutumnNote остаётся локальным vanilla JS-пакетом без 
 ### Git boundary
 
 PR #3 остаётся open против `main`. Все изменения — только в `work/novelforge-output-contract-e1-e8`; `main` не менялся, PR не объединять без явного разрешения.
+
+
+---
+
+## 2026-12-05 continuation — fresh Windows run 19:42 and regression fixes
+
+**Analyzed run:** `data/local_test_runs/local-test-20261205-194250/`  
+**Report time:** 2026-12-05T17:42:50Z  
+**Environment:** Windows 11, Python 3.14.5, KoboldCpp 1.126.
+
+### Results
+
+- Automated: **31 passed / 5 failed / 1 skipped**.
+- Manual: **24 passed / 7 failed**.
+- KoboldCpp health passed; version **1.126** and capabilities `llm=true, jinja=true` were detected.
+- The model-response probe passed (non-empty response, 95 ms).
+- A real Writer run completed in 11.7 s and emitted `runtime_candidate_persisted`. This is evidence of a successful separate Writer request, but the dedicated disposable-DB live smoke still failed before SQLite read-back.
+
+### Automated failures and diagnosis
+
+1. **Vendor integrity / Local test runner self-tests / Standalone UI API**
+   - Local report found AutumnNote JS size **336684** vs manifest canonical **336115** (569-byte difference consistent with CRLF expansion).
+   - The local self-test also reported `.gitattributes` missing from `E:\\novel\\novelforge`, while the PR branch contains the required LF rules.
+   - This is evidence that the tested Windows working copy did not contain the expected checkout attributes/assets; do not weaken SHA-256 verification or accept both variants. The next report now records Git source revision and working-tree cleanliness so a stale/mixed checkout can be identified.
+2. **SSE cancellation**
+   - Windows socket-level test showed `cancel()` did not wake the blocked SSE reader within 2 seconds.
+   - Changed socket interruption from `SHUT_RD` to `SHUT_RDWR`; the request-owning thread still owns and closes the HTTPResponse in `finally`.
+   - Must be confirmed by the next Windows run and CI.
+3. **Live generation smoke**
+   - The failure was `ModuleNotFoundError` after the CLI health/init steps, at the in-process Adapter read-back import.
+   - Root cause: when launched as `tools/local_test_runner.py`, `sys.path[0]` may be `tools/` rather than the repository root on Windows.
+   - The smoke now inserts the resolved repository root into `sys.path` immediately before importing `novelforge_adapter.Adapter`. It still reads back through a fresh Adapter instance and disposable SQLite database.
+4. **One skipped check**
+   - Markdown DOM/XSS test skipped locally because `jsdom` is CI-only. Do not install dependencies or weaken CSP just to make the local runner pass.
+
+### Manual failures / follow-up
+
+- **M16:** Candidate Diff modes and selection isolation.
+- **M17:** Accept/reject lifecycle and exactly-once manuscript version changes.
+- **M18:** Manual immutable revision ancestry after restart.
+- **M24–M25:** Saved/unsaved Agent Report Markdown preview toggle and narrow/long-content layout.
+- **M30:** Backup manifest/hash and restore round-trip into a separate DB.
+- **M31:** Agent Report history, comparison, copy/export and persistence after restart.
+- **M15 note:** The case is marked passed, but the note reports that keyboard shortcuts reload the entire window and reset state. Treat M15 as **not accepted** until this contradiction is resolved; investigate Ctrl/Cmd+S, Ctrl/Cmd+K and Ctrl/Cmd+Enter, prevent browser defaults only for handled shortcuts, and ensure shortcut actions do not submit/reload the page.
+- Manual results are user-entered evidence, not CI verification. Keep these cases open until the exact failing behavior is reproduced and fixed.
+
+### Changes made after the run
+
+- `novelforge_runtime/koboldcpp_client.py`: Windows cancellation now shuts down both socket directions without closing the response from the cancelling thread.
+- `tools/local_test_runner.py`: live smoke explicitly adds the repository root before Adapter import; report environment includes `source_revision` and `working_tree_clean`.
+- `tests/test_local_test_runner.py`: added coverage for source snapshot metadata.
+- Commits:
+  - `0f8bf726` — Windows SSE socket interruption.
+  - `e768ba5a` — live smoke import path and source metadata.
+  - `ffa0b394` — source metadata test.
+
+### Verification status and next actions
+
+- The previous PR CI #1661 on the earlier HEAD completed **SUCCESS**.
+- No PR workflow run was yet visible for the new HEAD `ffa0b394593f5af3bbd422dcd480530073023231` at the time of this entry. Do not mark these new changes CI-verified yet.
+- Next: wait/check CI for the new HEAD; if it passes, ask for a fresh Windows run from the updated branch. The new report must contain `environment.source_revision` and `environment.working_tree_clean`.
+- Re-run `python tools/local_test_runner.py --suite full --live-generation` with the current branch checkout and verify: vendor integrity, SSE cancellation, live generation, exactly one Candidate read-back, and unchanged accepted-manuscript state.
+- Then reproduce and fix M15–M18, M24–M25, M30–M31; capture new screenshots after a full restart and Ctrl+F5.
+
+### Git boundary
+
+PR #3 remains open against `main`. Continue only on `work/novelforge-output-contract-e1-e8`; do not modify `main` or merge the PR without explicit permission.
