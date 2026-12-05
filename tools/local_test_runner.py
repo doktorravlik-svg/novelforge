@@ -332,7 +332,6 @@ def main() -> int:
         python_step("Provider registry and configuration", "tests/test_provider_runtime.py"),
         python_step("SSE streaming and cancellation", "tests/test_provider_streaming.py"),
         python_step("Standalone UI and API", "tests/test_standalone_web.py"),
-        python_step("UI JavaScript syntax and module contracts", "tests/test_authoring_ui_js.py"),
     ]
     if args.suite == "full":
         commands.extend([
@@ -363,6 +362,7 @@ def main() -> int:
 
     node = shutil.which("node")
     if node:
+        commands.append(python_step("UI JavaScript syntax and module contracts", "tests/test_authoring_ui_js.py"))
         js_files = [
             "novelforge_runtime/web/vendor/marked-18.4.0.umd.js",
             "novelforge_runtime/web/vendor/purify-3.5.1.min.js",
