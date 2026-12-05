@@ -51,7 +51,9 @@ Double-click `local_test_runner.bat` and choose:
 
 1. **Quick checks** — compile + focused Runtime/provider/UI/launcher tests; no model generation.
 2. **Full checks** — broader automated regression and diagnostic export; no model generation.
-3. **Full + LIVE provider generation** — same full checks plus one real request to the configured provider. The live test uses a disposable DB and removes it afterward.
+3. **Full + LIVE provider generation** — same full checks plus one real streaming request to the configured provider. The live test uses a disposable DB and removes it afterward.
+4. **Full + guided manual checklist** — full automation, then 28 guided Windows/browser cases. For each case choose P (pass), F (fail) or S (skip), then optionally enter a short evidence note. Results are saved in `report.json`.
+5. **Full + LIVE + guided** — combines the real streaming provider smoke with the 28 guided manual cases.
 
 Option 3 sends a short neutral prompt to the configured model and consumes inference time/VRAM. It never points at the user's configured story DB. Do not run it while the model server is still loading.
 
@@ -68,6 +70,7 @@ python tools\local_test_runner.py --suite full --live-generation
 Useful optional flags:
 
 - `--skip-ui-server-check` — do not probe an already-running local UI.
+- `--interactive-manual` — run and record the 28-case guided manual validation matrix. Each case is stored as `not_run`, `passed`, `failed` or `skipped`; a manual failure makes the overall result fail.
 - `--output-dir <folder>` — choose where reports are written.
 
 No dependencies are installed by the runner. The DOM-based Markdown security test runs locally only if `jsdom` is already available; CI installs it into a temporary runner directory. This is reported as **SKIPPED**, not silently treated as passed.
@@ -87,7 +90,8 @@ No dependencies are installed by the runner. The DOM-based Markdown security tes
 
 The runner performs:
 
-- Python compilation for Runtime, provider, diagnostics, Web API and Adapter entry modules.
+- Python compilation for Runtime, provider, diagnostics, Web API, Adapter and the local test runner itself.
+- Local test-runner self-tests, including secret redaction, diagnostic rotation/export and guided checklist result recording.
 - Windows launcher contract tests.
 - Standalone Runtime tests, including cancellation and diagnostics.
 - Provider registry/configuration and provider transport tests.
@@ -98,7 +102,7 @@ The runner performs:
 - In full mode: Agent Roles, Agent Report persistence, Canon Proposal, SQLite backup/restore, Runtime profiles, authoring lists, continuity, editorial review, output contract, migration, provenance, complete regression, compatibility and contract smoke checks.
 - Node syntax checks for the pinned local vendor scripts when Node is installed.
 - Optional current UI `/api/health` check if a server is already running.
-- Optional live generation + Candidate persistence/read-back in a temporary SQLite sandbox.
+- Optional live **streaming** generation + Candidate persistence/read-back in a temporary SQLite sandbox. This tests the actual configured provider's `/models` health and streaming chat path; it is not a live cancellation test.
 
 A passing automated suite does not prove browser rendering, GPU inference quality, or real socket cancellation against the currently loaded KoboldCPP model.
 
@@ -179,6 +183,20 @@ Run these after automated checks. Use a disposable branch/document for anything 
 - [ ] Run the test runner once more after reproducing an issue to capture the latest diagnostics.
 - [ ] Review the report before sharing it; do not share DB files, provider JSON, API keys, manuscript exports or raw screenshots containing private content.
 
+## Guided semi-automated validation
+
+The Windows runner's options 4 and 5 execute `GUIDED_MANUAL_CASES` from `tools/local_test_runner.py`. There are 28 numbered cases (M01–M28), each with:
+- area and test title;
+- exact actions to perform;
+- expected result;
+- recorded status (`passed`, `failed`, `skipped`, or `not_run`);
+- optional evidence/note (redacted and length-limited).
+
+The matrix covers startup, KoboldCPP readiness, Runtime/browser diagnostics, log export/rotation, three-panel UI, navigation races, Context Builder, profiles, Agent Roles/Pipeline, Candidate/Canon safety, live streaming, cancellation/retry, provider disconnect/recovery, Markdown Preview/XSS, CSP/network policy and clean shutdown.
+
+**Important:** the guided runner does not pretend to inspect a browser visually. It pauses and asks the tester to perform each action, then records the tester's result. For failures, put only a short symptom and request UID in the evidence note; do not paste prompts, generated prose, API keys or full stack traces.
+
+The `report.json` summary separates automated checks from manual outcomes. A failed manual case changes the overall result to `failed`; skipped manual cases produce `passed_with_warnings`. If guided mode was not selected, manual cases remain `not_run` and are not counted as automated passes.
 ## Output bundle
 
 Default output folder:
@@ -187,13 +205,13 @@ Default output folder:
 
 Expected files:
 
-- `report.json` — machine-readable PASS/FAIL/SKIPPED summary and manual checklist.
+- `report.json` — machine-readable PASS/FAIL/SKIPPED summary, 28 guided manual cases with statuses/evidence, and automated/manual totals.
 - `step_*.log` — bounded test output, with common secret patterns and user-home paths redacted.
-- `runtime_diagnostics_sanitized.jsonl` — allowlisted diagnostics; endpoint path and credentials removed.
+- `runtime_diagnostics_sanitized.jsonl` — allowlisted diagnostics; endpoint path and credentials removed; includes both active and rotated `.1` log when present.
 - `live_runtime_diagnostics.jsonl` — present only after optional live-provider test; generated from the privacy-safe Runtime logger.
 - `local-test-YYYYMMDD-HHMMSS.zip` — shareable report bundle.
 
-The runner does not include the story DB, provider configuration, API keys, prompt/context, raw model output or Candidate contents. The live generation's raw text is held in process memory only long enough to verify non-empty output and is not written into the report.
+The runner does not include the story DB, provider configuration, API keys, prompt/context, raw model output or Candidate contents. The live streaming generation's raw text is held in process memory only long enough to verify non-empty output and Candidate persistence; it is not written into the report.
 
 ## Result interpretation
 
