@@ -90,9 +90,10 @@ class OpenAICompatibleClient:
             event, response = active
             event.set()
         if response is not None:
-            # Interrupt the blocked read, but leave HTTPResponse ownership to
-            # the request thread. Closing it here races with iteration and can
-            # turn cancellation into AttributeError on response.fp.
+            # Interrupt real urllib socket reads without closing the response
+            # concurrently with its iterator. Lightweight test/custom response
+            # objects may not expose a socket; close those as a fallback.
+            sock = None
             try:
                 raw = getattr(getattr(response, "fp", None), "raw", None)
                 sock = getattr(raw, "_sock", None)
@@ -100,7 +101,12 @@ class OpenAICompatibleClient:
                     sock.settimeout(0.5)
                     sock.shutdown(socket.SHUT_RD)
             except (AttributeError, OSError):
-                pass
+                sock = None
+            if sock is None:
+                try:
+                    response.close()
+                except Exception:
+                    pass
         return True
 
     @staticmethod
