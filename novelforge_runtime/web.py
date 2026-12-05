@@ -605,7 +605,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         responded = isinstance(response, str) and bool(response.strip())
                         elapsed_ms = int((time.monotonic() - started) * 1000)
                         if diagnostics is not None:
-                            diagnostics.record("provider_probe_completed", provider=provider_name,
+                            diagnostics.record("provider_probe_completed", request_uid=request_uid, provider=provider_name,
                                 model=runtime.model, elapsed_ms=elapsed_ms,
                                 result_kind="non_empty" if responded else "empty")
                         self._send(200, {"ok": True, "provider_test": {
@@ -615,7 +615,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     except Exception as exc:
                         elapsed_ms = int((time.monotonic() - started) * 1000)
                         if diagnostics is not None:
-                            diagnostics.record("provider_probe_failed", provider=provider_name,
+                            diagnostics.record("provider_probe_failed", request_uid=request_uid, provider=provider_name,
                                 model=runtime.model, elapsed_ms=elapsed_ms,
                                 error_type=type(exc).__name__)
                         self._send(200, {"ok": True, "provider_test": {
