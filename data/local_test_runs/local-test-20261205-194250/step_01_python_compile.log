@@ -1,0 +1,6 @@
+COMMAND: python.exe -m py_compile novelforge_runtime/cli.py novelforge_runtime/runtime.py novelforge_runtime/koboldcpp_client.py novelforge_runtime/providers.py novelforge_runtime/diagnostics.py novelforge_runtime/web.py novelforge_runtime/agent_roles.py novelforge_adapter/__init__.py tools/local_test_runner.py
+
+STDOUT:
+
+
+STDERR:

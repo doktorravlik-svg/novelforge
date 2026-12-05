@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_canon_proposals.py
+
+STDOUT:
+
+
+STDERR:
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.230s
+
+OK

@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_standalone_runtime.py
+
+STDOUT:
+
+
+STDERR:
+........................
+----------------------------------------------------------------------
+Ran 24 tests in 0.047s
+
+OK
