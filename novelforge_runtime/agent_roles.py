@@ -139,7 +139,7 @@ class AgentRoleRunner:
         request_uid = request_uid or ("nfrole-" + uuid.uuid4().hex)
 
         if role_id == "writer":
-            writer_prompt = spec["instruction"] + "\\n\\nAUTHOR REQUEST:\\n" + prompt
+            writer_prompt = spec["instruction"] + "\n\nAUTHOR REQUEST:\n" + prompt
             result = self.runtime.generate(
                 branch_uid, writer_prompt, mode=mode, task=task, target_type=target_type,
                 target_uid=target_uid, title=title, pov_char=pov_char,
