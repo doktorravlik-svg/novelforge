@@ -98,9 +98,18 @@ class OpenAICompatibleClient:
                 raw = getattr(getattr(response, "fp", None), "raw", None)
                 sock = getattr(raw, "_sock", None)
                 if sock is not None:
-                    sock.settimeout(0.5)
-                    sock.shutdown(socket.SHUT_RDWR)
-            except (AttributeError, OSError):
+                    # Shutdown wakes a pending recv on POSIX. On Windows, closing
+                    # the underlying socket as well is needed to reliably release
+                    # a thread blocked in HTTPResponse's buffered readline().
+                    try:
+                        sock.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                    try:
+                        sock.close()
+                    except OSError:
+                        pass
+            except AttributeError:
                 sock = None
             if sock is None:
                 try:
