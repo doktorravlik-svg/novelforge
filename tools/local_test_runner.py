@@ -194,7 +194,9 @@ def check_local_ui_server() -> dict:
         return {"status": "skipped", "server_reachable": False, "reason": "Start NovelForge UI to include the live /api/health check"}
 
 def export_diagnostics(source: Path, destination: Path) -> dict:
-    if not source.is_file():
+    rotated = source.with_suffix(source.suffix + ".1")
+    existing_sources = [path for path in (rotated, source) if path.is_file()]
+    if not existing_sources:
         return {"status": "missing"}
     allowed = {
         "timestamp", "event", "request_uid", "endpoint", "model", "elapsed_ms",
@@ -204,31 +206,35 @@ def export_diagnostics(source: Path, destination: Path) -> dict:
     }
     rows = []
     malformed = 0
-    try:
-        source_lines = source.read_text(encoding="utf-8", errors="replace").splitlines()[-5000:]
-    except OSError:
-        return {"status": "unreadable"}
-    for line in source_lines:
+    for log_path in existing_sources:
         try:
-            item = json.loads(line)
-            if not isinstance(item, dict):
-                malformed += 1
-                continue
-            row = {key: item[key] for key in allowed if key in item}
-            if "endpoint" in row:
-                try:
-                    parsed = urlsplit(str(row["endpoint"]))
-                    host = parsed.hostname or ""
-                    if parsed.port:
-                        host += ":" + str(parsed.port)
-                    row["endpoint"] = parsed.scheme + "://" + host
-                except ValueError:
-                    row["endpoint"] = "[REDACTED_ENDPOINT]"
-            rows.append(row)
-        except json.JSONDecodeError:
+            source_lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
             malformed += 1
-    destination.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
-    return {"status": "exported", "events": len(rows), "malformed_lines": malformed}
+            continue
+        for line in source_lines:
+            try:
+                item = json.loads(line)
+                if not isinstance(item, dict):
+                    malformed += 1
+                    continue
+                row = {key: item[key] for key in allowed if key in item}
+                if "endpoint" in row:
+                    try:
+                        parsed = urlsplit(str(row["endpoint"]))
+                        host = parsed.hostname or ""
+                        if parsed.port:
+                            host += ":" + str(parsed.port)
+                        row["endpoint"] = parsed.scheme + "://" + host
+                    except ValueError:
+                        row["endpoint"] = "[REDACTED_ENDPOINT]"
+                rows.append(row)
+            except json.JSONDecodeError:
+                malformed += 1
+    rows = rows[-5000:]
+    destination.write_text("".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows), encoding="utf-8")
+    return {"status": "exported", "events": len(rows), "malformed_lines": malformed,
+            "rotated_file_included": rotated in existing_sources}
 
 def live_generation_smoke(out_dir: Path) -> dict:
     """Exercise the real provider and Candidate persistence in a disposable DB."""
@@ -376,7 +382,8 @@ def main() -> int:
         "novelforge_runtime/agent_roles.py", "novelforge_adapter/__init__.py",
     ]
     commands = [
-        python_step("Python compile", "-m", "py_compile", *py_compile_targets),
+        python_step("Python compile", "-m", "py_compile", *py_compile_targets, "tools/local_test_runner.py"),
+        python_step("Local test runner self-tests", "tests/test_local_test_runner.py"),
         python_step("Windows launcher contract", "tests/test_windows_launcher.py"),
         python_step("Standalone Runtime and diagnostics", "tests/test_standalone_runtime.py"),
         python_step("Provider registry and configuration", "tests/test_provider_runtime.py"),
