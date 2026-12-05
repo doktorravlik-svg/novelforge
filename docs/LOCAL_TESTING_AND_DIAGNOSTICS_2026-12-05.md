@@ -12,6 +12,23 @@ There is currently no separate `NOVELFORGE_DEBUG=1` switch. The privacy-limited 
 
 The launcher menu's basic **Check selected model provider and local files** action / CLI `health` checks the provider's model-list endpoint and reports core/registry file existence. It is not a complete database + generation integration test. The running UI's `/api/health` also exercises Adapter branch listing; the optional live test goes further by initializing an isolated database, generating once, and reading the Candidate back from SQLite.
 
+### Focused diagnostic capture
+
+There is deliberately no verbose `DEBUG=1` mode: operational diagnostics are already enabled by default and are restricted to safe metadata. To keep a test session separate from everyday logs, set a dedicated path before starting NovelForge and run the launcher from the same command window:
+
+```bat
+set NOVELFORGE_DIAGNOSTICS_PATH=%CD%\\data\\runtime_diagnostics_test.jsonl
+call novelforge_menu.bat
+```
+
+Run the test runner from that same command window so it exports the same log:
+
+```bat
+python tools\\local_test_runner.py --suite full --interactive-manual
+```
+
+Alternatively, pass `--diagnostics <file>` to the Runtime CLI. Do not enable prompt/body logging; it is intentionally unsupported.
+
 ### Runtime diagnostics already implemented
 
 - `novelforge_runtime/diagnostics.py` — bounded, privacy-preserving JSONL logger.
