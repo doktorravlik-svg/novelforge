@@ -4,7 +4,7 @@ import { renderMarkdownFragment } from "./markdown.js";
 export function createAgentFeature(deps) {
   const {
     api, $, esc, status, state, captureNavigationContext, isNavigationContextCurrent,
-    loadDrafts, loadDetails, loadCanonProposals, openDraft, showEditor,
+    loadDrafts, loadDetails, loadCanonProposals, openDraft, showEditor, getRuntimeProfileOverride,
   } = deps;
 
   function agentReportActionsMarkup() {
@@ -183,7 +183,7 @@ export function createAgentFeature(deps) {
   async function runPipelineStep(role, prompt, source, runBranch, runType, runTarget) {
     const uid = "pipeline-" + Date.now() + "-" + Math.random().toString(16).slice(2);
     state.activePipelineRequestUid = uid;
-    await api("/api/agent-roles/run", { role_id: role, branch_uid: runBranch, prompt, target_type: runType, target_uid: runTarget || null, source_draft_uid: source || null, mode: $("mode").value, request_uid: uid, include_notes: true, include_beats: false, stream: true });
+    await api("/api/agent-roles/run", { role_id: role, branch_uid: runBranch, prompt, target_type: runType, target_uid: runTarget || null, source_draft_uid: source || null, mode: $("mode").value, request_uid: uid, profile_override: getRuntimeProfileOverride(), include_notes: true, include_beats: false, stream: true });
     while (true) {
       const d = await api("/api/agent-roles/status?request_uid=" + encodeURIComponent(uid)), job = d.job;
       if (job.state === "completed") { state.activePipelineRequestUid = null; return { request_uid: uid, agent_role: job.agent_role }; }
@@ -271,7 +271,7 @@ export function createAgentFeature(deps) {
       state.activeRoleRequestUid = requestUid; state.currentAgentRequestUid = null; $("saveAgentReport").hidden = true;
       status("agentRoleStatus", "Preparing " + role + "…");
       $("agentRoleOutput").innerHTML = '<div class="empty">Role is preparing its context and connecting to the provider…</div>';
-      await api("/api/agent-roles/run", { role_id: role, branch_uid: runBranch, prompt, target_type: runTargetType, target_uid: runTargetUid, source_draft_uid: source || null, mode: $("mode").value, request_uid: requestUid, include_notes: true, include_beats: false, stream: true });
+      await api("/api/agent-roles/run", { role_id: role, branch_uid: runBranch, prompt, target_type: runTargetType, target_uid: runTargetUid, source_draft_uid: source || null, mode: $("mode").value, request_uid: requestUid, profile_override: getRuntimeProfileOverride(), include_notes: true, include_beats: false, stream: true });
       if (state.activeRoleRequestUid !== requestUid || !isNavigationContextCurrent(state, runContext)) { await api("/api/agent-roles/cancel", { request_uid: requestUid }); return; }
       let job = null;
       while (true) {
