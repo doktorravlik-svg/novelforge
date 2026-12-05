@@ -121,6 +121,10 @@ Run these after automated checks. Use a disposable branch/document for anything 
 ### C. Writing and Candidate integrity
 
 - [ ] Create a disposable branch and Freeform document.
+- [ ] Open Context Preview; verify estimated token budget, included blocks and dropped records are plausible and no unrelated branch content is included.
+- [ ] Switch Runtime profiles; verify the active profile and sampling parameters match the selected profile.
+- [ ] Run Planner and Writer Agent Roles; verify Writer creates a Candidate while review roles return reports only.
+- [ ] Run a short Agent Pipeline; verify stages are sequential, progress is visible and cancellation stops remaining stages.
 - [ ] Generate a short Candidate; verify the Candidate appears in the correct target.
 - [ ] Verify generation alone does not alter the accepted manuscript.
 - [ ] Inspect unified and side-by-side Diff; additions/deletions and line markers must remain aligned.
