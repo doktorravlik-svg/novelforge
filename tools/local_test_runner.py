@@ -47,6 +47,53 @@ MANUAL_CHECKLIST = [
     "Check browser DevTools Console and Network: no CSP violations, missing assets, failed module loads or unexpected external requests.",
     "Close NovelForge normally; confirm the process exits and the diagnostic log is readable JSONL.",
 ]
+GUIDED_MANUAL_CASES = [
+    {"id":"M01","area":"Startup","title":"KoboldCPP model readiness","steps":"Start KoboldCPP, wait for model loading to finish, and open its local API/model status.","expected":"The intended model is loaded; the configured API endpoint responds; no model-loading error remains."},
+    {"id":"M02","area":"Startup","title":"Windows launcher startup","steps":"Double-click novelforge_menu.bat, choose Start Authoring UI, and wait for the browser.","expected":"Python starts without traceback; UI opens on 127.0.0.1:8765; server remains running."},
+    {"id":"M03","area":"Startup","title":"Provider health","steps":"Check the NovelForge connection indicator and run the launcher provider health action.","expected":"Adapter is ready; expected provider/model is reported; connected state agrees with KoboldCPP."},
+    {"id":"M04","area":"Diagnostics","title":"Runtime log capture","steps":"Open Runtime diagnostics, trigger one harmless health check and one short test generation, then inspect data/runtime_diagnostics.jsonl.","expected":"Valid JSONL contains timestamps, request UID, provider/model, elapsed time and lifecycle events; no prompt, output, context or credentials."},
+    {"id":"M05","area":"Diagnostics","title":"Browser error capture","steps":"Open DevTools Console; inspect normal requests and confirm UI diagnostic events appear after a controlled recoverable API failure.","expected":"Only error type, source filename, line/column and HTTP status are logged; no message, stack, request body or response body."},
+    {"id":"M06","area":"Diagnostics","title":"Diagnostic rotation and export","steps":"Run the test runner and inspect report.json, sanitized JSONL, step logs and ZIP. If testing rotation, use a disposable diagnostics file only.","expected":"Export is valid JSONL; secrets, home paths and endpoint paths are absent; rotated events are retained; ZIP contains no database/config/manuscript."},
+    {"id":"M07","area":"UI","title":"Three-panel layout","steps":"Open a branch and document. Inspect Navigator, Writing Surface and Inspector; resize both splitters.","expected":"All three panes render; minimum/maximum widths hold; no overlap, blank panel or stuck splitter."},
+    {"id":"M08","area":"UI","title":"Pane visibility and Zen mode","steps":"Collapse and restore Navigator and Inspector; toggle Zen mode; repeat twice.","expected":"Workspace remains usable; pane state and focus restore; no JavaScript error."},
+    {"id":"M09","area":"UI","title":"Themes and session restore","steps":"Switch Obsidian, Paper and Sepia; change pane widths and selected target; reload the page.","expected":"Theme, widths, branch, target and selected writing view restore without stale data."},
+    {"id":"M10","area":"UI","title":"Navigation race guard","steps":"Start a generation or Agent Role, immediately switch branch and target, then wait for the original request to finish/cancel.","expected":"Old output is discarded; new target remains selected; no Candidate/Report is attached to the wrong branch."},
+    {"id":"M11","area":"Context","title":"Context Preview scope","steps":"Open Context Preview for a disposable scene; compare included records, token estimate and dropped items with the selected branch.","expected":"Only eligible records from the selected branch/target appear; token and dropped counts are plausible."},
+    {"id":"M12","area":"Profiles","title":"Runtime profile selection","steps":"Switch between available Runtime profiles, inspect the active profile and run a short generation for each.","expected":"Selected profile name and sampling parameters match the profile file; no stale profile leaks into the next request."},
+    {"id":"M13","area":"Writing","title":"Writer versus review Agent Roles","steps":"Run Writer once and run Planner/Continuity Editor/Line Editor/Reader separately on a disposable target.","expected":"Writer creates a Candidate; review roles create reports only and do not mutate manuscript or Canon."},
+    {"id":"M14","area":"Writing","title":"Agent Pipeline sequence","steps":"Run a short Pipeline; observe stage order/progress; cancel one run before completion.","expected":"Stages execute sequentially; progress advances; cancellation prevents later stages and leaves no partial accepted text."},
+    {"id":"M15","area":"Candidate","title":"Candidate creation integrity","steps":"Generate a short Candidate in a disposable branch; compare accepted manuscript and state version before/after.","expected":"Exactly one Candidate is stored; accepted manuscript/state version is unchanged by generation alone."},
+    {"id":"M16","area":"Candidate","title":"Diff modes and selection","steps":"Open the Candidate Diff in each available mode; select another Candidate and switch targets.","expected":"Insertions/deletions and line markers align; selection does not leak to another target."},
+    {"id":"M17","area":"Candidate","title":"Accept and reject lifecycle","steps":"Accept one disposable Candidate once; reject a different Candidate; inspect manuscript/version/history after each action.","expected":"Accept changes accepted text/version exactly once; reject changes Candidate status only; no accidental double-apply."},
+    {"id":"M18","area":"Candidate","title":"Manual revision ancestry","steps":"Edit a Candidate manually, save as a revision, restart NovelForge and inspect its parent/child history.","expected":"New immutable revision is linked to the intended parent and remains available after restart."},
+    {"id":"M19","area":"KoboldCPP","title":"Real streaming generation","steps":"Run a short and then a longer generation with streaming enabled; watch progress and UI responsiveness.","expected":"Text/progress arrives incrementally; UI stays responsive; final Candidate is persisted once."},
+    {"id":"M20","area":"KoboldCPP","title":"Cancel active inference","steps":"Start a long generation and cancel while the model is actively waiting/streaming, not after it completes.","expected":"Same request UID records cancellation; socket/request closes; no partial Candidate is persisted or accepted."},
+    {"id":"M21","area":"KoboldCPP","title":"Retry after cancellation","steps":"Immediately retry generation on the same disposable target after M20.","expected":"Exactly one new Candidate appears; cancelled response does not overwrite or reappear."},
+    {"id":"M22","area":"KoboldCPP","title":"Provider disconnect and recovery","steps":"Stop KoboldCPP, attempt one request, restart KoboldCPP and repeat the request.","expected":"First request gives a recoverable connection error; second succeeds; UI/server do not crash."},
+    {"id":"M23","area":"KoboldCPP","title":"Timeout behavior","steps":"If safe, test connection timeout and socket inactivity timeout separately; distinguish a stalled socket from slow but active token streaming.","expected":"Connect timeout and read timeout are reported as distinct failures; no false timeout while data continues."},
+    {"id":"M24","area":"Reports","title":"Markdown Preview toggle","steps":"Open saved and unsaved Agent Reports; switch Plain text → Preview → Plain text repeatedly.","expected":"Plain text is default; toggle preserves report text, copy/export and saved report state."},
+    {"id":"M25","area":"Reports","title":"Markdown layout","steps":"Preview headings, lists, tables, blockquotes, links, inline code and fenced code; repeat at narrow/mobile width and with a long report.","expected":"Content is readable; code/table overflow is contained; no horizontal page overflow or lost text."},
+    {"id":"M26","area":"Security","title":"Markdown hostile content","steps":"Use a disposable test report containing raw HTML, script, SVG, MathML, iframe, image and javascript:/data:/vbscript: links.","expected":"No script executes; active tags/images are absent; unsafe links have no active href; raw HTML is inert text."},
+    {"id":"M27","area":"Security","title":"CSP and network policy","steps":"Inspect DevTools Console and Network while loading and using the UI.","expected":"No CSP violations, missing assets, mixed content, CDN/analytics calls or unexpected external requests."},
+    {"id":"M28","area":"Shutdown","title":"Clean shutdown and artifacts","steps":"Close browser, stop server with Ctrl+C, run the test runner and inspect generated report/ZIP.","expected":"Python exits; JSONL is valid; report has correct statuses; no DB, provider secrets, prompt or manuscript is bundled."}
+]
+
+def collect_manual_results(cases, input_fn=input, output_fn=print):
+    results = []
+    for case in cases:
+        output_fn("\\n[%s] %s — %s" % (case["id"], case["area"], case["title"]))
+        output_fn("Шаги: " + case["steps"])
+        output_fn("Ожидается: " + case["expected"])
+        while True:
+            answer = input_fn("Результат [P=passed / F=failed / S=skipped]: ").strip().lower()
+            if answer in ("p", "passed", "f", "failed", "s", "skipped"):
+                break
+            output_fn("Введите P, F или S.")
+        status = {"p":"passed","passed":"passed","f":"failed","failed":"failed","s":"skipped","skipped":"skipped"}[answer]
+        note = input_fn("Примечание/evidence (Enter — пропустить): ").strip()
+        results.append({**case, "status": status, "note": redact(note)[:500]})
+    return results
+
 
 def redact(value: str) -> str:
     text = str(value)
@@ -240,7 +287,7 @@ def live_generation_smoke(out_dir: Path) -> dict:
             "generate", "--branch", branch, "--target-type", "freeform",
             "--target", document_uid, "--mode", "Universal",
             "--prompt", "Write a short original scene (about 100 words) in which a traveler enters a quiet library. Return prose only.",
-            "--title", "Disposable Local Test",
+            "--title", "Disposable Local Test", "--stream",
         ], 660)
         if generated.returncode != 0:
             return {"status": "failed", "stage": "generation", "exit_code": generated.returncode,
@@ -290,6 +337,8 @@ def main() -> int:
     parser.add_argument("--live-generation", action="store_true",
                         help="opt in to a real KoboldCPP/provider request using a temporary disposable DB")
     parser.add_argument("--skip-ui-server-check", action="store_true")
+    parser.add_argument("--interactive-manual", action="store_true",
+                        help="run the guided Windows/browser checklist and record each manual result")
     args = parser.parse_args()
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -313,6 +362,7 @@ def main() -> int:
         },
         "checks": [],
         "manual_checklist": MANUAL_CHECKLIST,
+        "manual_tests": [{**case, "status": "not_run", "note": ""} for case in GUIDED_MANUAL_CASES],
     }
 
     vendor = verify_vendor_assets()
@@ -387,8 +437,11 @@ def main() -> int:
     if not args.skip_ui_server_check:
         report["checks"].append({"name": "Running local UI health endpoint", **check_local_ui_server()})
     if args.live_generation:
-        report["checks"].append({"name": "Live provider generation + Candidate SQLite read-back",
+        report["checks"].append({"name": "Live provider streaming generation + Candidate SQLite read-back",
                                  **live_generation_smoke(out_dir)})
+
+    if args.interactive_manual:
+        report["manual_tests"] = collect_manual_results(GUIDED_MANUAL_CASES)
 
     diagnostics_source = Path(os.environ.get("NOVELFORGE_DIAGNOSTICS_PATH", str(DEFAULT_DIAGNOSTICS))).expanduser()
     diagnostics_export = export_diagnostics(diagnostics_source, out_dir / "runtime_diagnostics_sanitized.jsonl")
@@ -399,9 +452,15 @@ def main() -> int:
         "timeout": sum(1 for x in report["checks"] if x["status"] == "timeout"),
         "warning": sum(1 for x in report["checks"] if x["status"] == "warning"),
         "skipped": sum(1 for x in report["checks"] if x["status"] == "skipped"),
+        "manual_passed": sum(1 for x in report["manual_tests"] if x["status"] == "passed"),
+        "manual_failed": sum(1 for x in report["manual_tests"] if x["status"] == "failed"),
+        "manual_skipped": sum(1 for x in report["manual_tests"] if x["status"] == "skipped"),
+        "manual_not_run": sum(1 for x in report["manual_tests"] if x["status"] == "not_run"),
     }
-    report["overall"] = "failed" if report["summary"]["failed"] or report["summary"]["timeout"] else (
-        "passed_with_warnings" if report["summary"]["warning"] or report["summary"]["skipped"] else "passed"
+    report["overall"] = "failed" if (report["summary"]["failed"] or report["summary"]["timeout"]
+        or report["summary"]["manual_failed"]) else (
+        "passed_with_warnings" if (report["summary"]["warning"] or report["summary"]["skipped"]
+        or report["summary"]["manual_skipped"]) else "passed"
     )
     (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -412,7 +471,8 @@ def main() -> int:
                 archive.write(item, arcname=out_dir.name + "/" + item.name)
     print("")
     print("Overall: " + report["overall"])
-    print("Passed: {passed}; failed: {failed}; timeout: {timeout}; warning: {warning}; skipped: {skipped}".format(**report["summary"]))
+    print("Automated: passed {passed}; failed {failed}; timeout {timeout}; warning {warning}; skipped {skipped}".format(**report["summary"]))
+    print("Manual: passed {manual_passed}; failed {manual_failed}; skipped {manual_skipped}; not run {manual_not_run}".format(**report["summary"]))
     print("Report: " + str(out_dir / "report.json"))
     print("Bundle: " + str(bundle))
     return 1 if report["overall"] == "failed" else 0
