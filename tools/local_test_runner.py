@@ -293,7 +293,7 @@ def live_generation_smoke(out_dir: Path) -> dict:
             "generate", "--branch", branch, "--target-type", "freeform",
             "--target", document_uid, "--mode", "Universal",
             "--prompt", "Write a short original scene (about 100 words) in which a traveler enters a quiet library. Return prose only.",
-            "--title", "Disposable Local Test", "--stream",
+            "--title", "Disposable Local Test", "--stream", "--quiet-stream",
         ], 660)
         if generated.returncode != 0:
             return {"status": "failed", "stage": "generation", "exit_code": generated.returncode,
