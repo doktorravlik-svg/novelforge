@@ -4,7 +4,7 @@ import { renderMarkdownFragment } from "./markdown.js";
 export function createAgentFeature(deps) {
   const {
     api, $, esc, status, state, captureNavigationContext, isNavigationContextCurrent,
-    loadDrafts, loadDetails, loadCanonProposals,
+    loadDrafts, loadDetails, loadCanonProposals, openDraft, showEditor,
   } = deps;
 
   function agentReportActionsMarkup() {
@@ -287,10 +287,23 @@ export function createAgentFeature(deps) {
       const result = job.agent_role;
       if (result.kind === "candidate") {
         state.currentAgentRequestUid = null; $("saveAgentReport").hidden = true;
-        const draft = result.result?.result?.draft_uid || result.result?.draft_uid || "ready";
-        status("agentRoleStatus", "Writer created Candidate · " + draft);
-        $("agentRoleOutput").innerHTML = '<div class="item"><b>Candidate created</b><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p><pre>' + esc(JSON.stringify(result.result, null, 2)) + '</pre></div>';
+        const draftUid = result.result?.result?.draft_uid || result.result?.draft_uid || result.result?.candidate?.draft_uid || null;
         await loadDrafts();
+        const candidate = draftUid ? await openDraft(draftUid) : null;
+        if (candidate) showEditor();
+        const versionLabel = candidate?.version_no ? "Candidate v" + candidate.version_no + " created" : "Candidate created";
+        const preview = candidate?.content ? candidate.content.split(/\\r?\\n/).slice(0, 3).join("\\n") : "";
+        status("agentRoleStatus", versionLabel + (draftUid ? " · " + draftUid : ""));
+        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(versionLabel) + '</b><span class="pill">Not accepted</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p>' +
+          (preview ? '<pre class="draft candidate-result-preview">' + esc(preview) + '</pre>' : '<p class="muted">The Candidate was created. Open it in the editor to inspect its text.</p>') +
+          (draftUid ? '<button type="button" class="secondary" data-open-created-candidate>Open in editor</button>' : '') +
+          '<details><summary>Technical details</summary><pre>' + esc(JSON.stringify(result.result, null, 2)) + '</pre></details></div>';
+        const openButton = $("agentRoleOutput").querySelector("[data-open-created-candidate]");
+        if (openButton) openButton.onclick = async () => {
+          const opened = await openDraft(draftUid);
+          if (opened) { showEditor(); status("agentRoleStatus", "Candidate opened in the editor"); }
+          else status("agentRoleStatus", "Candidate is not available for the current target", true);
+        };
       } else {
         state.currentAgentRequestUid = result.request_uid; $("saveAgentReport").hidden = false; $("saveAgentReport").disabled = false;
         status("agentRoleStatus", "Report ready · not saved to project state");
