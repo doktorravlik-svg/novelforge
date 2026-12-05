@@ -220,6 +220,27 @@ class StandaloneRuntimeTests(unittest.TestCase):
         self.assertEqual(kwargs["mode"], "Universal")
         self.assertEqual(len(client.calls), 1)
 
+    def test_runtime_stage_diagnostics_are_content_free(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "runtime.jsonl"
+            diagnostics = RuntimeDiagnostics(path)
+            client = _FakeClient("PRIVATE GENERATED STORY")
+            client.diagnostics = diagnostics
+            runtime = NovelForgeRuntime(_FakeAdapter(), client, self.core, "local-model",
+                                        profile={"max_tokens": 8192})
+            runtime.generate("branch-1", "PRIVATE USER PROMPT")
+            rows = diagnostics.snapshot(20)["events"]
+            names = [row["event"] for row in rows]
+            self.assertIn("runtime_generation_started", names)
+            self.assertIn("runtime_context_built", names)
+            self.assertIn("runtime_candidate_persisted", names)
+            context = next(row for row in rows if row["event"] == "runtime_context_built")
+            self.assertEqual(context["context_tokens"], 12)
+            self.assertEqual(context["context_blocks"], 1)
+            raw = path.read_text(encoding="utf-8")
+            self.assertNotIn("PRIVATE USER PROMPT", raw)
+            self.assertNotIn("PRIVATE GENERATED STORY", raw)
+
     def test_scene_revision_uses_selected_draft_as_context_and_parent(self):
         adapter = _FakeAdapter()
         runtime = NovelForgeRuntime(adapter, _FakeClient("A revised scene."),
@@ -313,6 +334,7 @@ class StandaloneRuntimeTests(unittest.TestCase):
             self.assertEqual(len(snapshot["events"]), 1)
             self.assertEqual(snapshot["events"][0]["request_uid"], "req-1")
             self.assertEqual(snapshot["events"][0]["elapsed_ms"], 123)
+            self.assertEqual(snapshot["events"][0]["endpoint"], "http://127.0.0.1:5001")
 
     def test_diagnostics_io_failure_never_breaks_generation(self):
         with tempfile.TemporaryDirectory() as tmp:
