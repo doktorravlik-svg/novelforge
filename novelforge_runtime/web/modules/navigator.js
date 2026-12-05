@@ -6,7 +6,13 @@ export function createNavigator(deps) {
     cancelActiveRoleForNavigation, loadDrafts, loadDetails, loadTimeline, loadChapterBoard,
     ask,
   } = deps;
+  const advanceNavigationContext = deps.advanceNavigationContext || (current => {
+    current.navigationEpoch = (Number(current.navigationEpoch) || 0) + 1;
+  });
 
+  /* NAVIGATION_DEPENDENCIES */
+  const _unused = null;
+  /* END_NAVIGATION_DEPENDENCIES */
   async function loadBranches() {
     const d = await api("/api/branches");
     $("branches").innerHTML = d.branches.length
@@ -56,7 +62,10 @@ export function createNavigator(deps) {
   }
 
   async function selectHierarchyTarget(type, uid) {
-    if (type !== state.targetType || uid !== state.targetUid) await cancelActiveRoleForNavigation();
+    if (type !== state.targetType || uid !== state.targetUid) {
+      advanceNavigationContext(state);
+      await cancelActiveRoleForNavigation();
+    }
     state.targetType = type;
     state.targetUid = uid;
     saveUIPrefs();
@@ -88,7 +97,10 @@ export function createNavigator(deps) {
   }
 
   async function selectDocument(uid) {
-    if (state.targetType !== "freeform" || uid !== state.targetUid) await cancelActiveRoleForNavigation();
+    if (state.targetType !== "freeform" || uid !== state.targetUid) {
+      advanceNavigationContext(state);
+      await cancelActiveRoleForNavigation();
+    }
     state.documentUid = uid;
     state.targetType = "freeform";
     state.targetUid = uid;
