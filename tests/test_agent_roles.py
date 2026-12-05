@@ -105,10 +105,12 @@ class AgentRoleTests(unittest.TestCase):
         self.assertFalse(result["mutates_manuscript"])
 
     def test_writer_delegates_to_existing_candidate_generation(self):
-        result = self.runner.run("writer", "branch-1", "Write the next scene.")
+        result = self.runner.run("writer", "branch-1", "Write the next scene.",
+                                profile_override={"temperature": 1.2})
         self.assertEqual(result["kind"], "candidate")
         self.assertTrue(result["candidate_created"])
         self.assertEqual(self.runtime.writer_calls[0][1]["agent_role"], "writer")
+        self.assertEqual(self.runtime.writer_calls[0][1]["profile_override"], {"temperature": 1.2})
         writer_prompt = self.runtime.writer_calls[0][0][1]
         self.assertIn("AUTHOR REQUEST:", writer_prompt)
         self.assertIn("reasonable, reversible assumptions", writer_prompt)
