@@ -13,7 +13,9 @@ from urllib.parse import urlsplit
 
 class RuntimeDiagnostics:
     ALLOWED = {"event", "request_uid", "endpoint", "model", "elapsed_ms",
-               "http_status", "error_type", "cancelled"}
+               "http_status", "error_type", "cancelled", "provider", "profile",
+               "stream", "context_tokens", "context_blocks", "context_dropped",
+               "target_type", "task", "stage", "result_kind"}
 
     def __init__(self, path, max_bytes=512 * 1024):
         self.path = Path(path).expanduser()
@@ -27,12 +29,12 @@ class RuntimeDiagnostics:
             value = fields.get(key)
             if value is None:
                 continue
-            if key in ("elapsed_ms", "http_status"):
+            if key in ("elapsed_ms", "http_status", "context_tokens", "context_blocks", "context_dropped"):
                 try:
-                    value = int(value)
+                    value = max(0, int(value)) if key.startswith("context_") else int(value)
                 except (TypeError, ValueError):
                     continue
-            elif key == "cancelled":
+            elif key in ("cancelled", "stream"):
                 value = bool(value)
             else:
                 value = str(value)[:160]
@@ -45,7 +47,8 @@ class RuntimeDiagnostics:
                         host = parsed.hostname or ""
                         if parsed.port:
                             host += ":" + str(parsed.port)
-                        value = parsed.scheme + "://" + host + parsed.path
+                        # Keep only scheme + authority. Paths may contain deployment-specific secrets.
+                        value = parsed.scheme + "://" + host
                     except ValueError:
                         value = "invalid-endpoint"
             row[key] = value
