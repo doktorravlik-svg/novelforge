@@ -46,7 +46,8 @@ export function normalizeUIPreferences(value) {
     branchUid: typeof input.branchUid === "string" ? input.branchUid : "",
     targetType: ["scene", "chapter", "freeform"].includes(input.targetType) ? input.targetType : "",
     targetUid: typeof input.targetUid === "string" ? input.targetUid : "",
-    writingView: WRITING_VIEWS.has(input.writingView) ? input.writingView : "editor",\n    runtimeProfile: typeof input.runtimeProfile === "string" && input.runtimeProfile.trim().length <= 64 ? input.runtimeProfile : "stable",
+    writingView: WRITING_VIEWS.has(input.writingView) ? input.writingView : "editor",
+    runtimeProfile: typeof input.runtimeProfile === "string" && input.runtimeProfile.trim().length <= 64 ? input.runtimeProfile : "stable",
   };
 }
 
