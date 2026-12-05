@@ -224,6 +224,26 @@ class AuthoringWebTests(unittest.TestCase):
         with urlopen(req, timeout=3) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
 
+    def test_health_exposes_koboldcpp_version_and_records_safe_capabilities(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.provider_name = "koboldcpp"
+            self.runtime.client.diagnostics = diagnostics
+            self.runtime.client.version_info = lambda: {
+                "available": True, "version": "1.126",
+                "capabilities": {"llm": True, "vision": False, "jinja": True}
+            }
+            status, payload = self.request("/api/health")
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["provider"]["version_info"]["version"], "1.126")
+            self.assertEqual(payload["koboldcpp"]["version_info"]["version"], "1.126")
+            event = diagnostics.snapshot()["events"][-1]
+            self.assertEqual(event["event"], "provider_version_detected")
+            self.assertEqual(event["provider_version"], "1.126")
+            self.assertEqual(event["provider_capabilities"], "jinja,llm")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("PRIVATE", raw)
+
     def test_browser_diagnostics_endpoint_records_only_allowlisted_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
