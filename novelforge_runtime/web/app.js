@@ -115,7 +115,7 @@ $("generate").onclick=async()=>{
   requestUid="ui-"+Date.now()+"-"+Math.random().toString(16).slice(2);uiState.activeRequestUid=requestUid;
   status("genStatus","Generating…");
   const selectedDraft=$("revision").value;
-  const d=await api("/api/generate",{branch_uid:context.branch,target_type:context.targetType,target_uid:context.targetUid,prompt,mode:$("mode").value,selected_draft_uid:selectedDraft||null,request_uid:requestUid});
+  const d=await api("/api/generate",{branch_uid:context.branch,target_type:context.targetType,target_uid:context.targetUid,prompt,mode:$("mode").value,selected_draft_uid:selectedDraft||null,request_uid:requestUid,profile_override:getRuntimeProfileOverride()});
   if(!isNavigationContextCurrent(uiState,context)||uiState.activeRequestUid!==requestUid)return;
   status("genStatus","Candidate created · "+(d.generation.result?.draft_uid||"ready"));
   await loadDrafts();await loadTimeline();
@@ -129,10 +129,10 @@ $("generate").onclick=async()=>{
 $("cancelGenerate").onclick=async()=>{if(!uiState.activeRequestUid)return;try{const r=await api("/api/generate/cancel",{request_uid:uiState.activeRequestUid});status("genStatus",r.cancelled?"Cancellation requested…":"Request is no longer active")}catch(e){status("genStatus",e.message,true)}};
 $("refreshTimeline").onclick=loadTimeline;
 
-const uiKey=UI_STORAGE_KEY;function saveUIPrefs(){try{const w=$("workspace");writeUIPreferences(localStorage,uiKey,{nav:w.classList.contains("nav-collapsed"),inspector:w.classList.contains("inspector-collapsed"),zen:w.classList.contains("zen-mode"),theme:document.documentElement.dataset.theme||"obsidian",tab:uiState.inspectorTab,navWidth:uiState.navWidth,inspectorWidth:uiState.inspectorWidth,branchUid:uiState.branch||null,targetType:uiState.targetType||null,targetUid:uiState.targetUid||null,writingView:uiState.writingView})}catch(e){}}
+const uiKey=UI_STORAGE_KEY;function saveUIPrefs(){try{const w=$("workspace");writeUIPreferences(localStorage,uiKey,{nav:w.classList.contains("nav-collapsed"),inspector:w.classList.contains("inspector-collapsed"),zen:w.classList.contains("zen-mode"),theme:document.documentElement.dataset.theme||"obsidian",tab:uiState.inspectorTab,navWidth:uiState.navWidth,inspectorWidth:uiState.inspectorWidth,branchUid:uiState.branch||null,targetType:uiState.targetType||null,targetUid:uiState.targetUid||null,writingView:uiState.writingView,runtimeProfile:uiState.runtimeProfile})}catch(e){}}
 function setInspectorTab(name,focus=false){uiState.inspectorTab=name;document.querySelectorAll("[data-inspector-tab]").forEach(x=>{const a=x.dataset.inspectorTab===name;x.setAttribute("aria-selected",String(a));x.tabIndex=a?0:-1});document.querySelectorAll("[data-inspector-panel]").forEach(x=>{const a=x.dataset.inspectorPanel===name;x.classList.toggle("active",a);x.hidden=!a});if(focus)document.querySelector('[data-inspector-tab="'+name+'"]')?.focus();saveUIPrefs()}
 function applyPaneWidths(){const w=$("workspace");w.style.setProperty("--nav-width",uiState.navWidth+"px");w.style.setProperty("--inspector-width",uiState.inspectorWidth+"px");$("navResize").setAttribute("aria-valuenow",String(uiState.navWidth));$("inspectorResize").setAttribute("aria-valuenow",String(uiState.inspectorWidth))}
-function loadUIPrefs(){const p=readUIPreferences(localStorage,uiKey);uiState.restoredSession={branchUid:p.branchUid,targetType:p.targetType,targetUid:p.targetUid};uiState.writingView=p.writingView;uiState.navWidth=p.navWidth;uiState.inspectorWidth=p.inspectorWidth;applyPaneWidths();const w=$("workspace");w.classList.toggle("nav-collapsed",p.nav);w.classList.toggle("inspector-collapsed",p.inspector);w.classList.toggle("zen-mode",p.zen);document.documentElement.dataset.theme=p.theme;$("themeSelect").value=p.theme;setInspectorTab(p.tab)}
+function loadUIPrefs(){const p=readUIPreferences(localStorage,uiKey);uiState.restoredSession={branchUid:p.branchUid,targetType:p.targetType,targetUid:p.targetUid};uiState.writingView=p.writingView;uiState.runtimeProfile=p.runtimeProfile;uiState.navWidth=p.navWidth;uiState.inspectorWidth=p.inspectorWidth;applyPaneWidths();const w=$("workspace");w.classList.toggle("nav-collapsed",p.nav);w.classList.toggle("inspector-collapsed",p.inspector);w.classList.toggle("zen-mode",p.zen);document.documentElement.dataset.theme=p.theme;$("themeSelect").value=p.theme;setInspectorTab(p.tab)}
 applyWritingView();
 document.querySelectorAll("[data-inspector-tab]").forEach(x=>{x.onclick=()=>setInspectorTab(x.dataset.inspectorTab);x.onkeydown=e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const a=[...document.querySelectorAll("[data-inspector-tab]")],i=a.indexOf(x),n=e.key==="Home"?0:e.key==="End"?a.length-1:(i+(e.key==="ArrowRight"?1:-1)+a.length)%a.length;setInspectorTab(a[n].dataset.inspectorTab,true)}});
 $("toggleNavigator").onclick=()=>{$("workspace").classList.toggle("nav-collapsed");saveUIPrefs()};
@@ -142,6 +142,26 @@ function resizePane(which,value){if(which==="nav")uiState.navWidth=Math.max(200,
 function wireResize(id,which){const el=$(id);let dragging=false;el.addEventListener("pointerdown",e=>{dragging=true;el.setPointerCapture(e.pointerId);e.preventDefault()});el.addEventListener("pointermove",e=>{if(!dragging)return;const rect=$("workspace").getBoundingClientRect();resizePane(which,which==="nav"?e.clientX-rect.left-12:rect.right-12-e.clientX)});const stop=()=>{if(dragging){dragging=false;saveUIPrefs()}};el.addEventListener("pointerup",stop);el.addEventListener("pointercancel",stop);el.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const current=which==="nav"?uiState.navWidth:uiState.inspectorWidth,step=e.shiftKey?32:12;const value=e.key==="Home"?(which==="nav"?200:280):e.key==="End"?(which==="nav"?400:480):current+(e.key==="ArrowRight"?(which==="nav"?step:-step):(which==="nav"?-step:step));resizePane(which,value);saveUIPrefs()})}
 wireResize("navResize","nav");wireResize("inspectorResize","inspector");
 $("themeSelect").onchange=()=>{document.documentElement.dataset.theme=$("themeSelect").value;saveUIPrefs()};loadUIPrefs();
+function getRuntimeProfileOverride(){return uiState.runtimeProfiles?.[uiState.runtimeProfile]||null}
+function renderRuntimeProfileStatus(){
+ const profile=getRuntimeProfileOverride(),label=uiState.runtimeProfile||"unknown";
+ if(!profile){$("runtimeProfileStatus").textContent="No profile loaded; using the Runtime default.";return}
+ const fields=["temperature","top_p","top_k","min_p","max_tokens","rep_pen"].filter(key=>profile[key]!==undefined).map(key=>key+" "+profile[key]);
+ $("runtimeProfileStatus").textContent=label+" · "+fields.join(" · ");
+}
+async function loadRuntimeProfiles(){
+ const select=$("runtimeProfile");
+ try{
+  const result=await api("/api/profiles"),profiles=result.profiles||{};
+  uiState.runtimeProfiles=profiles;
+  const names=Object.keys(profiles).sort();
+  if(!names.length){select.innerHTML='<option value="">Runtime default</option>';uiState.runtimeProfile="";renderRuntimeProfileStatus();return}
+  const preferred=names.includes(uiState.runtimeProfile)?uiState.runtimeProfile:names.includes(result.active)?result.active:names[0];
+  select.innerHTML=names.map(name=>'<option value="'+esc(name)+'">'+esc(name)+'</option>').join("");
+  uiState.runtimeProfile=preferred;select.value=preferred;renderRuntimeProfileStatus();saveUIPrefs();
+ }catch(error){select.innerHTML='<option value="">Runtime default</option>';uiState.runtimeProfiles={};uiState.runtimeProfile="";$("runtimeProfileStatus").textContent="Profiles unavailable: "+error.message}
+}
+$("runtimeProfile").onchange=()=>{uiState.runtimeProfile=$("runtimeProfile").value;renderRuntimeProfileStatus();saveUIPrefs()};
 async function refreshWorkspaceStatus(){try{const h=await api("/api/health"),p=h.provider||h.koboldcpp||{id:"unknown"};const local=String(p.id).toLowerCase()==="koboldcpp"?"KoboldCpp local":"provider "+p.id+" (endpoint locality depends on configuration)";$("workspaceStatus").textContent="Database: local SQLite · Inference: "+local}catch(e){$("workspaceStatus").textContent="Database: local SQLite · Runtime status unavailable"}}
 
-(async()=>{await health();await refreshWorkspaceStatus();try{await loadBranches();const saved=uiState.restoredSession||{};if(saved.branchUid&&[...($("branchSelector")?.options||[])].some(o=>o.value===saved.branchUid)){await selectBranch(saved.branchUid);if(saved.targetUid){if(saved.targetType==="freeform")await selectDocument(saved.targetUid);else await selectHierarchyTarget(saved.targetType,saved.targetUid)}}await loadCanonProposals()}catch(e){$("branches").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}})();
+(async()=>{await health();await refreshWorkspaceStatus();await loadRuntimeProfiles();try{await loadBranches();const saved=uiState.restoredSession||{};if(saved.branchUid&&[...($("branchSelector")?.options||[])].some(o=>o.value===saved.branchUid)){await selectBranch(saved.branchUid);if(saved.targetUid){if(saved.targetType==="freeform")await selectDocument(saved.targetUid);else await selectHierarchyTarget(saved.targetType,saved.targetUid)}}await loadCanonProposals()}catch(e){$("branches").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}})();
