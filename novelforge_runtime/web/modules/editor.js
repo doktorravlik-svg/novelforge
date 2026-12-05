@@ -107,9 +107,22 @@ export function createEditor(deps) {
     $("saveRevision").onclick = saveRevision;
   }
 
+  async function openDraft(uid) {
+    if (!uid) return null;
+    if (!drafts.some(item => item.draft_uid === uid)) await loadDrafts();
+    const draft = drafts.find(item => item.draft_uid === uid);
+    if (!draft) return null;
+    selected = uid;
+    $("editor").value = draft.content || "";
+    $("revision").value = uid;
+    updateEditorWordCount();
+    await loadDrafts();
+    return draft;
+  }
+
   function clearSelection() { selected = null; }
   function resetForBranch() { drafts = []; selected = null; }
   function getSelected() { return selected; }
 
-  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected };
+  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected, openDraft };
 }
