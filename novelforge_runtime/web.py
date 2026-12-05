@@ -99,6 +99,10 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                       429 if isinstance(exc, AgentRoleCapacityError) else
                       413 if isinstance(exc, OverflowError) else
                       400 if isinstance(exc, (ValueError, KeyError)) else 500)
+            diagnostics = getattr(runtime.client, "diagnostics", None)
+            if diagnostics is not None:
+                diagnostics.record("api_request_failed", stage="web_api", route=urlparse(self.path).path,
+                                   error_type=name, http_status=status)
             self._send(status, {"ok": False, "error": {"type": name, "message": str(exc)}})
 
         def do_GET(self):
@@ -285,7 +289,27 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                 return
             try:
                 data = self._read_json()
-                if self.path == "/api/branches":
+                if self.path == "/api/diagnostics/ui":
+                    event_type = data.get("event_type")
+                    if event_type not in ("window_error", "unhandled_rejection", "api_error", "api_network_error"):
+                        raise ValueError("unsupported UI diagnostic event")
+                    allowed_errors = {"Error", "TypeError", "ReferenceError", "SyntaxError",
+                                      "RangeError", "URIError", "EvalError", "NetworkError",
+                                      "HttpError", "UnknownError"}
+                    error_type = data.get("error_type", "UnknownError")
+                    if error_type not in allowed_errors:
+                        error_type = "UnknownError"
+                    source = data.get("source", "")
+                    if not isinstance(source, str):
+                        source = ""
+                    source = source.replace("\\\\", "/").rsplit("/", 1)[-1][:80]
+                    diagnostics = getattr(runtime.client, "diagnostics", None)
+                    if diagnostics is not None:
+                        diagnostics.record("ui_error", stage="browser", route=source,
+                            error_type=error_type, http_status=data.get("http_status"),
+                            line=data.get("line"), column=data.get("column"))
+                    self._send(202, {"ok": True, "recorded": diagnostics is not None})
+                elif self.path == "/api/branches":
                     for key in ("branch_uid", "story_uid", "chat_uid"):
                         if not isinstance(data.get(key), str) or not data[key].strip():
                             raise ValueError(key + " is required")
