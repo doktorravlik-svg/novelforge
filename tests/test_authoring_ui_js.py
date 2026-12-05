@@ -146,6 +146,7 @@ assert.equal(defaults.theme, "obsidian");
 assert.equal(defaults.tab, "scene");
 assert.equal(defaults.writingView, "editor");
 assert.equal(defaults.navWidth, 260);
+assert.equal(defaults.inspectorWidth, 360);
 const bounded = normalizeUIPreferences({navWidth: 999, inspectorWidth: 1, theme: "bad", tab: "bad", writingView: "bad"});
 assert.equal(bounded.navWidth, 400);
 assert.equal(bounded.inspectorWidth, 280);
