@@ -133,8 +133,17 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         provider_status = {"ok": False, "error": str(exc)}
                     provider_name = getattr(runtime.client, "provider_name", "custom")
                     if provider_name == "koboldcpp" and hasattr(runtime.client, "version_info"):
-                        provider_status["version_info"] = runtime.client.version_info()
+                        version_info = runtime.client.version_info()
+                        provider_status["version_info"] = version_info
+                    else:
+                        version_info = {}
                     diagnostics = getattr(runtime.client, "diagnostics", None)
+                    if diagnostics is not None and version_info.get("available"):
+                        capabilities = version_info.get("capabilities") or {}
+                        enabled = sorted(key for key, value in capabilities.items() if value is True)
+                        diagnostics.record("provider_version_detected", provider=provider_name,
+                                            provider_version=version_info.get("version"),
+                                            provider_capabilities=",".join(enabled))
                     diagnostic_state = diagnostics.snapshot(12) if diagnostics else {"events": []}
                     payload = {"ok": True, "adapter": "ready", "branches": len(adapter.list_branches()),
                         "provider": {"id": provider_name, **provider_status}, "model": runtime.model,
