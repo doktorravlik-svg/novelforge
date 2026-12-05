@@ -54,8 +54,8 @@ Double-click `local_test_runner.bat` and choose:
 1. **Quick checks** — compile + focused Runtime/provider/UI/launcher tests; no model generation.
 2. **Full checks** — broader automated regression and diagnostic export; no model generation.
 3. **Full + LIVE streaming provider generation** — same full checks plus one real streaming request to the configured provider. The live test uses a disposable DB and removes it afterward.
-4. **Full + guided manual checklist** — full automation, then 28 guided Windows/browser cases. For each case choose P (pass), F (fail) or S (skip), then optionally enter a short evidence note. Results are saved in `report.json`.
-5. **Full + LIVE + guided** — combines the real streaming provider smoke with the 28 guided manual cases.
+4. **Full + guided manual checklist** — full automation, then 31 guided Windows/browser cases. For each case choose P (pass), F (fail) or S (skip), then optionally enter a short evidence note. Results are saved in `report.json`.
+5. **Full + LIVE + guided** — combines the real streaming provider smoke with the 31 guided manual cases.
 
 Option 3 sends a short neutral prompt to the configured model and consumes inference time/VRAM. It never points at the user's configured story DB. Do not run it while the model server is still loading.
 
@@ -74,7 +74,7 @@ python tools\local_test_runner.py --suite full --live-generation --interactive-m
 Useful optional flags:
 
 - `--skip-ui-server-check` — do not probe an already-running local UI.
-- `--interactive-manual` — run and record the 28-case guided manual validation matrix. Each case is stored as `not_run`, `passed`, `failed` or `skipped`; a manual failure makes the overall result fail.
+- `--interactive-manual` — run and record the 31-case guided manual validation matrix. Each case is stored as `not_run`, `passed`, `failed` or `skipped`; a manual failure makes the overall result fail.
 - `--output-dir <folder>` — choose where reports are written.
 
 No dependencies are installed by the runner. The DOM-based Markdown security test runs locally only if `jsdom` is already available; CI installs it into a temporary runner directory. This is reported as **SKIPPED**, not silently treated as passed.
@@ -189,7 +189,7 @@ Run these after automated checks. Use a disposable branch/document for anything 
 
 ## Guided semi-automated validation
 
-The Windows runner's options 4 and 5 execute `GUIDED_MANUAL_CASES` from `tools/local_test_runner.py`. There are 28 numbered cases (M01–M28), each with:
+The Windows runner's options 4 and 5 execute `GUIDED_MANUAL_CASES` from `tools/local_test_runner.py`. There are 31 numbered cases (M01–M31), each with:
 - area and test title;
 - exact actions to perform;
 - expected result;
@@ -209,7 +209,7 @@ Default output folder:
 
 Expected files:
 
-- `report.json` — machine-readable PASS/FAIL/SKIPPED summary, 28 guided manual cases with statuses/evidence, and automated/manual totals.
+- `report.json` — machine-readable PASS/FAIL/SKIPPED summary, 31 guided manual cases with statuses/evidence, and automated/manual totals.
 - `step_*.log` — bounded test output, with common secret patterns and user-home paths redacted.
 - `runtime_diagnostics_sanitized.jsonl` — allowlisted diagnostics; endpoint path and credentials removed; includes both active and rotated `.1` log when present.
 - `live_runtime_diagnostics.jsonl` — present only after optional live-provider test; generated from the privacy-safe Runtime logger.
