@@ -31,7 +31,7 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn("--suite quick", launcher)
         self.assertIn("--suite full", launcher)
         self.assertIn("--live-generation", launcher)
-        self.assertIn("temporary SQLite DB", launcher)
+        self.assertIn("temporary SQLite database", launcher)
         self.assertIn("runtime_diagnostics.jsonl", runner)
         self.assertIn("manuscript_database_modified", runner)
         self.assertIn("runtime_diagnostics_sanitized.jsonl", runner)
