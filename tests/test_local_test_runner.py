@@ -1,0 +1,57 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import local_test_runner
+
+
+class LocalTestRunnerTests(unittest.TestCase):
+    def test_redaction_removes_tokens_credentials_and_home_path(self):
+        source = "Bearer abc.def token=secret https://user:pass@example.test/v1?api_key=hidden " + str(Path.home())
+        result = local_test_runner.redact(source)
+        self.assertNotIn("abc.def", result)
+        self.assertNotIn("token=secret", result)
+        self.assertNotIn("user:pass", result)
+        self.assertNotIn("api_key=hidden", result)
+        if str(Path.home()) not in ("/", "\\"):
+            self.assertNotIn(str(Path.home()), result)
+
+    def test_vendor_manifest_hashes_are_verified(self):
+        result = local_test_runner.verify_vendor_assets()
+        self.assertEqual(result["status"], "passed")
+        self.assertGreaterEqual(len(result["assets"]), 2)
+
+    def test_diagnostics_export_uses_allowlist_and_removes_endpoint_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "runtime.jsonl"
+            target = Path(temp) / "export.jsonl"
+            source.write_text(json.dumps({
+                "event": "generation_completed",
+                "request_uid": "req-1",
+                "endpoint": "https://user:secret@example.test/v1/private?token=hidden",
+                "prompt": "PRIVATE PROMPT",
+                "output": "PRIVATE MANUSCRIPT",
+                "elapsed_ms": 12,
+            }) + "\\n", encoding="utf-8")
+            result = local_test_runner.export_diagnostics(source, target)
+            exported = target.read_text(encoding="utf-8")
+            self.assertEqual(result["status"], "exported")
+            self.assertIn("https://example.test", exported)
+            self.assertNotIn("/v1/private", exported)
+            self.assertNotIn("secret", exported)
+            self.assertNotIn("hidden", exported)
+            self.assertNotIn("PRIVATE", exported)
+            self.assertNotIn("prompt", exported)
+
+    def test_manual_checklist_covers_core_local_gates(self):
+        joined = " ".join(local_test_runner.MANUAL_CHECKLIST).lower()
+        for phrase in ("koboldcpp", "candidate", "cancel", "retry", "markdown", "csp", "console"):
+            self.assertIn(phrase, joined)
+
+
+if __name__ == "__main__":
+    unittest.main()
