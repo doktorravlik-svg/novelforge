@@ -40,6 +40,9 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn("manuscript_database_modified", runner)
         self.assertIn("runtime_diagnostics_sanitized.jsonl", runner)
         self.assertIn('"--stream"', runner)
+        cli = (ROOT / "novelforge_runtime" / "cli.py").read_text(encoding="utf-8")
+        self.assertIn("--quiet-stream", cli)
+        self.assertIn("args.stream and not args.quiet_stream", cli)
 
     def test_example_config_has_no_secrets_and_uses_environment(self):
         config = (ROOT / "novelforge.local.bat.example").read_text(encoding="utf-8")
