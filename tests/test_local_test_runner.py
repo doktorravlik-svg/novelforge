@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,12 @@ import local_test_runner
 
 
 class LocalTestRunnerTests(unittest.TestCase):
+    def test_child_environment_prepends_repo_root_and_preserves_existing_pythonpath(self):
+        env = local_test_runner.build_child_environment({"PYTHONPATH": "custom-path"})
+        paths = env["PYTHONPATH"].split(os.pathsep)
+        self.assertEqual(paths[0], str(ROOT))
+        self.assertIn("custom-path", paths)
+
     def test_redaction_removes_tokens_credentials_and_home_path(self):
         source = 'Bearer abc.def token=secret "api_key": "json-secret" https://user:pass@example.test/v1?api_key=hidden ' + str(Path.home())
         result = local_test_runner.redact(source)
