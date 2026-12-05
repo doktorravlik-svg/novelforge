@@ -1,0 +1,18 @@
+# Machine-specific launcher settings
+novelforge.local.bat
+
+# Local NovelForge runtime data and backups
+data/novelforge.db
+data/novelforge.db-wal
+data/novelforge.db-shm
+data/runtime_profiles.json
+backups/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local diagnostic and test artifacts (may contain machine-specific metadata)
+data/runtime_diagnostics.jsonl
+data/runtime_diagnostics.jsonl.1
+data/local_test_runs/

@@ -1,0 +1,13 @@
+#novelforge-extension-settings .inline-drawer-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+}
+#novelforge-extension-settings small {
+    opacity: 0.75;
+}
+#novelforge-candidate-list { display: flex; flex-direction: column; gap: 0.6em; max-height: 45vh; overflow-y: auto; }
+.novelforge-candidate-card { border: 1px solid var(--SmartThemeBorderColor); border-radius: 6px; padding: 0.6em; }
+.novelforge-candidate-meta { font-size: 0.9em; opacity: 0.75; margin-bottom: 0.4em; }
+.novelforge-candidate-content { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }
+.novelforge-candidate-actions, .novelforge-candidate-toolbar { display: flex; gap: 0.4em; align-items: center; margin-top: 0.5em; }

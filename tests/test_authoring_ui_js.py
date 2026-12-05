@@ -1,0 +1,235 @@
+"""Syntax-check the standalone authoring UI JavaScript asset with Node."""
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="utf-8")
+css = (ROOT / "novelforge_runtime" / "web" / "style.css").read_text(encoding="utf-8")
+scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "api.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "dom.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "state.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "navigator.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "editor.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "agents.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "markdown.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "diagnostics-bootstrap.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "shortcuts.js").read_text(encoding="utf-8")]
+assert scripts[0], "authoring UI app.js is empty"
+assert '<script type="module" src="/app.js"></script>' in html, "Authoring UI must load its native ES module entry"
+assert '<script src="/modules/diagnostics-bootstrap.js"></script>' in html, "Early diagnostics bootstrap must load before UI/vendor scripts"
+assert html.index('<script src="/modules/diagnostics-bootstrap.js"></script>') < html.index('<script src="/vendor/marked-18.4.0.umd.js"></script>'), "Early diagnostics must capture vendor and module load failures"
+assert 'window.addEventListener("error", reportAssetFailure, true)' in scripts[9] and '"asset_load_error"' in scripts[9], "Early bootstrap must capture resource load failures without waiting for app modules"
+assert html.index('<script src="/vendor/marked-18.4.0.umd.js"></script>') < html.index('<script type="module" src="/app.js"></script>'), "Marked must load before the native app module"
+assert html.index('<script src="/vendor/purify-3.5.1.min.js"></script>') < html.index('<script type="module" src="/app.js"></script>'), "DOMPurify must load before the native app module"
+assert html.index('<script src="/vendor/uk.umd.js"></script>') < html.index('<script type="module" src="/app.js"></script>'), "Ukrainian AutumnNote locale must load before app initialization"
+assert 'id="cfgEditorLang"' in html and 'AutumnNote.registerLocale("uk",window.AutumnNoteLocale_uk)' in scripts[0] and "lang:editorLanguage" in scripts[0], "Editor language selector must register and apply the selected Ukrainian locale"
+assert 'import { renderMarkdownFragment } from "./markdown.js";' in scripts[7], "Agent Reports must use the isolated Markdown renderer module"
+assert "export function renderMarkdownFragment" in scripts[8] and "RETURN_DOM_FRAGMENT: true" in scripts[8], "Markdown renderer must return a sanitized DOM fragment"
+assert "MAX_MARKDOWN_CHARS" in scripts[8] and "isSafeHref" in scripts[8], "Markdown renderer must enforce size and URL constraints"
+assert "bindAgentReportPreview" in scripts[7] and "agentReportBodyMarkup" in scripts[7], "Ephemeral and saved Agent Reports must expose explicit preview/plain-text toggling"
+assert '"/api/diagnostics/ui"' in scripts[2], "UI errors must be sent to the local diagnostics endpoint"
+assert '"unhandledrejection"' in scripts[2] and '"api_network_error"' in scripts[2], "Browser runtime and API failures must be captured"
+assert "message:" not in scripts[2] and "stack:" not in scripts[2], "Browser diagnostics must not send error messages or stacks"
+assert 'import { state as uiState' in scripts[0] and 'from "./modules/state.js";' in scripts[0], "App entry must import shared UI state"
+assert 'import { createNavigator } from "./modules/navigator.js";' in scripts[0], "App entry must import the Navigator feature module"
+assert 'import { createEditor } from "./modules/editor.js";' in scripts[0], "App entry must import the Editor feature module"
+assert 'import { createAgentFeature } from "./modules/agents.js";' in scripts[0], "App entry must import the Agent feature module"
+assert 'import { api } from "./modules/api.js";' in scripts[0] and 'import "./diff.js";' in scripts[0] and 'from "./modules/dom.js";' in scripts[0], "App entry must import local API, DOM and Diff modules"
+assert '<link rel="stylesheet" href="/style.css">' in html, "Authoring UI must load external style.css"
+assert "<style>" not in html and "<script>" not in html, "HTML must not embed CSS or JavaScript"
+html += "\\n" + "\\n".join(scripts)  # Include imported modules for static behavior assertions
+assert 'id="workspace"' in html and 'id="navigatorPane"' in html and 'id="writingPane"' in html and 'id="inspectorPane"' in html, "Authoring Desk must expose the three-pane workspace"
+assert all(x in html for x in ('data-inspector-tab="scene"', 'data-inspector-tab="agents"', 'data-inspector-tab="candidates"', 'data-inspector-tab="checks"')), "Inspector must expose all four tabs"
+assert "function setInspectorTab" in html and "ArrowRight" in html, "Inspector tabs must support keyboard navigation"
+assert "writeUIPreferences" in html and "readUIPreferences" in html and "novelforge.ui.v1" in scripts[4], "Workspace preferences must use shared state module"
+assert "export function createNavigator" in scripts[5] and "async function loadHierarchy" in scripts[5] and "async function selectDocument" in scripts[5], "Navigator module must own branch tree and document selection"
+assert "export function createEditor" in scripts[6] and "async function loadDrafts" in scripts[6] and "function renderCandidateDiff" in scripts[6], "Editor module must own Candidate loading and Diff rendering"
+assert "export function createAgentFeature" in scripts[7] and "async function runPipeline" in scripts[7] and "async function runAgentRole" in scripts[7], "Agent module must own Agent Roles and Pipeline orchestration"
+assert "let drafts=" not in scripts[0] and "selected=null" not in scripts[0], "Candidate state must be private to the Editor module"
+assert "captureNavigationContext" in scripts[0] and "isNavigationContextCurrent" in scripts[0], "Async UI work must guard against stale navigation context"
+assert "navigationEpoch" in scripts[4] and "advanceNavigationContext" in scripts[4], "Navigation context must invalidate stale requests even when returning to the same target"
+assert "runtimeProfile" in scripts[4] and "input.runtimeProfile" in scripts[4], "Selected Runtime Profile must persist with workspace preferences"
+assert 'id="runtimeProfile"' in html and "getRuntimeProfileOverride" in scripts[0] and "profile_override" in scripts[7], "Selected Runtime profile must be available to Writer, Agent Roles and Pipeline"
+assert 'id="testProvider"' in html and '/api/provider/test' in scripts[0], "Provider health must include an explicit real inference probe separate from Candidate generation"
+assert "advanceNavigationContext" in scripts[0] and "advanceNavigationContext" in scripts[5], "Branch and target navigation must share the same epoch invalidation helper"
+assert "p.version_info?.available" in scripts[0] and "KoboldCpp v" in scripts[0], "The detected KoboldCpp backend version must be visible in the connection status"
+assert "state.navigationEpoch !== navigationEpoch" in scripts[5] and "uiState.navigationEpoch!==navigationEpoch" in scripts[0], "Latest navigation intent must win when cancellation completes out of order"
+assert "isNavigationContextCurrent(uiState,context)" in scripts[0], "Continuity index and Chapter Board responses must be discarded after navigation changes"
+assert "if(!isNavigationContextCurrent(uiState,context))return" in scripts[0], "Branch- and target-scoped responses must not overwrite a newly selected navigation context"
+assert "output was discarded" in scripts[7], "Pipeline results must not leak across navigation changes"
+assert "uiState.activeRequestUid" in scripts[0] and "uiState.activePipelineRequestUid" in scripts[0], "Generation and Pipeline request IDs must use shared state"
+assert all(x in scripts[4] for x in ("branch: null", "targetType: \"freeform\"", "activeRequestUid: null", "activeRoleRequestUid: null", "activePipelineRequestUid: null", "pipelineCancelRequested: false")), "Navigation and request lifecycle state must be centralized"
+assert "let branch=" not in scripts[0] and "let activePipelineRequestUid=" not in scripts[0], "Navigation and pipeline request state must not remain as local scalar declarations"
+assert 'id="themeSelect"' in html and all(x in html for x in ('value="obsidian"', 'value="paper"', 'value="sepia"')), "Three writing themes must be available"
+assert 'id="workspaceStatus"' in html and "endpoint locality depends on configuration" in html, "Status bar must distinguish local storage from provider locality"
+assert 'id="branchSelector"' in html and "async function loadBranches" in html, "Project Navigator must expose the active branch selector"
+assert 'id="editorWordCount"' in html and "updateEditorWordCount" in html, "Writing Surface must show the current editor buffer word count"
+assert "editorInstance.getMarkdown()" in scripts[0] and 'editorInstance.setMarkdown(markdown||"")' in scripts[0], "WYSIWYG editor must preserve the Adapter Markdown content contract"
+assert "cancelActiveRoleForNavigation" in html and "runBranch" in html, "Branch/target changes must not leak Agent Role output across selections"
+assert 'api("/api/generate/cancel",{request_uid:generationUid})' in html, "Navigation must cancel an in-flight generation request"
+assert "await selectBranch(body.branch_uid)" in html and "await selectDocument(d.document.document_uid)" in html, "New branch/document creation must use the navigation lifecycle"
+assert "Pipeline context changed" in html, "Pipeline output must be discarded after navigation changes"
+assert "function clearTargetDetails" in html and "agentSourceDraft" in html, "Branch changes must clear branch-scoped editor, Candidate and Inspector state"
+assert "Agent output cleared for the new writing context" in html and "uiState.currentAgentRequestUid=null" in html, "Ephemeral Agent Reports must not leak across branch or target changes"
+assert 'id="navResize"' in html and 'id="inspectorResize"' in html and "function wireResize" in html, "Workspace panes must be resizable with keyboard support"
+assert "function agentReportMarkdown" in html, "Agent Reports must have a portable Markdown export"
+assert "function copyAgentReport" in html, "Agent Reports must support copying"
+assert "function downloadAgentReport" in html, "Agent Reports must support Markdown download"
+assert "agentReportCompareA" in html and "agentReportCompareB" in html, "Saved reports must have two comparison selectors"
+assert "async function compareAgentReports" in html, "Saved reports must support side-by-side comparison"
+assert "agentReportActionsMarkup" in html, "Both ephemeral and saved reports must expose export actions"
+assert 'id="continuity-requires"' in html and 'id="continuity-arrivals"' in html, "Continuity editor must expose structured declaration groups"
+assert "function collectContinuityForm" in html, "Structured continuity declarations must serialize to the existing API payload"
+assert "function validateContinuityValue" in html, "Advanced JSON import must reject unsupported or malformed declarations"
+assert 'id="agentRoleProgressPreview"' in html and "agent-roles/status" in html, "Agent Roles must expose live progress polling"
+assert 'id="locationTimelineOutput"' in html and "/api/continuity/locations" in html, "Character Location Timeline must be available"
+assert "t.metadata_issues" in html and "location_state_complete" in html, "Malformed continuity metadata must be visible in timeline views"
+assert 'id="eventLinksOutput"' in html and "/api/continuity/events" in html, "Event Linking must be available"
+assert 'id="impactOutput"' in html and "/api/impact" in html, "Impact / Stale Analysis must be available"
+assert 'data-continuity-add="event_links"' in html, "Event links must be editable as continuity declarations"
+assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available and importable"
+assert "function renderCandidateDiff" in html and "diffMode" in html, "Candidate Diff must support two display modes"
+assert "function loadContinuityIndex" in html and "/api/continuity/index" in html, "Mention suggestions must use the branch-scoped continuity index"
+assert "menu.style.left" not in html and "menu.style.top" not in html, "Mention menu must not rely on inline styles under strict CSP"
+assert "async function runPipelineStep" in html and "async function runPipeline()" in html, "Agent Pipelines must run specialist steps sequentially"
+assert "function loadChapterBoard" in html and "writingViewTimeline" in html, "Chapter Board view must use the writing timeline API"
+assert 'id="viewEditor"' in html and 'id="viewDiff"' in html and 'id="viewTimeline"' in html, "Writing Surface must expose Editor, Diff and Timeline views"
+assert "[hidden]{display:none!important}" in css, "Hidden writing views must not be forced visible by the stack display rule"
+assert "button:not(.secondary):not(.danger):not(.an-btn):not([role=\"tab\"]){color:#fff}" in css, "Primary buttons must remain legible in light themes"
+assert html.index("Candidate editor") < html.index("Generation instruction"), "Candidate editor must precede compact generation controls"
+assert ">Editor</button>" in html and ">Chapter Timeline</button>" in html, "Writing view labels must use one language"
+assert "async function openDraft(uid)" in scripts[6] and "return { loadDrafts" in scripts[6], "Editor must expose safe Candidate selection to feature modules"
+assert "const candidate = draftUid ? await openDraft(draftUid) : null" in scripts[7], "Writer must open the created Candidate"
+assert "Technical details" in scripts[7] and "candidate-result-preview" in scripts[7], "Writer output must default to a compact Candidate card"
+assert '</section></section><div id="inspectorResize"' in html, "Writing Surface views must close the writing pane before Inspector"
+assert "function openCommandPalette" in html and "commandSearch" in html, "Command palette must be searchable and keyboard-accessible"
+assert "handleWorkspaceShortcut" in scripts[0] and "modules/shortcuts.js" in scripts[0], "Workspace shortcuts must use the isolated guarded handler"
+assert "isPromptTarget" in scripts[10] and "event.preventDefault()" in scripts[10], "Keyboard shortcuts must prevent browser defaults and scope generation to Writer prompt"
+assert "state.navigationEpoch !== navigationEpoch" in scripts[7], "Agent Report list/open/compare responses must be discarded after navigation changes"
+shortcut_test = subprocess.run([__import__("sys").executable, str(ROOT / "tests" / "test_workspace_shortcuts.py")], capture_output=True, text=True)
+if shortcut_test.returncode:
+    raise AssertionError(shortcut_test.stderr or shortcut_test.stdout or "Workspace shortcut behavioral tests failed")
+assert "id=\"saveRevision\"" in html and "id=\"generate\"" in html and "saveCandidate" in scripts[10] and "generateCandidate" in scripts[10], "Editor keyboard shortcuts must map to explicit Candidate save and generation actions"
+assert 'id="pipelinePreset"' in html and 'id="cancelPipeline"' in html, "Pipeline UI must expose presets and cancellation"
+assert 'bindMentionInput("agentPrompt")' in html and 'bindMentionInput("noteContent")' in html, "@ mentions must work in agent prompts and scene notes"
+assert "findingCards" in html and "canonRecordMarkup" in html, "Audit and Canon data must use readable structured rendering"
+assert "const saved=uiState.restoredSession" in html and "saved.targetUid" in html, "Workspace must restore the last branch and writing target"
+for source in scripts:
+    with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
+        stream.write(source)
+        path = stream.name
+    try:
+        result = subprocess.run(["node", "--check", path], capture_output=True, text=True)
+        if result.returncode:
+            raise AssertionError(result.stderr or result.stdout or "Node syntax check failed")
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as stream:
+    stream.write(scripts[1] + "\n" + """
+const assert = require("assert");
+const cases = [
+  ["opening\\nold paragraph\\nclosing", "opening\\nnew paragraph one\\nnew paragraph two\\nclosing"],
+  ["a\\nremove this middle paragraph\\nb\\nc", "a\\nb\\nc"],
+  ["same\\nsame\\nlast", "same\\ninserted\\nsame\\nlast"]
+];
+for (const [before, after] of cases) {
+  const edits = NovelForgeDiff.diffLines(before, after);
+  assert.strictEqual(edits.filter(x => x.type !== "insert").map(x => x.value).join("\\n"), before);
+  assert.strictEqual(edits.filter(x => x.type !== "delete").map(x => x.value).join("\\n"), after);
+}
+""")
+    diff_test_path = stream.name
+try:
+    result = subprocess.run(["node", diff_test_path], capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stderr or result.stdout or "Myers diff reconstruction test failed")
+finally:
+    Path(diff_test_path).unlink(missing_ok=True)
+
+print("Standalone authoring UI JavaScript syntax passed")
+
+
+state_source = scripts[4]
+with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
+    stream.write(state_source + "\n" + """
+import assert from "node:assert/strict";
+const snapshot = captureNavigationContext(state);
+assert.equal(isNavigationContextCurrent(state, snapshot), true);
+state.targetUid = "different-target";
+assert.equal(isNavigationContextCurrent(state, snapshot), false);
+state.targetUid = null;
+const defaults = normalizeUIPreferences({});
+assert.equal(state.branch, null);
+assert.equal(state.targetType, "freeform");
+assert.equal(state.activeRequestUid, null);
+assert.equal(state.activePipelineRequestUid, null);
+assert.equal(state.pipelineCancelRequested, false);
+assert.equal(defaults.theme, "obsidian");
+assert.equal(defaults.tab, "scene");
+assert.equal(defaults.writingView, "editor");
+assert.equal(defaults.runtimeProfile, "stable");
+assert.equal(normalizeUIPreferences({runtimeProfile: "creative"}).runtimeProfile, "creative");
+assert.equal(defaults.navWidth, 260);
+assert.equal(defaults.inspectorWidth, 360);
+const bounded = normalizeUIPreferences({navWidth: 999, inspectorWidth: 1, theme: "bad", tab: "bad", writingView: "bad"});
+assert.equal(bounded.navWidth, 400);
+assert.equal(bounded.inspectorWidth, 280);
+assert.equal(bounded.theme, "obsidian");
+assert.equal(bounded.tab, "scene");
+assert.equal(bounded.writingView, "editor");
+const memory = {value: "{broken", getItem() { return this.value; }, setItem(_key, value) { this.value = value; }};
+assert.equal(readUIPreferences(memory).writingView, "editor");
+writeUIPreferences(memory, UI_STORAGE_KEY, {theme: "paper", branchUid: "b1", runtimeProfile: "creative", activeRequestUid: "transient"});
+const saved = JSON.parse(memory.value);
+assert.equal(saved.theme, "paper");
+assert.equal(saved.branchUid, "b1");
+assert.equal(saved.runtimeProfile, "creative");
+assert.equal("activeRequestUid" in saved, false);
+""")
+    state_test_path = stream.name
+try:
+    result = subprocess.run(["node", state_test_path], capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stderr or result.stdout or "UI state preference tests failed")
+finally:
+    Path(state_test_path).unlink(missing_ok=True)
+
+
+# Behavioral regression tests for workspace shortcuts (no browser required).
+shortcut_script = scripts[10] + r'''
+import assert from "node:assert/strict";
+const calls = [];
+let prevented = 0;
+const actions = {
+  openCommandPalette: () => calls.push("open"),
+  closeCommandPalette: () => calls.push("close"),
+  isCommandPaletteOpen: () => true,
+  saveCandidate: () => calls.push("save"),
+  generateCandidate: () => calls.push("generate")
+};
+function fire(key, targetId = "", extra = {}) {
+  return handleWorkspaceShortcut({
+    key, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false,
+    defaultPrevented: false, isComposing: false, repeat: false,
+    target: { id: targetId, closest: () => null },
+    preventDefault() { prevented += 1; },
+    ...extra
+  }, actions);
+}
+assert.equal(fire("s"), true);
+assert.equal(fire("k"), true);
+assert.equal(fire("Enter", "prompt"), true);
+assert.equal(fire("Enter", "agentPrompt"), false);
+assert.equal(fire("Enter", "noteContent"), false);
+assert.equal(fire("Enter", "prompt", {isComposing: true}), false);
+assert.equal(fire("Enter", "prompt", {repeat: true}), false);
+assert.deepEqual(calls, ["save", "open", "generate"]);
+assert.equal(prevented, 3);
+assert.equal(handleWorkspaceShortcut({key: "Escape", defaultPrevented: false, preventDefault() { prevented += 1; }}, actions), true);
+assert.equal(calls.at(-1), "close");
+assert.equal(prevented, 4);
+'''
+with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
+    stream.write(shortcut_script)
+    shortcut_test_path = stream.name
+try:
+    result = subprocess.run(["node", shortcut_test_path], capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stderr or result.stdout or "Workspace shortcut behavioral tests failed")
+finally:
+    Path(shortcut_test_path).unlink(missing_ok=True)

@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_provider_runtime.py
+
+STDOUT:
+
+
+STDERR:
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.004s
+
+OK

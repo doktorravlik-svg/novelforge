@@ -1,0 +1,76 @@
+{
+  "packages": [
+    {
+      "asset_file": "autumnnote.umd.js",
+      "asset_path_in_package": "dist/autumnnote.umd.js",
+      "asset_sha256": "6d35bd93daae472c5f9c11d234da5f8f5374855629e47a94e776fa7741c8eeff",
+      "asset_size_bytes": 336115,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "name": "autumnnote-plus",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "autumnnote.css",
+      "asset_path_in_package": "dist/autumnnote.css",
+      "asset_sha256": "45d32729dd006291ed385627681e3a982cd34ea796be64bba19fea753940a420",
+      "asset_size_bytes": 81413,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "name": "autumnnote-plus",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "uk.umd.js",
+      "asset_path_in_package": "dist/i18n/uk.umd.js",
+      "asset_sha256": "771fac717f4676f1f7eeeac5893bc9fc3f51884fce4e363ac36ded14e73a08bd",
+      "asset_size_bytes": 12797,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "name": "autumnnote-plus",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "marked-18.4.0.umd.js",
+      "asset_path_in_package": "lib/marked.umd.js",
+      "asset_sha256": "ab94b9fb8f0be18b3f0e3e25982653014149e36edde6a16367e327f10e273bdc",
+      "asset_size_bytes": 57464,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "name": "marked",
+      "npm_integrity": "sha512-evbvoaiBPFO2lk2kSkIbrwjPMuX/HjKyefPdZbtwccsJWY91xlLF/SzB5hRsAOwStztmKC09i+IGsUcTYMt//A==",
+      "tarball_sha256": "884ef2bbccd03318b73667dfdf2fea215bd5b9017f6eaca07ed72f302a815cfd",
+      "version": "18.4.0"
+    },
+    {
+      "asset_file": "purify-3.5.1.min.js",
+      "asset_path_in_package": "dist/purify.min.js",
+      "asset_sha256": "a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64",
+      "asset_size_bytes": 31296,
+      "license": "(MPL-2.0 OR Apache-2.0)",
+      "license_files": [
+        "LICENSE",
+        "LICENSE-MPL"
+      ],
+      "name": "dompurify",
+      "npm_integrity": "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==",
+      "tarball_sha256": "a13c474a366d6541480de303d81602ee7c5c2f1f4f343e8ccb0cc004a4e9e7ca",
+      "version": "3.5.1"
+    }
+  ],
+  "source": "official npm registry package tarballs; npm SRI sha512 verified before extraction"
+}

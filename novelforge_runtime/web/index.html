@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NovelForge — Authoring Desk</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/vendor/autumnnote.css">
+</head>
+<body>
+<header><h1>NovelForge <span class="muted">/ Authoring Desk</span></h1><div class="row"><details><summary class="muted">Runtime diagnostics</summary><pre id="diagnosticsOutput" class="diagnostics-output"></pre></details><div id="connection" class="status">Connecting…</div><button type="button" class="secondary" id="testProvider">Test model response</button><span id="providerTestStatus" class="muted">No inference test run yet</span></div></header>
+<main id="workspace" class="workspace-grid"><aside id="navigatorPane" class="pane nav-pane stack">
+<section class="panel stack">
+<div class="topline"><h2>Story branches</h2><button class="secondary" id="refresh">Refresh</button></div>
+<div id="branches" class="stack"><div class="empty">Loading branches…</div></div>
+<details><summary>Create branch</summary><div class="stack create-branch-fields">
+<div><label>Branch UID</label><input id="newBranch" placeholder="my-story-main"></div>
+<div><label>Story UID</label><input id="newStory" placeholder="my-story"></div>
+<div><label>Chat UID</label><input id="newChat" value="standalone"></div>
+<button id="createBranch">Create branch</button></div></details>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Manuscript hierarchy</h2><button class="secondary" id="refreshHierarchy">Refresh</button></div>
+<div id="hierarchy"><div class="empty">Select a branch to load its manuscript tree.</div></div>
+<div class="muted">Select a Chapter or Scene to write into it. Add nodes with the controls beside each parent.</div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Freeform documents</h2><button class="secondary" id="refreshDocs">Refresh</button></div>
+<div id="documents"><div class="empty">Select a branch</div></div>
+<div class="stack"><div><label>New document title</label><input id="newDocument" placeholder="Chapter draft / Working notes"></div><button id="createDocument">Create document</button></div>
+</section>
+<div class="muted">Local SQLite database. Inference may use a local or remote provider. Candidate acceptance is explicit.</div>
+</aside><div id="navResize" class="resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize Project Navigator" aria-valuemin="200" aria-valuemax="400" aria-valuenow="260" tabindex="0"></div><section id="writingPane" class="pane writing-pane stack"><div class="writing-toolbar"><div><span class="eyebrow">NOVELFORGE WORKSPACE</span><h2>Writing Surface</h2><span id="editorWordCount" class="status">0 words · editor buffer</span></div><div class="workspace-controls"><button class="secondary" id="toggleNavigator">Navigator</button><button class="secondary" id="toggleInspector">Inspector</button><button class="secondary" id="zenToggle">Zen</button><select id="themeSelect"><option value="obsidian">Obsidian</option><option value="paper">Paper</option><option value="sepia">Sepia</option></select></div></div><div class="writing-view-tabs" role="tablist" aria-label="Writing views"><button id="viewEditor" role="tab" aria-selected="true">Editor</button><button id="viewDiff" role="tab" aria-selected="false">Diff</button><button id="viewTimeline" role="tab" aria-selected="false">Chapter Timeline</button></div><div id="writingViewEditor">
+<section class="panel stack">
+<div class="topline"><h2>Candidate editor</h2><div class="row" style="margin-left:auto;gap:8px"><button type="button" id="btnEditorStyle" class="secondary" popovertarget="editorStylePopover">Aa Sheet style</button><span id="editInfo" class="muted">Edits create a new version; existing versions are immutable.</span></div></div>
+<div id="editorStylePopover" popover="auto" class="editor-style-popover">
+<div class="style-pop-grid">
+<label>Sheet background
+<select id="cfgEditorBg">
+<option value="theme">Match interface theme</option>
+<option value="sepia">Warm paper (#f8f1e5)</option>
+<option value="paper">Clean sheet (#fcfbf8)</option>
+<option value="slate">Soft graphite (#1b1e26)</option>
+<option value="oled">Deep night (#0d0f12)</option>
+</select>
+</label>
+<label>Text font
+<select id="cfgEditorFont">
+<option value="ui-serif, Georgia, serif">Literary (Serif)</option>
+<option value="system-ui, -apple-system, sans-serif">Modern (Sans)</option>
+<option value="ui-monospace, Consolas, monospace">Typewriter (Mono)</option>
+</select>
+</label>
+<div class="split"><div><label>Font size (px)</label><input type="number" id="cfgEditorSize" min="13" max="24" value="16"></div><div><label>Line height</label><select id="cfgEditorLine"><option value="1.5">1.5 (Compact)</option><option value="1.75" selected>1.75 (Book)</option><option value="2.0">2.0 (Airy)</option></select></div></div>
+<label>Editor toolbar language
+<select id="cfgEditorLang"><option value="en">English</option><option value="uk">Українська</option></select>
+</label>
+<label>Text width
+<select id="cfgEditorWidth">
+<option value="680px">Book column (680px)</option>
+<option value="860px">Wide column (860px)</option>
+<option value="100%">Full width</option>
+</select>
+</label>
+<button type="button" id="btnResetEditorStyle" class="secondary">Reset to defaults</button>
+</div>
+</div>
+<div id="editor" class="autumnnote-editor"></div>
+<div class="row"><div class="grow"><label>Revision reason</label><input id="editReason" value="manual author revision"></div><button id="saveRevision">Save as new Candidate</button></div>
+<div class="muted">Saving creates a child Candidate linked to the selected version. It does not change the accepted manuscript.</div>
+</section><section class="panel stack">
+<div class="topline"><h2 id="workTitle">Generation</h2><span id="targetInfo" class="pill">No document selected</span></div>
+<div><label>Generation instruction</label><textarea id="prompt" placeholder="Describe what should happen next, the scene's purpose, tone, constraints…"></textarea></div>
+<div class="split">
+<div><label>Writing mode</label><select id="mode"><option>Novel</option><option>Co-writer</option><option>Universal</option></select></div>
+<div><label>Revision source Candidate</label><select id="revision"><option value="">New generation (no revision source)</option></select></div>
+</div>
+<div class="split"><div><label for="runtimeProfile">Runtime profile</label><select id="runtimeProfile"><option value="">Loading profiles…</option></select></div><div id="runtimeProfileStatus" class="muted" aria-live="polite">Loading available sampling profiles…</div></div>
+<div class="toolbar"><button id="generate">Generate Candidate</button><button id="cancelGenerate" class="secondary danger" disabled>Cancel generation</button><span id="genStatus" class="status"></span></div>
+</section></div><section id="writingViewDiff" class="panel stack" hidden><div class="topline"><h2>Candidate Diff</h2><span class="muted">Read-only · immutable versions</span></div><div class="split"><div><label>Version A</label><select id="compareA"></select></div><div><label>Version B</label><select id="compareB"></select></div></div><div class="row"><label for="diffMode">Diff mode</label><select id="diffMode"><option value="inline">Inline</option><option value="side-by-side">Side-by-side</option></select><button class="secondary" id="compare">Compare versions</button></div><div id="diffOutput" class="draft diff-output"></div></section><section id="writingViewTimeline" class="panel stack" hidden><div class="topline"><h2>Chapter Board / Timeline</h2><button class="secondary" id="refreshBoard">Refresh</button></div><p class="muted">Scene order, story time, POV, Beats, authoring status and deterministic declared-continuity checks. No prose inference.</p><div id="chapterBoard"><div class="empty">Select a Chapter or Scene to view its chapter board.</div></div></section></section><div id="inspectorResize" class="resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize Inspector" aria-valuemin="280" aria-valuemax="480" aria-valuenow="360" tabindex="0"></div><aside id="inspectorPane" class="pane inspector-pane stack"><div class="inspector-heading"><h2>Inspector</h2><span class="muted">Selected target</span></div><div class="inspector-tabs" role="tablist" aria-label="Inspector"><button id="tabScene" role="tab" aria-selected="true" aria-controls="panelScene" data-inspector-tab="scene">Scene &amp; Canon</button><button id="tabAgents" role="tab" aria-selected="false" aria-controls="panelAgents" data-inspector-tab="agents">Agents</button><button id="tabCandidates" role="tab" aria-selected="false" aria-controls="panelCandidates" data-inspector-tab="candidates">Candidates</button><button id="tabChecks" role="tab" aria-selected="false" aria-controls="panelChecks" data-inspector-tab="checks">Checks</button></div><section id="panelScene" class="inspector-panel active" role="tabpanel" data-inspector-panel="scene"><section class="panel stack"><div class="topline"><h2>Canon Review</h2><button class="secondary" id="refreshCanon">Refresh</button></div><p class="muted">Review is separate from Canon. Apply is an explicit commit.</p><div class="toolbar"><button id="extractCanon" class="secondary">Create proposals from selected Candidate</button><span id="canonStatus" class="status"></span></div><div id="canonProposals"><div class="empty">Select a branch.</div></div></section><section class="panel stack">
+<div class="topline"><h2>Chapter / Scene details</h2><button class="secondary" id="loadDetails">Load details</button></div>
+<div class="split"><div><label>Title</label><input id="metaTitle"></div><div><label>POV character UID</label><input id="metaPov"></div></div>
+<div class="split"><div><label>Location UID (Scene)</label><input id="metaLocation"></div><div><label>Story time (Scene anchor / Chapter start)</label><input id="metaTime"></div></div>
+<div><label>Outline / author intent for this target</label><textarea id="outline" placeholder="What must this chapter or scene accomplish?"></textarea></div>
+<div class="toolbar"><button id="saveMetadata">Save details</button><button class="secondary" id="saveOutline">Save outline</button><span id="detailsStatus" class="status"></span></div>
+<div id="sceneExtras" class="stack hidden">
+<div class="split"><div><label>New scene note</label><input id="noteType" value="general"></div><div><label>Note text</label><input id="noteContent" placeholder="Author-only continuity note"></div></div>
+<button class="secondary" id="addNote">Add note</button>
+<div id="notesList"></div>
+<div class="split"><div><label>Beat type</label><input id="beatType" value="custom"></div><div><label>Beat text</label><input id="beatContent" placeholder="What changes in this beat?"></div></div>
+<button class="secondary" id="addBeat">Add beat</button>
+<div id="beatsList"></div>
+<div class="stack" id="continuityEditor">
+<h3>Knowledge</h3>
+<div class="muted">Facts a character already knows, or learns in this scene. Use stable IDs from your project.</div>
+<div id="continuity-requires" class="stack"></div><button type="button" class="secondary" data-continuity-add="requires">+ Required knowledge</button>
+<div id="continuity-establishes" class="stack"></div><button type="button" class="secondary" data-continuity-add="establishes">+ Established knowledge</button>
+<h3>Character presence and movement</h3>
+<div id="continuity-requires_presence" class="stack"></div><button type="button" class="secondary" data-continuity-add="requires_presence">+ Required presence</button>
+<div id="continuity-establishes_presence" class="stack"></div><button type="button" class="secondary" data-continuity-add="establishes_presence">+ Established presence</button>
+<div id="continuity-arrivals" class="stack"></div><button type="button" class="secondary" data-continuity-add="arrivals">+ Character arrival</button>
+<div id="continuity-departures" class="stack"></div><button type="button" class="secondary" data-continuity-add="departures">+ Character departure</button>
+<h3>Events</h3>
+<div id="continuity-requires_events" class="stack"></div><button type="button" class="secondary" data-continuity-add="requires_events">+ Required event</button>
+<div id="continuity-establishes_events" class="stack"></div><button type="button" class="secondary" data-continuity-add="establishes_events">+ Established event</button>
+<div id="continuity-event_links" class="stack"></div><button type="button" class="secondary" data-continuity-add="event_links">+ Link event to character / location / story-time</button>
+<div class="muted">These are author-declared facts only. Requirements are checked against earlier scenes in the same book. Event links connect stable event IDs to a character, location and/or story-time. NovelForge does not infer events or movement from prose.</div>
+<details><summary>Advanced: edit continuity JSON</summary>
+<textarea id="continuityJson" rows="10" spellcheck="false" placeholder='{"requires":[{"character_uid":"char_uid","fact_id":"knows_secret"}]}'></textarea>
+<button type="button" class="secondary" id="applyContinuityJson">Apply JSON to visual editor</button>
+</details>
+<button class="secondary" id="saveContinuity">Save continuity declarations</button>
+</div>
+</div>
+</section></section><section id="panelAgents" class="inspector-panel" role="tabpanel" data-inspector-panel="agents" hidden><section class="panel stack" id="agentRolesPanel">
+<div class="topline"><h2>Agent Roles</h2><span class="pill">Explicit · provider-neutral</span></div><div class="section" id="pipelinePanel"><div class="topline"><h3>Agent Pipelines</h3><span class="pill">Sequential · explicit</span></div><label for="pipelinePreset">Pipeline preset</label><select id="pipelinePreset"><option value="scene">Сцена под ключ · Planner → Writer → Continuity Editor</option><option value="review">Глубокая редактура · Line Editor → Reader</option></select><div class="toolbar"><button id="runPipeline">Run pipeline</button><button id="cancelPipeline" class="secondary danger" disabled>Cancel pipeline</button><span id="pipelineStatus" class="status"></span></div><div id="pipelineProgress" class="stack"><div class="empty">Pipeline не запускается автоматически. Проверьте выбранную сцену, Candidate и инструкцию перед запуском.</div></div></div>
+<p class="muted">Run one specialist at a time. Writer creates a Candidate; review roles return reports only and never modify the manuscript or Canon.</p>
+<div class="split"><div><label>Role</label><select id="agentRole"><option value="planner">Planner</option><option value="writer">Writer</option><option value="continuity_editor">Continuity Editor</option><option value="line_editor">Line Editor</option><option value="reader">Reader</option></select></div><div><label>Source Candidate (review roles)</label><select id="agentSourceDraft"><option value="">Select source Candidate…</option></select></div></div>
+<div><label>Role instruction</label><textarea id="agentPrompt" placeholder="Describe the planning task or what the role should inspect…"></textarea></div>
+<div class="toolbar"><button id="runAgentRole">Run selected role</button><button id="cancelAgentRole" class="secondary danger" disabled>Cancel role</button><button id="saveAgentReport" class="secondary" hidden>Save report</button><span id="agentRoleStatus" class="status"></span></div>
+<div id="agentRoleProgress" class="item hidden"><div class="topline"><b id="agentRoleProgressLabel">Preparing role…</b><span id="agentRoleProgressCount" class="muted">0 chars</span></div><pre id="agentRoleProgressPreview" class="draft"></pre></div>
+<div id="agentRoleOutput" class="stack"><div class="empty">Select a branch and target, then run a role.</div></div>
+<div class="topline"><h3>Saved Agent Reports</h3><button class="secondary" id="refreshAgentReports">Refresh</button></div><div id="agentReportsHistory" class="stack"><div class="empty">Select a branch to view saved reports.</div></div><div class="section"><h3>Compare saved reports</h3><div class="split"><div><label>Report A</label><select id="agentReportCompareA"><option value="">Select report A…</option></select></div><div><label>Report B</label><select id="agentReportCompareB"><option value="">Select report B…</option></select></div></div><button class="secondary" id="compareAgentReports">Compare side by side</button><div id="agentReportComparison" class="stack"><div class="empty">Choose two saved reports.</div></div></div>
+</section></section><section id="panelCandidates" class="inspector-panel" role="tabpanel" data-inspector-panel="candidates" hidden><section class="panel stack">
+<div class="topline"><h2>Candidates</h2><span id="draftCount" class="muted">0 versions</span></div>
+<div id="drafts"><div class="empty">Select a document to view its Candidates.</div></div>
+</section></section><section id="panelChecks" class="inspector-panel" role="tabpanel" data-inspector-panel="checks" hidden><section class="panel stack">
+<div class="topline"><h2>Chapter scene timeline</h2><button class="secondary" id="refreshTimeline">Refresh</button></div>
+<div class="muted">Ordered scene list with branch status, story-time anchor, notes, Beats and Candidate counts.</div>
+<div id="sceneTimeline"><div class="empty">Select a Chapter or Scene to inspect its chapter timeline.</div></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Character Location Timeline</h2><span class="muted">Explicit declarations · evidence-linked</span></div>
+<div class="split"><div><label>Character UID</label><input id="locationTimelineCharacter" placeholder="character_uid"></div><div><label>Optional Book UID</label><input id="locationTimelineBook" placeholder="book_uid (all books if blank)"></div></div>
+<button class="secondary" id="loadLocationTimeline">Load location history</button><div id="locationTimelineOutput" class="stack"><div class="empty">Enter a character UID to inspect declared movements.</div></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Event Linking</h2><span class="muted">Character · location · story-time</span></div>
+<div><label>Optional Event ID filter</label><input id="eventLinkFilter" placeholder="event_id (blank = all declared events)"></div>
+<button class="secondary" id="loadEventLinks">Load event links</button><div id="eventLinksOutput" class="stack"><div class="empty">No event links loaded.</div></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Impact / Stale Analysis</h2><span class="muted">Read-only preview</span></div>
+<p class="muted">Shows continuity checks that may be affected from the selected Scene / Chapter forward and saved reports whose source or context may be stale.</p>
+<button class="secondary" id="runImpactAnalysis">Analyze selected Scene / Chapter</button><div id="impactOutput" class="stack"><div class="empty">Select a Scene or Chapter to analyze impact.</div></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Context Pack inspector</h2><span class="muted">Preview only — does not call the model</span></div>
+<div class="split"><div><label>Context budget (tokens)</label><input id="contextBudget" type="number" min="256" max="50000" value="6000"></div><div><label>Preview mode</label><select id="contextMode"><option>Universal</option><option>Novel</option><option>Co-writer</option></select></div></div>
+<div class="toolbar"><button class="secondary" id="previewContext">Preview context</button><span id="contextStatus" class="status"></span></div>
+<div id="contextOutput" class="stack"></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Editorial Review</h2><span class="muted">Evidence-backed · read-only</span></div>
+<p class="muted">Aggregates deterministic integrity and author-declared continuity checks. It does not judge prose, call the model, rewrite Candidates, or change Canon.</p>
+<button class="secondary" id="runEditorialReview">Review selected Chapter / Scene</button>
+<div id="editorialOutput" class="stack"></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2>Continuity / integrity check</h2><span class="muted">Deterministic checks only</span></div>
+<button class="secondary" id="runAudit">Check selected Chapter / Scene</button>
+<div id="auditOutput" class="stack"></div>
+</section></section></aside></main><footer class="workspace-status"><span id="workspaceStatus">Database: local SQLite · checking inference provider…</span><span>Candidate-first authoring</span></footer>
+<div id="mentionMenu" class="mention-menu" role="listbox" aria-label="Continuity references" hidden></div>
+<div id="commandPalette" class="command-palette" hidden role="dialog" aria-modal="true" aria-label="Command palette"><div class="command-palette-inner"><input id="commandSearch" type="search" placeholder="Search scenes and commands…" autocomplete="off"><div id="commandResults" role="listbox"></div><p class="muted">Esc to close · ↑ ↓ to navigate · Enter to run</p></div></div>
+<script src="/modules/diagnostics-bootstrap.js"></script>
+<script src="/vendor/marked-18.4.0.umd.js"></script>
+<script src="/vendor/purify-3.5.1.min.js"></script>
+<script src="/vendor/autumnnote.umd.js"></script>
+<script src="/vendor/uk.umd.js"></script>
+<script type="module" src="/app.js"></script>
+</body></html>

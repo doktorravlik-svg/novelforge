@@ -1,14 +1,10 @@
-# NovelForge v2.2.4 + Adapter 0.1.10
+# NovelForge Core 2.2.4 + Adapter 0.1.13.0-rc1 (Schema 0.1.12)
 
-Комплект «мозга» для длинных форм интерактивной прозы (Gemma 4 26B-A4B MoE, KoboldCPP + SillyTavern):
-ядро-промпт, контракт вывода, машиночитаемая схема, реестр полей, runtime-адаптер с
-персистентностью/WAL/восстановлением, branch snapshots и Writing Engine (draft versions / explicit acceptance) (инфраструктура, интеграция,
-совместимость, поведение, бюджет, round-trip).
+NovelForge предназначен прежде всего для написания рассказов и романов. Core задаёт нарративные правила;
+Adapter хранит канон и состояние, строит контекст и управляет Candidate/Accepted Manuscript.
+KoboldCPP поддерживается напрямую, без обязательного SillyTavern; SillyTavern остаётся дополнительным интерфейсом.
 
-> Статус: инфраструктура/интеграция/совместимость и Adapter 0.1.10 Writing Context Builder — CI PASS;
-> бюджет — 5874 токена (реальный токенизатор Gemma) < 6000; последний известный behavioral gate:
-> проза 12/12 PASS, Output Contract 0/12 PASS. Это отдельный незакрытый production gate;
-> CI storage/context не доказывает соответствие реальной генерации Output Contract.
+> Актуальный статус на 2026-12-05: рабочая ветка work/novelforge-output-contract-e1-e8, PR #3 открыт, main не изменён. Исправлены local test runner PYTHONPATH и Windows SQLite/subprocess cleanup; Writer Candidate auto-open и компактный результат; Writer drafting prompt; переключение writing views, контраст тем, Inspector layout и короткие viewport. Подробный handoff с перечнем изменений, CI и локальных шагов: docs/PROJECT_HANDOFF_2026-12-05.md. Windows/KoboldCpp live-проверки после этих исправлений ещё нужно выполнить локально.
 
 ---
 
@@ -20,10 +16,14 @@
 | `novelforge_contract.schema.json` | Машиночитаемая JSON-Schema (единый источник истины для валидатора и документации). |
 | `novelforge_fields.registry.json` | Реестр полей: `default_scope_policy: quarantine`, динамические пути (`relationship.trust.<entity_id>` и др.). |
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, provenance, branch snapshots, manuscript hierarchy, branch-scoped notes/beats, immutable scene/chapter draft versions, accepted pointers и append-only audit). |
-| `novelforge_adapter0.1.4.py` | Канонический файл реализации Runtime Adapter 0.1.10 (историческое имя файла сохранено). Persistence, WAL, recovery, branch snapshots, provenance, Context Builder и трёхосевой ACL. |
-| `novelforge_adapter0_1_10.py` | Рекомендуемый shim для импорта Adapter 0.1.10; schema остаётся 0.1.9. Старые import aliases сохранены для совместимости. |
+| `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context, Writing hierarchy и common infrastructure. |
+| `novelforge_adapter0.1.4.py` | Совместимый фасад исторического имени; основная реализация находится в `novelforge_adapter/`. |
+| `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта текущего Adapter 0.1.13.0-rc1; Schema 0.1.10. Старые import aliases сохранены. |
+| `novelforge_runtime/` | Provider-neutral Standalone Runtime: KoboldCPP и OpenAI-compatible Chat Completions, Core Prompt Builder, streaming/cancellation, Candidate/RP orchestration, CLI, Diagnostics и loopback-only Authoring UI/API. |
+| `sillytavern-extension/` | Необязательное browser extension: выбор target, Candidate list, Review/Reject/Accept и lifecycle hooks. |
+| `sillytavern-server-plugin/` | Необязательный локальный RPC bridge с постоянным Python worker. |
 | `test_novelforge_complete.py` | Единый автотест: Infrastructure (30) + Integration (19) + Compatibility (14) = 63. Exit 0 = 100%. Дополнительно CI запускает миграционные, Writing hierarchy/state, draft/acceptance, snapshot, provenance, Branch Manager и Writing Context Builder тесты. |
-| `run_behavioral_tests.py` | Прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, двухэтапная генерация). |
+| `run_behavioral_tests.py` | Однопроходный прогон 12 поведенческих сценариев с KoboldCPP (Chat Completions, полный активный Core prompt). |
 | `behavioral_scenarios.json` | 12 сценариев (B01–B12) для поведенческого прогона. |
 | `behavioral_report.txt` | Отчёт последнего поведенческого прогона. |
 | `compat_check.py` | Compatibility Checker 0.2 (Core ↔ Adapter ↔ Schema ↔ Registry ↔ SQL). |
@@ -70,6 +70,18 @@ python st_roundtrip.py
 
 ---
 
+### Standalone Authoring UI (MVP)
+
+Запуск локального интерфейса автора (по умолчанию `http://127.0.0.1:8765`):
+
+```bash
+python -m novelforge_runtime serve
+```
+
+UI работает без SillyTavern и использует выбранный Runtime provider. Статический интерфейс разделён на `novelforge_runtime/web/index.html`, `style.css` и `app.js`; Python loopback server раздаёт только явно разрешённые static assets. Редактор текста — **AutumnNote Plus v4.3.1** (MIT, 0 deps, vanilla JS, WYSIWYG): bubble toolbar, @mention, slash-команды, find & replace, Markdown export, 9 языков + украинский locale, XSS-safe sanitization. Файлы `vendor/autumnnote.umd.js` (336 KB) и `vendor/autumnnote.css` (81 KB) подключены локально, без CDN. CSP использует `script-src 'self'` (строгий) и `style-src 'self' 'unsafe-inline'` (разрешает CSS-переменные для Sheet style). UI 2.0 Foundation: три панели Navigator / Writing Surface / Inspector, активная branch dropdown, четыре Inspector tabs, resizable panes, Zen, Paper/Obsidian/Sepia themes, local UI preferences, provider-aware status bar и Candidate editor word count. **Sheet style** — пользовательская панель настройки внешнего вида листа редактора (5 параметров: фон листа, шрифт, кегль, межстрочный интервал, ширина текста), сохраняется в localStorage, применяется через `themeVars` API AutumnNote. Authoring Desk включает ветки и Freeform, Project/Series/Book/Arc/Chapter/Scene hierarchy, Novel/Co-writer/Universal generation, Candidate review/reject/accept, ручную редакцию в виде новой immutable child Candidate, сравнение версий, Chapter/Scene metadata, outline, Scene Notes/Beats, Chapter Timeline, Character Location Timeline, Event Linking, read-only Impact/Stale Analysis, Agent Roles с streaming progress и cancellation, Context Pack Inspector, Canon Review (proposal → approve/reject → explicit apply), declared Continuity Review, Editorial Review, Integrity Audit, Runtime Diagnostics и управление профилями. Сервер использует Adapter и SQLite, привязывается только к loopback; SillyTavern не требуется.
+
+Подробности о timeline/event linking/impact: [CONTINUITY_TIMELINES_AND_IMPACT.md](docs/CONTINUITY_TIMELINES_AND_IMPACT.md). UX/UI 2.0 contract и карта существующих API: [UX_UI_2_0_ARCHITECTURE.md](docs/UX_UI_2_0_ARCHITECTURE.md). Дополнительный анализ похожих систем и решений для дальнейшего развития: [REFERENCE_PROJECTS_REVIEW_2026-12-04.md](docs/REFERENCE_PROJECTS_REVIEW_2026-12-04.md).
+
 ## 4. Контракт вывода (Core 2.2.4)
 
 - **Один `[TRACKER_UPDATE]` блок на ответ.** Записи разделяются нормативной строкой `---`.
@@ -88,11 +100,11 @@ python st_roundtrip.py
 
 ---
 
-## 5. Архитектура адаптера (0.1.10)
+## 5. Архитектура адаптера (Schema 0.1.12 / Adapter 0.1.13.0-rc1)
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
-record_deps, wal, quarantine, summaries, init_cards, scene_state, writing_projects, writing_series, writing_books, writing_arcs, writing_chapters, writing_scenes, writing_object_state, writing_scene_notes, writing_scene_beats, writing_scene_drafts, writing_chapter_drafts, writing_audit`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+record_deps, wal, quarantine, summaries, init_cards, scene_state, writing_projects, writing_series, writing_books, writing_arcs, writing_chapters, writing_scenes, writing_object_state, writing_scene_notes, writing_scene_beats, writing_scene_drafts, writing_chapter_drafts, writing_audit, writing_freeform_documents, writing_freeform_drafts, writing_freeform_state, writing_freeform_audit`. `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
 
 ### 5.2. Commit (атомарный, оптимистичный)
 1. `expected_version` **обязателен**; несовпадение → `VersionConflict`.
@@ -128,7 +140,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 #### 5.8 Writing hierarchy (0.1.7-A)
 
-Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. В 0.1.9 добавлены immutable draft versions, explicit acceptance, audit и draft-aware snapshot format 3. Context Builder (P1.7-D) реализован в Adapter 0.1.10 и проверен CI; следующим этапом остаётся P1.7-E — author workflow и generation-to-candidate wiring.
+Добавлена общая, независимая от веток структура рукописи: Project → optional Series → Book → optional Arc → Chapter → Scene. Book без Series и Chapter без Arc поддерживаются. Composite foreign keys защищают принадлежность Series к Project и Arc к Book; уникальные индексы защищают порядок внутри родителя. В 0.1.8 добавлены branch-scoped `writing_object_state`, Scene Notes и необязательные Scene Beats. Новые fork snapshots включают эти таблицы; Note/Beat UID перемапливаются, структурные UID сохраняются. Изменения writing state автоматически увеличивают `branch.state_version`; материализация fork устанавливает дочернюю ветку на собственную базовую версию 0. В 0.1.9 добавлены immutable draft versions, explicit acceptance, audit и draft-aware snapshot format 3. Context Builder (P1.7-D) реализован в Adapter 0.1.10. Authoring Desk теперь предоставляет hierarchy CRUD, Scene/Chapter authoring, Candidate comparison/manual child revisions, Context Pack Inspector, Canon Proposal Review UI, declared Continuity editor/review, Editorial Review и Integrity Audit. См. актуальную матрицу в docs/PROJECT_HANDOFF_2026-12-04.md.
 
 
 
@@ -142,7 +154,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 - Candidate creation, review и rejection не меняют accepted manuscript pointer. Acceptance не создаёт Canon/Events/INIT/SUMMARY и не вызывает LLM.
 - Fork snapshot format 3 включает всю историю drafts и audit, remaps draft/audit UIDs, parent-draft links и accepted pointers; исходная provenance остаётся ссылкой на источник. Child получает собственные копии и базовый state_version=0.
 - API детерминированный: create_draft, list_drafts, review_draft, reject_draft, accept_draft. Для каждой мутации обязателен expected_version.
-### 5.10 Writing Context Builder (0.1.10 / P1.7-D)
+### 5.10 Writing Context Builder (0.1.10 / P1.7-D, Adapter 0.1.13.0-rc1)
 
 `build_writing_context()` формирует ограниченный manuscript-aware Context Pack для Novel / Co-writer:
 - текущая Chapter/Scene identity и доступный outline;
@@ -155,7 +167,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 RP возвращает обычный L1-L5 context и не получает непрошенный manuscript context. Отсутствие outline/notes/beats не блокирует генерацию. Если обязательный target или выбранный revision draft не помещается в бюджет, операция fail-closed, без молчаливого усечения. Никаких LLM-вызовов и автоматических изменений Canon.
 
-Schema остаётся 0.1.9 (миграция не требуется); Adapter release — 0.1.10.0-rc1. P1.7-E (author-facing UI/API и end-to-end wiring) ещё не реализован.
+Schema 0.1.12; Adapter release — 0.1.13.0-rc1. Для Freeform/Scene/Chapter можно явно выбрать исходный Candidate в задаче Revision; исходная версия включается в bounded context, новая Candidate связывается с родителем и остаётся отдельной неизменяемой версией.
 
 ## 6. Тесты
 
@@ -180,9 +192,8 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
 - B13 (no_system_leak) добавлен с автоматической regex-проверкой утечки идентификаторов.
 - Контракт-gate: после каждого прогона ответ модели отправляется в `adapter.orchestrate()`;
   сценарий считается PASS только если и проза прошла, и служебные блоки валидны (нет ошибок парсинга, нет карантина).
-- Последний известный прогон (KoboldCPP stable): **проза 12/12 PASS, Output Contract 0/12 PASS**. Повторный live-прогон после Adapter 0.1.10 ещё не зафиксирован.
-  - Проза PASS (12): все сценарии — связная проза, без мета-ответов, без утечек идентификаторов в чистом тексте.
-  - Контракт FAIL (12): модель некорректно формирует `[TRACKER_UPDATE]`/`[EVENT]` блоки
+- Исторический KoboldCPP stable прогон показывал прозу 12/12 PASS и Output Contract 0/12 PASS. Он выполнен до текущих изменений и не воспроизведён с актуальным полным Registry и case-level diagnostics.
+- Новый live gate описан в `docs/LIVE_KOBOLDCPP_BEHAVIORAL_GATE.md`; его запуск требует доступного локального KoboldCPP и модели. CI проверяет валидатор/Adapter, но не соответствие реальной модели контракту.
     (нет `type:`, `scope {mutable}` вместо `scope: mutable`, отсутствует `when` с запятой,
     неверный формат `ref` и т.д.) → адаптер отправляет в карантин, память не сохраняется.
   - Это не дефект раннера — это честное состояние памяти: без валидных блоков Hybrid Memory не работает.
@@ -202,7 +213,7 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
 ### 6.5. Writing Context Builder (Adapter 0.1.10)
 - `tests/test_adapter_0110_writing_context.py` checks Novel context selection, optional Beats, explicit Revision draft injection, no implicit draft injection, RP isolation, missing-outline behavior, branch-local status, source map, RP budget forwarding, scene-window validation, and fail-closed budget handling.
 - `tests/test_adapter_019_writing_drafts.py` also verifies append-only audit, atomic rollback on acceptance failure, invalid status transitions and stale competing acceptance.
-- Source review found and fixed an early state lookup and RP budget-forwarding defect. Automated CI for the new Adapter 0.1.10 changes is still pending; do not treat these tests as passed until the updated workflow completes.
+- Standalone Authoring UI/API, Adapter list methods и Runtime проходят CI run 47281342965: PASS; этот CI не заменяет live KoboldCPP behavioral gate.
 
 ### 6.6. Round-trip (`st_roundtrip.py`)
 Сравнивает `identifiers/order/content` (жёсткий гейт). `enabled`-флаги — NOTE: ST сбрасывает
@@ -219,7 +230,7 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
 - [x] `test_novelforge_complete.py` → 63/63 PASS
 - [x] `budget_measure.py` → 5874 < 6000 (REAL Gemma)
 - [x] `st_roundtrip.py` → ROUND-TRIP OK (структура)
-- [x] Behavioral → проза 12/12 PASS; Output Contract 0/12 PASS — production gate остаётся BLOCKED до повторного live-прогона и устранения причин
+- [ ] Live KoboldCPP behavioral gate на текущем Adapter 0.1.13.0-rc1: проза и Output Contract должны быть проверены отдельно; старый 0/12 результат не считается текущим
 - [ ] В SillyTavern после импорта отключить `engine_theme_consistency` и `engine_chapter_structure`
       (ST возвращает `enabled:true`), иначе бюджет в ST ~6009.
 - [ ] Отключить конфликтующие расширения ST: Stepped Thinking, Guided Generations, Prose Polisher,
@@ -245,7 +256,8 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
 
 ## 9. Версии
 
-- **Adapter 0.1.10** — P1.7-D: bounded manuscript-aware Context Builder, Novel/Co-writer target context, optional Beats, explicit revision draft selection, RP isolation, source map and token budget (schema 0.1.9).
+- **Adapter 0.1.13.0-rc1** — Schema 0.1.12: modular Adapter, Freeform documents/Candidates, explicit revision ancestry, strict raw Output Contract validation, Standalone KoboldCPP Runtime and optional SillyTavern bridge.
+- **Adapter 0.1.10** — P1.7-D: bounded manuscript-aware Context Builder, Novel/Co-writer target context, optional Beats, explicit revision draft selection, RP isolation, source map and token budget.
 - **Adapter 0.1.9** — P1.7-C: immutable Scene/Chapter candidate drafts, version history, patch links, explicit review/reject/accept, accepted pointer guards, append-only audit и fork snapshot format 3 с полной изоляцией draft history.
 - **Core 2.2.4** — контракт-синхронизация (массивы `known_by/links/actors`, грамматики SUMMARY/INIT).
 - **Adapter 0.1.4** — P0/P1 фиксы: массивы, полный rollback, миграции, orchestrate, FK, слой SCENE
@@ -254,10 +266,99 @@ Schema остаётся 0.1.9 (миграция не требуется); Adapte
 - Предыдущие: Core 2.2.2/2.2.3, Adapter 0.1.1/0.1.2 (в `old/`).
 
 
-## Текущий статус Adapter 0.1.10 (2026-12-04)
+## Текущий статус Adapter 0.1.13.0-rc1 (2026-12-04)
 
-- P1.7-D Writing Context Builder: PASS в GitHub Actions run 47256441607.
-- Merge commit main 2f8e55184cb3caa4f6248700989f08568be2dbd4: повторный CI PASS, run 47256524890.
-- P1.7-C draft/acceptance/audit, migrations, branch snapshots, provenance и full regression suite: PASS в этих запусках.
-- P1.7-E (author-facing workflow/API и generation-to-candidate wiring): pending; design/acceptance gates — docs/ADAPTER_0.1.7_CHAPTER_SCENE_ENGINE_DESIGN.md.
-- Output Contract: не считать закрытым по результатам CI. Нужен свежий KoboldCPP behavioral run с сохранённым behavioral_report.txt и диагностикой каждого contract failure.
+- Core 2.2.4 сохранён; Schema 0.1.12; Adapter release 0.1.13.0-rc1.
+- Модульный Adapter, compatibility shims, migrations, provenance, L1-L5 context, hierarchy, immutable drafts/acceptance/audit и branch snapshots: CI PASS.
+- Freeform documents/Candidates и явная Revision для Freeform/Scene/Chapter с immutable parent linkage: CI PASS.
+- Standalone KoboldCPP Runtime/CLI и SillyTavern extension/server worker: CI PASS.
+- Последний проверенный workflow: run 47280210309, commit `8aea6b684638da5b512b6ad180a7020d659f6d9b` — PASS (21 шаг).
+- P1.7-E Authoring Desk MVP реализован: Project/Series/Book/Arc/Chapter/Scene hierarchy CRUD, Freeform documents, Candidate generation/review/reject/accept/manual child revisions, Candidate comparison, Canon Proposal Review, Scene metadata/notes/beats, Chapter/Character timelines, Event Linking, Impact/Stale, Context Inspector, Agent Roles, Saved Reports, Editorial Review и Integrity Audit. UI 2.0 Foundation теперь перестраивает эти существующие функции в три панели; richer nested tree, drag-and-drop, inline diff/annotations, command palette и визуальный workflow builder остаются следующими итерациями.
+- Live KoboldCPP/Gemma generation и актуальный Output Contract behavioral gate остаются непроверенными.
+- Работа ведётся изолированно в `work/novelforge-output-contract-e1-e8`; PR #3 открыт. `main` в этой серии изменений не менялся.
+
+### Standalone database backup / restore
+
+The local Runtime supports verified SQLite backups without SillyTavern:
+
+```powershell
+python -m novelforge_runtime --db .\\data\\novelforge.db backup --output .\\backups\\novelforge.db
+```
+
+Restore is intentionally destructive and requires an explicit confirmation. Close every NovelForge process first; the current database is preserved as `.pre-restore`:
+
+```powershell
+python -m novelforge_runtime --db .\\data\\novelforge.db restore --input .\\backups\\novelforge.db --confirm-restore
+```
+
+Both operations use SQLite's online backup API and validate `integrity_check`, foreign keys and the NovelForge schema marker before replacing a file. Restore refuses to proceed when SQLite WAL/SHM sidecars remain, rather than risking an inconsistent live database.
+
+
+### KoboldCPP Runtime profiles
+
+The Standalone Runtime includes read-only built-ins: `stable`, `balanced`, `creative` and `precise`.
+Select one for generation or the local UI:
+
+```powershell
+python -m novelforge_runtime --db .\\data\\novelforge.db generate --branch main --prompt "Write the next scene" --profile-name stable
+python -m novelforge_runtime --db .\\data\\novelforge.db serve --profile-name balanced
+python -m novelforge_runtime --db .\\data\\novelforge.db profile list
+```
+
+Custom profiles are imported from a JSON object and stored atomically in `data/runtime_profiles.json`:
+
+```powershell
+python -m novelforge_runtime profile import --name my-novel --file .\\my-profile.json
+python -m novelforge_runtime profile show --name my-novel
+```
+
+Built-in profiles cannot be overwritten or deleted. Custom values are validated against supported KoboldCPP sampling fields and safe ranges before use.
+
+
+### Windows double-click launcher
+
+For Windows users, run `setup_novelforge.bat` once, edit the generated `novelforge.local.bat` if your KoboldCPP endpoint or file paths differ, then double-click `novelforge_menu.bat`.
+
+The menu provides:
+- Start the local Authoring UI (loopback only, `127.0.0.1:8765`)
+- Check KoboldCPP and required local files
+- Initialize a story branch and first Freeform document
+- Create a verified database backup
+- Restore a verified backup after explicit confirmation
+- List Runtime profiles
+- Open the repository folder
+
+The launcher uses the existing Python CLI; it does not require PowerShell. It expects Python 3.10+ available as `python`, and KoboldCPP to be started separately. The generated `novelforge.local.bat` is local configuration and should not be committed if it contains machine-specific paths.
+
+### Canon Proposal workflow (Adapter Schema 0.1.12)
+
+Candidate state blocks can be extracted into immutable, pending Canon Proposals. Each proposal retains its source Candidate and payload hash. Review is explicit; rejection is terminal; approval does not mutate Canon. Only the separate `apply` action commits an approved record through the existing branch-aware Ledger validator and event-reference checks. Proposal lifecycle actions are append-only audited.
+
+CLI examples:
+
+```bat
+python -m novelforge_runtime canon extract --branch main --target-type freeform --target DOCUMENT_UID --draft CANDIDATE_UID
+python -m novelforge_runtime canon list --branch main
+python -m novelforge_runtime canon approve --branch main --proposal PROPOSAL_UID --reason "Checked against manuscript"
+python -m novelforge_runtime canon apply --branch main --proposal PROPOSAL_UID --reason "Explicit author approval"
+```
+
+The local API exposes `GET/POST /api/canon-proposals` for the same workflow. No Candidate acceptance or generation action invokes proposal extraction or Canon application implicitly.
+
+
+## Актуальное состояние разработки (2026-12-04)
+
+Provider-neutral Runtime не ограничен KoboldCPP: стандартный интерфейс использует KoboldCPP transport либо OpenAI-compatible Chat Completions transport. OpenAI, OpenRouter, LM Studio, llama.cpp server, vLLM и Ollama OpenAI-compatible endpoint задаются через data/providers.json; секреты поступают только из переменных окружения. Native Anthropic Messages и Google Gemini API transports в NovelForge пока не реализованы. Хотя текущие KoboldCpp версии предоставляют собственный `/v1/messages`, NovelForge пока использует его `/v1/chat/completions` endpoint; см. docs/MODEL_PROVIDERS.md.
+
+Canon Proposals, declared Continuity Review и Editorial Review уже реализованы. Editorial Review агрегирует детерминированные проверки и авторские декларации; это не семантический LLM-анализ прозы. Подробное текущее состояние, приоритеты, границы проверки и инструкция восстановления работы: docs/PROJECT_HANDOFF_2026-12-04.md.
+
+Последний кодовый HEAD с полным CI PASS: `b7d721ae61d59b3d724e50f581e81545d9d1d872` (Push run 47349972221, PR run 47349981303). После этого обновлена документация; GitHub Actions для актуального документационного HEAD см. в Actions/PR #3. CI/socket-fixture tests не заменяют запуск на локальном Windows, живом KoboldCPP/Gemma, других реальных provider endpoints или внутри SillyTavern 1.19.1.
+
+
+### Agent Roles
+
+Agent Roles доступны через standalone CLI и Authoring Desk: Planner, Writer, Continuity Editor, Line Editor и Reader. Writer создаёт Candidate через существующий generation workflow; остальные роли возвращают только отчёты. Запуск каждой роли явный, скрытой цепочки нет. HTTP API использует background jobs с streaming progress и cancellation. Review reports сначала ephemeral; автор может явно сохранить их в immutable `agent_reports`, затем просматривать историю, копировать, экспортировать Markdown и сравнивать. Сохранённые отчёты branch-scoped и входят в backup/restore. См. `docs/AGENT_ROLES.md` и `docs/AGENT_REPORT_PERSISTENCE_DESIGN.md`.
+
+### Agent Reports (Adapter Schema 0.1.12)
+
+Review-role reports (Planner, Continuity Editor, Line Editor, Reader) can be explicitly saved to the separate immutable `agent_reports` table. Saving does not change manuscript, Candidate status, Canon, or branch state_version. Reports remain attached to their source branch and are not copied into forks; SQLite backup/restore includes them. See `docs/AGENT_REPORT_PERSISTENCE_DESIGN.md`.

@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_editorial_review.py
+
+STDOUT:
+
+
+STDERR:
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.229s
+
+OK
