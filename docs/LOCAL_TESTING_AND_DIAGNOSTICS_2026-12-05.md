@@ -32,7 +32,7 @@ The launcher menu's basic **Check selected model provider and local files** acti
 - `provider_health_passed` / `provider_health_failed` — provider `/models` reachability, elapsed time, HTTP status and exception type only
 - `web_server_started` / `web_server_stopped` — loopback host/port, provider/profile and lifecycle stage
 - `api_request_failed` — Web API route, HTTP status, exception type and stage
-- `ui_error` — browser error/unhandled rejection/API failure type, source filename only, line/column and HTTP status where relevant
+- `ui_error` — browser error/unhandled rejection/API failure/early asset-load failure type, source filename only, line/column and HTTP status where relevant
 
 The UI reports only allowlisted event types to the loopback-only `/api/diagnostics/ui` endpoint. Error messages, stacks, source paths, prompts and response bodies are not sent. Metadata may include provider, model, profile, stream flag, target type, task, stage and result kind. Endpoint logging/export now keeps only scheme + host + port; path, username/password and query parameters are excluded.
 
@@ -40,7 +40,7 @@ The UI reports only allowlisted event types to the loopback-only `/api/diagnosti
 
 ### Existing gaps (do not mistake these for implemented features)
 
-- Browser runtime errors, unhandled promise rejections, API network failures and non-2xx API responses are now logged after `modules/api.js` has loaded. A syntax error or failed load of the entry module itself occurs before that instrumentation is active and must still be checked in DevTools.
+- `modules/diagnostics-bootstrap.js` is loaded as a classic same-origin script before vendor files and `app.js`; it captures external script/module/style load failures by basename, even if the app module never starts. `modules/api.js` then captures runtime errors, unhandled promise rejections, API network failures and non-2xx API responses. If the bootstrap itself fails or the browser blocks all scripts, DevTools remains the source of truth.
 - Exceptions handled by the Web API error path are logged with route/status/type. Deliberate direct 404 responses and failures before the local server is reachable may not produce a structured event.
 - This runner's live-provider option verifies a successful generation and SQLite Candidate read-back in a disposable database. It does **not** yet automate the timing-sensitive cancel-during-live-generation/retry scenario.
 - Browser visual checks, DevTools Console/Network review and real KoboldCPP cancellation remain human-confirmed gates.
