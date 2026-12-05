@@ -8,8 +8,8 @@ import "./diff.js";
 
 let mentionItems=[],mentionActiveIndex=0,mentionTarget=null,mentionStart=-1,mentionEnd=-1;
 let editorInstance=null;
-function getEditorContent(){return editorInstance?editorInstance.getHTML():{value:""}.value}
-function setEditorContent(html){if(editorInstance)editorInstance.setHTML(html||"")}
+function getEditorContent(){return editorInstance?editorInstance.getMarkdown():""}
+function setEditorContent(markdown){if(editorInstance)editorInstance.setMarkdown(markdown||"")}
 function updateEditorWordCount(){const text=(editorInstance?editorInstance.getText():"").trim();const count=text?text.split(/\s+/).filter(Boolean).length:0;$("editorWordCount").textContent=count.toLocaleString()+" "+(count===1?"word":"words")+" · current editor buffer (not accepted manuscript)"}
 function editorTheme(){return(document.documentElement.dataset.theme||"obsidian")==="obsidian"?"dark":"light"}
 function initEditor(){if(editorInstance)return;editorInstance=AutumnNote.create("#editor",{placeholder:"Select a Candidate to inspect or edit its text…",height:300,bubbleToolbar:true,codeHighlight:false,onChange:()=>updateEditorWordCount()})}
