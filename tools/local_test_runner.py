@@ -26,6 +26,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DIAGNOSTICS = ROOT / "data" / "runtime_diagnostics.jsonl"
+
+
+def git_snapshot() -> dict:
+    """Return non-sensitive source revision/worktree metadata for reproducible reports."""
+    try:
+        revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+            capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+        status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
+            capture_output=True, text=True, timeout=5, check=True).stdout
+        return {"source_revision": revision if re.fullmatch(r"[0-9a-f]{40}", revision) else None,
+                "working_tree_clean": not bool(status.strip())}
+    except (OSError, subprocess.SubprocessError):
+        return {"source_revision": None, "working_tree_clean": None}
 MANUAL_CHECKLIST = [
     "Start KoboldCPP and confirm the expected model is loaded.",
     "Start NovelForge with novelforge_menu.bat; confirm the UI opens and provider status is connected.",
@@ -325,6 +338,12 @@ def live_generation_smoke(out_dir: Path) -> dict:
             return {"status": "failed", "stage": "sandbox_init", "exit_code": initialized.returncode}
         init_data = json.loads(initialized.stdout)
         document_uid = init_data["document"]["document_uid"]
+        # This script is launched as tools/local_test_runner.py, so sys.path[0]
+        # points at tools/ rather than the repository root on some Windows setups.
+        # Add the known project root explicitly before importing the Adapter.
+        root_text = str(ROOT)
+        if root_text not in sys.path:
+            sys.path.insert(0, root_text)
         from novelforge_adapter import Adapter
         registry_data = json.loads(registry.read_text(encoding="utf-8"))
         adapter = Adapter(str(db_path), registry_data)
