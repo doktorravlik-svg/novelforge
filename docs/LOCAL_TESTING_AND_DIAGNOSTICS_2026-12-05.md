@@ -67,6 +67,8 @@ From the repository root:
 python tools\local_test_runner.py --suite quick
 python tools\local_test_runner.py --suite full
 python tools\local_test_runner.py --suite full --live-generation
+python tools\local_test_runner.py --suite full --interactive-manual
+python tools\local_test_runner.py --suite full --live-generation --interactive-manual
 ```
 
 Useful optional flags:
