@@ -1,6 +1,7 @@
 """Smoke tests for the persistent SillyTavern JSONL worker."""
 import json
 import os
+from contextlib import contextmanager
 import subprocess
 import sqlite3
 import sys
@@ -11,6 +12,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "sillytavern-server-plugin" / "worker.py"
 REGISTRY = ROOT / "novelforge_fields.registry.json"
+
+
+@contextmanager
+def opened_database(path):
+    db = sqlite3.connect(path)
+    try:
+        yield db
+        db.commit()
+    finally:
+        db.close()
 
 
 class SillyTavernWorkerTests(unittest.TestCase):
@@ -31,8 +42,16 @@ class SillyTavernWorkerTests(unittest.TestCase):
 
     def tearDown(self):
         if self.process.poll() is None:
-            self.process.stdin.close()
-            self.process.wait(timeout=5)
+            if self.process.stdin and not self.process.stdin.closed:
+                self.process.stdin.close()
+            try:
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.process.terminate()
+                self.process.wait(timeout=5)
+        for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
+            if stream and not stream.closed:
+                stream.close()
         self.temp.cleanup()
 
     def call(self, op, args=None):
@@ -48,7 +67,7 @@ class SillyTavernWorkerTests(unittest.TestCase):
 
     def test_persistent_worker_creates_freeform_candidate(self):
         self.call("ensure_branch", {"branch_uid":"b1", "story_uid":"s1", "chat_uid":"c1"})
-        with sqlite3.connect(self.db_path) as db:
+        with opened_database(self.db_path) as db:
             db.execute("INSERT INTO writing_projects VALUES(?,?,?,?,?,?,?)",
                        ("p1","s1","Project","","{}",1,1))
             db.execute("INSERT INTO writing_books VALUES(?,?,?,?,?,?,?,?,?)",
