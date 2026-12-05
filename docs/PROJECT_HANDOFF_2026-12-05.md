@@ -318,3 +318,43 @@ PR #3 остаётся open против `main`. Все изменения — �
 ### Git boundary
 
 PR #3 remains open against `main`. Continue only on `work/novelforge-output-contract-e1-e8`; do not modify `main` or merge the PR without explicit permission.
+
+
+---
+
+## 2026-12-05 continuation — keyboard safety and stale Agent Report response guards
+
+### Changes
+
+- Added \`novelforge_runtime/web/modules/shortcuts.js\` and routed the global keydown listener through \`handleWorkspaceShortcut\`.
+- Ctrl/Cmd+S prevents the browser's native Save Page action and invokes the existing explicit Candidate-save action.
+- Ctrl/Cmd+K opens the command palette and prevents the browser default.
+- Ctrl/Cmd+Enter is now deliberately scoped to the Writer instruction field (\`#prompt\`). It no longer starts Writer generation while the author is typing in Agent prompts, notes, metadata or other controls.
+- Repeated key events and IME composition events are ignored to avoid duplicate/unintended actions.
+- Escape closes the command palette only while it is open.
+- Added \`tests/test_workspace_shortcuts.py\` for behavioral shortcut routing; added the shortcut module to the standalone UI syntax/static contract test.
+- \`novelforge_runtime/web/modules/agents.js\`: Agent Report list/open/compare responses now check both branch identity and \`navigationEpoch\`. A late response cannot overwrite a newer navigation state, including a quick switch away and back to the same branch.
+
+### Verification
+
+- Previous complete PR CI #1696 passed on \`6cc82f904a18a04a3a9a4b9cf2a6b983554866a7\`.
+- New CI runs are in progress for \`b4da35be3465bffd1cec0dab0c3ff44603194e29\`:
+  - Push #1707: https://github.com/doktorravlik-svg/novelforge/actions/runs/47553391772
+  - PR #1708: https://github.com/doktorravlik-svg/novelforge/actions/runs/47553397696
+- Do not mark the new shortcut or report-race changes verified until these runs finish.
+- Windows/KoboldCpp 1.126 local confirmation is still required. No new local run has been performed by the assistant.
+
+### Next regression-test additions
+
+Prioritize behavior-driven tests rather than brittle source-string counts:
+1. Candidate save / open / accept / reject lifecycle and exactly-once manuscript version increment.
+2. Revision ancestry persistence across process restart and branch isolation.
+3. Agent Report preview/plain toggle for unsaved and saved reports; long Markdown layout and hostile links/HTML.
+4. Agent Report load/open/compare race across branch changes and navigation epoch changes.
+5. Backup/restore integrity, manifest mismatch, and restore isolation into a separate database.
+6. Writer/Agent/Pipeline cancellation and retry, including stale response suppression.
+7. Browser UI smoke with real DOM interactions for keyboard shortcuts, Candidate selection, Diff controls, and report actions. Keep jsdom/DOM tests in CI; local Windows runner may skip them when dependencies are not installed.
+
+### Git boundary
+
+Continue only on \`work/novelforge-output-contract-e1-e8\`. PR #3 remains open against \`main\`; do not modify \`main\` or merge without explicit permission.
