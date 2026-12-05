@@ -4,15 +4,8 @@ export function createNavigator(deps) {
     api, $, esc, status, state,
     selectBranch, saveUIPrefs, clearTargetDetails, clearEditorSelection, updateEditorWordCount,
     cancelActiveRoleForNavigation, loadDrafts, loadDetails, loadTimeline, loadChapterBoard,
-    ask,
+    advanceNavigationContext, ask,
   } = deps;
-  const advanceNavigationContext = deps.advanceNavigationContext || (current => {
-    current.navigationEpoch = (Number(current.navigationEpoch) || 0) + 1;
-  });
-
-  /* NAVIGATION_DEPENDENCIES */
-  const _unused = null;
-  /* END_NAVIGATION_DEPENDENCIES */
   async function loadBranches() {
     const d = await api("/api/branches");
     $("branches").innerHTML = d.branches.length
