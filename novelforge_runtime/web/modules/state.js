@@ -6,6 +6,8 @@ export const state = {
   navWidth: 260,
   inspectorWidth: 360,
   writingView: "editor",
+  runtimeProfile: "stable",
+  runtimeProfiles: {},
   restoredSession: {},
   branch: null,
   navigationEpoch: 0,
@@ -44,7 +46,7 @@ export function normalizeUIPreferences(value) {
     branchUid: typeof input.branchUid === "string" ? input.branchUid : "",
     targetType: ["scene", "chapter", "freeform"].includes(input.targetType) ? input.targetType : "",
     targetUid: typeof input.targetUid === "string" ? input.targetUid : "",
-    writingView: WRITING_VIEWS.has(input.writingView) ? input.writingView : "editor",
+    writingView: WRITING_VIEWS.has(input.writingView) ? input.writingView : "editor",\n    runtimeProfile: typeof input.runtimeProfile === "string" && input.runtimeProfile.trim().length <= 64 ? input.runtimeProfile : "stable",
   };
 }
 
