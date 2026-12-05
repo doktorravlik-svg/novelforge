@@ -99,7 +99,7 @@ class OpenAICompatibleClient:
                 sock = getattr(raw, "_sock", None)
                 if sock is not None:
                     sock.settimeout(0.5)
-                    sock.shutdown(socket.SHUT_RD)
+                    sock.shutdown(socket.SHUT_RDWR)
             except (AttributeError, OSError):
                 sock = None
             if sock is None:
