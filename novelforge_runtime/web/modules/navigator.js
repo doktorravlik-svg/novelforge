@@ -56,8 +56,9 @@ export function createNavigator(deps) {
 
   async function selectHierarchyTarget(type, uid) {
     if (type !== state.targetType || uid !== state.targetUid) {
-      advanceNavigationContext(state);
+      const navigationEpoch = advanceNavigationContext(state);
       await cancelActiveRoleForNavigation();
+      if (state.navigationEpoch !== navigationEpoch) return;
     }
     state.targetType = type;
     state.targetUid = uid;
@@ -91,8 +92,9 @@ export function createNavigator(deps) {
 
   async function selectDocument(uid) {
     if (state.targetType !== "freeform" || uid !== state.targetUid) {
-      advanceNavigationContext(state);
+      const navigationEpoch = advanceNavigationContext(state);
       await cancelActiveRoleForNavigation();
+      if (state.navigationEpoch !== navigationEpoch) return;
     }
     state.documentUid = uid;
     state.targetType = "freeform";
