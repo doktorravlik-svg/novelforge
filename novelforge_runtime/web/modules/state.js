@@ -4,7 +4,7 @@ export const UI_STORAGE_KEY = "novelforge.ui.v1";
 export const state = {
   inspectorTab: "scene",
   navWidth: 260,
-  inspectorWidth: 340,
+  inspectorWidth: 360,
   writingView: "editor",
   restoredSession: {},
   branch: null,
@@ -39,7 +39,7 @@ export function normalizeUIPreferences(value) {
     theme: THEMES.has(input.theme) ? input.theme : "obsidian",
     tab: INSPECTOR_TABS.has(input.tab) ? input.tab : "scene",
     navWidth: boundedNumber(input.navWidth, 260, 200, 400),
-    inspectorWidth: boundedNumber(input.inspectorWidth, 340, 280, 480),
+    inspectorWidth: boundedNumber(input.inspectorWidth, 360, 280, 480),
     branchUid: typeof input.branchUid === "string" ? input.branchUid : "",
     targetType: ["scene", "chapter", "freeform"].includes(input.targetType) ? input.targetType : "",
     targetUid: typeof input.targetUid === "string" ? input.targetUid : "",
