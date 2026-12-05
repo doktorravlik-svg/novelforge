@@ -44,7 +44,7 @@ assert "advanceNavigationContext" in scripts[0] and "advanceNavigationContext" i
 assert "p.version_info?.available" in scripts[0] and "KoboldCpp v" in scripts[0], "The detected KoboldCpp backend version must be visible in the connection status"
 assert "state.navigationEpoch !== navigationEpoch" in scripts[5] and "uiState.navigationEpoch!==navigationEpoch" in scripts[0], "Latest navigation intent must win when cancellation completes out of order"
 assert "isNavigationContextCurrent(uiState,context)" in scripts[0], "Continuity index and Chapter Board responses must be discarded after navigation changes"
-assert "if(uiState.branch!==branchSnapshot)return" in scripts[0], "Branch-scoped responses must not overwrite a newly selected branch"
+assert "if(!isNavigationContextCurrent(uiState,context))return" in scripts[0], "Branch- and target-scoped responses must not overwrite a newly selected navigation context"
 assert "output was discarded" in scripts[7], "Pipeline results must not leak across navigation changes"
 assert "uiState.activeRequestUid" in scripts[0] and "uiState.activePipelineRequestUid" in scripts[0], "Generation and Pipeline request IDs must use shared state"
 assert all(x in scripts[4] for x in ("branch: null", "targetType: \"freeform\"", "activeRequestUid: null", "activeRoleRequestUid: null", "activePipelineRequestUid: null", "pipelineCancelRequested: false")), "Navigation and request lifecycle state must be centralized"
