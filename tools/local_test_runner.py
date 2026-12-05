@@ -51,7 +51,7 @@ MANUAL_CHECKLIST = [
 def redact(value: str) -> str:
     text = str(value)
     text = re.sub(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+", "Bearer [REDACTED]", text)
-    text = re.sub(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|secret)(\s*[=:]\s*)([^&\s,;\"']+)", r"\1\2[REDACTED]", text)
+    text = re.sub(r"""(?i)(["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|secret)["']?\s*[=:]\s*["']?)([^"'&\s,;}]+)""", r"\1[REDACTED]", text)
     text = re.sub(r"(https?://)[^/@\s]+:[^/@\s]+@", r"\1[REDACTED]@", text)
     text = re.sub(r"([?&](?:token|key|api_key|password|secret)=)[^&\s]+", r"\1[REDACTED]", text, flags=re.I)
     home = str(Path.home())
