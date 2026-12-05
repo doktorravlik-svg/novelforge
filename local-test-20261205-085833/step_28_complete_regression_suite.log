@@ -1,0 +1,89 @@
+COMMAND: python.exe test_novelforge_complete.py
+
+STDOUT:
+======================================================================
+NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.12
+======================================================================
+  [I. Infrastructure] PASS  01 mandatory expected_version
+  [I. Infrastructure] PASS  02 optimistic lock
+  [I. Infrastructure] PASS  03 unknown branch quarantine
+  [I. Infrastructure] PASS  04 separator enforced
+  [I. Infrastructure] PASS  05 no separator -> error
+  [I. Infrastructure] PASS  06 unclosed block detected
+  [I. Infrastructure] PASS  07 immutable guard
+  [I. Infrastructure] PASS  08 unknown field quarantine
+  [I. Infrastructure] PASS  09 POV ACL filters secret
+  [I. Infrastructure] PASS  09b POV holder sees secret
+  [I. Infrastructure] PASS  10 branch isolation (no A in B)
+  [I. Infrastructure] PASS  11 UPSERT keeps uid + bumps version
+  [I. Infrastructure] PASS  12 idempotent repeat no-op
+  [I. Infrastructure] PASS  13 secret requires known_by
+  [I. Infrastructure] PASS  14 event stored + mapped
+  [I. Infrastructure] PASS  14b unresolved ref rejected
+  [I. Infrastructure] PASS  15 INIT+SUMMARY persisted
+  [I. Infrastructure] PASS  16 restart persistence
+  [I. Infrastructure] PASS  17 ACL can_inject non-holder=False
+  [I. Infrastructure] PASS  17b ACL can_act_on holder=True
+  [I. Infrastructure] PASS  17c ACL can_act_on non-holder=False
+  [I. Infrastructure] PASS  17d ACL can_narrate non-holder=False
+  [I. Infrastructure] PASS  18 offscreen grammar
+  [I. Infrastructure] PASS  19 escaped pipe
+  [I. Infrastructure] PASS  20 actors array round-trip
+  [I. Infrastructure] PASS  21 links array persisted
+  [I. Infrastructure] PASS  22 orchestrate atomic cycle
+  [I. Infrastructure] PASS  23 migration adds links + bumps version
+  [I. Infrastructure] PASS  24 rollback restores full record
+  [I. Infrastructure] PASS  P errors-only quarantined before noop
+
+I. Infrastructure: 30/30
+  [II. Integration] PASS  A swipe ignores tombstoned
+  [II. Integration] PASS  B repeated swipe stable
+  [II. Integration] PASS  C delete -> tombstone
+  [II. Integration] PASS  D concurrent: one commit + one conflict
+  [II. Integration] PASS  D2 no duplication
+  [II. Integration] PASS  E no branch leak
+  [II. Integration] PASS  F full cycle 2 events + 2 updates + summary
+  [II. Integration] PASS  G crash after applied (rolled back) -> no duplication
+  [II. Integration] PASS  H on_edit invalidates
+  [II. Integration] PASS  I regenerate idempotent (same content) -> noop
+  [II. Integration] PASS  J crash-close after applied -> recovered
+  [II. Integration] PASS  K crash-close after prepared -> rolled back
+  [II. Integration] PASS  L array full round-trip
+  [II. Integration] PASS  M rollback restores missing row
+  [II. Integration] PASS  N1 scene parse
+  [II. Integration] PASS  N2 scene persisted
+  [II. Integration] PASS  N3 scene highest priority in context
+  [II. Integration] PASS  N separate-process crash -> recovered
+  [II. Integration] PASS  O migrations from 0.1.1/0.1.2/0.1.3
+
+II. Integration: 19/19
+  [III. Compatibility] PASS  01 scope vocab
+  [III. Compatibility] PASS  02 certainty vocab
+  [III. Compatibility] PASS  03 assertion_status vocab
+  [III. Compatibility] PASS  04 required UPDATE fields
+  [III. Compatibility] PASS  05 REC_TYPES covers 16
+  [III. Compatibility] PASS  06 SUMMARY_KINDS
+  [III. Compatibility] PASS  07 NEVER_DROP subset of REC_TYPES
+  [III. Compatibility] PASS  08 Core version == 2.2.4
+  [III. Compatibility] PASS  09 Core CORE_COMPAT overlaps adapter
+  [III. Compatibility] PASS  10 prompts/order identifiers match
+  [III. Compatibility] PASS  11 prompts/order enabled match
+  [III. Compatibility] PASS  12 tracker_update_contract has '---'
+  [III. Compatibility] PASS  13 last_event_id numeric rule
+  [III. Compatibility] PASS  14 no direct quotes in content
+
+III. Compatibility: 14/14
+
+IV. Behavioral: 12 сценариев записаны в E:\novel\novelforge\behavioral_scenarios.json
+    Критерий: ≥2/3 прогонов на сценарий соответствуют 'expect'.
+
+======================================================================
+ИТОГ
+  Infrastructure : PASS
+  Integration    : PASS
+  Compatibility  : PASS
+======================================================================
+Все автоматические проверки пройдены.
+
+
+STDERR:

@@ -1,0 +1,10 @@
+COMMAND: python.exe tests/test_agent_roles.py
+
+STDOUT:
+
+
+STDERR:
+Traceback (most recent call last):
+  File "E:\novel\novelforge\tests\test_agent_roles.py", line 6, in <module>
+    from novelforge_runtime.cli import main
+ModuleNotFoundError: No module named 'novelforge_runtime'

@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_local_test_runner.py
+
+STDOUT:
+
+
+STDERR:
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.020s
+
+OK

@@ -1,0 +1,7 @@
+COMMAND: python.exe tests/test_authoring_ui_js.py
+
+STDOUT:
+Standalone authoring UI JavaScript syntax passed
+
+
+STDERR:
