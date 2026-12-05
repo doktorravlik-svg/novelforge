@@ -36,6 +36,8 @@ class LocalTestRunnerTests(unittest.TestCase):
                 "prompt": "PRIVATE PROMPT",
                 "output": "PRIVATE MANUSCRIPT",
                 "elapsed_ms": 12,
+                "context_tokens": 321,
+                "stage": "candidate_persistence",
             }) + "\n", encoding="utf-8")
             result = local_test_runner.export_diagnostics(source, target)
             exported = target.read_text(encoding="utf-8")
@@ -46,6 +48,8 @@ class LocalTestRunnerTests(unittest.TestCase):
             self.assertNotIn("hidden", exported)
             self.assertNotIn("PRIVATE", exported)
             self.assertNotIn("prompt", exported)
+            self.assertIn('"context_tokens": 321', exported)
+            self.assertIn('"stage": "candidate_persistence"', exported)
 
     def test_manual_checklist_covers_core_local_gates(self):
         joined = " ".join(local_test_runner.MANUAL_CHECKLIST).lower()
