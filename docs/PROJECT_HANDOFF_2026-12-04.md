@@ -727,3 +727,64 @@ New guide: `docs/LOCAL_TESTING_AND_DIAGNOSTICS_2026-12-05.md`. It contains Windo
 - Do not mark local smoke checks complete based on GitHub CI alone.
 
 PR #3 remains open, base `main`, unmerged. `main` remains unchanged.
+
+
+## Local diagnostics, debug capture and guided test runner — 2026-12-05
+
+**Working branch:** `work/novelforge-output-contract-e1-e8`  
+**PR:** #3, base `main`, still open/unmerged.  
+**Code/test checkpoint:** `2cab8b835d29e97a0f8200382d93a7eadf12fac8`  
+**Push CI:** [#1478 / 47466075957](https://github.com/doktorravlik-svg/novelforge/actions/runs/47466075957) — success, 38/38 steps.  
+**PR CI:** [#1479 / 47466080553](https://github.com/doktorravlik-svg/novelforge/actions/runs/47466080553) — success, 38/38 steps.  
+These runs include the 31-case guided test matrix, diagnostic rotation/export tests, quiet SSE smoke support, early browser asset error capture and full regression.
+
+### Existing logging audit
+
+There is no separate `DEBUG=1` switch. Runtime diagnostics are already attached by default to the local provider client and are intentionally metadata-only. Use:
+- default file: `data/runtime_diagnostics.jsonl`;
+- environment override: `NOVELFORGE_DIAGNOSTICS_PATH`;
+- CLI override: `--diagnostics <file>`.
+
+The logger is bounded to 512 KiB for the active file and keeps one rotated `.1` file. Writes are best-effort and cannot interrupt authoring. The UI's Runtime diagnostics panel shows recent events. The local test runner exports only allowlisted fields and now combines the rotated and active files (up to 5,000 events).
+
+### Diagnostic events and privacy
+
+Captured event families:
+- provider generation start/completion/failure/cancellation, request UID, provider/model, elapsed time, HTTP status and exception type;
+- Runtime generation start, context build counts/token estimate, Candidate persistence, context/provider/persistence failure stage and cancellation;
+- provider `/models` health pass/fail and local Web server start/stop;
+- Web API route/status/exception type on handled API errors;
+- browser runtime/unhandled rejection/API network/API HTTP error metadata;
+- early script/module/style/vendor asset-load failures from `modules/diagnostics-bootstrap.js`, loaded before the app/vendor scripts.
+
+Never recorded/exported: prompts, assembled context, manuscript prose, generated output, Candidate text, Agent Report bodies, HTTP bodies, API keys, Authorization headers, cookies, error messages or stacks. Provider endpoints are reduced to scheme + host + port. Browser source paths are reduced to basenames. The early bootstrap can capture resource load failures before the app module starts; if the bootstrap itself fails or all scripts are blocked, DevTools remains required.
+
+### Local test runner additions
+
+- `local_test_runner.bat` now offers five modes:
+  1. Quick automated checks (no model call).
+  2. Full automated regression + diagnostics (no model call).
+  3. Full + one real **streaming** provider generation using a disposable SQLite DB.
+  4. Full + guided manual validation.
+  5. Full + live streaming generation + guided manual validation.
+- `tools/local_test_runner.py --interactive-manual` walks through 31 cases M01–M31. Each case has an area, exact actions and expected result; tester records P/F/S plus optional redacted evidence. Results and counts are stored in `report.json`.
+- Manual coverage includes startup, diagnostics, three-pane UI, navigation races, Context Builder, profiles, Agent Roles/Pipeline, Candidate/Diff/accept/reject/revision, live KoboldCPP streaming/cancel/retry/disconnect/timeout, Markdown Preview/XSS/CSP, Canon Proposal lifecycle, backup/restore, report history/export and shutdown.
+- The live smoke now uses `--stream --quiet-stream`: it exercises real SSE while keeping stdout parseable for JSON result and avoiding model text in logs. It checks provider health, one generated response, Candidate SQLite read-back and unchanged accepted manuscript version. The database sandbox is deleted after the test; only content-free diagnostics remain.
+- Runner self-tests cover redaction, allowlisted diagnostic export, rotation inclusion and manual P/F/S recording. It is included in the full suite and py_compile list.
+- Local DOM/XSS test remains **SKIPPED** when jsdom is not already installed; CI installs jsdom into a temporary runner directory. Do not mark this local check as passed if skipped.
+
+### How to start a focused diagnostic session
+
+In the same Windows command window used for the launcher and runner:
+
+```bat
+set NOVELFORGE_DIAGNOSTICS_PATH=%CD%\data\runtime_diagnostics_test.jsonl
+call novelforge_menu.bat
+python tools\local_test_runner.py --suite full --interactive-manual
+```
+
+For the strongest local gate, use option 5 in `local_test_runner.bat` after KoboldCPP has fully loaded. It consumes inference time/VRAM. It does not run live cancel/retry automatically; those remain manual cases M20–M21.
+
+### Remaining local gate
+
+GitHub CI verifies source/API/diagnostic contracts and automated regressions. **Still not performed in this environment:** actual Windows desktop/browser test, actual KoboldCPP loaded-model inference, real UI cancellation/retry timing, visual responsive review and DevTools Console/Network inspection. The next operator action is to run `local_test_runner.bat` option 5 on Windows and preserve the resulting `report.json` + ZIP for review. Never upload story DB/provider config or raw manuscript/output data.
