@@ -259,6 +259,11 @@ def main(argv=None):
             runtime.profile_name = args.profile_name
             runtime.profiles = load_profiles(cfg["profiles"])
             server = create_server(adapter, runtime, host=args.host, port=args.port)
+            diagnostics = getattr(client, "diagnostics", None)
+            if diagnostics is not None:
+                diagnostics.record("web_server_started", provider=pcfg["id"],
+                    profile=args.profile_name, route="%s:%d" % (args.host, server.server_port),
+                    stage="startup")
             print("NovelForge Authoring UI: http://%s:%d" % (args.host, server.server_port), flush=True)
             print("Local-only server; keep it bound to loopback.", flush=True)
             try:
@@ -267,6 +272,10 @@ def main(argv=None):
                 pass
             finally:
                 server.server_close()
+                if diagnostics is not None:
+                    diagnostics.record("web_server_stopped", provider=pcfg["id"],
+                        profile=args.profile_name, route="%s:%d" % (args.host, server.server_port),
+                        stage="shutdown")
         elif args.command == "init":
             adapter.ensure_branch(args.branch, args.story, args.chat)
             document = adapter.create_freeform_document(args.branch, title=args.title)
