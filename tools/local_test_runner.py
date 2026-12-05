@@ -19,6 +19,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -162,8 +163,14 @@ def export_diagnostics(source: Path, destination: Path) -> dict:
                 continue
             row = {key: item[key] for key in allowed if key in item}
             if "endpoint" in row:
-                match = re.match(r"^(https?://[^/]+)", str(row["endpoint"]))
-                row["endpoint"] = match.group(1) if match else "[REDACTED_ENDPOINT]"
+                try:
+                    parsed = urlsplit(str(row["endpoint"]))
+                    host = parsed.hostname or ""
+                    if parsed.port:
+                        host += ":" + str(parsed.port)
+                    row["endpoint"] = parsed.scheme + "://" + host
+                except ValueError:
+                    row["endpoint"] = "[REDACTED_ENDPOINT]"
             rows.append(row)
         except json.JSONDecodeError:
             malformed += 1
