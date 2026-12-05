@@ -6,6 +6,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="utf-8")
+css = (ROOT / "novelforge_runtime" / "web" / "style.css").read_text(encoding="utf-8")
 scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "api.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "dom.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "state.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "navigator.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "editor.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "agents.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "markdown.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "diagnostics-bootstrap.js").read_text(encoding="utf-8")]
 assert scripts[0], "authoring UI app.js is empty"
 assert '<script type="module" src="/app.js"></script>' in html, "Authoring UI must load its native ES module entry"
@@ -76,6 +77,13 @@ assert "menu.style.left" not in html and "menu.style.top" not in html, "Mention 
 assert "async function runPipelineStep" in html and "async function runPipeline()" in html, "Agent Pipelines must run specialist steps sequentially"
 assert "function loadChapterBoard" in html and "writingViewTimeline" in html, "Chapter Board view must use the writing timeline API"
 assert 'id="viewEditor"' in html and 'id="viewDiff"' in html and 'id="viewTimeline"' in html, "Writing Surface must expose Editor, Diff and Timeline views"
+assert "[hidden]{display:none!important}" in css, "Hidden writing views must not be forced visible by the stack display rule"
+assert "button:not(.secondary):not(.danger){color:#fff}" in css, "Primary buttons must remain legible in light themes"
+assert html.index("Candidate editor") < html.index("Generation instruction"), "Candidate editor must precede compact generation controls"
+assert ">Editor</button>" in html and ">Chapter Timeline</button>" in html, "Writing view labels must use one language"
+assert "async function openDraft(uid)" in scripts[6] and "return { loadDrafts" in scripts[6], "Editor must expose safe Candidate selection to feature modules"
+assert "const candidate = draftUid ? await openDraft(draftUid) : null" in scripts[7], "Writer must open the created Candidate"
+assert "Technical details" in scripts[7] and "candidate-result-preview" in scripts[7], "Writer output must default to a compact Candidate card"
 assert '</section></section><div id="inspectorResize"' in html, "Writing Surface views must close the writing pane before Inspector"
 assert "function openCommandPalette" in html and "commandSearch" in html, "Command palette must be searchable and keyboard-accessible"
 assert 'id="saveRevision"' in html and 'id="generate"' in html and 'e.key.toLowerCase()==="s"' in html, "Editor keyboard shortcuts must map to explicit Candidate save and generation actions"
