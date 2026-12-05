@@ -1,6 +1,7 @@
 """Provider-neutral generation orchestration over the modular Adapter."""
 import json
 import uuid
+import time
 from contextlib import nullcontext
 
 from .core_prompt import build_core_prompt
@@ -81,58 +82,99 @@ class NovelForgeRuntime:
         if selected_draft_uid is not None and parent_draft_uid is not None and selected_draft_uid != parent_draft_uid:
             raise ValueError("selected_draft_uid and parent_draft_uid must match for a revision")
 
+        request_uid = request_uid or ("nfreq-" + uuid.uuid4().hex)
+        started_at = time.monotonic()
+        diagnostics = getattr(self.client, "diagnostics", None)
+
+        def diagnostic(event, **fields):
+            if diagnostics is None:
+                return
+            fields.setdefault("request_uid", request_uid)
+            fields.setdefault("model", self.model)
+            fields.setdefault("provider", getattr(self.client, "provider_name", "custom"))
+            fields.setdefault("profile", getattr(self, "profile_name", ""))
+            fields.setdefault("elapsed_ms", int((time.monotonic() - started_at) * 1000))
+            fields.setdefault("target_type", target_type)
+            fields.setdefault("task", task)
+            diagnostics.record(event, **fields)
+
+        diagnostic("runtime_generation_started", stream=stream)
+
         if mode != "RP" and target_type == "freeform" and selected_draft_uid and not target_uid:
             raise ValueError("Freeform revision requires an existing manuscript target UID")
         if mode != "RP" and target_type == "freeform" and not target_uid:
             target_uid = self.adapter.create_freeform_document(branch_uid, title=title)["document_uid"]
 
-        with getattr(getattr(self.adapter, "db", None), "lock", nullcontext()):
-            expected_version = self.adapter.get_state_version(branch_uid)
-            budget = int(context_budget or self.context_budget)
-            context = self._build_context(branch_uid, mode, task, target_type, target_uid,
-                pov_char, participants or [], budget, selected_draft_uid,
-                include_notes, include_beats, scene_window, cancel_event)
-        if context.get("fail_closed"):
-            raise RuntimeError("Adapter failed closed while building context: %s" %
-                               context.get("reason", "unknown reason"))
+        try:
+            with getattr(getattr(self.adapter, "db", None), "lock", nullcontext()):
+                expected_version = self.adapter.get_state_version(branch_uid)
+                budget = int(context_budget or self.context_budget)
+                context = self._build_context(branch_uid, mode, task, target_type, target_uid,
+                    pov_char, participants or [], budget, selected_draft_uid,
+                    include_notes, include_beats, scene_window, cancel_event)
+            if context.get("fail_closed"):
+                raise RuntimeError("Adapter failed closed while building context: %s" %
+                                   context.get("reason", "unknown reason"))
+        except Exception as exc:
+            diagnostic("runtime_generation_failed", stage="context_build", error_type=type(exc).__name__)
+            raise
+        diagnostic("runtime_context_built", context_tokens=context.get("est_tokens", 0),
+                   context_blocks=len(context.get("blocks", [])),
+                   context_dropped=len(context.get("dropped", [])), stream=stream)
         messages = [{"role": "system", "content": build_core_prompt(self.core_source, mode=mode)}]
         context_text = self._context_text(context)
         if context_text:
             messages.append({"role": "system", "content": context_text})
         messages.append({"role": "user", "content": prompt})
 
-        request_uid = request_uid or ("nfreq-" + uuid.uuid4().hex)
         swipe_uid = request_uid + ":swipe:1"
         chat_options = {"stream": stream, "on_update": on_update}
         if cancel_event is not None:
             chat_options["cancel_event"] = cancel_event
         if cancel_event is not None and cancel_event.is_set():
+            diagnostic("runtime_generation_cancelled", stage="before_provider", cancelled=True)
             from .koboldcpp_client import GenerationCancelled
             raise GenerationCancelled("generation cancelled before provider request")
         chat_options["request_uid"] = request_uid
-        raw_response = self.client.chat(messages, model=self.model, profile=self.profile, **chat_options)
+        try:
+            raw_response = self.client.chat(messages, model=self.model, profile=self.profile, **chat_options)
+        except Exception as exc:
+            if type(exc).__name__ == "GenerationCancelled":
+                diagnostic("runtime_generation_cancelled", stage="provider", cancelled=True,
+                           error_type=type(exc).__name__)
+            else:
+                diagnostic("runtime_generation_failed", stage="provider", error_type=type(exc).__name__)
+            raise
         if cancel_event is not None and cancel_event.is_set():
+            diagnostic("runtime_generation_cancelled", stage="before_candidate_persist", cancelled=True)
             from .koboldcpp_client import GenerationCancelled
             raise GenerationCancelled("generation cancelled before Candidate persistence")
         if not raw_response or not raw_response.strip():
+            diagnostic("runtime_generation_failed", stage="empty_provider_response", error_type="EmptyResponse")
             raise RuntimeError("%s returned an empty response" % getattr(self.client, "provider_name", "Model provider"))
 
         provider_name = getattr(self.client, "provider_name", "custom")
         capture_fidelity = capture_fidelity or (provider_name + ("_sse" if stream else "_chat_completions"))
-        if mode == "RP":
-            result = self.adapter.orchestrate_strict(branch_uid, request_uid, swipe_uid,
-                expected_version, raw_response, source_revision=1, mode="RP",
-                task="rp_turn", persist_state=True)
-        else:
-            result = self.adapter.create_candidate_from_raw(branch_uid, target_type, target_uid,
-                raw_response, expected_version, mode=mode, task=task,
-                source_message_uid=request_uid, source_swipe_uid=swipe_uid, source_revision=1,
-                parent_draft_uid=parent_draft_uid or selected_draft_uid,
-                reason="NovelForge Runtime generation", capture_fidelity=capture_fidelity,
-                generation_metadata={"provider":provider_name,"model":self.model,
-                    "profile":self.profile,"stream":bool(stream),
-                    "api_base":getattr(self.client,"base_url",None),
-                    "selected_draft_uid":selected_draft_uid, "agent_role":agent_role})
+        try:
+            if mode == "RP":
+                result = self.adapter.orchestrate_strict(branch_uid, request_uid, swipe_uid,
+                    expected_version, raw_response, source_revision=1, mode="RP",
+                    task="rp_turn", persist_state=True)
+            else:
+                result = self.adapter.create_candidate_from_raw(branch_uid, target_type, target_uid,
+                    raw_response, expected_version, mode=mode, task=task,
+                    source_message_uid=request_uid, source_swipe_uid=swipe_uid, source_revision=1,
+                    parent_draft_uid=parent_draft_uid or selected_draft_uid,
+                    reason="NovelForge Runtime generation", capture_fidelity=capture_fidelity,
+                    generation_metadata={"provider":provider_name,"model":self.model,
+                        "profile":self.profile,"stream":bool(stream),
+                        "api_base":getattr(self.client,"base_url",None),
+                        "selected_draft_uid":selected_draft_uid, "agent_role":agent_role})
+        except Exception as exc:
+            diagnostic("runtime_generation_failed", stage="candidate_persistence", error_type=type(exc).__name__)
+            raise
+        diagnostic("runtime_candidate_persisted", result_kind="rp_turn" if mode == "RP" else "candidate",
+                   stream=stream)
         return {"request_uid":request_uid,"branch_uid":branch_uid,
             "target_type":target_type,"target_uid":target_uid,"mode":mode,"model":self.model,
             "expected_state_version":expected_version,
