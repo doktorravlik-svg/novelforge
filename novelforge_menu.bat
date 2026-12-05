@@ -25,10 +25,12 @@ echo  6. List Runtime profiles
 echo  7. Open project folder
 echo  8. Edit Runtime settings
 echo  9. Edit model providers
+echo 10. Local diagnostics and tests
 echo  0. Exit
 echo.
-choice /c 1234567890 /n /m "Select action: "
-if errorlevel 10 goto end
+choice /c 123456789A0 /n /m "Select action: "
+if errorlevel 11 goto end
+if errorlevel 10 goto localtests
 if errorlevel 9 goto providers
 if errorlevel 8 goto configure
 if errorlevel 7 (start "" "%CD%" & goto menu)
@@ -43,6 +45,9 @@ if not exist "novelforge.local.bat" copy "novelforge.local.bat.example" "novelfo
 notepad "novelforge.local.bat"
 echo Save changes, then restart NovelForge to apply them.
 pause
+goto menu
+:localtests
+call "%CD%\local_test_runner.bat"
 goto menu
 :providers
 if not exist "%NOVELFORGE_PROVIDERS_PATH%" (
