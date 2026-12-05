@@ -220,8 +220,9 @@ assert.equal(fire("Enter", "prompt", {isComposing: true}), false);
 assert.equal(fire("Enter", "prompt", {repeat: true}), false);
 assert.deepEqual(calls, ["save", "open", "generate"]);
 assert.equal(prevented, 3);
-assert.equal(handleWorkspaceShortcut({key: "Escape", defaultPrevented: false}, actions), true);
+assert.equal(handleWorkspaceShortcut({key: "Escape", defaultPrevented: false, preventDefault() { prevented += 1; }}, actions), true);
 assert.equal(calls.at(-1), "close");
+assert.equal(prevented, 4);
 '''
 with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
     stream.write(shortcut_script)
