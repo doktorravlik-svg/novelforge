@@ -29,7 +29,11 @@ ROLE_DEFINITIONS = {
         "instruction": (
             "Write manuscript prose for the author's requested target. Respect the active "
             "NovelForge Core mode and the supplied continuity context. Return prose, not a "
-            "review report. Any state blocks remain proposals and are never applied here."
+            "review report. If details are underspecified, make reasonable, reversible "
+            "assumptions that fit the established context and continue drafting; do not stop "
+            "to ask preference questions or return a questionnaire. Ask one concise question "
+            "only when a missing fact makes a canon-consistent draft impossible. Any state "
+            "blocks remain proposals and are never applied here."
         ),
     },
     "continuity_editor": {
@@ -135,8 +139,9 @@ class AgentRoleRunner:
         request_uid = request_uid or ("nfrole-" + uuid.uuid4().hex)
 
         if role_id == "writer":
+            writer_prompt = spec["instruction"] + "\\n\\nAUTHOR REQUEST:\\n" + prompt
             result = self.runtime.generate(
-                branch_uid, prompt, mode=mode, task=task, target_type=target_type,
+                branch_uid, writer_prompt, mode=mode, task=task, target_type=target_type,
                 target_uid=target_uid, title=title, pov_char=pov_char,
                 participants=participants or [], context_budget=context_budget,
                 stream=stream, on_update=on_update, request_uid=request_uid,
