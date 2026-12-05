@@ -40,6 +40,7 @@ assert "export function createAgentFeature" in scripts[7] and "async function ru
 assert "let drafts=" not in scripts[0] and "selected=null" not in scripts[0], "Candidate state must be private to the Editor module"
 assert "captureNavigationContext" in scripts[0] and "isNavigationContextCurrent" in scripts[0], "Async UI work must guard against stale navigation context"
 assert "navigationEpoch" in scripts[4] and "advanceNavigationContext" in scripts[4], "Navigation context must invalidate stale requests even when returning to the same target"
+assert 'id="runtimeProfile"' in html and "getRuntimeProfileOverride" in scripts[0] and "profile_override" in scripts[7], "Selected Runtime profile must be available to Writer, Agent Roles and Pipeline"
 assert "advanceNavigationContext" in scripts[0] and "advanceNavigationContext" in scripts[5], "Branch and target navigation must share the same epoch invalidation helper"
 assert "p.version_info?.available" in scripts[0] and "KoboldCpp v" in scripts[0], "The detected KoboldCpp backend version must be visible in the connection status"
 assert "state.navigationEpoch !== navigationEpoch" in scripts[5] and "uiState.navigationEpoch!==navigationEpoch" in scripts[0], "Latest navigation intent must win when cancellation completes out of order"
