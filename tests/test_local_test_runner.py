@@ -40,6 +40,11 @@ class LocalTestRunnerTests(unittest.TestCase):
         if str(Path.home()) not in ("/", "\\"):
             self.assertNotIn(str(Path.home()), result)
 
+    def test_autumnnote_assets_have_platform_stable_line_endings(self):
+        attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("/novelforge_runtime/web/vendor/autumnnote.umd.js text eol=lf", attributes)
+        self.assertIn("/novelforge_runtime/web/vendor/autumnnote.css text eol=lf", attributes)
+
     def test_vendor_manifest_hashes_are_verified(self):
         result = local_test_runner.verify_vendor_assets()
         self.assertEqual(result["status"], "passed")
