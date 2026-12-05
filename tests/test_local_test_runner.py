@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -84,6 +85,18 @@ class LocalTestRunnerTests(unittest.TestCase):
         joined = " ".join(local_test_runner.MANUAL_CHECKLIST).lower()
         for phrase in ("koboldcpp", "candidate", "cancel", "retry", "markdown", "csp", "console"):
             self.assertIn(phrase, joined)
+
+    def test_diagnostics_export_marks_old_events_as_stale_for_current_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "runtime.jsonl"
+            target = Path(temp) / "export.jsonl"
+            source.write_text(json.dumps({"event": "provider_health_passed",
+                "timestamp": "2026-12-05T07:42:32Z"}) + "\\n", encoding="utf-8")
+            started = datetime(2026, 12, 5, 17, 2, tzinfo=timezone.utc)
+            result = local_test_runner.export_diagnostics(source, target, run_started_at=started)
+            self.assertFalse(result["fresh_for_run"])
+            self.assertEqual(result["latest_event_timestamp"], "2026-12-05T07:42:32+00:00")
+            self.assertGreater(result["latest_event_age_seconds"], 9 * 3600)
 
     def test_rotated_diagnostics_are_included_in_export(self):
         with tempfile.TemporaryDirectory() as temp:
