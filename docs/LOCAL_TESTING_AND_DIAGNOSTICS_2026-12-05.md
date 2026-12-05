@@ -6,6 +6,12 @@ Provide one repeatable Windows entry point for local validation of the standalon
 
 ## Current audit: what already exists
 
+### Debug mode and health-check scope
+
+There is currently no separate `NOVELFORGE_DEBUG=1` switch. The privacy-limited technical diagnostics logger is always attached to the Runtime provider; it is bounded and does not record prompt or manuscript content. Use `NOVELFORGE_DIAGNOSTICS_PATH` or CLI `--diagnostics` to change the output location. A verbose mode that captures prompts, contexts or generated prose is intentionally not part of the design.
+
+The launcher menu's basic **Check selected model provider and local files** action / CLI `health` checks the provider's model-list endpoint and reports core/registry file existence. It is not a complete database + generation integration test. The running UI's `/api/health` also exercises Adapter branch listing; the optional live test goes further by initializing an isolated database, generating once, and reading the Candidate back from SQLite.
+
 ### Runtime diagnostics already implemented
 
 - `novelforge_runtime/diagnostics.py` — bounded, privacy-preserving JSONL logger.
