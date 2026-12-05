@@ -11,6 +11,14 @@ function updateEditorWordCount(){const text=$("editor").value.trim();const count
 $("editor").addEventListener("input",updateEditorWordCount);
 
 async function health(){try{const h=await api("/api/health");const p=h.provider||h.koboldcpp||{id:"unknown",ok:false};const version=p.version_info?.available&&p.version_info.version?" · KoboldCpp v"+p.version_info.version:"";$("connection").textContent="Adapter ready · "+p.id+" "+(p.ok?"connected":"offline")+version;$("connection").className="status "+(p.ok?"good":"bad");$("diagnosticsOutput").textContent=(h.diagnostics?.events||[]).map(x=>JSON.stringify(x)).join("\\n")||"No Runtime requests recorded yet."}catch(e){$("connection").textContent=e.message;$("connection").className="status bad"}}
+$("testProvider").onclick=async()=>{
+ const button=$("testProvider");button.disabled=true;status("providerTestStatus","Sending a minimal test request…");
+ try{
+  const result=await api("/api/provider/test",{}),probe=result.provider_test||{};
+  status("providerTestStatus",probe.ok?"Model responded · "+probe.provider+" · "+probe.elapsed_ms+" ms":"Model did not return text · "+(probe.error_type||"empty response"),!probe.ok);
+ }catch(error){status("providerTestStatus","Provider test failed · "+error.message,true)}
+ finally{button.disabled=false}
+};
 async function loadContinuityIndex(){mentionItems=[];hideMentionMenu();if(!uiState.branch)return;const context=captureNavigationContext(uiState),branchSnapshot=context.branch;try{const d=await api("/api/continuity/index?branch_uid="+encodeURIComponent(branchSnapshot));if(!isNavigationContextCurrent(uiState,context))return;const idx=d.index||{};for(const kind of ["characters","locations","events","facts"]){for(const item of idx[kind]||[])mentionItems.push({kind,id:item.id,label:item.label||item.id,source_refs:item.source_refs||[]})}}catch(e){if(isNavigationContextCurrent(uiState,context)){mentionItems=[];status("detailsStatus","Mention index unavailable: "+e.message,true)}}}
 function hideMentionMenu(){const menu=$("mentionMenu");if(menu){menu.hidden=true;menu.innerHTML=""}mentionTarget=null;mentionStart=-1;mentionEnd=-1;mentionActiveIndex=0}
 function chooseMention(item){if(!mentionTarget||mentionStart<0)return;const el=mentionTarget,before=el.value.slice(0,mentionStart),after=el.value.slice(mentionEnd),insert="@"+item.id+" ";el.value=before+insert+after;const pos=(before+insert).length;el.focus();el.setSelectionRange(pos,pos);el.dispatchEvent(new Event("input",{bubbles:true}));hideMentionMenu()}
