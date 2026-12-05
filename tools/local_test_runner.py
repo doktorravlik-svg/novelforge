@@ -109,6 +109,19 @@ def redact(value: str) -> str:
         text = text.replace(home, "[USER_HOME]")
     return text
 
+def build_child_environment(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Ensure child scripts can import packages from the repository root."""
+    child_env = os.environ.copy()
+    if extra:
+        child_env.update(extra)
+    root = str(ROOT)
+    entries = [entry for entry in child_env.get("PYTHONPATH", "").split(os.pathsep) if entry]
+    if not entries or entries[0] != root:
+        entries.insert(0, root)
+    child_env["PYTHONPATH"] = os.pathsep.join(entries)
+    return child_env
+
+
 def run_step(name: str, command: list[str], out_dir: Path, timeout: int = 600,
              env: dict[str, str] | None = None) -> dict:
     started = time.monotonic()
@@ -122,7 +135,7 @@ def run_step(name: str, command: list[str], out_dir: Path, timeout: int = 600,
     }
     try:
         completed = subprocess.run(
-            command, cwd=ROOT, env=env, capture_output=True, text=True,
+            command, cwd=ROOT, env=build_child_environment(env), capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout, check=False,
         )
         result["exit_code"] = completed.returncode
