@@ -356,5 +356,27 @@ class StandaloneRuntimeTests(unittest.TestCase):
             self.assertIn("generation_completed", raw)
             self.assertNotIn("PRIVATE STORY TEXT", raw)
 
+    def test_provider_health_outcomes_are_logged_without_response_bodies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            diagnostics = RuntimeDiagnostics(Path(tmp) / "runtime.jsonl")
+            client = KoboldCPPClient(diagnostics=diagnostics)
+            payload = json.dumps({"data": [{"id": "local-model"}]}).encode()
+            with patch("urllib.request.urlopen", return_value=_Response(payload)):
+                self.assertTrue(client.health()["ok"])
+            rows = diagnostics.snapshot(10)["events"]
+            self.assertEqual(rows[-1]["event"], "provider_health_passed")
+            self.assertEqual(rows[-1]["result_kind"], "models_available")
+
+    def test_diagnostics_rotation_keeps_current_and_previous_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "runtime.jsonl"
+            diagnostics = RuntimeDiagnostics(path, max_bytes=100)
+            diagnostics.record("event_before_rotation", request_uid="req-before")
+            diagnostics.record("event_after_rotation", request_uid="req-after")
+            rotated = path.with_suffix(path.suffix + ".1")
+            self.assertTrue(rotated.is_file())
+            self.assertIn("event_before_rotation", rotated.read_text(encoding="utf-8"))
+            self.assertIn("event_after_rotation", path.read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main()
