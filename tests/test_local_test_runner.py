@@ -62,8 +62,8 @@ class LocalTestRunnerTests(unittest.TestCase):
             source = Path(temp) / "runtime.jsonl"
             rotated = source.with_suffix(source.suffix + ".1")
             target = Path(temp) / "export.jsonl"
-            rotated.write_text(json.dumps({"event": "older_event", "elapsed_ms": 1}) + "\\n", encoding="utf-8")
-            source.write_text(json.dumps({"event": "newer_event", "elapsed_ms": 2}) + "\\n", encoding="utf-8")
+            rotated.write_text(json.dumps({"event": "older_event", "elapsed_ms": 1}) + "\n", encoding="utf-8")
+            source.write_text(json.dumps({"event": "newer_event", "elapsed_ms": 2}) + "\n", encoding="utf-8")
             result = local_test_runner.export_diagnostics(source, target)
             rows = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
             self.assertTrue(result["rotated_file_included"])
