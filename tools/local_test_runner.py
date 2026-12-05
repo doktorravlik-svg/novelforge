@@ -129,7 +129,7 @@ def check_local_ui_server() -> dict:
     url = "http://127.0.0.1:8765/api/health"
     request = urllib.request.Request(url, headers={"Accept": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=2) as response:
+        with urllib.request.urlopen(request, timeout=12) as response:
             payload = json.loads(response.read().decode("utf-8"))
         provider = payload.get("provider", payload.get("koboldcpp", {}))
         return {
