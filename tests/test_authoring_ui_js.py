@@ -15,6 +15,8 @@ assert html.index('<script src="/modules/diagnostics-bootstrap.js"></script>') <
 assert 'window.addEventListener("error", reportAssetFailure, true)' in scripts[9] and '"asset_load_error"' in scripts[9], "Early bootstrap must capture resource load failures without waiting for app modules"
 assert html.index('<script src="/vendor/marked-18.4.0.umd.js"></script>') < html.index('<script type="module" src="/app.js"></script>'), "Marked must load before the native app module"
 assert html.index('<script src="/vendor/purify-3.5.1.min.js"></script>') < html.index('<script type="module" src="/app.js"></script>'), "DOMPurify must load before the native app module"
+assert html.index('<script src="/vendor/uk.umd.js"></script>') < html.index('<script type="module" src="/app.js"></script>'), "Ukrainian AutumnNote locale must load before app initialization"
+assert 'id="cfgEditorLang"' in html and 'AutumnNote.registerLocale("uk",window.AutumnNoteLocale_uk)' in scripts[0] and "lang:editorLanguage" in scripts[0], "Editor language selector must register and apply the selected Ukrainian locale"
 assert 'import { renderMarkdownFragment } from "./markdown.js";' in scripts[7], "Agent Reports must use the isolated Markdown renderer module"
 assert "export function renderMarkdownFragment" in scripts[8] and "RETURN_DOM_FRAGMENT: true" in scripts[8], "Markdown renderer must return a sanitized DOM fragment"
 assert "MAX_MARKDOWN_CHARS" in scripts[8] and "isSafeHref" in scripts[8], "Markdown renderer must enforce size and URL constraints"
