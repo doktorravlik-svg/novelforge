@@ -94,6 +94,20 @@ class StandaloneRuntimeTests(unittest.TestCase):
         self.assertTrue(runtime.cancel_generation("req-123"))
         self.assertFalse(runtime.cancel_generation("unknown"))
 
+    def test_runtime_profile_override_is_per_request_and_keeps_base_profile(self):
+        adapter = _FakeAdapter()
+        client = _FakeClient("A scene.")
+        runtime = NovelForgeRuntime(adapter, client, self.core, "local-model")
+        original = dict(runtime.profile)
+        runtime.generate("branch-1", "Write.", profile_override={"temperature": 1.25, "top_p": 0.9})
+        effective = client.calls[0][2]
+        self.assertEqual(effective["temperature"], 1.25)
+        self.assertEqual(effective["top_p"], 0.9)
+        self.assertEqual(runtime.profile, original)
+        with self.assertRaises(ValueError):
+            runtime.generate("branch-1", "Write.", profile_override={"unknown_sampler": 1})
+        self.assertEqual(len(client.calls), 1)
+
     def test_openai_compatible_provider_sends_bearer_auth_and_standard_fields(self):
         class Response(_Response):
             pass
