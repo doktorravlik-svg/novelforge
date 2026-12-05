@@ -3,8 +3,8 @@
     {
       "asset_file": "autumnnote.umd.js",
       "asset_path_in_package": "dist/autumnnote.umd.js",
-      "asset_sha256": "9c088ef89444941c66c95282fedc5efaa37c6869a59aea2f2ee215f606964d7e",
-      "asset_size_bytes": 336684,
+      "asset_sha256": "6d35bd93daae472c5f9c11d234da5f8f5374855629e47a94e776fa7741c8eeff",
+      "asset_size_bytes": 336115,
       "license": "MIT",
       "license_files": [
         "LICENSE"
@@ -17,8 +17,8 @@
     {
       "asset_file": "autumnnote.css",
       "asset_path_in_package": "dist/autumnnote.css",
-      "asset_sha256": "691ca594f99ff4c44cec57904d7ce5b5883c47824972d6aefe67da1564ab7e10",
-      "asset_size_bytes": 81414,
+      "asset_sha256": "45d32729dd006291ed385627681e3a982cd34ea796be64bba19fea753940a420",
+      "asset_size_bytes": 81413,
       "license": "MIT",
       "license_files": [
         "LICENSE"
