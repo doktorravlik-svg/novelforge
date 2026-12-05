@@ -87,3 +87,70 @@ CI проверяет код на GitHub runner. Он не заменяет Wind
 ## 6. Ограничения Git
 
 Работать только в `work/novelforge-output-contract-e1-e8` и PR #3. Не изменять `main`, не merge PR без отдельного явного разрешения.
+
+
+---
+
+## 2026-12-05 continuation — navigation, Runtime Profiles and provider verification
+
+**Code HEAD before this handoff update:** `af24896a13b857a27fe28781acdc66e8971ddcfb`
+
+### Completed in this continuation
+
+1. **Navigation race protection**
+   - Shared `navigationEpoch` invalidates asynchronous work when the branch/target changes, including A → B → A sequences.
+   - Branch and target selection use a latest-intent-wins check after awaiting cancellation, so a slow cancellation from an earlier click cannot overwrite the user's newer selection.
+   - Continuity index and Chapter Board responses are discarded if their navigation snapshot is stale.
+   - Regression assertions cover epoch invalidation and out-of-order navigation.
+
+2. **KoboldCpp version and capability detection**
+   - `KoboldCPPClient.version_info()` reads `GET /api/extra/version`, caches the sanitized result briefly, and reports only allowlisted version/capability fields.
+   - The health API exposes `provider.version_info`; the UI connection line shows the detected KoboldCpp version.
+   - `provider_version_detected` diagnostics contain only provider, version and enabled capability names.
+   - The local test runner health check now adds `provider_version` and `provider_capabilities` to its report and sanitized diagnostics export.
+   - Failure to read the optional version endpoint is non-fatal; provider health remains separate from version discovery.
+
+3. **Actual model-response probe**
+   - Added `POST /api/provider/test` and the Authoring Desk **Test model response** control.
+   - It sends a minimal one-token inference request and verifies non-empty model output. It does not create a Candidate, change the Accepted Manuscript, or mutate Canon.
+   - Probe lifecycle metadata is logged without prompt or response text.
+   - M03/M04 manual instructions now distinguish API/model listing from a real inference response and explain which diagnostic events to inspect.
+
+4. **Runtime Profile selection**
+   - Added a Runtime Profile selector loaded from `GET /api/profiles`; selected profile persists in workspace preferences.
+   - The selected profile is passed per request to direct Writer generation, Writer Agent Role, review Agent Roles and Pipeline.
+   - Runtime generation merges the request override into a local profile copy; it does not mutate the shared Runtime profile, so concurrent requests cannot leak sampling settings into each other.
+   - Custom validated profile fields are accepted consistently by Runtime and Agent Roles.
+   - Tests cover per-request profile isolation, Writer pass-through, API validation, UI preference persistence and loaded profile listing.
+
+5. **Lightweight UI module audit**
+   - Added `docs/UI_MODULE_AUDIT_2026-12-05.md`.
+   - No new runtime UI library was added. Marked + DOMPurify remain the local Markdown stack; Fuse.js is the best deferred candidate if fuzzy search becomes measurably useful. Tom Select is deferred until selectors become large enough. Hotkeys.js, floatype.js, Tribute.js, Split.js and jsdiff duplicate existing features or add unnecessary event/style complexity.
+
+### CI verification
+
+- Push CI **#1625 / 47502198022** — **SUCCESS** on code HEAD `af24896a13b857a27fe28781acdc66e8971ddcfb`.
+- PR CI **#1626 / 47502201877** — **SUCCESS** on the same HEAD.
+- The run includes Python compilation, provider/KoboldCpp compatibility, Agent Roles, profile tests, SSE/cancellation, backup/restore, Markdown DOM/XSS, local test runner/diagnostics export, UI JavaScript/API, complete regression, compatibility and contract smoke checks.
+
+### Manual status after code changes
+
+- M03 now has an actual inference probe; still needs a Windows/KoboldCpp 1.126 run.
+- M12 Runtime Profile selection is implemented in code; switching profiles and checking actual sampling behavior remains a local manual test.
+- M24 Preview/Plain text controls are present for both ephemeral and saved Agent Reports; repeat the original manual test on the current UI before marking it passed.
+- M26 hostile Markdown content is covered by CI DOM/XSS tests; still inspect the browser UI locally.
+- M10/M11/M13–M18/M21/M25/M29–M31 remain local/manual verification items. The previous manual report is historical evidence, not a result for this new HEAD.
+
+### Next local Windows/KoboldCpp pass
+
+1. Pull the branch and start KoboldCpp 1.126 plus NovelForge.
+2. Confirm the UI shows the detected version; click **Test model response** and confirm a non-empty response without a Candidate or manuscript mutation.
+3. Switch among stable/balanced/creative/precise profiles; run Writer, a review role and a Pipeline on a disposable branch; confirm each request uses the selected sampling values.
+4. Rapidly switch branch/target during a running role or generation (M10); verify the last selection remains active and no old result attaches to another target.
+5. Recheck Context Preview, Candidate creation/Diff/Accept/Reject/revision ancestry, cancel/retry, Markdown Preview/layout, Canon Proposal lifecycle, Backup/Restore and Agent Report history/export.
+6. Run `python tools/local_test_runner.py --suite full`; then run live generation only against a disposable database. Confirm the report includes the actual KoboldCpp version and capability snapshot.
+7. Capture new screenshots for Obsidian, Paper and Sepia at normal and short viewport heights. Do not reuse the old screenshots as evidence for the new UI.
+
+### Git boundary
+
+PR #3 remains open against `main`. Work only on `work/novelforge-output-contract-e1-e8`; do not modify `main` or merge the PR without explicit permission.
