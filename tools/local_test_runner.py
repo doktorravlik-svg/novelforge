@@ -195,12 +195,15 @@ def check_local_ui_server() -> dict:
         with urllib.request.urlopen(request, timeout=12) as response:
             payload = json.loads(response.read().decode("utf-8"))
         provider = payload.get("provider", payload.get("koboldcpp", {}))
+        version_info = provider.get("version_info") or {}
         return {
             "status": "passed" if payload.get("ok") and provider.get("ok") else "warning",
             "server_reachable": True,
             "adapter": payload.get("adapter"),
             "provider_id": provider.get("id"),
             "provider_ok": provider.get("ok"),
+            "provider_version": version_info.get("version") if version_info.get("available") else None,
+            "provider_capabilities": version_info.get("capabilities", {}) if version_info.get("available") else {},
             "model": payload.get("model"),
             "profile": payload.get("profile"),
             "branch_count": payload.get("branches"),
@@ -219,6 +222,7 @@ def export_diagnostics(source: Path, destination: Path) -> dict:
         "http_status", "error_type", "cancelled", "provider", "profile", "stream",
         "context_tokens", "context_blocks", "context_dropped", "target_type",
         "task", "stage", "result_kind", "route", "line", "column",
+        "provider_version", "provider_capabilities",
     }
     rows = []
     malformed = 0
