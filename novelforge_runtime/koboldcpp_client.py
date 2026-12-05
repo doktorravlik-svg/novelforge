@@ -5,6 +5,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit, urlunsplit
 
 
 class ProviderError(RuntimeError):
@@ -261,3 +262,52 @@ class KoboldCPPClient(OpenAICompatibleClient):
         super().__init__(base_url, timeout=timeout, connect_timeout=connect_timeout,
             read_timeout=read_timeout, diagnostics=diagnostics, provider_name="koboldcpp",
             native_parameters=True)
+        self._version_cache = None
+        self._version_cache_at = 0.0
+        self._version_lock = threading.Lock()
+
+    def version_info(self, cache_seconds=30):
+        """Return a privacy-safe KoboldCpp version/capability snapshot, cached briefly."""
+        now = time.monotonic()
+        with self._version_lock:
+            if self._version_cache is not None and now - self._version_cache_at < cache_seconds:
+                return dict(self._version_cache)
+            parsed = urlsplit(self.base_url)
+            path = parsed.path.rstrip("/")
+            if path.endswith("/v1"):
+                path = path[:-3]
+            url = urlunsplit((parsed.scheme, parsed.netloc, path + "/api/extra/version", "", ""))
+            result = {"available": False}
+            response = None
+            try:
+                request = urllib.request.Request(url, headers={"Accept": "application/json"})
+                response = urllib.request.urlopen(request, timeout=2)
+                payload = json.loads(response.read().decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("version response must be an object")
+                version = payload.get("version")
+                if isinstance(version, (str, int, float)):
+                    result["version"] = str(version)[:40]
+                    result["available"] = True
+                capabilities = {}
+                for key in ("llm", "vision", "audio", "transcribe", "tts", "embeddings",
+                             "txt2img", "music", "websearch", "jinja", "mcp", "router",
+                             "protected", "multiplayer", "admin"):
+                    if isinstance(payload.get(key), bool):
+                        capabilities[key] = payload[key]
+                if capabilities:
+                    result["capabilities"] = capabilities
+                parallel = payload.get("parallelrequests")
+                if isinstance(parallel, int) and not isinstance(parallel, bool):
+                    result["parallelrequests"] = max(0, min(parallel, 256))
+            except Exception as exc:
+                result = {"available": False, "error_type": type(exc).__name__}
+            finally:
+                if response is not None:
+                    try:
+                        response.close()
+                    except Exception:
+                        pass
+            self._version_cache = result
+            self._version_cache_at = now
+            return dict(result)
