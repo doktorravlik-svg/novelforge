@@ -249,6 +249,25 @@ class AuthoringWebTests(unittest.TestCase):
             self.assertNotIn("PRIVATE", raw)
             self.assertNotIn("project", raw)
 
+    def test_api_validation_failures_are_logged_without_error_message(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.diagnostics = diagnostics
+            request = Request(self.base + "/api/branches",
+                data=json.dumps({"branch_uid": "only-one-field"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"})
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(request, timeout=3)
+            self.assertEqual(caught.exception.code, 400)
+            events = diagnostics.snapshot()["events"]
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["event"], "api_request_failed")
+            self.assertEqual(events[0]["route"], "/api/branches")
+            self.assertEqual(events[0]["http_status"], 400)
+            self.assertEqual(events[0]["error_type"], "ValueError")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("only-one-field", raw)
+
     def test_sqlite_transaction_lock_spans_full_transaction(self):
         store = SQLiteStore(":memory:")
         store.exec("CREATE TABLE sample (value INTEGER)")
