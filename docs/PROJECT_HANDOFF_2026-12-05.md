@@ -169,7 +169,7 @@ CI проверяет код на GitHub runner. Он не заменяет Wind
 
 **Исправленные баги:**
 - `cli.py:232,296` — `\\r` → `\r` (carriage return в streaming callback).
-- `koboldcpp_client.py` — `cancel()` прерывает заблокированный `readline()` через `settimeout(0.5)` + `shutdown(SHUT_RD)`; HTTPResponse закрывает только request-owning thread в `finally`, чтобы исключить гонку `response.close()`.
+- `koboldcpp_client.py` — `cancel()` прерывает реальный urllib socket read через `settimeout(0.5)` + `shutdown(SHUT_RD)`; владеющий запросом поток закрывает HTTPResponse в `finally`. Для socketless test/custom response оставлен fallback `close()`.
 - `behavioral_scenarios.json` — добавлены `task` и `persist_state` в B01/B02.
 - `test_sillytavern_worker.py` — retry cleanup для Windows SQLite file lock.
 - `app.js:13` — `.join("\\n")` → `.join("\n")` (real newline в diagnostics).
@@ -218,6 +218,13 @@ AutumnNote остаётся локальным vanilla JS-пакетом без 
 ### Проверка восьми скриншотов
 
 Скриншоты показывают Obsidian/Paper/Sepia и состояния Editor, Candidate Diff, Chapter Timeline и Agents. Несколько изображений показывают прежний порядок Generation над Candidate editor и прежний вывод результата агента. Текущий HTML/JS на HEAD уже содержит Editor перед Generation, автоматическое открытие созданного Candidate и компактную карточку с закрытым по умолчанию Technical details. Поэтому изображения, вероятно, сняты из уже запущенного старого процесса/закешированной страницы. Не считать их подтверждением текущего UI: после обновления файлов нужно перезапустить NovelForge и сделать hard reload браузера (Ctrl+F5), затем снять новые скриншоты.
+
+### Editor locale
+
+- Добавлен выбор языка toolbar AutumnNote: English / Українська.
+- `uk.umd.js` загружается до `app.js`; при выборе украинского языка регистрируется `AutumnNote.registerLocale("uk", window.AutumnNoteLocale_uk)` и в editor options передаётся `lang: "uk"`.
+- Язык сохраняется вместе с Sheet Style Customizer в `localStorage["nf_editor_style"]`; по умолчанию English, чтобы не создавать смешанный язык интерфейса без выбора автора.
+- Contract test проверяет порядок загрузки locale bundle, регистрацию и применение языка.
 
 ### Исправления после аудита
 
