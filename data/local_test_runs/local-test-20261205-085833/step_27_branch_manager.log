@@ -1,7 +1,0 @@
-COMMAND: python.exe tests/test_adapter_016_branch_manager.py
-
-STDOUT:
-All Adapter 0.1.6 Branch Manager tests passed.
-
-
-STDERR:
