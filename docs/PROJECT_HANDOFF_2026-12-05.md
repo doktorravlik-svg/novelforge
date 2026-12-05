@@ -157,7 +157,7 @@ CI проверяет код на GitHub runner. Он не заменяет Wind
 - Файлы: `vendor/autumnnote.umd.js` (336 KB), `vendor/autumnnote.css` (81 KB), `vendor/uk.umd.js` (13 KB, украинский locale).
 - `<textarea id="editor">` заменён на `<div id="editor" class="autumnnote-editor">`.
 - `initEditor()` создаёт экземпляр с `bubbleToolbar:true`, `codeHighlight:false` (без CDN Prism).
-- `getEditorContent()` / `setEditorContent()` — обёртки над `getHTML()` / `setHTML()`.
+- `getEditorContent()` / `setEditorContent()` — обёртки над `getMarkdown()` / `setMarkdown()`, чтобы WYSIWYG не менял Markdown-контракт Adapter.
 
 **Sheet style customizer** — панель настройки внешнего вида листа (кнопка `Aa Sheet style` в заголовке Candidate editor).
 - 5 параметров: фон листа (theme/sepia/paper/slate/oled), шрифт (serif/sans/mono), кегль (13–24px), интервал (1.5/1.75/2.0), ширина текста (680px/860px/100%).
@@ -169,7 +169,7 @@ CI проверяет код на GitHub runner. Он не заменяет Wind
 
 **Исправленные баги:**
 - `cli.py:232,296` — `\\r` → `\r` (carriage return в streaming callback).
-- `koboldcpp_client.py` — `cancel()` теперь прерывает заблокированный `readline()` через `settimeout(0.5)` + `shutdown(SHUT_RD)` + `response.close()`.
+- `koboldcpp_client.py` — `cancel()` прерывает заблокированный `readline()` через `settimeout(0.5)` + `shutdown(SHUT_RD)`; HTTPResponse закрывает только request-owning thread в `finally`, чтобы исключить гонку `response.close()`.
 - `behavioral_scenarios.json` — добавлены `task` и `persist_state` в B01/B02.
 - `test_sillytavern_worker.py` — retry cleanup для Windows SQLite file lock.
 - `app.js:13` — `.join("\\n")` → `.join("\n")` (real newline в diagnostics).
@@ -180,3 +180,67 @@ CI проверяет код на GitHub runner. Он не заменяет Wind
 ### Git boundary
 
 PR #3 remains open against `main`. Work only on `work/novelforge-output-contract-e1-e8`; do not modify `main` or merge the PR without explicit permission.
+
+
+---
+
+## 2026-12-05 — аудит нового local_test_runs, скриншотов и синхронизации ветки
+
+**HEAD перед этой записью:** `d85809e206631330e5d002c2f8b280673cb0faac`
+
+### Новые изменения, пришедшие в рабочую ветку
+
+После предыдущего успешного CI пользователь синхронизировал четыре коммита:
+- `71248ee9` — AutumnNote Plus 4.3.1 WYSIWYG, Sheet Style Customizer, украинская локаль, обновления CSP/SSE и документации.
+- `658ab160` — обновление vendor-manifest и поведенческих сценариев.
+- `71fd6b52` — загрузка новых local_test_runs артефактов.
+- `493d453f` — промежуточная синхронизация локальных изменений.
+
+AutumnNote остаётся локальным vanilla JS-пакетом без CDN и без тяжёлого сборщика. Важная проверка интеграции: сохранение/загрузка Candidate должно использовать Markdown API редактора, а не HTML API. Исправлено на `getMarkdown()` / `setMarkdown()`; добавлен UI contract test. Иначе существующий Markdown Candidate мог бы незаметно превратиться в HTML при редактировании/сохранении.
+
+### Разбор нового `data/local_test_runs/report.json`
+
+- Создан: `2026-12-05T17:02:26Z`; Windows 11, Python 3.14.5, provider id `koboldcpp`.
+- 34 passed, 1 failed, 2 skipped; итог `failed`.
+- Все обычные Python/Adapter/Runtime/Agent Roles/Backup/Restore/Profiles/Behavioral/Compatibility/Contract/UI syntax checks прошли.
+- Единственный fail: `Live provider streaming generation + Candidate SQLite read-back`, стадия `provider_health`, причина — KoboldCpp `/models` endpoint был недоступен/не прошёл health. Это не дошло до стадии live generation или Candidate read-back.
+- Skipped: DOM/XSS локально (jsdom установлен только в CI), health локального UI (сервер не был доступен).
+- Все 31 ручных кейса остались `not_run`.
+
+### Разбор `runtime_diagnostics_sanitized.jsonl`
+
+- В файле 27 событий, последнее — `2026-12-05T07:42:32Z`; report создан в 17:02:26Z. Эти два артефакта не относятся к одному временному окну: diagnostics отстаёт примерно на 9 часов 20 минут и не подтверждает причину текущего provider health fail.
+- Содержимое не включает prompts/response text. Endpoint приведён к host+port loopback; model id и request UID присутствуют.
+- В старых событиях есть `/api/branches` HTTP 400 / `ValueError` и соответствующая UI ошибка в 07:26:34Z. Без исходного исключения точная причина не установлена; не приписывать её текущему HEAD.
+- В той же старой сессии generation прошла: SSE completed примерно за 8.3 s, Candidate persisted. Это подтверждает только тот отдельный старый запуск, а не тест в 17:02Z.
+- Нет `provider_version_detected` и `provider_probe_completed`; версия KoboldCpp 1.126 этим набором файлов не подтверждена.
+
+### Проверка восьми скриншотов
+
+Скриншоты показывают Obsidian/Paper/Sepia и состояния Editor, Candidate Diff, Chapter Timeline и Agents. Несколько изображений показывают прежний порядок Generation над Candidate editor и прежний вывод результата агента. Текущий HTML/JS на HEAD уже содержит Editor перед Generation, автоматическое открытие созданного Candidate и компактную карточку с закрытым по умолчанию Technical details. Поэтому изображения, вероятно, сняты из уже запущенного старого процесса/закешированной страницы. Не считать их подтверждением текущего UI: после обновления файлов нужно перезапустить NovelForge и сделать hard reload браузера (Ctrl+F5), затем снять новые скриншоты.
+
+### Исправления после аудита
+
+1. **SSE cancellation race:** `cancel()` больше не вызывает `response.close()` из потока отмены. Он выставляет cancel event и прерывает socket read через timeout/shutdown. Response закрывает владеющий запросом поток в `finally`. Это исправляет CI ошибку `AttributeError: 'NoneType' object has no attribute 'close'` без ослабления теста.
+2. **Vendor integrity across OS:** AutumnNote JS/CSS в Windows checkout имели CRLF, а CI Linux видел LF; старые manifest hashes были platform-dependent. Добавлен `.gitattributes` с `eol=lf` для двух assets и обновлены SHA-256/size для canonical LF bytes. Добавлен тест этих правил.
+3. **Markdown round-trip:** WYSIWYG Editor использует `getMarkdown()` / `setMarkdown()`, не HTML API.
+4. **Stale diagnostics detection:** `export_diagnostics()` теперь добавляет latest event timestamp, `fresh_for_run` и age seconds к report metadata. Добавлен regression test на диагностику, старше начала текущего прогона.
+
+### CI на HEAD `d85809e2`
+
+- Push CI #1649 / run `47547003165` — SUCCESS.
+- PR CI #1650 / run `47547004702` — SUCCESS.
+- Предшествующие падения #1633/#1634 были из-за гонки SSE response close; #1635/#1636 — из-за manifest hash/size при разных line endings; #1647/#1648 — из-за неверного newline в новом тестовом JSONL fixture. Все три причины исправлены, тесты оставлены строгими.
+
+### Следующий локальный прогон
+
+1. Обновить ветку `work/novelforge-output-contract-e1-e8`, перезапустить NovelForge и сделать Ctrl+F5.
+2. Запустить KoboldCpp 1.126; проверить отображение версии и кнопку Test model response.
+3. Выполнить `python tools/local_test_runner.py --suite full --live-generation`. Проверить, что `diagnostics_export.fresh_for_run == true`, версия и capability snapshot присутствуют, live Candidate сохраняется в disposable DB.
+4. Повторить Writer на коротком запросе вроде «локация леса»: режим Novel уже задан, модель должна выбрать разумные детали и написать прозу, а не задавать setup-вопросы. Core prompt уже содержит явное правило не блокировать сцену из-за отсутствующих имён/места.
+5. Повторить M07–M31, особенно M10 navigation race, M12 Runtime Profiles, Candidate auto-open, Diff/Accept/Reject, cancel/retry, Markdown Preview, Canon Proposal, Backup/Restore и Agent Reports.
+6. Снять новые скриншоты Obsidian/Paper/Sepia после hard reload и приложить к новому run folder, а не заменять исторические файлы.
+
+### Git boundary
+
+PR #3 остаётся open против `main`. Все изменения — только в `work/novelforge-output-contract-e1-e8`; `main` не менялся, PR не объединять без явного разрешения.
