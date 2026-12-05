@@ -78,3 +78,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .agent-report-markdown table{width:100%;border-collapse:collapse;display:block;overflow-x:auto}
 .agent-report-markdown th,.agent-report-markdown td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
 .agent-report-markdown a{color:var(--accent);text-decoration:underline}
+
+/* UI 2.0 visual regression fixes: hidden views, theme contrast and narrow panes. */
+[hidden]{display:none!important}
+button:not(.secondary):not(.danger){color:#fff}
+.inspector-tabs button[aria-selected="true"],
+.writing-view-tabs button[aria-selected="true"]{color:#fff}
+.inspector-tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;padding:7px 2px}
+.inspector-panel .split{grid-template-columns:minmax(0,1fr)}
+.agent-action-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.agent-meta-line{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.agent-role-output,.agent-role-output .item{min-width:0;overflow-wrap:anywhere}
+.candidate-result-preview{max-height:7.5em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.nav-pane{min-height:0;overflow:auto}
