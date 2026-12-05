@@ -57,7 +57,9 @@ class LocalTestRunnerTests(unittest.TestCase):
                 "output": "PRIVATE MANUSCRIPT",
                 "elapsed_ms": 12,
                 "context_tokens": 321,
-                "stage": "candidate_persistence",\n                "provider_version": "1.126",\n                "provider_capabilities": "jinja,llm",
+                "stage": "candidate_persistence",
+                "provider_version": "1.126",
+                "provider_capabilities": "jinja,llm",
             }) + "\n", encoding="utf-8")
             result = local_test_runner.export_diagnostics(source, target)
             exported = target.read_text(encoding="utf-8")
@@ -69,7 +71,9 @@ class LocalTestRunnerTests(unittest.TestCase):
             self.assertNotIn("PRIVATE", exported)
             self.assertNotIn("prompt", exported)
             self.assertIn('"context_tokens": 321', exported)
-            self.assertIn('"stage": "candidate_persistence"', exported)\n            self.assertIn('"provider_version": "1.126"', exported)\n            self.assertIn('"provider_capabilities": "jinja,llm"', exported)
+            self.assertIn('"stage": "candidate_persistence"', exported)
+            self.assertIn('"provider_version": "1.126"', exported)
+            self.assertIn('"provider_capabilities": "jinja,llm"', exported)
 
     def test_manual_checklist_covers_core_local_gates(self):
         joined = " ".join(local_test_runner.MANUAL_CHECKLIST).lower()
