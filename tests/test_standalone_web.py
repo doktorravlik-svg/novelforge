@@ -478,14 +478,24 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(result["timeline"]["scenes"][0]["scene_uid"], "scene-1")
 
     def test_provider_probe_checks_real_response_without_creating_candidate(self):
-        before = list(self.adapter.drafts)
-        _, result = self.request("/api/provider/test", {})
-        probe = result["provider_test"]
-        self.assertTrue(probe["ok"])
-        self.assertTrue(probe["response_received"])
-        self.assertFalse(probe["candidate_created"])
-        self.assertFalse(probe["manuscript_changed"])
-        self.assertEqual(self.adapter.drafts, before)
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.diagnostics = diagnostics
+            before = list(self.adapter.drafts)
+            _, result = self.request("/api/provider/test", {})
+            probe = result["provider_test"]
+            self.assertTrue(probe["ok"])
+            self.assertTrue(probe["response_received"])
+            self.assertFalse(probe["candidate_created"])
+            self.assertFalse(probe["manuscript_changed"])
+            self.assertEqual(self.adapter.drafts, before)
+            event = diagnostics.snapshot()["events"][-1]
+            self.assertEqual(event["event"], "provider_probe_completed")
+            self.assertTrue(event["request_uid"].startswith("provider-probe-"))
+            self.assertEqual(event["result_kind"], "non_empty")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("Reply with exactly OK", raw)
+            self.assertNotIn("Mock role report", raw)
 
     def test_generation_cancel_route(self):
         _, result = self.request("/api/generate/cancel", {"request_uid": "req-active"})
