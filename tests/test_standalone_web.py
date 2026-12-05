@@ -1,6 +1,7 @@
 import hashlib
 import json
 import threading
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -8,6 +9,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from novelforge_runtime.web import create_server
+from novelforge_runtime.diagnostics import RuntimeDiagnostics
 from novelforge_adapter.common import SQLiteStore, NotFoundError
 
 
@@ -221,6 +223,31 @@ class AuthoringWebTests(unittest.TestCase):
                       headers={"Content-Type": "application/json"} if data is not None else {})
         with urlopen(req, timeout=3) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
+
+    def test_browser_diagnostics_endpoint_records_only_allowlisted_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            diagnostics = RuntimeDiagnostics(Path(temp) / "runtime.jsonl")
+            self.runtime.client.diagnostics = diagnostics
+            status, payload = self.request("/api/diagnostics/ui", {
+                "event_type": "window_error",
+                "error_type": "TypeError",
+                "source": "C:\\private\\project\\app.js",
+                "line": 17,
+                "column": 4,
+                "message": "PRIVATE PROMPT AND MANUSCRIPT",
+                "stack": "PRIVATE STACK",
+            })
+            self.assertEqual(status, 202)
+            self.assertTrue(payload["recorded"])
+            events = diagnostics.snapshot()["events"]
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["event"], "ui_error")
+            self.assertEqual(events[0]["stage"], "browser")
+            self.assertEqual(events[0]["route"], "app.js")
+            self.assertEqual(events[0]["error_type"], "TypeError")
+            raw = diagnostics.path.read_text(encoding="utf-8")
+            self.assertNotIn("PRIVATE", raw)
+            self.assertNotIn("project", raw)
 
     def test_sqlite_transaction_lock_spans_full_transaction(self):
         store = SQLiteStore(":memory:")
