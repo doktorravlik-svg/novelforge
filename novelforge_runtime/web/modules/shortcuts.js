@@ -1,0 +1,47 @@
+const MODIFIER_KEYS = new Set(["Control", "Meta", "Alt", "Shift"]);
+
+function isPromptTarget(target) {
+  return target?.id === "prompt" || target?.closest?.("#prompt") != null;
+}
+
+/**
+ * Handle only shortcuts owned by the writing workspace.
+ * Ctrl/Cmd+Enter is intentionally scoped to the Writer prompt so it cannot
+ * accidentally start generation while the author is typing an Agent prompt,
+ * note, metadata field, or search query.
+ */
+export function handleWorkspaceShortcut(event, actions) {
+  if (!event || event.defaultPrevented || event.isComposing || event.repeat) return false;
+  if (MODIFIER_KEYS.has(event.key)) return false;
+
+  const mod = Boolean(event.ctrlKey || event.metaKey);
+  const key = String(event.key || "").toLowerCase();
+
+  if (key === "escape" && actions.isCommandPaletteOpen?.()) {
+    event.preventDefault();
+    actions.closeCommandPalette?.();
+    return true;
+  }
+
+  if (!mod || event.altKey) return false;
+
+  if (key === "k" && !event.shiftKey) {
+    event.preventDefault();
+    actions.openCommandPalette?.();
+    return true;
+  }
+
+  if (key === "s" && !event.shiftKey) {
+    event.preventDefault();
+    actions.saveCandidate?.();
+    return true;
+  }
+
+  if (key === "enter" && !event.shiftKey && isPromptTarget(event.target)) {
+    event.preventDefault();
+    actions.generateCandidate?.();
+    return true;
+  }
+
+  return false;
+}
