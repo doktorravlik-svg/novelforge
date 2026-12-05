@@ -147,7 +147,9 @@ def export_diagnostics(source: Path, destination: Path) -> dict:
         return {"status": "missing"}
     allowed = {
         "timestamp", "event", "request_uid", "endpoint", "model", "elapsed_ms",
-        "http_status", "error_type", "cancelled",
+        "http_status", "error_type", "cancelled", "provider", "profile", "stream",
+        "context_tokens", "context_blocks", "context_dropped", "target_type",
+        "task", "stage", "result_kind",
     }
     rows = []
     malformed = 0
