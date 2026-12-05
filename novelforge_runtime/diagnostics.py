@@ -15,7 +15,7 @@ class RuntimeDiagnostics:
     ALLOWED = {"event", "request_uid", "endpoint", "model", "elapsed_ms",
                "http_status", "error_type", "cancelled", "provider", "profile",
                "stream", "context_tokens", "context_blocks", "context_dropped",
-               "target_type", "task", "stage", "result_kind", "route", "line", "column"}
+               "target_type", "task", "stage", "result_kind", "route", "line", "column",\n               "provider_version", "provider_capabilities"}
 
     def __init__(self, path, max_bytes=512 * 1024):
         self.path = Path(path).expanduser()
