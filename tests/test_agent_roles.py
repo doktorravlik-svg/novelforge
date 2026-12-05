@@ -109,6 +109,11 @@ class AgentRoleTests(unittest.TestCase):
         self.assertEqual(result["kind"], "candidate")
         self.assertTrue(result["candidate_created"])
         self.assertEqual(self.runtime.writer_calls[0][1]["agent_role"], "writer")
+        writer_prompt = self.runtime.writer_calls[0][0][1]
+        self.assertIn("AUTHOR REQUEST:", writer_prompt)
+        self.assertIn("reasonable, reversible assumptions", writer_prompt)
+        self.assertIn("do not stop to ask preference questions", writer_prompt)
+        self.assertIn("Write the next scene.", writer_prompt)
 
     def test_report_role_rejects_prompt_over_limit(self):
         with self.assertRaises(AgentRoleError):
