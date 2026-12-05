@@ -358,3 +358,52 @@ Prioritize behavior-driven tests rather than brittle source-string counts:
 ### Git boundary
 
 Continue only on \`work/novelforge-output-contract-e1-e8\`. PR #3 remains open against \`main\`; do not modify \`main\` or merge without explicit permission.
+
+
+---
+
+## 2026-12-05 continuation — CI confirmation and Windows 1.126 report triage
+
+### CI on `d2720ce3e5a389be00347c3917fa3611067904f3`
+
+- Push CI #1717: SUCCESS — https://github.com/doktorravlik-svg/novelforge/actions/runs/47553580598
+- PR CI #1718: SUCCESS — https://github.com/doktorravlik-svg/novelforge/actions/runs/47553586988
+- PR #3 remains open against `main`; no merge.
+
+### Newly reviewed local run
+
+Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
+- Windows 11, Python 3.14.5, KoboldCpp 1.126 detected.
+- Provider health, model-response probe, UI health, streaming Writer generation and manual cancellation/retry were reported successful.
+- Automated summary: 31 passed, 5 failed, 1 skipped. Manual summary: 24 passed, 7 failed.
+- Diagnostics export is fresh for the run (52 valid events, zero malformed lines).
+
+### Failure classification
+
+1. **Vendor integrity / UI asset size / local runner self-test** are the same checkout-integrity issue: the tested path `E:\\novel\\novelforge` did not contain the branch's `.gitattributes` rules and served AutumnNote JS with CRLF-expanded size (336684 instead of canonical 336115). The current branch does contain the LF rules and canonical manifest. Do not relax hashes or accept both line-ending variants. The local report also lacks the newer source revision / working-tree metadata, which is further evidence that this run used an older or mixed working copy.
+2. **SSE cancellation unit test** still failed on Windows: `shutdown(SHUT_RDWR)` alone did not release a blocked urllib buffered read. The cancellation path has now been changed to shutdown and close the underlying socket (without concurrently closing the HTTPResponse object); the request-owning thread retains responsibility for closing the response in `finally`. This needs fresh CI and Windows confirmation.
+3. **Live Candidate SQLite read-back** reported only `ModuleNotFoundError`. The local report was generated without the newer source snapshot metadata, so first repeat from a clean update of the branch. If it recurs, improve the report with the missing module name and inspect the updated traceback locally; do not infer the missing module from this abbreviated report.
+4. **Markdown DOM/XSS** was skipped locally because jsdom is CI-only; this is expected and is not a failure.
+
+### Manual failures still open
+
+- M16 Candidate Diff modes/selection.
+- M17 Candidate accept/reject lifecycle.
+- M18 immutable revision ancestry after restart.
+- M24–M25 Agent Report Preview toggle and long/narrow layout.
+- M30 backup/restore round-trip into a separate DB.
+- M31 Agent Report history/compare/copy/export persistence.
+- M15 has contradictory evidence: marked passed, but note says key presses reload the window and reset state. Treat keyboard behavior as unaccepted until reproduced after updating to the shortcut-handler commit and doing a hard reload.
+
+### New change after CI #1718
+
+- Commit `7f606468036d6c54c2a84219f00d7bda7a9e51df`: Windows SSE cancellation now closes the underlying socket after attempting shutdown, while leaving HTTPResponse closure to the request thread.
+- CI for this new commit must finish before this change is called verified.
+
+### Next actions
+
+1. Verify Push and PR CI for `7f606468...`; fix any failures.
+2. Ask for a fresh Windows run only after the branch update is confirmed. Verify `environment.source_revision` equals the checked-out HEAD and `working_tree_clean` is true; verify canonical vendor size/hash.
+3. Re-run the live generation smoke and check Candidate SQLite read-back in the disposable DB.
+4. Reproduce M16–M18, M24–M25, M30–M31 with current UI; implement behavioral tests for any confirmed defect before changing behavior.
+5. Keep PR #3 open and `main` untouched; no merge without explicit permission.
