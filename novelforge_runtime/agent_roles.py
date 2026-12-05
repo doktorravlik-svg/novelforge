@@ -76,7 +76,7 @@ MAX_ROLE_REPORT_CHARS = 300000
 _ALLOWED_PROFILE_KEYS = {
     "temperature", "top_p", "top_k", "min_p", "max_tokens", "rep_pen",
     "rep_pen_range", "dry_multiplier", "dry_base", "dry_allowed_length",
-    "dry_penalty_last_n", "reasoning_effort",
+    "dry_penalty_last_n", "reasoning_effort", "presence_penalty", "frequency_penalty", "stop", "seed",
 }
 
 
