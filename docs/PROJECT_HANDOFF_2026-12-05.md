@@ -3,7 +3,8 @@
 **Дата:** 2026-12-05  
 **Репозиторий:** doktorravlik-svg/novelforge  
 **Рабочая ветка:** work/novelforge-output-contract-e1-e8  
-**Последний code HEAD на момент handoff:** 1180c144e141bc65ee17a32a71e121699245af26  
+**Последний code HEAD:** 1180c144e141bc65ee17a32a71e121699245af26  
+**Последний branch HEAD после документации:** c3f971dc036f5346709bef1b3522729901b5b216  
 **PR:** #3 открыт, base=main, не объединён  
 **main:** не изменялся
 
@@ -56,7 +57,8 @@
 
 - Push CI run **#1538 / 47500210626** на code HEAD `7b257d76deadee00284325376dfe5ab6518b0fce` — **SUCCESS**. Все шаги, включая Writer roles, local test runner, UI syntax/API, behavioral contract, SillyTavern worker, complete regression, compatibility и contract smoke, завершились успешно.
 - PR CI run **#1524 / 47499979204** на более раннем промежуточном HEAD — **SUCCESS**.
-- Push CI run **#1540 / 47500276879** запущен на `1180c144e141bc65ee17a32a71e121699245af26`; на момент handoff ещё выполнялся. Проверить его итог перед продолжением.
+- Push CI run **#1540 / 47500276879** на `1180c144e141bc65ee17a32a71e121699245af26` — **SUCCESS**. Все compile, unit/integration, UI/API, behavioral, worker, full regression, compatibility и contract smoke шаги прошли.
+- После проверки добавлены handoff и README status; документационный HEAD: `c3f971dc036f5346709bef1b3522729901b5b216`. Push CI #1544 / 47500330533 на этом документационном HEAD запущен; проверить итог при следующем входе.
 
 CI проверяет код на GitHub runner. Он не заменяет Windows локальный прогон, визуальную проверку браузера или live generation на KoboldCpp 1.126.
 
