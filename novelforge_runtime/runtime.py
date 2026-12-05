@@ -66,7 +66,7 @@ class NovelForgeRuntime:
                  pov_char=None, participants=None, context_budget=None, stream=False,
                  on_update=None, request_uid=None, capture_fidelity=None,
                  selected_draft_uid=None, parent_draft_uid=None,
-                 include_notes=True, include_beats=False, scene_window=1, cancel_event=None, agent_role=None):
+                 include_notes=True, include_beats=False, scene_window=1, cancel_event=None, agent_role=None, profile_override=None):
         if mode not in ("Novel", "Co-writer", "Universal", "RP"):
             raise ValueError("mode must be Novel, Co-writer, Universal or RP")
         if not isinstance(prompt, str) or not prompt.strip():
@@ -136,8 +136,16 @@ class NovelForgeRuntime:
             from .koboldcpp_client import GenerationCancelled
             raise GenerationCancelled("generation cancelled before provider request")
         chat_options["request_uid"] = request_uid
+        effective_profile = dict(self.profile)
+        if profile_override is not None:
+            if not isinstance(profile_override, dict):
+                raise ValueError("profile_override must be an object")
+            unknown_profile_fields = set(profile_override) - set(effective_profile)
+            if unknown_profile_fields:
+                raise ValueError("unsupported profile override fields: " + ", ".join(sorted(unknown_profile_fields)))
+            effective_profile.update(profile_override)
         try:
-            raw_response = self.client.chat(messages, model=self.model, profile=self.profile, **chat_options)
+            raw_response = self.client.chat(messages, model=self.model, profile=effective_profile, **chat_options)
         except Exception as exc:
             if type(exc).__name__ == "GenerationCancelled":
                 diagnostic("runtime_generation_cancelled", stage="provider", cancelled=True,
