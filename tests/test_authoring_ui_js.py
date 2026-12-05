@@ -41,6 +41,7 @@ assert "let drafts=" not in scripts[0] and "selected=null" not in scripts[0], "C
 assert "captureNavigationContext" in scripts[0] and "isNavigationContextCurrent" in scripts[0], "Async UI work must guard against stale navigation context"
 assert "navigationEpoch" in scripts[4] and "advanceNavigationContext" in scripts[4], "Navigation context must invalidate stale requests even when returning to the same target"
 assert "advanceNavigationContext" in scripts[0] and "advanceNavigationContext" in scripts[5], "Branch and target navigation must share the same epoch invalidation helper"
+assert "p.version_info?.available" in scripts[0] and "KoboldCpp v" in scripts[0], "The detected KoboldCpp backend version must be visible in the connection status"
 assert "state.navigationEpoch !== navigationEpoch" in scripts[5] and "uiState.navigationEpoch!==navigationEpoch" in scripts[0], "Latest navigation intent must win when cancellation completes out of order"
 assert "isNavigationContextCurrent(uiState,context)" in scripts[0], "Continuity index and Chapter Board responses must be discarded after navigation changes"
 assert "if(uiState.branch!==branchSnapshot)return" in scripts[0], "Branch-scoped responses must not overwrite a newly selected branch"
