@@ -1,0 +1,119 @@
+COMMAND: python.exe tests/test_sillytavern_worker.py
+
+STDOUT:
+
+
+STDERR:
+EEE.F:\CTk_Project_2026\Python314\Lib\tracemalloc.py:30: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x0000017B95A7A890>
+  class Statistic:
+F:\CTk_Project_2026\Python314\Lib\tracemalloc.py:30: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x0000017B95A7A980>
+  class Statistic:
+F:\CTk_Project_2026\Python314\Lib\tracemalloc.py:30: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x0000017B95A7AB60>
+  class Statistic:
+F:\CTk_Project_2026\Python314\Lib\unittest\suite.py:84: ResourceWarning: unclosed file <_io.TextIOWrapper name=11 encoding='utf-8'>
+  return self.run(*args, **kwds)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+F:\CTk_Project_2026\Python314\Lib\unittest\suite.py:84: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='utf-8'>
+  return self.run(*args, **kwds)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+
+======================================================================
+ERROR: test_persistent_worker_creates_freeform_candidate (__main__.SillyTavernWorkerTests.test_persistent_worker_creates_freeform_candidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] Процесс не может получить доступ к файлу, так как этот файл занят другим процессом: 'C:\\CDTemp\\tmp6b1i2mzk\\worker.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "E:\novel\novelforge\tests\test_sillytavern_worker.py", line 36, in tearDown
+    self.temp.cleanup()
+    ~~~~~~~~~~~~~~~~~^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 975, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 955, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 852, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 930, in onexc
+    _os.unlink(path)
+    ~~~~~~~~~~^^^^^^
+PermissionError: [WinError 32] Процесс не может получить доступ к файлу, так как этот файл занят другим процессом: 'C:\\CDTemp\\tmp6b1i2mzk\\worker.sqlite3'
+
+======================================================================
+ERROR: test_rp_turn_persists_state_without_creating_manuscript_candidate (__main__.SillyTavernWorkerTests.test_rp_turn_persists_state_without_creating_manuscript_candidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] Процесс не может получить доступ к файлу, так как этот файл занят другим процессом: 'C:\\CDTemp\\tmpw7v6ldbk\\worker.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "E:\novel\novelforge\tests\test_sillytavern_worker.py", line 36, in tearDown
+    self.temp.cleanup()
+    ~~~~~~~~~~~~~~~~~^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 975, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 955, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 852, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 930, in onexc
+    _os.unlink(path)
+    ~~~~~~~~~~^^^^^^
+PermissionError: [WinError 32] Процесс не может получить доступ к файлу, так как этот файл занят другим процессом: 'C:\\CDTemp\\tmpw7v6ldbk\\worker.sqlite3'
+
+======================================================================
+ERROR: test_worker_creates_and_reviews_scene_candidate (__main__.SillyTavernWorkerTests.test_worker_creates_and_reviews_scene_candidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] Процесс не может получить доступ к файлу, так как этот файл занят другим процессом: 'C:\\CDTemp\\tmplz9sjdfm\\worker.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "E:\novel\novelforge\tests\test_sillytavern_worker.py", line 36, in tearDown
+    self.temp.cleanup()
+    ~~~~~~~~~~~~~~~~~^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 975, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 955, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 852, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\CTk_Project_2026\Python314\Lib\tempfile.py", line 930, in onexc
+    _os.unlink(path)
+    ~~~~~~~~~~^^^^^^
+PermissionError: [WinError 32] Процесс не может получить доступ к файлу, так как этот файл занят другим процессом: 'C:\\CDTemp\\tmplz9sjdfm\\worker.sqlite3'
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.580s
+
+FAILED (errors=3)

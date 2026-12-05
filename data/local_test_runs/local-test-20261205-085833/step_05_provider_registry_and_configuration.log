@@ -1,0 +1,10 @@
+COMMAND: python.exe tests/test_provider_runtime.py
+
+STDOUT:
+
+
+STDERR:
+Traceback (most recent call last):
+  File "E:\novel\novelforge\tests\test_provider_runtime.py", line 8, in <module>
+    from novelforge_runtime.providers import load_provider_config, create_provider, ProviderConfigError
+ModuleNotFoundError: No module named 'novelforge_runtime'

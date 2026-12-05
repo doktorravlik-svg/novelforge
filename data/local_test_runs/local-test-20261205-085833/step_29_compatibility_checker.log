@@ -1,0 +1,60 @@
+COMMAND: python.exe compat_check.py
+
+STDOUT:
+PASS core version == 2.2.4
+PASS tuc has normative '---'
+PASS tuc known_by is array
+PASS tuc links is array
+PASS tuc secret requires known_by
+PASS last_event_id numeric normative
+PASS summary arc grammar
+PASS summary global grammar
+PASS event actors documented as array/list
+PASS schema scope == adapter
+PASS schema certainty == adapter
+PASS schema assertion == adapter
+PASS schema required == adapter
+PASS schema links is array
+PASS schema known_by is array
+PASS schema event.actors is array
+PASS schema secret requires known_by
+PASS schema summary_arc defined
+PASS schema summary_global defined
+PASS schema init_character defined
+PASS schema init_location defined
+PASS schema last_event_id integer
+PASS registry fail-closed
+PASS registry field scopes valid
+PASS registry dynamic rules valid
+PASS parser keeps known_by array
+PASS parser keeps links array text
+PASS parser event actors array
+PASS adapter events table
+PASS adapter resolves E#->event_uid
+PASS adapter schema_version set
+PASS sql table meta
+PASS sql table branches
+PASS sql table messages
+PASS sql table entities
+PASS sql table events
+PASS sql table ledger
+PASS sql table record_deps
+PASS sql table wal
+PASS sql table quarantine
+PASS sql table summaries
+PASS sql table init_cards
+PASS sql table scene_state
+PASS sql table message_revisions
+PASS sql ledger unique idempotency
+PASS sql events unique seq
+PASS sql source provenance
+PASS sql revision registry
+PASS sql summaries last_event_id not null
+PASS prompt_order present
+PASS prompt_order has tracker_update_contract
+PASS requires tracker_update_contract->core_output_contract
+
+52/52 — Compatibility Checker 0.2 (Core 2.2.4 <-> Adapter 0.1.5)
+
+
+STDERR:

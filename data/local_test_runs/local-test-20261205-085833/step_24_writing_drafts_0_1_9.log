@@ -1,0 +1,7 @@
+COMMAND: python.exe tests/test_adapter_019_writing_drafts.py
+
+STDOUT:
+All Adapter 0.1.9 draft and acceptance tests passed.
+
+
+STDERR:
