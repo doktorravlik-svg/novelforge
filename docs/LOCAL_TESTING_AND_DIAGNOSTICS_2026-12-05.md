@@ -17,14 +17,14 @@ The launcher menu's basic **Check selected model provider and local files** acti
 There is deliberately no verbose `DEBUG=1` mode: operational diagnostics are already enabled by default and are restricted to safe metadata. To keep a test session separate from everyday logs, set a dedicated path before starting NovelForge and run the launcher from the same command window:
 
 ```bat
-set NOVELFORGE_DIAGNOSTICS_PATH=%CD%\\data\\runtime_diagnostics_test.jsonl
+set NOVELFORGE_DIAGNOSTICS_PATH=%CD%\data\runtime_diagnostics_test.jsonl
 call novelforge_menu.bat
 ```
 
 Run the test runner from that same command window so it exports the same log:
 
 ```bat
-python tools\\local_test_runner.py --suite full --interactive-manual
+python tools\local_test_runner.py --suite full --interactive-manual
 ```
 
 Alternatively, pass `--diagnostics <file>` to the Runtime CLI. Do not enable prompt/body logging; it is intentionally unsupported.
