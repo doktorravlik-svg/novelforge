@@ -36,7 +36,7 @@ class LocalTestRunnerTests(unittest.TestCase):
                 "prompt": "PRIVATE PROMPT",
                 "output": "PRIVATE MANUSCRIPT",
                 "elapsed_ms": 12,
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             result = local_test_runner.export_diagnostics(source, target)
             exported = target.read_text(encoding="utf-8")
             self.assertEqual(result["status"], "exported")
