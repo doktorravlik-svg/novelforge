@@ -147,7 +147,7 @@ class AgentRoleRunner:
                 stream=stream, on_update=on_update, request_uid=request_uid,
                 include_notes=include_notes, include_beats=include_beats,
                 scene_window=scene_window, cancel_event=cancel_event,
-                agent_role=role_id)
+                agent_role=role_id, profile_override=profile_override)
             return {
                 "kind": "candidate", "role_id": role_id, "label": spec["label"],
                 "request_uid": request_uid, "branch_uid": branch_uid,
