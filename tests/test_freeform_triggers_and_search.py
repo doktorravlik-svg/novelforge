@@ -152,3 +152,26 @@ def test_fts_query_sanitization_does_not_raise():
             a.search_narrative("b1", q)  # must not raise sqlite3.OperationalError
     finally:
         cleanup(a, p)
+
+
+def test_fts_prefix_matches_word_forms_multilingual():
+    a, p = new_adapter()
+    try:
+        ru = a.create_freeform_document("b1", title="Ru")
+        a.accept_freeform_draft("b1", ru["document_uid"],
+                                a.create_freeform_draft("b1", ru["document_uid"], "мечом рассекает тьму",
+                                                        a.get_state_version("b1"))["draft_uid"],
+                                a.get_state_version("b1"))
+        en = a.create_freeform_document("b1", title="En")
+        a.accept_freeform_draft("b1", en["document_uid"],
+                                a.create_freeform_draft("b1", en["document_uid"], "running through the field",
+                                                        a.get_state_version("b1"))["draft_uid"],
+                                a.get_state_version("b1"))
+
+        # Russian: prefix "меч" matches "мечом"; full form also matches.
+        assert any(h["source_uid"] for h in a.search_narrative("b1", "меч"))
+        assert any(h["source_uid"] for h in a.search_narrative("b1", "мечом"))
+        # English: prefix "run" matches "running".
+        assert any(h["source_uid"] for h in a.search_narrative("b1", "run"))
+    finally:
+        cleanup(a, p)

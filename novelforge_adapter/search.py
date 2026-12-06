@@ -10,16 +10,29 @@ from .common import *
 class SearchMixin:
     @staticmethod
     def _fts_query(query):
-        """Turn arbitrary user text into a safe FTS5 phrase query.
+        """Turn arbitrary user text into a safe, language-agnostic FTS5 query.
 
-        Each whitespace-separated token is wrapped in double quotes (with internal
+        Each whitespace-separated token is wrapped in double quotes (internal
         quotes doubled) so FTS5 metacharacters (", *, NEAR, OR, -, parentheses)
         are treated literally and cannot raise a syntax error.
+
+        Tokens of length >= 3 get a trailing ``*`` (prefix match). This is a
+        library-free way to match word forms across languages (Russian cases,
+        English -ing/-s, etc.) without a stemmer: the index stores raw text and
+        a prefix query matches any indexed token that starts with the query.
+        Short tokens (1-2 chars) stay exact to avoid matching almost everything.
         """
         tokens = [t for t in str(query or "").split() if t]
         if not tokens:
             return ""
-        return " ".join('"' + t.replace('"', '""') + '"' for t in tokens)
+        parts = []
+        for token in tokens:
+            safe = token.replace('"', '""')
+            if len(token) >= 3:
+                parts.append('"' + safe + '"*')
+            else:
+                parts.append('"' + safe + '"')
+        return " ".join(parts)
 
     def search_narrative(self, branch_uid, query, pov_char=None, participants=None,
                          kinds=None, limit=20):
