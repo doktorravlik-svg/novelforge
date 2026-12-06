@@ -432,6 +432,16 @@ class SQLiteStore:
         if getattr(self._transaction_state, "active", False):
             try:
                 self.conn.commit()
+            except Exception:
+                # A failed COMMIT (e.g. SQLITE_BUSY after busy_timeout) leaves the
+                # transaction open on the shared connection. Roll it back before
+                # releasing the lock so the next begin() does not fail with
+                # "cannot start a transaction within a transaction".
+                try:
+                    self.conn.rollback()
+                except sqlite3.Error:
+                    pass
+                raise
             finally:
                 self._transaction_state.active = False
                 self.lock.release()
