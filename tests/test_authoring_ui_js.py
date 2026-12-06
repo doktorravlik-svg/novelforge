@@ -1,10 +1,19 @@
 """Syntax-check the standalone authoring UI JavaScript asset with Node."""
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+NODE = shutil.which("node")
+
+
+def _node(*args):
+    """Run Node if available; return None when Node is not installed."""
+    if NODE is None:
+        return None
+    return subprocess.run([NODE, *args], capture_output=True, text=True)
 html = (ROOT / "novelforge_runtime" / "web" / "index.html").read_text(encoding="utf-8")
 css = (ROOT / "novelforge_runtime" / "web" / "style.css").read_text(encoding="utf-8")
 scripts = [(ROOT / "novelforge_runtime" / "web" / "app.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "diff.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "api.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "dom.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "state.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "navigator.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "editor.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "agents.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "markdown.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "diagnostics-bootstrap.js").read_text(encoding="utf-8"), (ROOT / "novelforge_runtime" / "web" / "modules" / "shortcuts.js").read_text(encoding="utf-8")]
@@ -100,8 +109,8 @@ assert "function openCommandPalette" in html and "commandSearch" in html, "Comma
 assert "handleWorkspaceShortcut" in scripts[0] and "modules/shortcuts.js" in scripts[0], "Workspace shortcuts must use the isolated guarded handler"
 assert "isPromptTarget" in scripts[10] and "event.preventDefault()" in scripts[10], "Keyboard shortcuts must prevent browser defaults and scope generation to Writer prompt"
 assert "state.navigationEpoch !== navigationEpoch" in scripts[7], "Agent Report list/open/compare responses must be discarded after navigation changes"
-shortcut_test = subprocess.run([__import__("sys").executable, str(ROOT / "tests" / "test_workspace_shortcuts.py")], capture_output=True, text=True)
-if shortcut_test.returncode:
+shortcut_test = subprocess.run([__import__("sys").executable, str(ROOT / "tests" / "test_workspace_shortcuts.py")], capture_output=True, text=True) if NODE is not None else None
+if shortcut_test is not None and shortcut_test.returncode:
     raise AssertionError(shortcut_test.stderr or shortcut_test.stdout or "Workspace shortcut behavioral tests failed")
 assert "id=\"saveRevision\"" in html and "id=\"generate\"" in html and "saveCandidate" in scripts[10] and "generateCandidate" in scripts[10], "Editor keyboard shortcuts must map to explicit Candidate save and generation actions"
 assert 'id="pipelinePreset"' in html and 'id="cancelPipeline"' in html, "Pipeline UI must expose presets and cancellation"
@@ -113,8 +122,8 @@ for source in scripts:
         stream.write(source)
         path = stream.name
     try:
-        result = subprocess.run(["node", "--check", path], capture_output=True, text=True)
-        if result.returncode:
+        result = _node("--check", path)
+        if result is not None and result.returncode:
             raise AssertionError(result.stderr or result.stdout or "Node syntax check failed")
     finally:
         Path(path).unlink(missing_ok=True)
@@ -135,8 +144,8 @@ for (const [before, after] of cases) {
 """)
     diff_test_path = stream.name
 try:
-    result = subprocess.run(["node", diff_test_path], capture_output=True, text=True)
-    if result.returncode:
+    result = _node(diff_test_path)
+    if result is not None and result.returncode:
         raise AssertionError(result.stderr or result.stdout or "Myers diff reconstruction test failed")
 finally:
     Path(diff_test_path).unlink(missing_ok=True)
@@ -183,8 +192,8 @@ assert.equal("activeRequestUid" in saved, false);
 """)
     state_test_path = stream.name
 try:
-    result = subprocess.run(["node", state_test_path], capture_output=True, text=True)
-    if result.returncode:
+    result = _node(state_test_path)
+    if result is not None and result.returncode:
         raise AssertionError(result.stderr or result.stdout or "UI state preference tests failed")
 finally:
     Path(state_test_path).unlink(missing_ok=True)
@@ -228,8 +237,8 @@ with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=Fa
     stream.write(shortcut_script)
     shortcut_test_path = stream.name
 try:
-    result = subprocess.run(["node", shortcut_test_path], capture_output=True, text=True)
-    if result.returncode:
+    result = _node(shortcut_test_path)
+    if result is not None and result.returncode:
         raise AssertionError(result.stderr or result.stdout or "Workspace shortcut behavioral tests failed")
 finally:
     Path(shortcut_test_path).unlink(missing_ok=True)

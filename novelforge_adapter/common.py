@@ -2,7 +2,7 @@
 
 Детерминированное ядро целостности: sha256-проверки, триггеры БД, оптимистичная
 блокировка (state_version), строгий валидатор вывода. Актуальные версии — в
-SCHEMA_VERSION / ADAPTER_RELEASE ниже. Тесты: python -m pytest tests/ -q."""
+SCHEMA_VERSION / ADAPTER_RELEASE ниже. Тесты: python -m unittest discover -s tests -p "test_*.py"."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading, importlib.util
 
 SCHEMA_VERSION = "0.1.15"

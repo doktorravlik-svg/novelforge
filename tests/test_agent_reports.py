@@ -118,7 +118,7 @@ class AgentReportPersistenceTests(unittest.TestCase):
         self.assertEqual(len(self.adapter.list_agent_reports("branch-1")), 1)
         self.assertEqual(self.adapter.list_agent_reports("branch-child"), [])
 
-    def test_0111_database_upgrades_additively_to_0112(self):
+    def test_0111_database_upgrades_additively_to_0115(self):
         self.adapter.close()
         connection = sqlite3.connect(self.path)
         connection.execute("DROP TRIGGER trg_agent_reports_immutable_update")

@@ -1,5 +1,6 @@
 """Behavioral tests for guarded standalone workspace keyboard shortcuts."""
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -8,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "novelforge_runtime" / "web" / "modules" / "shortcuts.js").read_text(encoding="utf-8")
 
 
+@unittest.skipIf(shutil.which("node") is None, "node not installed")
 class WorkspaceShortcutTests(unittest.TestCase):
     def test_shortcuts_are_scoped_and_prevent_native_browser_actions(self):
         script = SOURCE + r'''

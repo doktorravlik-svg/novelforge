@@ -1,4 +1,4 @@
-"""Adapter 0.1.9 candidate drafts, acceptance and snapshot tests."""
+"""Adapter 0.1.15 candidate drafts, acceptance and snapshot tests."""
 import json
 import os
 import sqlite3
@@ -248,4 +248,4 @@ if __name__=="__main__":
     test_018_to_019_migration_and_idempotency()
     test_audit_is_append_only_and_acceptance_rolls_back_atomically()
     test_status_transition_and_competing_acceptance_guards()
-    print("All Adapter 0.1.9 draft and acceptance tests passed.")
+    print("All Adapter 0.1.15 draft and acceptance tests passed.")

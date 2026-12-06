@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 
-from novelforge_adapter import Adapter, VersionConflict
+from novelforge_adapter import Adapter, VersionConflict, StorageError
 
 REGISTRY = {"default_scope_policy": "quarantine", "dynamic_path_rules": [],
             "fields": {"item.owner": "mutable"}}
@@ -183,7 +183,7 @@ class DeclaredContinuityTests(unittest.TestCase):
         self.adapter.save_continuity_metadata("b1", self.second["scene_uid"], {
             "departures": [{"character_uid": "char_a", "location_uid": "loc_old"}],
             "arrivals": [{"character_uid": "char_a", "location_uid": "loc_new"}]}, version)
-        with self.assertRaises(Exception):
+        with self.assertRaises(StorageError):
             self.adapter.save_continuity_metadata("b1", self.second["scene_uid"], {
                 "departures": [{"character_uid": "char_a"}]}, version + 1)
 
@@ -197,7 +197,7 @@ class DeclaredContinuityTests(unittest.TestCase):
 
     def test_invalid_metadata_is_rejected(self):
         version = self.adapter.get_state_version("b1")
-        with self.assertRaises(Exception):
+        with self.assertRaises(StorageError):
             self.adapter.save_continuity_metadata("b1", self.second["scene_uid"],
                 {"requires": [{"character_uid": "char_a"}]}, version)
         self.assertEqual(self.adapter.get_state_version("b1"), version)
@@ -243,7 +243,7 @@ class DeclaredContinuityTests(unittest.TestCase):
 
     def test_event_link_requires_at_least_one_entity_or_time_reference(self):
         version = self.adapter.get_state_version("b1")
-        with self.assertRaises(Exception):
+        with self.assertRaises(StorageError):
             self.adapter.save_continuity_metadata("b1", self.first["scene_uid"], {
                 "event_links": [{"event_id": "evt_treaty"}]}, version)
 

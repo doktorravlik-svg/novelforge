@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter import Adapter
+from novelforge_adapter import Adapter, StorageError
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
@@ -394,7 +394,7 @@ status: active
 
     def test_generation_candidate_requires_source_provenance(self):
         self.seed_scene_target()
-        with self.assertRaises(Exception):
+        with self.assertRaises(StorageError):
             self.adapter.create_candidate_from_raw(
                 "branch-a", "scene", "sc1", "Текст сцены.",
                 expected_version=0, mode="Novel",
@@ -403,7 +403,7 @@ status: active
 
     def test_generation_candidate_rejects_boolean_revision_number(self):
         self.seed_scene_target()
-        with self.assertRaises(Exception):
+        with self.assertRaises(StorageError):
             self.adapter.create_candidate_from_raw(
                 "branch-a", "scene", "sc1", "Текст сцены.",
                 expected_version=0, mode="Novel",
@@ -424,7 +424,7 @@ status: active
 
     def test_rp_output_cannot_be_silently_stored_as_manuscript_candidate(self):
         self.seed_scene_target()
-        with self.assertRaises(Exception):
+        with self.assertRaises(StorageError):
             self.adapter.create_candidate_from_raw(
                 "branch-a", "scene", "sc1", "RP reply text",
                 expected_version=0, mode="RP",
