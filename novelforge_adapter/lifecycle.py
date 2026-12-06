@@ -12,8 +12,8 @@ class LifecycleMixin:
         self.db.begin()
         try:
             affected = self.db.exec(
-                "UPDATE messages SET current_swipe_uid=?,content_hash=(SELECT content_hash FROM message_revisions "
-                "WHERE message_uid=? AND branch_uid=? AND swipe_uid=? AND revision=messages.current_revision) "
+                "UPDATE messages SET current_swipe_uid=?,content_hash=COALESCE((SELECT content_hash FROM message_revisions "
+                "WHERE message_uid=? AND branch_uid=? AND swipe_uid=? AND revision=messages.current_revision),content_hash) "
                 "WHERE message_uid=? AND branch_uid=? AND current_swipe_uid IS NOT ?",
                 (active_swipe_uid,message_uid,branch_uid,active_swipe_uid,message_uid,branch_uid,active_swipe_uid)).rowcount
             for table, source_col in (("events","source_message_uid"),("ledger","source_message_uid"),
@@ -56,8 +56,8 @@ class LifecycleMixin:
         self.db.begin()
         try:
             affected = self.db.exec(
-                "UPDATE messages SET current_swipe_uid=?,content_hash=(SELECT content_hash FROM message_revisions "
-                "WHERE message_uid=? AND branch_uid=? AND swipe_uid=? AND revision=?) "
+                "UPDATE messages SET current_swipe_uid=?,content_hash=COALESCE((SELECT content_hash FROM message_revisions "
+                "WHERE message_uid=? AND branch_uid=? AND swipe_uid=? AND revision=?) ,content_hash) "
                 "WHERE message_uid=? AND branch_uid=? AND current_swipe_uid IS NOT ?",
                 (active_swipe_uid,message_uid,branch_uid,active_swipe_uid,current_revision,
                  message_uid,branch_uid,active_swipe_uid)).rowcount

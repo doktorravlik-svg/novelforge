@@ -101,12 +101,14 @@ class LedgerMixin:
             if existing and existing[0]["content_hash"] == h:
                 continue
             # Контентная дедупликация: тот же факт с тем же содержимым уже существует
-            # под другим swipe того же сообщения (regenerate с идентичным выводом) -> noop.
+            # под тем же swipe того же сообщения (regenerate с идентичным выводом) -> noop.
+            # Дедуп ограничен тем же swipe_uid: одинаковый факт под ДРУГИМ swipe должен
+            # создать свою запись, иначе при переключении свайпа факт исчезнет из канона.
             base = "|".join([branch_uid, rec["type"] + ":" + rec["id"], rec["field"], rec["ref"]])
             dup = self.db.query(
                 "SELECT record_uid FROM ledger WHERE branch_uid=? AND idempotency_key LIKE ? "
                 "AND content_hash=? AND source_message_uid IS ?",
-                (branch_uid, base + "|%", h, message_uid))
+                (branch_uid, base + "|" + (swipe_uid or "") + "%", h, message_uid))
             if dup:
                 continue
             staged[key] = {
