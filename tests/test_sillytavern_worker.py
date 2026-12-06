@@ -38,8 +38,8 @@ class SillyTavernWorkerTests(unittest.TestCase):
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", bufsize=1)
         health = self.call("health")
-        self.assertEqual(health["schema_version"], "0.1.14")
-        self.assertEqual(health["adapter_release"], "0.1.15.0-rc1")
+        self.assertEqual(health["schema_version"], "0.1.15")
+        self.assertEqual(health["adapter_release"], "0.1.16.0-rc1")
 
     def tearDown(self):
         if self.process.poll() is None:

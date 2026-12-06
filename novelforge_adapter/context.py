@@ -200,7 +200,8 @@ class ContextMixin:
     def build_writing_context(self, branch_uid, pov_char=None, participants=None,
                               object_type=None, object_uid=None, budget=6000, tokenizer=None,
                               mode="novel", task="draft", selected_draft_uid=None,
-                              include_notes=True, include_beats=False, scene_window=1):
+                              include_notes=True, include_beats=False, scene_window=1,
+                              search_query=None, search_limit=5):
         """Build a bounded manuscript-aware Context Pack; RP remains chapter-context-free."""
         if not isinstance(budget, int) or budget < 1:
             raise StorageError("writing context budget must be a positive integer")
@@ -402,6 +403,20 @@ class ContextMixin:
                         "source_map": [], "mode": mode, "writing_context": True}
             add_writing_block("selected_draft", "revision_target", draft["content"], "W0", 1200,
                               selected_draft_uid, "explicitly_selected_revision_source", True)
+
+        if search_query and mode != "rp":
+            # Opt-in FTS5 retrieval (POV-filtered) so agents can pull relevant
+            # fragments from distant chapters outside scene_window. Lowest layer
+            # priority (W5) so it is dropped first under budget pressure.
+            hits = self.search_narrative(branch_uid, search_query, pov_char=pov_char,
+                                         participants=participants, limit=search_limit)
+            if hits:
+                add_writing_block("writing_retrieval", "narrative_search",
+                                  json.dumps([{"kind": h["source_kind"], "uid": h["source_uid"],
+                                               "parent": h["parent_uid"], "title": h["title"],
+                                               "snippet": (h["body"] or "")[:400]} for h in hits],
+                                              ensure_ascii=False, sort_keys=True),
+                                  "W5", 400, branch_uid + ":search", "fts5_pov_filtered_retrieval")
 
         base_reasons = {"L1":"active_runtime_scene_state",
                         "L2":"recent_pov_relevant_event",

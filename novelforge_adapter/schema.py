@@ -60,6 +60,7 @@ class SchemaMixin:
                 ("0.1.12", self._mig_0112),
                 ("0.1.13", self._mig_0113),
                 ("0.1.14", self._mig_0114),
+                ("0.1.15", self._mig_0115),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -498,7 +499,9 @@ class SchemaMixin:
                              "trg_fts_chapter_draft_insert","trg_fts_chapter_draft_update",
                              "trg_fts_freeform_draft_insert","trg_fts_freeform_draft_update",
                              "trg_fts_scene_note_insert","trg_fts_scene_note_update",
-                             "trg_fts_ledger_insert","trg_fts_ledger_update"}
+                             "trg_fts_ledger_insert","trg_fts_ledger_update",
+                             "trg_fts_scene_draft_delete","trg_fts_chapter_draft_delete",
+                             "trg_fts_freeform_draft_delete","trg_fts_scene_note_delete","trg_fts_ledger_delete"}
         triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
         if required_triggers - triggers:
             raise StorageError("missing writing ownership triggers: " + ",".join(sorted(required_triggers - triggers)))
@@ -814,6 +817,51 @@ class SchemaMixin:
         for statement in statements:
             self.db.exec(statement)
         # One-time backfill so existing databases get a populated index.
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'scene_draft',draft_uid,scene_uid,'',content FROM writing_scene_drafts WHERE status='accepted'")
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'chapter_draft',draft_uid,chapter_uid,'',content FROM writing_chapter_drafts WHERE status='accepted'")
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'freeform_draft',draft_uid,document_uid,'',content FROM writing_freeform_drafts WHERE status='accepted'")
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'scene_note',note_uid,scene_uid,note_type,content FROM writing_scene_notes WHERE lifecycle_state='active'")
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'ledger',record_uid,rec_type,field_path,now_value FROM ledger "
+            "WHERE lifecycle_state='active' AND assertion_status='active'")
+
+    def _mig_0115(self):
+        """Harden the FTS index: prefix index for speed and AFTER DELETE sync for purge.
+
+        Rebuilds fts_narrative with ``prefix='2 3 4'`` so short-prefix queries do
+        not scan the whole term B-tree, and adds AFTER DELETE triggers so a future
+        physical purge of inactive rows also cleans the index (soft-delete is
+        already covered by the AFTER UPDATE triggers from _mig_0114).
+        """
+        self.db.exec("DROP TABLE IF EXISTS fts_narrative")
+        self.db.exec(
+            "CREATE VIRTUAL TABLE fts_narrative USING fts5("
+            "branch_uid UNINDEXED, source_kind UNINDEXED, source_uid UNINDEXED, parent_uid UNINDEXED, "
+            "title, body, tokenize = 'unicode61 remove_diacritics 2', prefix='2 3 4')")
+        statements = [
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_scene_draft_delete AFTER DELETE ON writing_scene_drafts
+               BEGIN DELETE FROM fts_narrative WHERE source_kind='scene_draft' AND source_uid=OLD.draft_uid; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_chapter_draft_delete AFTER DELETE ON writing_chapter_drafts
+               BEGIN DELETE FROM fts_narrative WHERE source_kind='chapter_draft' AND source_uid=OLD.draft_uid; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_freeform_draft_delete AFTER DELETE ON writing_freeform_drafts
+               BEGIN DELETE FROM fts_narrative WHERE source_kind='freeform_draft' AND source_uid=OLD.draft_uid; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_scene_note_delete AFTER DELETE ON writing_scene_notes
+               BEGIN DELETE FROM fts_narrative WHERE source_kind='scene_note' AND source_uid=OLD.note_uid; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_ledger_delete AFTER DELETE ON ledger
+               BEGIN DELETE FROM fts_narrative WHERE source_kind='ledger' AND source_uid=OLD.record_uid; END""",
+        ]
+        for statement in statements:
+            self.db.exec(statement)
+        # Repopulate the rebuilt index from current active/accepted rows.
         self.db.exec(
             "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
             "SELECT branch_uid,'scene_draft',draft_uid,scene_uid,'',content FROM writing_scene_drafts WHERE status='accepted'")

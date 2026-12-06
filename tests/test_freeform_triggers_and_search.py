@@ -175,3 +175,48 @@ def test_fts_prefix_matches_word_forms_multilingual():
         assert any(h["source_uid"] for h in a.search_narrative("b1", "run"))
     finally:
         cleanup(a, p)
+
+
+def test_fts_after_delete_purges_index():
+    a, p = new_adapter()
+    try:
+        text = (
+            "[EVENT|E1|Day 1, 10:00|chr_a|finds|purgeable token zephyr appears|nobody|P1]\n"
+            "[TRACKER_UPDATE]\n"
+            "type: item\nid: thing\nfield: owner\nscope: mutable\n"
+            "ref: E1\nwas: none\nnow: zephyr\ncause: found\n"
+            "when: Day 1, 10:00\ncertainty: confirmed\nstatus: active\n[/TRACKER_UPDATE]"
+        )
+        assert a.orchestrate("b1", "m1", "swipe-a", 0, text)["commit"] == "committed"
+        rec = a.db.query("SELECT record_uid FROM ledger WHERE source_message_uid='m1'")[0]
+        assert any(h["source_uid"] == rec["record_uid"] for h in a.search_narrative("b1", "zephyr"))
+
+        a.db.exec("DELETE FROM ledger WHERE record_uid=?", (rec["record_uid"],))
+        assert not any(h["source_uid"] == rec["record_uid"] for h in a.search_narrative("b1", "zephyr"))
+    finally:
+        cleanup(a, p)
+
+
+def test_build_writing_context_integrates_search():
+    a, p = new_adapter()
+    try:
+        c = a.db.conn
+        c.execute("INSERT INTO writing_projects VALUES(?,?,?,?,?,?,?)", ("p1", "story-1", "Project", "", "{}", 1, 1))
+        c.execute("INSERT INTO writing_books VALUES(?,?,?,?,?,?,?,?,?)", ("bk1", "p1", None, "Book", 0, "planned", "{}", 1, 1))
+        c.execute("INSERT INTO writing_chapters VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                  ("ch1", "bk1", None, 1, 0, "Chapter", "planned", None, None, None, "{}", 1, 1))
+        c.execute("INSERT INTO writing_scenes VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                  ("sc1", "ch1", 1, 0, "Scene", "planned", None, None, None, "{}", 1, 1))
+        c.commit()
+        d = a.create_draft("b1", "scene", "sc1", "The amulet glows faintly.", a.get_state_version("b1"))
+        a.accept_draft("b1", "scene", "sc1", d["draft_uid"], a.get_state_version("b1"))
+
+        pack = a.build_writing_context("b1", object_type="scene", object_uid="sc1",
+                                       search_query="amulet")
+        rec_types = {b["rec_type"] for b in pack["blocks"]}
+        assert "writing_retrieval" in rec_types, rec_types
+        # Without a query, no retrieval block is added (backward compatible).
+        pack2 = a.build_writing_context("b1", object_type="scene", object_uid="sc1")
+        assert "writing_retrieval" not in {b["rec_type"] for b in pack2["blocks"]}
+    finally:
+        cleanup(a, p)
