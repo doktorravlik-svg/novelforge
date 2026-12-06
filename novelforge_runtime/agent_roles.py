@@ -168,13 +168,23 @@ class AgentRoleRunner:
     
             context = {"blocks": [], "dropped": [], "est_tokens": 0}
             if target_uid:
+                # Auto-RAG: continuity_editor / planner pull relevant fragments
+                # from distant chapters (POV-filtered) without a user query.
+                search_query = None
+                if role_id in ("continuity_editor", "planner"):
+                    hints = []
+                    if pov_char:
+                        hints.append(str(pov_char))
+                    if candidate and isinstance(candidate.get("content"), str):
+                        hints.extend(candidate["content"].split()[:6])
+                    search_query = " ".join(hints) or None
                 context = adapter.build_writing_context(
                     branch_uid, pov_char=pov_char, participants=participants or [],
                     object_type=target_type, object_uid=target_uid,
                     budget=int(context_budget or self.runtime.context_budget),
                     mode={"Novel": "novel", "Co-writer": "co_writer", "Universal": "universal"}[mode],
                     task="analysis", include_notes=include_notes, include_beats=include_beats,
-                    scene_window=scene_window)
+                    scene_window=scene_window, search_query=search_query)
                 if context.get("fail_closed"):
                     raise AgentRoleError("context builder failed closed: %s" % context.get("reason", "unknown"))
     

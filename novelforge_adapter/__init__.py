@@ -15,12 +15,13 @@ from .continuity_review import DeclaredContinuityMixin
 from .editorial_review import EditorialReviewMixin
 from .agent_reports import AgentReportMixin
 from .search import SearchMixin
+from .analytics import AnalyticsMixin
 
 
 class Adapter(SchemaMixin, BranchMixin, DraftMixin, LedgerMixin, LifecycleMixin,
               OrchestrationMixin, FreeformMixin, CandidateMixin, ContextMixin,
               WritingMixin, CanonProposalMixin, DeclaredContinuityMixin, EditorialReviewMixin, AgentReportMixin,
-              SearchMixin):
+              SearchMixin, AnalyticsMixin):
     def __init__(self, db_path, registry_dict, pov_mode="limited"):
         self.db = SQLiteStore(db_path)
         self.registry = FieldRegistry(registry_dict)

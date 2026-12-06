@@ -5,7 +5,7 @@ This mixin only reads it and enforces the three-axis KnowledgeAccessController
 so a limited-POV query never leaks secret/knowledge/clue records.
 """
 from .common import *
-from .morphology import build_fts5_match_query
+from .morphology import build_fts5_match_query, tokenize_narrative
 
 
 class SearchMixin:
@@ -18,6 +18,32 @@ class SearchMixin:
         """
         return build_fts5_match_query(query)
 
+    def story_aliases(self, branch_uid, query):
+        """Character identifiers referenced by the query (from idempotency keys).
+
+        Lets a search for a short name reach the character's canonical id (e.g.
+        "artem" -> "chr_artem") without a separate lexicon table.
+        """
+        tokens = [t.casefold() for t in tokenize_narrative(query) if len(t) >= 3]
+        if not tokens:
+            return []
+        rows = self.db.query(
+            "SELECT idempotency_key FROM ledger WHERE branch_uid=? "
+            "AND rec_type='character' AND lifecycle_state='active'", (branch_uid,))
+        aliases = []
+        for row in rows:
+            parts = row["idempotency_key"].split("|")
+            if len(parts) < 2 or ":" not in parts[1]:
+                continue
+            cand = parts[1].split(":", 1)[1]
+            if not cand:
+                continue
+            folded = cand.casefold()
+            if any(tok in folded or folded in tok for tok in tokens):
+                if cand not in aliases:
+                    aliases.append(cand)
+        return aliases
+
     def search_narrative(self, branch_uid, query, pov_char=None, participants=None,
                          kinds=None, limit=20, lang=None):
         """Search accepted drafts, active notes and active Canon facts in one branch.
@@ -29,6 +55,10 @@ class SearchMixin:
         safe = self._fts_query(query, lang=lang)
         if not safe:
             return []
+        aliases = self.story_aliases(branch_uid, query)
+        if aliases:
+            alias_clause = " OR ".join('"' + a.replace('"', '""') + '"*' for a in aliases)
+            safe = "(" + safe + ") OR (" + alias_clause + ")"
         if not isinstance(limit, int) or limit < 1:
             limit = 20
         clauses = ["fts_narrative MATCH ?", "branch_uid = ?"]
