@@ -446,6 +446,7 @@ def main() -> int:
     ]
     commands = [
         python_step("Python compile", "-m", "py_compile", *py_compile_targets, "tools/local_test_runner.py"),
+        python_step("Test lint gate", "tools/lint_gate.py"),
         python_step("Local test runner self-tests", "tests/test_local_test_runner.py"),
         python_step("Windows launcher contract", "tests/test_windows_launcher.py"),
         python_step("Standalone Runtime and diagnostics", "tests/test_standalone_runtime.py"),
@@ -475,6 +476,12 @@ def main() -> int:
             python_step("Writing Context Builder 0.1.10", "tests/test_adapter_0110_writing_context.py"),
             python_step("Source provenance", "tests/test_adapter_015_provenance.py"),
             python_step("Branch Manager", "tests/test_adapter_016_branch_manager.py"),
+            python_step("Swipe integrity", "tests/test_swipe_integrity.py"),
+            python_step("SQLite store recovery", "tests/test_sqlite_store_recovery.py"),
+            python_step("Freeform triggers and search", "tests/test_freeform_triggers_and_search.py"),
+            python_step("Multilingual search", "tests/test_multilingual_search.py"),
+            python_step("Morphology", "tests/test_morphology.py"),
+            python_step("Analytics", "tests/test_analytics.py"),
             python_step("Complete regression suite", "test_novelforge_complete.py", timeout=900),
             python_step("Compatibility checker", "compat_check.py"),
             python_step("Contract smoke check", "contract_smoke_check.py"),

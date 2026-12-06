@@ -249,3 +249,5 @@ if __name__=="__main__":
     test_audit_is_append_only_and_acceptance_rolls_back_atomically()
     test_status_transition_and_competing_acceptance_guards()
     print("All Adapter 0.1.15 draft and acceptance tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

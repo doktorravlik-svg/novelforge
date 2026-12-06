@@ -269,3 +269,5 @@ if __name__ == "__main__":
     test_swipe_edit_delete_lifecycle_across_all_layers()
     test_context_builder_restores_l1_to_l5_with_pov_filters()
     print("All P0-B/C/D tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

@@ -1,21 +1,14 @@
-"""Compatibility shim: re-exports the current Adapter 0.1.6 implementation (novelforge_adapter0.1.4.py) under the legacy versioned importable name.
-The canonical implementation lives in novelforge_adapter0.1.4.py (dots are not importable)."""
-import importlib.util as _ilu
-import os as _os
+"""Compatibility shim: re-exports the current Adapter (novelforge_adapter) under the historical 0.1.5 import name.
 
-_path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "novelforge_adapter0.1.4.py")
-if not _os.path.exists(_path):
-    raise ImportError("canonical adapter not found: %s" % _path)
-_spec = _ilu.spec_from_file_location("_nf_adapter014_real", _path)
-_mod = _ilu.module_from_spec(_spec)
-_spec.loader.exec_module(_mod)
+All historical shims share the single `novelforge_adapter` package singleton, so
+`Adapter` / `StorageError` / `VersionConflict` are the *same* class objects
+regardless of which versioned name is imported (`isinstance` / `except` keep
+working across the whole process).
+"""
+from novelforge_adapter import *  # noqa: F401,F403
+from novelforge_adapter import SCHEMA_VERSION, ADAPTER_RELEASE
 
-globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
-
-# Защита от загрузки старой реализации: версия должна соответствовать шиму.
-if globals().get("SCHEMA_VERSION") not in ("0.1.6", "0.1.7", "0.1.8", "0.1.9", "0.1.10", "0.1.11", "0.1.12", "0.1.13", "0.1.14", "0.1.15"):
-    raise ImportError("legacy shim loaded incompatible adapter SCHEMA_VERSION=%r"
-                      % globals().get("SCHEMA_VERSION"))
-# Adapter 0.1.6 release marker.
-if globals().get("ADAPTER_RELEASE") not in ("0.1.6.0-rc1", "0.1.7.0-rc1", "0.1.8.0-rc1", "0.1.9.0-rc1", "0.1.10.0-rc1", "0.1.11.0-rc1", "0.1.12.0-rc1", "0.1.13.0-rc1", "0.1.14.0-rc1", "0.1.15.0-rc1", "0.1.16.0-rc1"):
-    raise ImportError("legacy shim loaded unexpected adapter release %r" % globals().get("ADAPTER_RELEASE"))
+if SCHEMA_VERSION not in ("0.1.6","0.1.7","0.1.8","0.1.9","0.1.10","0.1.11","0.1.12","0.1.13","0.1.14","0.1.15"):
+    raise ImportError("0_1_5 shim loaded incompatible adapter SCHEMA_VERSION=%r" % SCHEMA_VERSION)
+if ADAPTER_RELEASE not in ("0.1.6.0-rc1","0.1.7.0-rc1","0.1.8.0-rc1","0.1.9.0-rc1","0.1.10.0-rc1","0.1.11.0-rc1","0.1.12.0-rc1","0.1.13.0-rc1","0.1.14.0-rc1","0.1.15.0-rc1","0.1.16.0-rc1"):
+    raise ImportError("0_1_5 shim loaded unexpected adapter release %r" % ADAPTER_RELEASE)

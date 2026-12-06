@@ -242,3 +242,5 @@ try:
         raise AssertionError(result.stderr or result.stdout or "Workspace shortcut behavioral tests failed")
 finally:
     Path(shortcut_test_path).unlink(missing_ok=True)
+
+load_tests = __import__("helpers").make_load_tests()

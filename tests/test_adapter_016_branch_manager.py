@@ -240,3 +240,5 @@ if __name__ == "__main__":
     test_invalid_parent_legacy_branch_and_atomic_rollback()
     test_snapshot_is_immutable()
     print("All Adapter 0.1.6 Branch Manager tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

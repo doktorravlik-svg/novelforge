@@ -17,7 +17,7 @@ from datetime import datetime
 # --------------------- импорт адаптера ---------------------
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from novelforge_adapter0_1_4 import Adapter, sha256, ADAPTER_RELEASE
+    from novelforge_adapter import Adapter, sha256, ADAPTER_RELEASE
 except ImportError as e:
     print("FATAL: не удалось импортировать адаптер:", e); sys.exit(2)
 

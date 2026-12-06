@@ -164,3 +164,5 @@ if __name__ == "__main__":
     test_parent_ownership_and_order_constraints()
     test_016_to_017_migration_and_idempotency()
     print("All Adapter 0.1.15 hierarchy tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

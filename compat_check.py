@@ -1,30 +1,31 @@
 """NovelForge Compatibility Checker 0.2.
-Проверяет соответствие Core 2.2.4 <-> Adapter 0.1.5 <-> Schema <-> Registry <-> SQL.
+Проверяет соответствие Core 2.2.4 <-> Adapter 0.1.15 <-> Schema <-> Registry <-> SQL.
 Запуск: python compat_check.py  (exit 0 = совместимо)."""
-import json, os, re, sys, tempfile, importlib.util
+import json, os, re, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE_FILE = os.path.join(HERE, "NovelForge_v2.2.4.json")
 SCHEMA_FILE = os.path.join(HERE, "novelforge_contract.schema.json")
 REGISTRY_FILE = os.path.join(HERE, "novelforge_fields.registry.json")
 SQL_FILE = os.path.join(HERE, "novelforge_adapter.sql")
-ADAPTER_FILE = os.path.join(HERE, "novelforge_adapter0.1.4.py")
 
 results = []
 def check(name, cond):
     results.append((name, bool(cond)))
 
 def load_adapter():
-    spec = importlib.util.spec_from_file_location("nf_adapter013", ADAPTER_FILE)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    import novelforge_adapter as ad
+    return ad
 
 def main():
-    core = json.load(open(CORE_FILE, encoding="utf-8"))
-    schema = json.load(open(SCHEMA_FILE, encoding="utf-8"))
-    registry = json.load(open(REGISTRY_FILE, encoding="utf-8"))
-    sql = open(SQL_FILE, encoding="utf-8").read()
+    with open(CORE_FILE, encoding="utf-8") as fh:
+        core = json.load(fh)
+    with open(SCHEMA_FILE, encoding="utf-8") as fh:
+        schema = json.load(fh)
+    with open(REGISTRY_FILE, encoding="utf-8") as fh:
+        registry = json.load(fh)
+    with open(SQL_FILE, encoding="utf-8") as fh:
+        sql = fh.read()
     ad = load_adapter()
 
     # --- Core version ---
@@ -115,7 +116,7 @@ def main():
     finally:
         a.close(); os.unlink(f.name)
 
-    # --- SQL schema: tables, constraints, init_cards and 0.1.5 provenance ---
+    # --- SQL schema: tables, constraints, init_cards and 0.1.15 provenance ---
     for t in ("meta","branches","messages","entities","events","ledger",
               "record_deps","wal","quarantine","summaries","init_cards","scene_state","message_revisions"):
         check("sql table %s" % t, re.search(r"CREATE TABLE IF NOT EXISTS %s\b" % t, sql) is not None)
@@ -138,7 +139,7 @@ def main():
     passed = sum(1 for _, ok in results if ok)
     for name, ok in results:
         print(("PASS " if ok else "FAIL ") + name)
-    print("\n%d/%d — Compatibility Checker 0.2 (Core 2.2.4 <-> Adapter 0.1.5)" % (passed, len(results)))
+    print("\n%d/%d — Compatibility Checker 0.2 (Core 2.2.4 <-> Adapter %s)" % (passed, len(results), ad.ADAPTER_RELEASE))
     return passed == len(results)
 
 if __name__ == "__main__":

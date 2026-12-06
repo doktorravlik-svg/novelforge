@@ -170,3 +170,5 @@ if __name__=="__main__":
     test_scene_window_validation_fails_closed()
     test_budget_fail_closed_for_required_revision_and_branch_scope()
     print("All P1.7-D Writing Context tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()
