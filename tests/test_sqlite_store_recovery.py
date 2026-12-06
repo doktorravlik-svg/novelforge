@@ -52,3 +52,48 @@ def test_failed_commit_rolls_back_and_keeps_store_usable(tmp_path):
     assert rows == ["seed", "after"], rows
 
     store.close()
+
+
+def test_failed_commit_and_rollback_never_deadlocks(tmp_path):
+    """Even if both COMMIT and ROLLBACK raise, the lock must be released.
+
+    The release lives in a finally block, so a failing rollback cannot leave
+    the store locked forever.
+    """
+    store = SQLiteStore(str(tmp_path / "deadlock.db"))
+    store.script("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)")
+    store.begin()
+    store.exec("INSERT INTO t (v) VALUES ('pending')")
+
+    real_conn = store.conn
+
+    class _FailAllProxy:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+        def commit(self):
+            raise sqlite3.OperationalError("simulated commit failure")
+
+        def rollback(self):
+            raise sqlite3.OperationalError("simulated rollback failure")
+
+    store.conn = _FailAllProxy(real_conn)
+    try:
+        store.commit()
+    except sqlite3.OperationalError:
+        pass
+    else:
+        raise AssertionError("commit() should propagate the OperationalError")
+    finally:
+        store.conn = real_conn
+
+    # The lock must have been released even though rollback also failed.
+    # (The connection itself is left with a dangling transaction, which is an
+    # unrecoverable DB-level failure, but the store must not deadlock.)
+    assert store.lock.acquire(timeout=1), "lock leaked after failed commit+rollback"
+    store.lock.release()
+
+    store.close()
