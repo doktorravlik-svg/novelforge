@@ -220,3 +220,29 @@ def test_build_writing_context_integrates_search():
         assert "writing_retrieval" not in {b["rec_type"] for b in pack2["blocks"]}
     finally:
         cleanup(a, p)
+
+
+def test_build_writing_context_retrieval_dedups_existing_layers():
+    a, p = new_adapter()
+    try:
+        c = a.db.conn
+        c.execute("INSERT INTO writing_projects VALUES(?,?,?,?,?,?,?)", ("p1", "story-1", "Project", "", "{}", 1, 1))
+        c.execute("INSERT INTO writing_books VALUES(?,?,?,?,?,?,?,?,?)", ("bk1", "p1", None, "Book", 0, "planned", "{}", 1, 1))
+        c.execute("INSERT INTO writing_chapters VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                  ("ch1", "bk1", None, 1, 0, "Chapter", "planned", None, None, None, "{}", 1, 1))
+        c.execute("INSERT INTO writing_scenes VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                  ("sc1", "ch1", 1, 0, "Scene", "planned", None, None, None, "{}", 1, 1))
+        c.commit()
+        # A note on the target scene is already loaded via layer W2.
+        note = a.add_scene_note("b1", "sc1", "general", "dupsnote marker here",
+                                a.get_state_version("b1"))
+        # Search hits that note, but it must be filtered out as already present.
+        pack = a.build_writing_context("b1", object_type="scene", object_uid="sc1",
+                                       search_query="dupsnote", include_notes=True)
+        rec_types = {b["rec_type"] for b in pack["blocks"]}
+        assert "writing_retrieval" not in rec_types, rec_types
+        # Sanity: the note itself is present via W2.
+        assert any(b["rec_type"] == "writing_note" and b["field_path"] == "general"
+                   for b in pack["blocks"])
+    finally:
+        cleanup(a, p)

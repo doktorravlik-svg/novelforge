@@ -410,6 +410,16 @@ class ContextMixin:
             # priority (W5) so it is dropped first under budget pressure.
             hits = self.search_narrative(branch_uid, search_query, pov_char=pov_char,
                                          participants=participants, limit=search_limit)
+            # Drop hits already present in the pack (L1-L4 / W0-W4) to avoid
+            # injecting the same note or Canon fact twice and wasting budget.
+            seen_ids = set()
+            for item in base.get("blocks", []):
+                seen_ids.add(item.get("_source_id") or item.get("record_uid") or item.get("field_path"))
+            for item in blocks:
+                sid = item.get("_source_id")
+                if sid:
+                    seen_ids.add(sid)
+            hits = [h for h in hits if h["source_uid"] not in seen_ids]
             if hits:
                 add_writing_block("writing_retrieval", "narrative_search",
                                   json.dumps([{"kind": h["source_kind"], "uid": h["source_uid"],
