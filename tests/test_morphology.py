@@ -49,9 +49,9 @@ def test_stem_english_forms():
 
 
 def test_stem_conservative_guards():
-    # Hyphenated / apostrophe words and short words are left intact.
+    # Hyphenated / apostrophe words: hyphen preserved; apostrophe dropped for stemming.
     assert stem_narrative_token("из-за") == "из-за"
-    assert stem_narrative_token("Д'Артаньян") == "д'артаньян"
+    assert stem_narrative_token("Д'Артаньян") == "дартаньян"
     assert stem_narrative_token("дом") == "дом"
 
 

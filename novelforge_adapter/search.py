@@ -39,7 +39,9 @@ class SearchMixin:
             if not cand:
                 continue
             folded = cand.casefold()
-            if any(tok in folded or folded in tok for tok in tokens):
+            # Only match when the query token is part of the id (artem -> chr_artem),
+            # not the reverse (which makes "tom" match "tomorrow").
+            if any(len(tok) >= 4 and tok in folded for tok in tokens) or folded in tokens:
                 if cand not in aliases:
                     aliases.append(cand)
         return aliases

@@ -41,8 +41,8 @@ def cleanup(a, p):
 def test_ukrainian_cases_and_apostrophe():
     assert stem_narrative_token("драконові") == "дракон"
     assert stem_narrative_token("містом") == "міст"
-    # U+02BC apostrophe is preserved (no stemming inside).
-    assert "\u02bc" in stem_narrative_token("м\u02bcяч")
+    # apostrophe is dropped and the ending is stripped
+    assert stem_narrative_token("м\u02bcяч") == "мяч"
 
 
 def test_russian_yo_expansion():
@@ -133,6 +133,39 @@ def test_heal_and_split():
     assert heal_text("сло\u200bво") == "слово"
     sents = split_narrative_sentences("Привет мир。 Это тест！")
     assert len(sents) == 2, sents
+
+
+def test_ukrainian_apostrophe_is_stemmed():
+    # apostrophe is part of the root; the ending is still stripped
+    assert stem_narrative_token("м'ячем") == "мяч"
+    assert stem_narrative_token("сім’єю") == "сімє"
+
+
+def test_french_elision_typographic_apostrophe():
+    assert stem_narrative_token("l’homme") == "homme"
+    assert stem_narrative_token("d’amour") == "amour"
+
+
+def test_capitalization_guard_after_leading_stopword():
+    # "В" is a stop-word; "Вороне" must still be treated as non-initial.
+    q = build_fts5_match_query("В Вороне скрыта тайна")
+    assert "ворон" in q
+
+
+def test_story_alias_no_false_positive_for_short_ids():
+    a, p = new_adapter()
+    try:
+        text = (
+            "[EVENT|E1|Day 1, 10:00|tom|finds|item|nobody|P1]\n"
+            "[TRACKER_UPDATE]\ntype: character\nid: tom\nfield: name\nscope: mutable\n"
+            "ref: E1\nwas: unknown\nnow: tom\ncause: intro\n"
+            "when: Day 1, 10:00\ncertainty: confirmed\nstatus: active\n[/TRACKER_UPDATE]"
+        )
+        assert a.orchestrate("b1", "m1", "swipe-a", 0, text)["commit"] == "committed"
+        # "tomorrow" must not pull in the 3-letter id "tom".
+        assert a.story_aliases("b1", "tomorrow") == []
+    finally:
+        cleanup(a, p)
 
 
 # ---------- Stage 4: integration + POV ACL ----------

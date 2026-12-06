@@ -148,3 +148,61 @@ def test_story_alias_expands_search():
         assert any(h["source_kind"] == "ledger" for h in hits), hits
     finally:
         cleanup(a, p)
+
+
+def test_export_scoped_to_branch_story():
+    a, p = new_adapter()
+    try:
+        _hierarchy(a)
+        a.ensure_branch("b2", "story-2", "chat-2")
+        a.db.conn.execute(
+            "INSERT INTO writing_projects VALUES(?,?,?,?,?,?,?)", ("p2", "story-2", "Project", "", "{}", 1, 1))
+        a.db.conn.execute(
+            "INSERT INTO writing_books VALUES(?,?,?,?,?,?,?,?,?)", ("bk2", "p2", None, "OtherBook", 0, "planned", "{}", 1, 1))
+        a.db.conn.commit()
+        d = a.create_draft("b1", "scene", "sc1", "Story one body.", a.get_state_version("b1"))
+        a.accept_draft("b1", "scene", "sc1", d["draft_uid"], a.get_state_version("b1"))
+        md = a.export_branch_markdown("b1")
+        assert "Book" in md and "Story one body." in md
+        assert "OtherBook" not in md
+    finally:
+        cleanup(a, p)
+
+
+def test_metrics_word_boundary_no_false_positive():
+    a, p = new_adapter()
+    try:
+        _hierarchy(a)
+        text = (
+            "[EVENT|E1|Day 1, 10:00|Аня|finds|item|nobody|P1]\n"
+            "[TRACKER_UPDATE]\ntype: character\nid: Аня\nfield: name\nscope: mutable\n"
+            "ref: E1\nwas: unknown\nnow: Аня\ncause: intro\n"
+            "when: Day 1, 10:00\ncertainty: confirmed\nstatus: active\n[/TRACKER_UPDATE]"
+        )
+        assert a.orchestrate("b1", "m1", "swipe-a", 0, text)["commit"] == "committed"
+        d = a.create_draft("b1", "scene", "sc1", "баня и мания", a.get_state_version("b1"))
+        a.accept_draft("b1", "scene", "sc1", d["draft_uid"], a.get_state_version("b1"))
+        m = a.analyze_writing_metrics("b1", "scene", "sc1")
+        # "Аня" must not be counted inside "баня"/"мания".
+        assert "Аня" not in m["character_mentions"]
+    finally:
+        cleanup(a, p)
+
+
+def test_point_in_time_state_respects_pov_acl():
+    a, p = new_adapter()
+    try:
+        text = (
+            "[EVENT|E1|Day 1, 10:00|chr_a|whispers|secret|none|P1]\n"
+            "[TRACKER_UPDATE]\ntype: secret\nid: sec1\nfield: known_by\nscope: mutable\n"
+            "ref: E1\nwas: unknown\nnow: hidden\ncause: overheard\n"
+            "when: Day 1, 10:00\ncertainty: confirmed\nstatus: active\n"
+            "source: chr_a\nreveal_condition: trust\nknown_by: chr_a\n[/TRACKER_UPDATE]"
+        )
+        assert a.orchestrate("b1", "m1", "swipe-a", 0, text)["commit"] == "committed"
+        outsider = a.get_entity_state_at_event("b1", "sec1", 1, pov_char="chr_b")
+        assert outsider["fields"] == []
+        insider = a.get_entity_state_at_event("b1", "sec1", 1, pov_char="chr_a")
+        assert insider["fields"], insider
+    finally:
+        cleanup(a, p)

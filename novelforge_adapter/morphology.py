@@ -145,15 +145,18 @@ def stem_narrative_token(token):
         return _IRREGULAR_MAP[word]
     if len(word) < 4 or "-" in word:
         return word
-    # Apostrophe: French/Italian elision (l', d', qu', nell') drops the clitic;
-    # Ukrainian apostrophe is part of the root and keeps stemming.
+    # Apostrophe: French/Italian elision (l', d', qu', nell', l’homme) drops the
+    # clitic; the Ukrainian apostrophe is part of the root, so drop it and stem.
     if any(ap in word for ap in _APOSTROPHES):
-        if _CYRILLIC_RE.match(word.replace("\u2019", "").replace("\u02bc", "").replace("'", "")):
-            pass  # Ukrainian: keep the apostrophe, stem the ending below
+        no_apos = re.sub(r"['\u2019\u02bc]", "", word)
+        if _CYRILLIC_RE.match(no_apos):
+            word = no_apos
         else:
-            stripped = re.sub(r"^(?:l|d|c|j|m|n|s|t|qu|nell|dall|sull)'", "", word)
+            stripped = re.sub(r"^(?:l|d|c|j|m|n|s|t|qu|nell|dall|sull)['\u2019\u02bc]", "", word)
             if stripped != word:
                 word = stripped
+        if len(word) < 4:
+            return word
     if _CJK_RE.search(word) or _RTL_RE.search(word):
         return word
 
@@ -210,13 +213,16 @@ def build_fts5_match_query(raw_query):
     tokens = tokenize_narrative(raw_query)[:16]
     if not tokens:
         return ""
-    meaningful = [t for t in tokens if fold_case(t) not in _STOPWORDS]
-    if not meaningful:
-        meaningful = tokens  # query is all stop-words -> keep them
+    # Keep original positions so the capitalization guard is not fooled by a
+    # leading stop-word (e.g. "В Вороне" -> "Вороне" is still non-initial).
+    indexed = [(i, t) for i, t in enumerate(tokens) if fold_case(t) not in _STOPWORDS]
+    if not indexed:
+        indexed = list(enumerate(tokens))  # query is all stop-words -> keep them
+    meaningful = [t for _, t in indexed]
 
     clauses = []
     stem_terms = []
-    for idx, raw in enumerate(meaningful):
+    for idx, raw in indexed:
         token = fold_case(raw)
         if _RTL_RE.match(token):
             token = _rtl_strip(token)
