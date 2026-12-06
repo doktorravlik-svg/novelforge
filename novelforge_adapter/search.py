@@ -5,65 +5,26 @@ This mixin only reads it and enforces the three-axis KnowledgeAccessController
 so a limited-POV query never leaks secret/knowledge/clue records.
 """
 from .common import *
-from .morphology import tokenize_narrative, stem_narrative_token
-
-
-def _load_simplemma():
-    """Return the simplemma module if installed, else None (zero-dependency default)."""
-    try:
-        import simplemma  # noqa: F401
-        return simplemma
-    except Exception:
-        return None
+from .morphology import build_fts5_match_query
 
 
 class SearchMixin:
     @staticmethod
     def _fts_query(query, lang=None):
-        """Build a safe, language-agnostic FTS5 query with zero-dependency stemming.
+        """Build a safe FTS5 MATCH query (zero-dependency multilingual morphology).
 
-        Tokens are produced by the script-aware tokenizer (hyphens/apostrophes
-        preserved), then reduced to a conservative stem (Snowball-style RV + affix
-        stripping for ru/uk, small suffix stemmer for en). Each token becomes an
-        exact-form OR stem-prefix clause so both the surface form and all word
-        forms sharing the stem match, with the exact form available for BM25.
-
-        If ``simplemma`` is installed and ``lang`` is given, it overrides the
-        built-in stemmer (query-time only; the index keeps raw text). Without it
-        the module stays fully self-contained.
+        ``lang`` is accepted for API compatibility; the built-in stemmer is
+        language-agnostic (script-based) and needs no external data.
         """
-        tokens = tokenize_narrative(query)
-        if not tokens:
-            return ""
-        lemma = _load_simplemma()
-        clauses = []
-        for raw in tokens:
-            token = raw.lower()
-            esc_token = token.replace('"', '""')
-            if len(token) < 3:
-                clauses.append('"' + esc_token + '"')
-                continue
-            if lemma is not None and lang:
-                try:
-                    stem = lemma.lemmatize(token, lang=lang) or token
-                except Exception:
-                    stem = stem_narrative_token(token)
-            else:
-                stem = stem_narrative_token(token)
-            esc_stem = stem.replace('"', '""')
-            if stem != token:
-                clauses.append('("' + esc_token + '" OR "' + esc_stem + '"*)')
-            else:
-                clauses.append('"' + esc_token + '"*')
-        return " AND ".join(clauses)
+        return build_fts5_match_query(query)
 
     def search_narrative(self, branch_uid, query, pov_char=None, participants=None,
                          kinds=None, limit=20, lang=None):
         """Search accepted drafts, active notes and active Canon facts in one branch.
 
-        Results whose source is a ledger record are filtered through the ACL for
-        the current POV character, so secrets the POV does not know are dropped
-        even when their text matched the query.
+        Ranked by bm25 (title weighted 2x body) and returns a native FTS5 snippet.
+        Ledger results are filtered through the ACL for the current POV character,
+        so secrets the POV does not know are dropped even when their text matched.
         """
         safe = self._fts_query(query, lang=lang)
         if not safe:
@@ -80,9 +41,10 @@ class SearchMixin:
             params.extend(kinds)
         params.append(limit)
         rows = self.db.query(
-            "SELECT branch_uid, source_kind, source_uid, parent_uid, title, body "
+            "SELECT branch_uid, source_kind, source_uid, parent_uid, title, "
+            "snippet(fts_narrative, 5, '\u00ab', '\u00bb', '\u2026', 24) AS snippet "
             "FROM fts_narrative WHERE " + " AND ".join(clauses) +
-            " ORDER BY rank LIMIT ?", tuple(params))
+            " ORDER BY bm25(fts_narrative, 0, 0, 0, 0, 2.0, 1.0) LIMIT ?", tuple(params))
         results = []
         for row in rows:
             if row["source_kind"] == "ledger":

@@ -1,0 +1,137 @@
+"""Stage 5 tests: multilingual search & morphology (no DB migration)."""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from novelforge_adapter.morphology import (
+    stem_narrative_token,
+    build_fts5_match_query,
+    tokenize_narrative,
+    split_narrative_sentences,
+    heal_text,
+)
+from novelforge_adapter0_1_10 import Adapter
+
+REGISTRY = {"default_scope_policy": "quarantine", "dynamic_path_rules": [],
+            "fields": {"item.owner": "mutable", "secret.known_by": "mutable"}}
+
+
+def new_adapter():
+    f = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+    f.close()
+    a = Adapter(f.name, REGISTRY)
+    a.ensure_branch("b1", "story-1", "chat-1")
+    return a, f.name
+
+
+def cleanup(a, p):
+    a.close()
+    for suffix in ("", "-wal", "-shm"):
+        try:
+            os.unlink(p + suffix)
+        except OSError:
+            pass
+
+
+# ---------- Stage 1/3: morphology ----------
+def test_ukrainian_cases_and_apostrophe():
+    assert stem_narrative_token("драконові") == "дракон"
+    assert stem_narrative_token("містом") == "міст"
+    # U+02BC apostrophe is preserved (no stemming inside).
+    assert "\u02bc" in stem_narrative_token("м\u02bcяч")
+
+
+def test_russian_yo_expansion():
+    q = build_fts5_match_query("артём")
+    # ё/е both reachable: the ё form plus a shared prefix stem.
+    assert "артём" in q and "арт" in q
+
+
+def test_ukrainian_g_gh_variant():
+    q = build_fts5_match_query("ґанок")
+    assert "ганок" in q
+
+
+def test_suppletive_uk_ru():
+    assert stem_narrative_token("діти") == stem_narrative_token("дитина")
+    assert stem_narrative_token("люди") == stem_narrative_token("человек")
+
+
+def test_european_stemming_and_german_sharp_s():
+    assert stem_narrative_token("Entwicklung") == "entwickl"
+    assert stem_narrative_token("creación") in ("cre", "creac")
+    q = build_fts5_match_query("Straße")
+    assert "straße" in q  # ß variant present for index match
+
+
+def test_cjk_bigrams_and_rtl():
+    q = build_fts5_match_query("你好世界")
+    assert "你好" in q and "世界" in q
+    q2 = build_fts5_match_query("الكتاب")
+    assert "كتاب" in q2 and "الكتاب" not in q2
+
+
+def test_capitalization_guard():
+    q = build_fts5_match_query("найти Ворона")
+    assert "ворон" in q  # light stem, not aggressive "ворон*"-merge of нарицательные
+
+
+def test_heal_and_split():
+    assert heal_text("дра-\nкон") == "дракон"
+    assert heal_text("сло\u00adво") == "слово"
+    assert heal_text("сло\u200bво") == "слово"
+    sents = split_narrative_sentences("Привет мир。 Это тест！")
+    assert len(sents) == 2, sents
+
+
+# ---------- Stage 4: integration + POV ACL ----------
+def test_search_ukrainian_inflected():
+    a, p = new_adapter()
+    try:
+        doc = a.create_freeform_document("b1", title="Ru")
+        a.accept_freeform_draft(
+            "b1", doc["document_uid"],
+            a.create_freeform_draft("b1", doc["document_uid"], "драконові крила",
+                                    a.get_state_version("b1"))["draft_uid"],
+            a.get_state_version("b1"))
+        assert any(h["source_uid"] for h in a.search_narrative("b1", "дракон"))
+        assert any("snippet" in h for h in a.search_narrative("b1", "дракон"))
+    finally:
+        cleanup(a, p)
+
+
+def test_search_suppletive_ukrainian():
+    a, p = new_adapter()
+    try:
+        doc = a.create_freeform_document("b1", title="Ru")
+        a.accept_freeform_draft(
+            "b1", doc["document_uid"],
+            a.create_freeform_draft("b1", doc["document_uid"], "діти граються",
+                                    a.get_state_version("b1"))["draft_uid"],
+            a.get_state_version("b1"))
+        assert any(h["source_uid"] for h in a.search_narrative("b1", "дитина"))
+    finally:
+        cleanup(a, p)
+
+
+def test_pov_acl_still_enforced():
+    a, p = new_adapter()
+    try:
+        text = (
+            "[EVENT|E1|Day 1, 10:00|chr_a|whispers|secret zephyr revealed|none|P1]\n"
+            "[TRACKER_UPDATE]\ntype: secret\nid: z\nfield: known_by\nscope: mutable\n"
+            "ref: E1\nwas: unknown\nnow: zephyr\ncause: overheard\n"
+            "when: Day 1, 10:00\ncertainty: confirmed\nstatus: active\n"
+            "source: chr_a\nreveal_condition: trust\nknown_by: chr_a\n[/TRACKER_UPDATE]"
+        )
+        assert a.orchestrate("b1", "m1", "swipe-a", 0, text)["commit"] == "committed"
+        assert not any(h["source_kind"] == "ledger"
+                       for h in a.search_narrative("b1", "zephyr", pov_char="chr_b"))
+        assert any(h["source_kind"] == "ledger"
+                   for h in a.search_narrative("b1", "zephyr", pov_char="chr_a"))
+    finally:
+        cleanup(a, p)

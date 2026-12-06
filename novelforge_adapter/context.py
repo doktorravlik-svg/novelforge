@@ -425,7 +425,7 @@ class ContextMixin:
                 add_writing_block("writing_retrieval", "narrative_search",
                                   json.dumps([{"kind": h["source_kind"], "uid": h["source_uid"],
                                                "parent": h["parent_uid"], "title": h["title"],
-                                               "snippet": (h["body"] or "")[:400]} for h in hits],
+                                               "snippet": (h.get("snippet") or h.get("body") or "")[:400]} for h in hits],
                                               ensure_ascii=False, sort_keys=True),
                                   "W5", 400, branch_uid + ":search", "fts5_pov_filtered_retrieval")
 
