@@ -70,9 +70,56 @@ def test_european_stemming_and_german_sharp_s():
 
 def test_cjk_bigrams_and_rtl():
     q = build_fts5_match_query("你好世界")
-    assert "你好" in q and "世界" in q
+    assert "你好世界" in q  # whole-token prefix (unicode61 prefix is start-only)
     q2 = build_fts5_match_query("الكتاب")
     assert "كتاب" in q2 and "الكتاب" not in q2
+
+
+def test_stopwords_are_words_not_chars():
+    from novelforge_adapter.morphology import _STOPWORDS
+    assert "в" in _STOPWORDS and "the" in _STOPWORDS
+    assert len(_STOPWORDS) > 40  # words, not single characters
+    q = build_fts5_match_query("меч в камне")
+    assert q.count(" AND ") == 1 and " в" not in q  # "в" filtered out
+
+
+def test_reverse_yo_expansion():
+    # user types "артем" (no ё) -> must still reach "Артём" in the index
+    q = build_fts5_match_query("артем")
+    assert "артём" in q
+
+
+def test_german_noun_not_capitalization_guarded():
+    # German nouns are capitalized; the Cyrillic-only guard must not touch them.
+    q = build_fts5_match_query("der Hund")
+    assert "hund" in q
+
+
+def test_over_fetch_does_not_lose_visible_row():
+    a, p = new_adapter()
+    try:
+        # 5 secrets the POV cannot see + 1 public scene, all matching "ключ".
+        for i in range(5):
+            text = (
+                "[EVENT|E%d|Day 1, 10:0%d|chr_a|whispers|secret key %d|none|P1]\n"
+                "[TRACKER_UPDATE]\ntype: secret\nid: k%d\nfield: known_by\nscope: mutable\n"
+                "ref: E%d\nwas: unknown\nnow: ключ %d\ncause: overheard\n"
+                "when: Day 1, 10:00\ncertainty: confirmed\nstatus: active\n"
+                "source: chr_a\nreveal_condition: trust\nknown_by: chr_a\n[/TRACKER_UPDATE]"
+                % (i + 1, i, i, i, i + 1, i)
+            )
+            assert a.orchestrate("b1", "m%d" % i, "swipe-a", a.get_state_version("b1"),
+                                 text)["commit"] == "committed"
+        doc = a.create_freeform_document("b1", title="Pub")
+        a.accept_freeform_draft(
+            "b1", doc["document_uid"],
+            a.create_freeform_draft("b1", doc["document_uid"], "ключ на столе",
+                                    a.get_state_version("b1"))["draft_uid"],
+            a.get_state_version("b1"))
+        hits = a.search_narrative("b1", "ключ", pov_char="chr_b", limit=5)
+        assert any(h["source_kind"] == "freeform_draft" for h in hits), hits
+    finally:
+        cleanup(a, p)
 
 
 def test_capitalization_guard():

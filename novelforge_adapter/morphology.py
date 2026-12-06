@@ -27,8 +27,8 @@ def heal_text(text):
 
 
 def fold_case(text):
-    """Unicode casefold (ß->ss, ς->σ, İ/ı handled) on an NFC string."""
-    return unicodedata.normalize("NFC", text).casefold()
+    """Unicode casefold (ß->ss, ς->σ, İ->i+dot) with a final NFC recomposition."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).casefold())
 
 
 # ---------- Stage 2: script-aware tokenization ----------
@@ -36,7 +36,7 @@ _SCRIPT_TOKEN_RE = re.compile(
     r"[^\W\d_]+(?:[-'\u2019\u02bc][^\W\d_]+)*|\d+", re.UNICODE)
 _CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]")
 _RTL_RE = re.compile(r"[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff\u0590-\u05ff]")
-_LATIN_RE = re.compile(r"^[a-z\u00c0-\u024f\u1e00-\u1eff]+$")
+_LATIN_RE = re.compile(r"^[a-z\u00c0-\u024f\u1e00-\u1eff\u0300-\u036f]+$")
 _CYRILLIC_RE = re.compile(r"^[\u0400-\u04ff\u0500-\u052f]+$")
 
 
@@ -113,9 +113,13 @@ _LATIN_SUFFIX_RE = re.compile(
 def orthography_variants(token):
     """Bounded set of single-substitution orthographic variants (ё/е, ґ/г, ß/ss, ae/ä...)."""
     variants = [token]
-    swaps = [("\u0451", "\u0435"), ("\u0491", "\u0433"),
+    swaps = [("\u0451", "\u0435"), ("\u0435", "\u0451"),
+             ("\u0491", "\u0433"), ("\u0433", "\u0491"),
              ("ss", "\u00df"), ("\u00df", "ss"),
-             ("ae", "\u00e4"), ("oe", "\u00f6"), ("ue", "\u00fc")]
+             ("ae", "\u00e4"), ("\u00e4", "ae"),
+             ("oe", "\u00f6"), ("\u00f6", "oe"),
+             ("ue", "\u00fc"), ("\u00fc", "ue"),
+             ("\u0153", "oe"), ("\u00e6", "ae")]
     for token0 in list(variants):
         for a, b in swaps:
             if a in token0:
@@ -139,8 +143,17 @@ def stem_narrative_token(token):
     word = fold_case(token)
     if word in _IRREGULAR_MAP:
         return _IRREGULAR_MAP[word]
-    if len(word) < 4 or "-" in word or any(ap in word for ap in _APOSTROPHES):
+    if len(word) < 4 or "-" in word:
         return word
+    # Apostrophe: French/Italian elision (l', d', qu', nell') drops the clitic;
+    # Ukrainian apostrophe is part of the root and keeps stemming.
+    if any(ap in word for ap in _APOSTROPHES):
+        if _CYRILLIC_RE.match(word.replace("\u2019", "").replace("\u02bc", "").replace("'", "")):
+            pass  # Ukrainian: keep the apostrophe, stem the ending below
+        else:
+            stripped = re.sub(r"^(?:l|d|c|j|m|n|s|t|qu|nell|dall|sull)'", "", word)
+            if stripped != word:
+                word = stripped
     if _CJK_RE.search(word) or _RTL_RE.search(word):
         return word
 
@@ -173,7 +186,7 @@ _STOPWORDS = frozenset(
     "the a an and or of to in is are was were be been it its this that with for on as at by "
     "i j k von der die das und oder zu im ein eine einer eines einem einen "
     "le la les des du et ou à en un une dans pour sur avec est sont "
-    "el los las del y o de que en un una por para con es son")
+    "el los las del y o de que en un una por para con es son".split())
 
 
 def _rtl_strip(token):
@@ -193,7 +206,8 @@ def _cjk_bigrams(token):
 
 def build_fts5_match_query(raw_query):
     """Build a safe FTS5 MATCH query with stemming, variants, NEAR and guards."""
-    tokens = tokenize_narrative(raw_query)
+    raw_query = str(raw_query or "")[:500]
+    tokens = tokenize_narrative(raw_query)[:16]
     if not tokens:
         return ""
     meaningful = [t for t in tokens if fold_case(t) not in _STOPWORDS]
@@ -202,20 +216,24 @@ def build_fts5_match_query(raw_query):
 
     clauses = []
     stem_terms = []
-    for idx, raw in enumerate(tokens):
+    for idx, raw in enumerate(meaningful):
         token = fold_case(raw)
         if _RTL_RE.match(token):
             token = _rtl_strip(token)
+
+        # CJK: unicode61 indexes a whole run as one token, and prefix '*' only
+        # matches from the start, so search the whole token as a prefix.
+        if _CJK_RE.search(token) and not _LATIN_RE.match(token) and not _CYRILLIC_RE.match(token):
+            clauses.append('"' + token.replace('"', '""') + '"*')
+            continue
+
         if len(token) < 3:
             clauses.append('"' + token.replace('"', '""') + '"')
             continue
-        if _CJK_RE.search(token):
-            for bg in _cjk_bigrams(token):
-                clauses.append('"' + bg.replace('"', '""') + '"*')
-            continue
 
-        if idx > 0 and raw[:1].isupper():
-            # Capitalization guard: light stem for a non-initial capitalized token.
+        if idx > 0 and raw[:1].isupper() and _CYRILLIC_RE.match(token):
+            # Capitalization guard (Cyrillic only): light stem for a non-initial
+            # capitalized token; German nouns are capitalized, so never here.
             stem = _light_stem(token)
             stem_term = '"' + stem.replace('"', '""') + '"*'
             variants = [stem_term]
@@ -224,17 +242,15 @@ def build_fts5_match_query(raw_query):
             variants = []
             if isinstance(stem, tuple):
                 variants.extend('"' + f.replace('"', '""') + '"' for f in stem)
-                stem_term = None
+                stem_term = variants[-1]
             else:
-                variants.append('"' + stem.replace('"', '""') + '"*')
                 stem_term = '"' + stem.replace('"', '""') + '"*'
+                variants.append(stem_term)
             for v in orthography_variants(token):
                 # Emit the variant as-is (no casefold) so ß/ё/ä survive for the
                 # raw-text index; unicode61 folds case at query time.
                 variants.append('"' + v.replace('"', '""') + '"*')
             variants.append('"' + token.replace('"', '""') + '"')  # exact form
-            if stem_term is None:
-                stem_term = variants[-1]
 
         uniq = []
         for v in variants:

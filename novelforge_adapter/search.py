@@ -39,7 +39,10 @@ class SearchMixin:
                 return []
             clauses.append("source_kind IN (%s)" % ",".join("?" for _ in kinds))
             params.extend(kinds)
-        params.append(limit)
+        # Over-fetch: ACL filtering of ledger rows happens in Python after the
+        # SQL LIMIT, so a page of secrets must not crowd out visible rows.
+        fetch_limit = limit * 4
+        params.append(fetch_limit)
         rows = self.db.query(
             "SELECT branch_uid, source_kind, source_uid, parent_uid, title, "
             "snippet(fts_narrative, 5, '\u00ab', '\u00bb', '\u2026', 24) AS snippet "
@@ -58,4 +61,6 @@ class SearchMixin:
                 if not ok or not self.acl.can_narrate(rec, pov_char):
                     continue
             results.append(dict(row))
+            if len(results) >= limit:
+                break
         return results
