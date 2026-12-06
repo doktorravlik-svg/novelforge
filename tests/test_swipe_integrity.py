@@ -9,12 +9,14 @@
 import os
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_6 import Adapter
+from novelforge_adapter import Adapter
+from helpers import make_load_tests
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
@@ -92,3 +94,10 @@ def test_identical_fact_across_swipes_survives_switch():
         assert active and active[0]["lifecycle_state"] == "active", active
     finally:
         cleanup(adapter, path)
+
+
+load_tests = make_load_tests()
+
+
+if __name__ == "__main__":
+    unittest.main()

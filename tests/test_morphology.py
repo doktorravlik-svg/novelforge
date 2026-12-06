@@ -2,6 +2,7 @@
 import os
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,7 +13,8 @@ from novelforge_adapter.morphology import (
     tokenize_narrative,
     split_narrative_sentences,
 )
-from novelforge_adapter0_1_10 import Adapter
+from novelforge_adapter import Adapter
+from helpers import make_load_tests
 
 REGISTRY = {"default_scope_policy": "quarantine", "dynamic_path_rules": [],
             "fields": {"item.owner": "mutable"}}
@@ -83,3 +85,10 @@ def test_search_matches_inflected_form_without_lang():
         assert any(h["source_uid"] for h in hits), hits
     finally:
         cleanup(a, p)
+
+
+load_tests = make_load_tests()
+
+
+if __name__ == "__main__":
+    unittest.main()

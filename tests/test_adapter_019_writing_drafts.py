@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from novelforge_adapter0_1_9 import Adapter, StorageError, VersionConflict, SCHEMA_VERSION
+from novelforge_adapter import Adapter, StorageError, VersionConflict, SCHEMA_VERSION
 
 REGISTRY = {"default_scope_policy":"quarantine","dynamic_path_rules":[],
             "fields":{"item.owner":"mutable"}}

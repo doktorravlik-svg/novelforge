@@ -7,14 +7,13 @@ import os
 import sqlite3
 import sys
 import tempfile
+import unittest
 from pathlib import Path
-
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_10 import Adapter
+from novelforge_adapter import Adapter
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
@@ -251,7 +250,10 @@ def test_build_writing_context_retrieval_dedups_existing_layers():
 
 
 def test_fts_optional_simplemma_lemma():
-    pytest.importorskip("simplemma")
+    try:
+        import simplemma  # noqa: F401
+    except ImportError:
+        raise unittest.SkipTest("simplemma not installed")
     a, p = new_adapter()
     try:
         doc = a.create_freeform_document("b1", title="Ru")
@@ -265,3 +267,16 @@ def test_fts_optional_simplemma_lemma():
         assert any(h["source_uid"] for h in hits), hits
     finally:
         cleanup(a, p)
+
+
+def load_tests(loader, tests, pattern):
+    """Expose the module-level ``test_*`` functions to ``unittest discover``."""
+    suite = unittest.TestSuite()
+    for name, obj in sorted(globals().items()):
+        if name.startswith("test_") and callable(obj):
+            suite.addTest(unittest.FunctionTestCase(obj, description=name))
+    return suite
+
+
+if __name__ == "__main__":
+    unittest.main()

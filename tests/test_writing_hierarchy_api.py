@@ -1,17 +1,19 @@
 """Tests for the Adapter's public manuscript hierarchy API."""
 import os
-import tempfile
-from pathlib import Path
 import sys
+import tempfile
+import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from novelforge_adapter import Adapter, StorageError
+from helpers import make_load_tests
 
 REGISTRY = {"default_scope_policy":"quarantine","dynamic_path_rules":[],"fields":{}}
 
 
-def run():
+def test_writing_hierarchy_api():
     f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
     a = Adapter(f.name, REGISTRY)
     try:
@@ -105,4 +107,7 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    test_writing_hierarchy_api()
+
+
+load_tests = make_load_tests()

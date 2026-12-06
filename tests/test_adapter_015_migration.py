@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_8 import Adapter, SCHEMA_VERSION, StorageError
+from novelforge_adapter import Adapter, SCHEMA_VERSION, StorageError
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_SQL = ROOT / "tests" / "fixtures" / "novelforge_adapter_0.1.4.sql"

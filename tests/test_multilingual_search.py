@@ -2,6 +2,7 @@
 import os
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +15,8 @@ from novelforge_adapter.morphology import (
     split_narrative_sentences,
     heal_text,
 )
-from novelforge_adapter0_1_10 import Adapter
+from novelforge_adapter import Adapter
+from helpers import make_load_tests
 
 REGISTRY = {"default_scope_policy": "quarantine", "dynamic_path_rules": [],
             "fields": {"item.owner": "mutable", "secret.known_by": "mutable"}}
@@ -215,3 +217,10 @@ def test_pov_acl_still_enforced():
                    for h in a.search_narrative("b1", "zephyr", pov_char="chr_a"))
     finally:
         cleanup(a, p)
+
+
+load_tests = make_load_tests()
+
+
+if __name__ == "__main__":
+    unittest.main()
