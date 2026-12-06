@@ -80,7 +80,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* UI 2.0 visual regression fixes: hidden views, theme contrast and narrow panes. */
 [hidden]{display:none!important}
-button:not(.secondary):not(.danger):not(.an-btn):not([role="tab"]){color:#fff}
+button:not(.secondary):not(.danger):not([role="tab"]):not([class*="an-"]){color:#fff}
 .inspector-tabs button[aria-selected="true"],
 .writing-view-tabs button[aria-selected="true"]{color:var(--accent-fg)}
 .inspector-tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;padding:7px 2px}
