@@ -4,7 +4,7 @@ This folder is a server-side plugin for the NovelForge repository. It starts one
 
 ## Installation
 
-1. Clone the NovelForge repository into the SillyTavern `plugins/novelforge` directory, using the isolated development branch while testing.
+1. Place the server-plugin directory (the folder containing `index.mjs` and `package.json`) at `plugins/novelforge` in SillyTavern, so `plugins/novelforge/index.mjs` exists. The ST plugin loader only scans one level deep (`plugins/<dir>/index.mjs` or `plugins/<dir>/package.json` `main`), so copying the whole repository into `plugins/novelforge` (which nests `index.mjs` under `sillytavern-server-plugin/`) will not load. Copy/symlink the contents of `sillytavern-server-plugin/` into `plugins/novelforge/` while testing on the isolated development branch.
 2. Ensure Python 3.10+ is available to the ST server process. On Windows, set NOVELFORGE_PYTHON if the executable is not named python.
 3. In SillyTavern config.yaml, enable `enableServerPlugins: true`. Server plugins are disabled by default in ST 1.19.1. Enabling server plugins permits trusted server-side code to execute inside the ST process; install only code you trust.
 4. Restart SillyTavern. The plugin creates its SQLite database under DATA_ROOT/novelforge/novelforge.sqlite3 by default.
