@@ -4,6 +4,10 @@ function isPromptTarget(target) {
   return target?.id === "prompt" || target?.closest?.("#prompt") != null;
 }
 
+function isEditorTarget(target) {
+  return target?.closest?.("#editor, .an-container, .an-portal, .an-mention-dropdown") != null;
+}
+
 /**
  * Handle only shortcuts owned by the writing workspace.
  * Ctrl/Cmd+Enter is intentionally scoped to the Writer prompt so it cannot
@@ -26,6 +30,8 @@ export function handleWorkspaceShortcut(event, actions) {
   if (!mod || event.altKey) return false;
 
   if (key === "k" && !event.shiftKey) {
+    // Leave Ctrl/Cmd+K to the editor (Insert Link) when focus is inside AutumnNote.
+    if (isEditorTarget(event.target)) return false;
     event.preventDefault();
     actions.openCommandPalette?.();
     return true;

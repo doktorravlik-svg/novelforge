@@ -133,5 +133,5 @@ export function createEditor(deps) {
   function resetForBranch() { drafts = []; selected = null; }
   function getSelected() { return selected; }
 
-  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected, openDraft };
+  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected, openDraft, saveRevision };
 }

@@ -10,6 +10,17 @@ export function status(id, msg, bad = false) {
   el.className = "status " + (bad ? "bad" : "good");
 }
 
+export async function withLock(buttonOrId, fn) {
+  const btn = typeof buttonOrId === "string" ? $(buttonOrId) : buttonOrId;
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
+  try {
+    return await fn();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 export function findingTone(f) {
   const s = String(f?.severity || "").toLowerCase();
   return s === "critical" || s === "error" || s === "fatal" ? "critical"
