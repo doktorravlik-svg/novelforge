@@ -199,8 +199,44 @@ class OpenAICompatibleClient:
                 diagnostic("generation_completed")
                 return result
             accumulated = []
+            # Poll-based read loop. On Windows, closing a socket from another
+            # thread does not reliably interrupt a thread blocked in
+            # BufferedReader.readline(), so use a short socket timeout and
+            # re-check the cancel event between reads. The full read_timeout is
+            # still enforced as a stall deadline, reset on every received chunk.
+            # Lightweight/custom responses may only expose iteration, so fall
+            # back to iterating them when readline() is unavailable.
+            poll_timeout = 0.5
+            readline = getattr(response, "readline", None)
+            if readline is not None:
+                try:
+                    response.fp.raw._sock.settimeout(poll_timeout)
+                except (AttributeError, OSError):
+                    pass
+            stall_deadline = time.monotonic() + max(self.read_timeout, poll_timeout)
+
+            def iter_lines():
+                if readline is None:
+                    for raw_line in response:
+                        yield raw_line
+                    return
+                while True:
+                    self._check_cancel(event)
+                    try:
+                        raw_line = readline()
+                    except socket.timeout:
+                        if event.is_set():
+                            raise GenerationCancelled("generation cancelled by caller")
+                        if time.monotonic() >= stall_deadline:
+                            raise ProviderError("%s stream stalled (read timeout: %s seconds)" %
+                                                 (self.provider_name, self.read_timeout))
+                        continue
+                    if not raw_line:
+                        return
+                    yield raw_line
+
             try:
-                for raw_line in response:
+                for raw_line in iter_lines():
                     self._check_cancel(event)
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line or line.startswith(":") or not line.startswith("data:"):
@@ -221,6 +257,7 @@ class OpenAICompatibleClient:
                         piece = "".join(p.get("text", "") for p in piece if isinstance(p, dict))
                     if piece:
                         accumulated.append(piece)
+                        stall_deadline = time.monotonic() + max(self.read_timeout, poll_timeout)
                         if on_update:
                             on_update("".join(accumulated))
             except socket.timeout as exc:
