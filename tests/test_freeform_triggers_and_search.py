@@ -9,6 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -234,8 +236,8 @@ def test_build_writing_context_retrieval_dedups_existing_layers():
                   ("sc1", "ch1", 1, 0, "Scene", "planned", None, None, None, "{}", 1, 1))
         c.commit()
         # A note on the target scene is already loaded via layer W2.
-        note = a.add_scene_note("b1", "sc1", "general", "dupsnote marker here",
-                                a.get_state_version("b1"))
+        a.add_scene_note("b1", "sc1", "general", "dupsnote marker here",
+                         a.get_state_version("b1"))
         # Search hits that note, but it must be filtered out as already present.
         pack = a.build_writing_context("b1", object_type="scene", object_uid="sc1",
                                        search_query="dupsnote", include_notes=True)
@@ -244,5 +246,22 @@ def test_build_writing_context_retrieval_dedups_existing_layers():
         # Sanity: the note itself is present via W2.
         assert any(b["rec_type"] == "writing_note" and b["field_path"] == "general"
                    for b in pack["blocks"])
+    finally:
+        cleanup(a, p)
+
+
+def test_fts_optional_simplemma_lemma():
+    pytest.importorskip("simplemma")
+    a, p = new_adapter()
+    try:
+        doc = a.create_freeform_document("b1", title="Ru")
+        a.accept_freeform_draft(
+            "b1", doc["document_uid"],
+            a.create_freeform_draft("b1", doc["document_uid"], "мечом рассекает тьму",
+                                    a.get_state_version("b1"))["draft_uid"],
+            a.get_state_version("b1"))
+        # "меча" -> lemma "меч" -> "меч"* matches "мечом" (surface prefixes diverge).
+        hits = a.search_narrative("b1", "меча", lang="ru")
+        assert any(h["source_uid"] for h in hits), hits
     finally:
         cleanup(a, p)

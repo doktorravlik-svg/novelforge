@@ -201,7 +201,7 @@ class ContextMixin:
                               object_type=None, object_uid=None, budget=6000, tokenizer=None,
                               mode="novel", task="draft", selected_draft_uid=None,
                               include_notes=True, include_beats=False, scene_window=1,
-                              search_query=None, search_limit=5):
+                              search_query=None, search_limit=5, search_lang=None):
         """Build a bounded manuscript-aware Context Pack; RP remains chapter-context-free."""
         if not isinstance(budget, int) or budget < 1:
             raise StorageError("writing context budget must be a positive integer")
@@ -409,7 +409,8 @@ class ContextMixin:
             # fragments from distant chapters outside scene_window. Lowest layer
             # priority (W5) so it is dropped first under budget pressure.
             hits = self.search_narrative(branch_uid, search_query, pov_char=pov_char,
-                                         participants=participants, limit=search_limit)
+                                         participants=participants, limit=search_limit,
+                                         lang=search_lang)
             # Drop hits already present in the pack (L1-L4 / W0-W4) to avoid
             # injecting the same note or Canon fact twice and wasting budget.
             seen_ids = set()
