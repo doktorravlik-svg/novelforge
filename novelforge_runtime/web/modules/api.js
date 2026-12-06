@@ -39,11 +39,11 @@ if (typeof window !== "undefined") {
 export async function api(path, body) {
   let response;
   try {
-    response = await fetch(path, body ? {
+    response = await fetch(path, body !== undefined ? {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify(body)
-    } : {});
+    } : { headers: { "Accept": "application/json" } });
   } catch (error) {
     sendUiDiagnostic({
       event_type: "api_network_error",

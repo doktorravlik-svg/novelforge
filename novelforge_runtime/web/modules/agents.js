@@ -176,23 +176,25 @@ export function createAgentFeature(deps) {
     const role = $("agentRole").value;
     const needs = ["continuity_editor", "line_editor", "reader"].includes(role);
     $("agentSourceDraft").disabled = !needs;
-    $("runAgentRole").textContent = role === "writer" ? "Run Writer · create Candidate" : "Run " + $("agentRole").selectedOptions[0].text + " · report";
+    $("runAgentRole").textContent = role === "writer" ? "Run Writer · create Candidate" : "Run " + ($("agentRole").selectedOptions?.[0]?.text || role) + " · report";
   }
 
   function pipelineStepMarkup(steps) {
     $("pipelineProgress").innerHTML = steps.map(x => '<div class="item pipeline-step pipeline-' + x.state + '"><div class="topline"><b>' + esc(x.label) + '</b><span class="pill">' + esc(x.state === "running" ? "Выполняется" : x.state === "done" ? "Готово" : x.state === "failed" ? "Ошибка" : x.state === "cancelled" ? "Отменено" : "Ожидает") + '</span></div>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : "") + (x.output ? '<pre class="draft">' + esc(x.output) + '</pre>' : "") + '</div>').join("");
   }
 
-  async function runPipelineStep(role, prompt, source, runBranch, runType, runTarget) {
+  async function runPipelineStep(role, prompt, source, runBranch, runType, runTarget, onProgress) {
     const uid = "pipeline-" + Date.now() + "-" + Math.random().toString(16).slice(2);
     state.activePipelineRequestUid = uid;
     await api("/api/agent-roles/run", { role_id: role, branch_uid: runBranch, prompt, target_type: runType, target_uid: runTarget || null, source_draft_uid: source || null, mode: $("mode").value, request_uid: uid, profile_override: getRuntimeProfileOverride(), include_notes: true, include_beats: false, stream: true });
+    let cancelSent = false;
     while (true) {
       const d = await api("/api/agent-roles/status?request_uid=" + encodeURIComponent(uid)), job = d.job;
+      if (onProgress) onProgress(job);
       if (job.state === "completed") { state.activePipelineRequestUid = null; return { request_uid: uid, agent_role: job.agent_role }; }
       if (job.state === "failed") throw new Error(job.error?.message || job.error || role + " failed");
       if (job.state === "cancelled") throw new Error("Pipeline cancelled");
-      if (state.pipelineCancelRequested) await api("/api/agent-roles/cancel", { request_uid: uid });
+      if (state.pipelineCancelRequested && !cancelSent) { cancelSent = true; await api("/api/agent-roles/cancel", { request_uid: uid }); }
       await new Promise(resolve => setTimeout(resolve, 500));
     }
   }
@@ -205,8 +207,9 @@ export function createAgentFeature(deps) {
     if (!basePrompt) throw new Error("Enter the pipeline instruction in Role instruction");
     if (preset === "scene" && (runType !== "scene" || !runTarget)) throw new Error("Сцена под ключ требует выбранную Scene");
     if (preset === "review" && !$("agentSourceDraft").value) throw new Error("Глубокая редактура требует source Candidate");
+    if (state.activeRoleRequestUid) throw new Error("A role is already running; wait or cancel it first");
     state.pipelineCancelRequested = false;
-    $("runPipeline").disabled = true; $("cancelPipeline").disabled = false;
+    $("runPipeline").disabled = true; $("cancelPipeline").disabled = false; $("runAgentRole").disabled = true;
     status("pipelineStatus", "Pipeline started");
     const roles = preset === "scene" ? [["planner", "Planner"], ["writer", "Writer"], ["continuity_editor", "Continuity Editor"]] : [["line_editor", "Line Editor"], ["reader", "Reader"]];
     const steps = roles.map(x => ({ role: x[0], label: x[1], state: "queued", detail: "", output: "" }));
@@ -222,7 +225,10 @@ export function createAgentFeature(deps) {
         if (step.role === "continuity_editor") prompt = basePrompt + "\n\nAlso verify the generated Candidate against the author's scene intent. Report confirmed contradictions, possible conflicts and unknowns separately.";
         const before = step.role === "writer" ? (await api("/api/drafts?branch_uid=" + encodeURIComponent(runBranch) + "&target_type=" + encodeURIComponent(runType) + "&target_uid=" + encodeURIComponent(runTarget))).drafts || [] : [];
         if (!isNavigationContextCurrent(state, runContext)) throw new Error("Pipeline context changed; old branch output was discarded");
-        const result = await runPipelineStep(step.role, prompt, candidateUid, runBranch, runType, runTarget);
+        const result = await runPipelineStep(step.role, prompt, candidateUid, runBranch, runType, runTarget, job => {
+          if (job.phase === "generating") step.detail = "Receiving provider output… (" + (job.progress_chars || 0) + " chars)";
+          pipelineStepMarkup(steps);
+        });
         if (!isNavigationContextCurrent(state, runContext) || state.pipelineCancelRequested) throw new Error("Pipeline context changed or cancellation requested; output was discarded");
         const roleResult = result.agent_role || {};
         if (step.role === "planner") plannerReport = roleResult.report || "";
@@ -240,7 +246,7 @@ export function createAgentFeature(deps) {
         } else step.detail = roleResult.persisted ? "Report saved" : "Report is ephemeral until the author explicitly saves it";
         step.output = roleResult.report || roleResult.result?.raw_response || "";
         step.state = "done"; pipelineStepMarkup(steps);
-        if (roleResult.kind === "report") { state.currentAgentRequestUid = result.request_uid; $("saveAgentReport").hidden = false; }
+        if (roleResult.kind === "report") { state.currentAgentRequestUid = result.request_uid; $("saveAgentReport").hidden = false; $("saveAgentReport").disabled = false; }
       }
       if (!isNavigationContextCurrent(state, runContext)) throw new Error("Pipeline context changed; final output was discarded");
       await loadDrafts(); await loadDetails(); await loadCanonProposals();
@@ -253,7 +259,7 @@ export function createAgentFeature(deps) {
       }
     } finally {
       state.activePipelineRequestUid = null; state.pipelineCancelRequested = false;
-      $("runPipeline").disabled = false; $("cancelPipeline").disabled = true;
+      $("runPipeline").disabled = false; $("cancelPipeline").disabled = true; $("runAgentRole").disabled = false;
     }
   }
 
@@ -263,6 +269,8 @@ export function createAgentFeature(deps) {
     const runBranch = runContext.branch, runTargetType = runContext.targetType, runTargetUid = runContext.targetUid;
     try {
       if (!runBranch) throw new Error("Select a branch first");
+      if (state.activePipelineRequestUid) throw new Error("A pipeline is already running; wait or cancel it first");
+      $("runPipeline").disabled = true;
       const role = $("agentRole").value, prompt = $("agentPrompt").value.trim();
       if (!prompt) throw new Error("Enter an instruction for this role");
       if (role !== "planner" && !runTargetUid) throw new Error("Select a Freeform document, Chapter or Scene first");
@@ -318,6 +326,7 @@ export function createAgentFeature(deps) {
     } catch (e) {
       if (isNavigationContextCurrent(state, runContext) && state.activeRoleRequestUid === requestUid) { status("agentRoleStatus", e.message, true); $("agentRoleOutput").textContent = e.message; }
     } finally {
+      $("runPipeline").disabled = false;
       if (requestUid && state.activeRoleRequestUid === requestUid) {
         $("runAgentRole").disabled = false; $("cancelAgentRole").disabled = true;
         state.activeRoleRequestUid = null; $("agentRoleProgress").classList.add("hidden");

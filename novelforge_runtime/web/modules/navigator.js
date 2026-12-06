@@ -87,7 +87,7 @@ export function createNavigator(deps) {
     if (state.documentUid && !d.documents.some(x => x.document_uid === state.documentUid)) state.documentUid = null;
     renderTarget();
     if (state.documentUid) await loadDrafts();
-    else $("drafts").innerHTML = '<div class="empty">Select a document.</div>';
+    else if (!state.targetUid) $("drafts").innerHTML = '<div class="empty">Select a document.</div>';
   }
 
   async function selectDocument(uid) {

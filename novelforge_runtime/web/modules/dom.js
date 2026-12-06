@@ -4,8 +4,10 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
 }[c]));
 
 export function status(id, msg, bad = false) {
-  $(id).textContent = msg;
-  $(id).className = "status " + (bad ? "bad" : "good");
+  const el = $(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "status " + (bad ? "bad" : "good");
 }
 
 export function findingTone(f) {

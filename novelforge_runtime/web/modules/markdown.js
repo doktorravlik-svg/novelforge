@@ -72,7 +72,13 @@ export function renderMarkdownFragment(source) {
 
   // DOMPurify removes dangerous schemes; this narrows surviving links to HTTP(S), mailto and relative/hash URLs.
   for (const anchor of fragment.querySelectorAll("a[href]")) {
-    if (!isSafeHref(anchor.getAttribute("href"))) anchor.removeAttribute("href");
+    const href = anchor.getAttribute("href");
+    if (!isSafeHref(href)) { anchor.removeAttribute("href"); continue; }
+    // Open external links in a new tab so a click cannot unload the editor and lose unsaved text.
+    if (/^https?:/i.test(href)) {
+      anchor.setAttribute("target", "_blank");
+      anchor.setAttribute("rel", "noopener noreferrer nofollow");
+    }
   }
   return fragment;
 }

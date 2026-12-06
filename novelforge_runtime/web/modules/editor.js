@@ -7,9 +7,18 @@ export function createEditor(deps) {
   async function loadDrafts() {
     if (!state.branch || !state.targetUid) return;
     const context = captureNavigationContext(state);
-    const d = await api("/api/drafts?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid));
+    let d;
+    try {
+      d = await api("/api/drafts?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid));
+    } catch (e) {
+      drafts = []; selected = null;
+      $("drafts").innerHTML = '<div class="empty">Could not load Candidates.</div>';
+      status("genStatus", e.message, true);
+      return;
+    }
     if (!isNavigationContextCurrent(state, context)) return;
     drafts = d.drafts || [];
+    if (selected && !drafts.some(x => x.draft_uid === selected)) selected = null;
     $("draftCount").textContent = drafts.length + " versions";
     $("agentSourceDraft").innerHTML = '<option value="">Select source Candidate…</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
     if (selected) $("agentSourceDraft").value = selected;
