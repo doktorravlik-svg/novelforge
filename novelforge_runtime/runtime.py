@@ -123,11 +123,16 @@ class NovelForgeRuntime:
         diagnostic("runtime_context_built", context_tokens=context.get("est_tokens", 0),
                    context_blocks=len(context.get("blocks", [])),
                    context_dropped=len(context.get("dropped", [])), stream=stream)
-        messages = [{"role": "system", "content": build_core_prompt(self.core_source, mode=mode)}]
+        system_parts = [build_core_prompt(self.core_source, mode=mode)]
         context_text = self._context_text(context)
         if context_text:
-            messages.append({"role": "system", "content": context_text})
-        messages.append({"role": "user", "content": prompt})
+            system_parts.append(context_text)
+        # A single leading system message keeps strict Jinja chat templates
+        # (Gemma 3/4, Mistral, etc.) that expect at most one system block happy.
+        messages = [
+            {"role": "system", "content": "\n\n".join(system_parts)},
+            {"role": "user", "content": prompt},
+        ]
 
         swipe_uid = request_uid + ":swipe:1"
         chat_options = {"stream": stream, "on_update": on_update}

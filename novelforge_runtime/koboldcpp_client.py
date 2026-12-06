@@ -200,7 +200,8 @@ class OpenAICompatibleClient:
         }
         if self.native_parameters:
             allowed.update({"top_k", "min_p", "repetition_penalty", "rep_pen", "rep_pen_range",
-                "dry_multiplier", "dry_base", "dry_allowed_length", "dry_penalty_last_n", "reasoning_effort"})
+                "dry_multiplier", "dry_base", "dry_allowed_length", "dry_penalty_last_n", "reasoning_effort",
+                "xtc_threshold", "xtc_probability", "dynatemp_range", "dynatemp_exponent", "ignore_eos"})
         payload.update({key: value for key, value in profile.items()
                         if key in allowed and value is not None})
         request = urllib.request.Request(

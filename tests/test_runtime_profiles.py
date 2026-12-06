@@ -37,6 +37,24 @@ class RuntimeProfileTests(unittest.TestCase):
             with self.assertRaises(ProfileError):
                 delete_profile(path, "stable")
 
+    def test_new_sampler_and_reasoning_fields_are_accepted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            profile = {
+                "reasoning_effort": "minimal", "ignore_eos": True,
+                "xtc_threshold": 0.5, "xtc_probability": 0.3,
+                "dynatemp_range": 1.0, "dynatemp_exponent": 2.0,
+            }
+            save_profile(path, "kobold", profile)
+            loaded = get_profile(path, "kobold")
+            self.assertEqual(loaded["reasoning_effort"], "minimal")
+            self.assertTrue(loaded["ignore_eos"])
+            self.assertEqual(loaded["xtc_threshold"], 0.5)
+            with self.assertRaises(ProfileError):
+                save_profile(path, "bad-effort", {"reasoning_effort": "turbo"})
+            with self.assertRaises(ProfileError):
+                save_profile(path, "bad-eos", {"ignore_eos": "yes"})
+
 
 if __name__ == "__main__":
     unittest.main()

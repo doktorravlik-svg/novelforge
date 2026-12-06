@@ -13,7 +13,10 @@ BUILTIN_PROFILES = {
     "creative": {**DEFAULT_PROFILE, "temperature": 1.05, "top_p": 0.95, "min_p": 0.03},
     "precise": {**DEFAULT_PROFILE, "temperature": 0.65, "top_p": 0.88, "min_p": 0.08},
 }
-_ALLOWED = set(DEFAULT_PROFILE) | {"presence_penalty", "frequency_penalty", "stop", "seed"}
+_ALLOWED = set(DEFAULT_PROFILE) | {
+    "presence_penalty", "frequency_penalty", "stop", "seed", "ignore_eos",
+    "xtc_threshold", "xtc_probability", "dynatemp_range", "dynatemp_exponent",
+}
 _RANGES = {
     "temperature": (0.0, 2.0), "top_p": (0.0, 1.0), "top_k": (0, 1000),
     "min_p": (0.0, 1.0), "max_tokens": (1, 131072), "rep_pen": (0.0, 2.0),
@@ -21,6 +24,8 @@ _RANGES = {
     "dry_base": (0.0, 10.0), "dry_allowed_length": (0, 128),
     "dry_penalty_last_n": (0, 131072), "presence_penalty": (-2.0, 2.0),
     "frequency_penalty": (-2.0, 2.0),
+    "xtc_threshold": (0.0, 1.0), "xtc_probability": (0.0, 1.0),
+    "dynatemp_range": (0.0, 2.0), "dynatemp_exponent": (0.0, 5.0),
 }
 
 
@@ -42,11 +47,14 @@ def _validate(name, profile):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
                 raise ProfileError("%s must be between %s and %s" % (key, low, high))
         elif key == "reasoning_effort":
-            if value not in ("low", "medium", "high"):
-                raise ProfileError("reasoning_effort must be low, medium or high")
+            if value not in ("none", "minimal", "low", "medium", "high"):
+                raise ProfileError("reasoning_effort must be none, minimal, low, medium or high")
         elif key == "seed":
             if isinstance(value, bool) or not isinstance(value, int):
                 raise ProfileError("seed must be an integer")
+        elif key == "ignore_eos":
+            if not isinstance(value, bool):
+                raise ProfileError("ignore_eos must be a boolean")
         elif key == "stop":
             if not (isinstance(value, str) or
                     isinstance(value, list) and all(isinstance(x, str) for x in value)):
