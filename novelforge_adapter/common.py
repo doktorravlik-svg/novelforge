@@ -398,6 +398,11 @@ class SQLiteStore:
         self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
+        # SQLite docs recommend synchronous=NORMAL with WAL: durable across
+        # application crashes, and across power loss the database stays
+        # consistent (only the most recent transaction may be lost), while
+        # avoiding an fsync on every commit.
+        self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.execute("PRAGMA busy_timeout=5000")
         self.lock = threading.RLock()
