@@ -5,11 +5,11 @@ NovelForge now includes a standalone CLI and a loopback-only Authoring Desk UI. 
 ## Requirements
 
 - Python 3.10 or newer.
-- KoboldCPP running with its OpenAI-compatible Chat Completions API enabled (the current upstream release checked on 2026-12-04 is 1.125.1; see [official releases](https://github.com/LostRuins/koboldcpp/releases)).
+- KoboldCPP running with its OpenAI-compatible Chat Completions API enabled (the current upstream release checked on 2026-12-05 is 1.126; see [official releases](https://github.com/LostRuins/koboldcpp/releases)). Qwen4 models ship in two parts (model `00001` + engram `00002`); load both.
 - NovelForge Core JSON and full `novelforge_fields.registry.json`.
 - Repository root as the working directory.
 
-If KoboldCPP is started with `--password`, configure the same password as an environment variable and set its name in the selected provider's `api_key_env` field. NovelForge sends it as `Authorization: Bearer ...`; KoboldCPP 1.125.1 requires the key for text generation endpoints while `/v1/models` remains available without it. See the [official connection guide](https://koboldcpp.net/src/content/docs/docs/api/connect-apps.mdoc).
+If KoboldCPP is started with `--password`, configure the same password as an environment variable and set its name in the selected provider's `api_key_env` field. NovelForge sends it as `Authorization: Bearer ...`; KoboldCPP 1.126 requires the key for text generation endpoints while `/v1/models` remains available without it. See the [official connection guide](https://koboldcpp.net/src/content/docs/docs/api/connect-apps.mdoc).
 
 ## 1. Check local services
 
