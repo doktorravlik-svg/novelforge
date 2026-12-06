@@ -28,7 +28,7 @@ The original `novelforge_adapter0.1.4.py` implementation was 3,471 lines. Its im
 ## Public API and compatibility
 
 - New code should import `Adapter`, `StorageError`, `VersionConflict`, `SCHEMA_VERSION` and `ADAPTER_RELEASE` from `novelforge_adapter`.
-- Existing integrations may continue importing through `novelforge_adapter0_1_10` or older compatibility shims.
+- Existing integrations may continue importing through `novelforge_adapter0_1_10`.
 - `novelforge_adapter0.1.4.py` is a facade only. Do not add new implementation code there.
 - The modular package is an internal refactor; it does not itself change the SQLite schema version or Adapter release.
 

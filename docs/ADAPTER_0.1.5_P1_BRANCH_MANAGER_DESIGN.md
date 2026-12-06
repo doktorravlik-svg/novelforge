@@ -118,7 +118,7 @@ This is necessary because inherited child rows retain original source provenance
 - A failed materialization rolls back the child branch, snapshot and copied projections.
 - Legacy child branches without a snapshot fail closed; the code does not guess their historical fork point.
 - on_swipe, on_edit, and on_delete update only projections owned by the message's branch.
-- A legacy import alias remains available; the canonical 0.1.6 import shim is novelforge_adapter0_1_6.py.
+- A legacy import alias remains available; the canonical import is the `novelforge_adapter` facade (or the `novelforge_adapter0_1_10` compatibility shim).
 
 ## 9. Validation and remaining boundaries
 
