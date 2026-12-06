@@ -20,6 +20,7 @@ class _Adapter:
         self.drafts = []
         self.version = 1
         self.agent_reports = []
+        self.search_calls = []
 
     def list_branches(self):
         return list(self.branches)
@@ -46,6 +47,14 @@ class _Adapter:
                 "natural_language_inference": False, "characters": [{"id": "char-1"}],
                 "locations": [{"id": "loc-1"}], "events": [{"id": "evt-1"}],
                 "facts": [{"id": "fact-1"}], "metadata_issues": []}
+
+    def search_narrative(self, branch_uid, query, pov_char=None, participants=None,
+                         kinds=None, limit=20, lang=None):
+        self.search_calls.append({"branch_uid": branch_uid, "query": query,
+                                  "pov_char": pov_char, "kinds": kinds, "limit": limit})
+        return [{"branch_uid": branch_uid, "source_kind": "scene_draft",
+                 "source_uid": "draft-1", "parent_uid": "scene-1",
+                 "title": "Scene", "snippet": "…match…"}][:limit]
 
     def get_character_location_timeline(self, branch_uid, character_uid, book_uid=None):
         return {"branch_uid": branch_uid, "character_uid": character_uid,
@@ -351,6 +360,24 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(result["index"]["branch_uid"], "b1")
         self.assertFalse(result["index"]["natural_language_inference"])
         self.assertEqual(result["index"]["characters"][0]["id"], "char-1")
+
+    def test_search_api_is_branch_scoped_and_forwards_pov_acl(self):
+        status, result = self.request(
+            "/api/search?branch_uid=b1&q=lantern&limit=5&kinds=scene_draft,ledger&pov_char=char-1")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["results"][0]["source_uid"], "draft-1")
+        self.assertEqual(self.adapter.search_calls, [{
+            "branch_uid": "b1", "query": "lantern", "pov_char": "char-1",
+            "kinds": ["scene_draft", "ledger"], "limit": 5}])
+
+    def test_search_api_requires_branch_and_query(self):
+        with self.assertRaises(HTTPError) as ctx:
+            self.request("/api/search?q=lantern")
+        self.assertEqual(ctx.exception.code, 400)
+        status, result = self.request("/api/search?branch_uid=b1&q=")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["results"], [])
+        self.assertEqual(self.adapter.search_calls, [])
 
     def test_serves_ui_and_lists_empty_branches(self):
         with urlopen(self.base + "/", timeout=3) as response:

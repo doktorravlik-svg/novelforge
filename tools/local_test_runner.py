@@ -482,6 +482,7 @@ def main() -> int:
             python_step("Multilingual search", "tests/test_multilingual_search.py"),
             python_step("Morphology", "tests/test_morphology.py"),
             python_step("Analytics", "tests/test_analytics.py"),
+            python_step("MCP stdio adapter", "tests/test_mcp_server.py"),
             python_step("Complete regression suite", "test_novelforge_complete.py", timeout=900),
             python_step("Compatibility checker", "compat_check.py"),
             python_step("Contract smoke check", "contract_smoke_check.py"),
