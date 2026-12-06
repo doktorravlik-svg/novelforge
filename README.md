@@ -1,4 +1,4 @@
-# NovelForge Core 2.2.4 + Adapter 0.1.13.0-rc1 (Schema 0.1.12)
+# NovelForge Core 2.2.4 + Adapter 0.1.16.0-rc1 (Schema 0.1.15)
 
 NovelForge предназначен прежде всего для написания рассказов и романов. Core задаёт нарративные правила;
 Adapter хранит канон и состояние, строит контекст и управляет Candidate/Accepted Manuscript.
@@ -18,7 +18,7 @@ KoboldCPP поддерживается напрямую, без обязател
 | `novelforge_adapter.sql` | Схема SQLite (WAL, FK, provenance, branch snapshots, manuscript hierarchy, branch-scoped notes/beats, immutable scene/chapter draft versions, accepted pointers и append-only audit). |
 | `novelforge_adapter/` | Каноническая модульная реализация Adapter: schema, branches, drafts, ledger, lifecycle, orchestration, Freeform, Candidates, Context, Writing hierarchy и common infrastructure. |
 | `novelforge_adapter0.1.4.py` | Совместимый фасад исторического имени; основная реализация находится в `novelforge_adapter/`. |
-| `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта текущего Adapter 0.1.13.0-rc1; Schema 0.1.10. Старые import aliases сохранены. |
+| `novelforge_adapter0_1_10.py` | Рекомендуемый совместимый shim для импорта текущего Adapter 0.1.16.0-rc1; Schema 0.1.15. Старые import aliases сохранены. |
 | `novelforge_runtime/` | Provider-neutral Standalone Runtime: KoboldCPP и OpenAI-compatible Chat Completions, Core Prompt Builder, streaming/cancellation, Candidate/RP orchestration, CLI, Diagnostics и loopback-only Authoring UI/API. |
 | `sillytavern-extension/` | Необязательное browser extension: выбор target, Candidate list, Review/Reject/Accept и lifecycle hooks. |
 | `sillytavern-server-plugin/` | Необязательный локальный RPC bridge с постоянным Python worker. |
@@ -100,7 +100,7 @@ UI работает без SillyTavern и использует выбранны�
 
 ---
 
-## 5. Архитектура адаптера (Schema 0.1.12 / Adapter 0.1.13.0-rc1)
+## 5. Архитектура адаптера (Schema 0.1.15 / Adapter 0.1.16.0-rc1)
 
 ### 5.1. Хранилище (SQLite, WAL)
 Таблицы: `meta, branches, branch_snapshots, messages, message_revisions, entities, events, ledger,
@@ -154,7 +154,7 @@ Fork выполняется атомарно: фиксирует parent state_ve
 - Candidate creation, review и rejection не меняют accepted manuscript pointer. Acceptance не создаёт Canon/Events/INIT/SUMMARY и не вызывает LLM.
 - Fork snapshot format 3 включает всю историю drafts и audit, remaps draft/audit UIDs, parent-draft links и accepted pointers; исходная provenance остаётся ссылкой на источник. Child получает собственные копии и базовый state_version=0.
 - API детерминированный: create_draft, list_drafts, review_draft, reject_draft, accept_draft. Для каждой мутации обязателен expected_version.
-### 5.10 Writing Context Builder (0.1.10 / P1.7-D, Adapter 0.1.13.0-rc1)
+### 5.10 Writing Context Builder (0.1.10 / P1.7-D, Adapter 0.1.16.0-rc1)
 
 `build_writing_context()` формирует ограниченный manuscript-aware Context Pack для Novel / Co-writer:
 - текущая Chapter/Scene identity и доступный outline;
@@ -167,7 +167,16 @@ Fork выполняется атомарно: фиксирует parent state_ve
 
 RP возвращает обычный L1-L5 context и не получает непрошенный manuscript context. Отсутствие outline/notes/beats не блокирует генерацию. Если обязательный target или выбранный revision draft не помещается в бюджет, операция fail-closed, без молчаливого усечения. Никаких LLM-вызовов и автоматических изменений Canon.
 
-Schema 0.1.12; Adapter release — 0.1.13.0-rc1. Для Freeform/Scene/Chapter можно явно выбрать исходный Candidate в задаче Revision; исходная версия включается в bounded context, новая Candidate связывается с родителем и остаётся отдельной неизменяемой версией.
+Schema 0.1.15; Adapter release — 0.1.16.0-rc1. Для Freeform/Scene/Chapter можно явно выбрать исходный Candidate в задаче Revision; исходная версия включается в bounded context, новая Candidate связывается с родителем и остаётся отдельной неизменяемой версией.
+
+### 5.11 Multilingual full-text search, morphology and analytics (Schema 0.1.14 / 0.1.15, Adapter 0.1.16.0-rc1)
+
+- **FTS5 `fts_narrative`** (virtual table, `prefix='2 3 4'`, `unicode61 remove_diacritics 2`) синхронизируется `AFTER INSERT/UPDATE/DELETE` триггерами на принятых черновиках, активных Scene Notes и активном ledger (`_mig_0114`/`_mig_0115`). Это производное состояние: не хэшируется, не форкается, не участвует в integrity-проверках.
+- **`SearchMixin.search_narrative(branch_uid, query, pov_char, participants, kinds, limit, lang)`** — ранжирование `bm25(fts_narrative, 0,0,0,0, 2.0, 1.0)` (title 2× body), нативный `snippet()`, over-fetch `limit*4` до ACL-фильтрации (секреты не вытесняют видимые строки), story-alias расширение (`story_aliases`: короткое имя → канонический id, напр. «artem» → «chr_artem»).
+- **Морфология (`morphology.py`, zero-dependency)**: Unicode casefold + NFC, орфографические варианты (ё↔е, ґ↔г, ß↔ss, ä↔ae…), script-aware токенизатор (дефис/апостроф), аффиксный стеммер ru/uk/en/de/романские/pl/cs, супплетивные группы (діти/дитина, go/went…), CJK-биграммы/префикс, RTL-клитики, Capitalization Guard (только кириллица), стоп-слова + NEAR.
+- **`build_writing_context(..., search_query=..., search_lang=...)`** добавляет блок W5 `writing_retrieval` (POV-фильтр, дедуп с L1-L4/W0-W4). `AgentRoleRunner` автоматически формирует `search_query` для `continuity_editor`/`planner` (авто-RAG).
+- **`AnalyticsMixin`** (read-only, branch-scoped): `export_branch_markdown` (Book→Chapter→Scene, scope по `story_uid`), `diff_drafts` (посентенсный `difflib`), `analyze_writing_metrics` (слова/предложения/диалоги/частота персонажей, word-boundary), `get_entity_state_at_event` (point-in-time, ACL), `audit_narrative_threads` (незакрытые promise/thread/seed), `find_repeated_phrases` (тавтологии).
+- **Freeform-черновики** выровнены со scene/chapter (`_mig_0113`: no-delete, статус-машина, валидация accepted-указателя).
 
 ## 6. Тесты
 
@@ -230,7 +239,7 @@ Schema 0.1.12; Adapter release — 0.1.13.0-rc1. Для Freeform/Scene/Chapter �
 - [x] `test_novelforge_complete.py` → 63/63 PASS
 - [x] `budget_measure.py` → 5874 < 6000 (REAL Gemma)
 - [x] `st_roundtrip.py` → ROUND-TRIP OK (структура)
-- [ ] Live KoboldCPP behavioral gate на текущем Adapter 0.1.13.0-rc1: проза и Output Contract должны быть проверены отдельно; старый 0/12 результат не считается текущим
+- [ ] Live KoboldCPP behavioral gate на текущем Adapter 0.1.16.0-rc1: проза и Output Contract должны быть проверены отдельно; старый 0/12 результат не считается текущим
 - [ ] В SillyTavern после импорта отключить `engine_theme_consistency` и `engine_chapter_structure`
       (ST возвращает `enabled:true`), иначе бюджет в ST ~6009.
 - [ ] Отключить конфликтующие расширения ST: Stepped Thinking, Guided Generations, Prose Polisher,
@@ -256,6 +265,7 @@ Schema 0.1.12; Adapter release — 0.1.13.0-rc1. Для Freeform/Scene/Chapter �
 
 ## 9. Версии
 
+- **Adapter 0.1.16.0-rc1** — Schema 0.1.15: multilingual FTS5 search (`search_narrative`, `morphology.py`), `AnalyticsMixin` (Markdown export, sentence diff, metrics, point-in-time state, thread audit, repetition), story aliases, auto-RAG for continuity_editor/planner, freeform draft integrity triggers (`_mig_0113`–`_mig_0115`).
 - **Adapter 0.1.13.0-rc1** — Schema 0.1.12: modular Adapter, Freeform documents/Candidates, explicit revision ancestry, strict raw Output Contract validation, Standalone KoboldCPP Runtime and optional SillyTavern bridge.
 - **Adapter 0.1.10** — P1.7-D: bounded manuscript-aware Context Builder, Novel/Co-writer target context, optional Beats, explicit revision draft selection, RP isolation, source map and token budget.
 - **Adapter 0.1.9** — P1.7-C: immutable Scene/Chapter candidate drafts, version history, patch links, explicit review/reject/accept, accepted pointer guards, append-only audit и fork snapshot format 3 с полной изоляцией draft history.
@@ -266,11 +276,12 @@ Schema 0.1.12; Adapter release — 0.1.13.0-rc1. Для Freeform/Scene/Chapter �
 - Предыдущие: Core 2.2.2/2.2.3, Adapter 0.1.1/0.1.2 (в `old/`).
 
 
-## Текущий статус Adapter 0.1.13.0-rc1 (2026-12-04)
+## Текущий статус Adapter 0.1.16.0-rc1 (2026-12-06)
 
-- Core 2.2.4 сохранён; Schema 0.1.12; Adapter release 0.1.13.0-rc1.
+- Core 2.2.4 сохранён; Schema 0.1.15; Adapter release 0.1.16.0-rc1.
 - Модульный Adapter, compatibility shims, migrations, provenance, L1-L5 context, hierarchy, immutable drafts/acceptance/audit и branch snapshots: CI PASS.
-- Freeform documents/Candidates и явная Revision для Freeform/Scene/Chapter с immutable parent linkage: CI PASS.
+- Freeform documents/Candidates, явная Revision для Freeform/Scene/Chapter, freeform integrity triggers (`_mig_0113`): CI PASS.
+- Multilingual FTS5 search (`_mig_0114`/`_mig_0115`), zero-dep morphology, story aliases, auto-RAG, `AnalyticsMixin`: CI PASS (307 tests).
 - Standalone KoboldCPP Runtime/CLI и SillyTavern extension/server worker: CI PASS.
 - Последний проверенный workflow: run 47280210309, commit `8aea6b684638da5b512b6ad180a7020d659f6d9b` — PASS (21 шаг).
 - P1.7-E Authoring Desk MVP реализован: Project/Series/Book/Arc/Chapter/Scene hierarchy CRUD, Freeform documents, Candidate generation/review/reject/accept/manual child revisions, Candidate comparison, Canon Proposal Review, Scene metadata/notes/beats, Chapter/Character timelines, Event Linking, Impact/Stale, Context Inspector, Agent Roles, Saved Reports, Editorial Review и Integrity Audit. UI 2.0 Foundation теперь перестраивает эти существующие функции в три панели; richer nested tree, drag-and-drop, inline diff/annotations, command palette и визуальный workflow builder остаются следующими итерациями.

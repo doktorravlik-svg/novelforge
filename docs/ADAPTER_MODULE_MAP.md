@@ -19,6 +19,9 @@ The original `novelforge_adapter0.1.4.py` implementation was 3,471 lines. Its im
 | `canon_proposals.py` | Candidate-proposed state → pending Canon Proposals, explicit approve/reject/apply, audit | Automatic Canon mutation or LLM calls |
 | `continuity_review.py` | Author-declared scene prerequisites/establishments for knowledge, events and presence/location transitions | Semantic inference from prose or automatic manuscript edits |
 | `editorial_review.py` | Evidence-backed read-only aggregation of integrity and declared-continuity findings | Prose rewriting, model calls, Candidate or Canon mutation |
+| `search.py` | Full-text narrative search (FTS5 `fts_narrative`), POV ACL filtering, bm25 ranking + native snippet, story-alias expansion | Index mutation (triggers own that), Canon or manuscript mutation |
+| `morphology.py` | Zero-dependency multilingual morphology: Unicode casefold/NFC, orthographic variants, script-aware tokenizer, ru/uk/en/de/romance affix stemmer, suppletive groups, CJK/RTL handling, FTS5 query builder | External NLP dependencies, dictionaries, network calls |
+| `analytics.py` | Read-only narrative analytics: Markdown export, sentence-level draft diff, pacing/readability metrics, point-in-time entity state, Chekhov's-gun thread audit, adjacent-sentence repetition | State mutation, model calls, schema changes |
 | `tests_compat.py` | Legacy `run_infra_tests` and `run_integration_tests` exports | Production runtime logic |
 | `__init__.py` | Public Adapter class composed from mixins and exports | New business logic |
 
@@ -84,3 +87,12 @@ Agent Report persistence is implemented in novelforge_adapter/agent_reports.py w
 
 
 | agent_reports.py | Immutable Agent Report storage, branch/source provenance, stale detection, idempotent save/read/list; no Canon or manuscript mutation |
+
+
+## Search, morphology and analytics (schema 0.1.14 / 0.1.15)
+
+- `fts_narrative` (FTS5, `prefix='2 3 4'`, `unicode61 remove_diacritics 2`) is populated by `AFTER INSERT/UPDATE/DELETE` triggers on accepted drafts, active scene notes and active ledger rows (`_mig_0114`/`_mig_0115`). It is derived state: never hashed, never forked, never counted in integrity checks.
+- `SearchMixin.search_narrative(branch_uid, query, pov_char, participants, kinds, limit, lang)` ranks with `bm25(fts_narrative, 0,0,0,0, 2.0, 1.0)` (title 2x body), returns a native `snippet()`, over-fetches `limit*4` before ACL filtering so secrets cannot crowd out visible rows, and expands character short-names to canonical ids via `story_aliases`.
+- `build_writing_context(..., search_query=..., search_lang=...)` adds a W5 `writing_retrieval` block (POV-filtered, deduped against L1-L4/W0-W4). `AgentRoleRunner` auto-fills `search_query` for `continuity_editor`/`planner`.
+- `AnalyticsMixin` methods are read-only and branch-scoped; `export_branch_markdown` is scoped to the branch's `story_uid`; `get_entity_state_at_event`/`audit_narrative_threads` accept `pov_char`/`participants` and apply the ACL to secret/knowledge/clue rows.
+- Freeform drafts are at parity with scene/chapter drafts (`_mig_0113`: no-delete, status machine, accepted-pointer validation).
