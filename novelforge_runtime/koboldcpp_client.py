@@ -204,6 +204,10 @@ class OpenAICompatibleClient:
                 "xtc_threshold", "xtc_probability", "dynatemp_range", "dynatemp_exponent", "ignore_eos"})
         payload.update({key: value for key, value in profile.items()
                         if key in allowed and value is not None})
+        # KoboldCpp-only: tag the request so POST /api/extra/abort can stop
+        # exactly this generation (multiuser-safe) instead of the current one.
+        if self.native_parameters and request_uid:
+            payload["genkey"] = request_uid
         request = urllib.request.Request(
             self.base_url + self.chat_path,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -380,6 +384,35 @@ class KoboldCPPClient(OpenAICompatibleClient):
         self._version_cache_expiry = 0.0
         self._version_lock = threading.Lock()
 
+    def _extra_base(self):
+        parsed = urlsplit(self.base_url)
+        path = parsed.path.rstrip("/")
+        if path.lower().endswith("/v1"):
+            path = path[:-3]
+        return parsed.scheme, parsed.netloc, path
+
+    def cancel(self, request_uid):
+        cancelled = super().cancel(request_uid)
+        # Best-effort server-side abort so KoboldCpp stops GPU work at once
+        # (notably during long prompt ingestion before the first token). The
+        # genkey targets only this request, so it is safe under --multiuser.
+        try:
+            scheme, netloc, path = self._extra_base()
+            url = urlunsplit((scheme, netloc, path + "/api/extra/abort", "", ""))
+            headers = {"Content-Type": "application/json"}
+            if self.api_key:
+                headers["Authorization"] = "Bearer " + self.api_key
+            req = urllib.request.Request(
+                url, data=json.dumps({"genkey": request_uid}).encode("utf-8"),
+                headers=headers, method="POST")
+            try:
+                urllib.request.urlopen(req, timeout=0.5).close()
+            except Exception:
+                pass
+        except Exception:
+            pass
+        return cancelled
+
     def version_info(self, cache_seconds=30):
         """Return a privacy-safe KoboldCpp version/capability snapshot, cached briefly.
 
@@ -392,11 +425,8 @@ class KoboldCPPClient(OpenAICompatibleClient):
         with self._version_lock:
             if self._version_cache is not None and now < self._version_cache_expiry:
                 return dict(self._version_cache)
-            parsed = urlsplit(self.base_url)
-            path = parsed.path.rstrip("/")
-            if path.lower().endswith("/v1"):
-                path = path[:-3]
-            url = urlunsplit((parsed.scheme, parsed.netloc, path + "/api/extra/version", "", ""))
+            scheme, netloc, path = self._extra_base()
+            url = urlunsplit((scheme, netloc, path + "/api/extra/version", "", ""))
             result = {"available": False}
             available = False
             response = None
@@ -422,6 +452,20 @@ class KoboldCPPClient(OpenAICompatibleClient):
                 parallel = payload.get("parallelrequests")
                 if isinstance(parallel, int) and not isinstance(parallel, bool):
                     result["parallelrequests"] = max(0, min(parallel, 256))
+                # Real allocated context size (Password: No). Best-effort: a
+                # failure here must not fail the whole version snapshot.
+                try:
+                    ctx_url = urlunsplit((scheme, netloc, path + "/api/extra/true_max_context_length", "", ""))
+                    ctx_resp = urllib.request.urlopen(
+                        urllib.request.Request(ctx_url, headers={"Accept": "application/json"}), timeout=2)
+                    try:
+                        ctx_payload = json.loads(self._read_capped(ctx_resp).decode("utf-8"))
+                    finally:
+                        ctx_resp.close()
+                    if isinstance(ctx_payload, dict) and isinstance(ctx_payload.get("value"), int):
+                        result["max_context_length"] = ctx_payload["value"]
+                except Exception:
+                    pass
             except Exception as exc:
                 result = {"available": False, "error_type": type(exc).__name__}
             finally:

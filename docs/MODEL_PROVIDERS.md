@@ -33,6 +33,11 @@ KoboldCpp 1.126 notes worth knowing for local setups:
 
 NovelForge sends only the sampling fields present in the active profile, so older KoboldCpp builds simply ignore unknown keys. The client does not require any 1.126-only endpoint.
 
+### Cancellation and context reporting (KoboldCpp)
+
+- When `native_parameters` is active, the client tags each request with `genkey: <request_uid>`. On **Cancel** it calls `super().cancel()` (poll-loop event) and then best-effort `POST /api/extra/abort` with `{"genkey": <request_uid>}` (Bearer token when `--password` is set), so KoboldCpp stops GPU work immediately — even during long prompt ingestion before the first token — and only for that request under `--multiuser`.
+- `version_info()` also reads `GET /api/extra/true_max_context_length` (no password) and exposes it as `max_context_length` in `/api/health`, so the UI can warn when `context_budget + max_tokens` would exceed the loaded model's real context (KoboldCpp silently truncates the prompt start otherwise).
+
 KoboldCpp also exposes an Anthropic-compatible `/v1/messages` endpoint in current releases. NovelForge does **not** yet implement that native protocol transport; the current KoboldCpp client uses Chat Completions. This is a future transport option, not a reason to make KoboldCpp or SillyTavern mandatory.
 
 ## Compatibility boundary

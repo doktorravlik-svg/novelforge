@@ -57,14 +57,24 @@ class ProviderRuntimeTests(unittest.TestCase):
         self.assertEqual(info["parallelrequests"],2)
         self.assertNotIn("ignored_secret",info)
         self.assertEqual(cached,info)
-        self.assertEqual(opened.call_count,1)
-        self.assertEqual(opened.call_args.args[0].full_url,"http://127.0.0.1:5001/api/extra/version")
+        self.assertEqual(opened.call_count,2)
+        self.assertEqual(opened.call_args_list[0].args[0].full_url,"http://127.0.0.1:5001/api/extra/version")
+        self.assertEqual(opened.call_args_list[1].args[0].full_url,"http://127.0.0.1:5001/api/extra/true_max_context_length")
 
     def test_koboldcpp_version_failure_is_nonfatal_and_sanitized(self):
         client=KoboldCPPClient("http://127.0.0.1:5001/v1")
         with patch("urllib.request.urlopen",side_effect=OSError("sensitive endpoint detail")):
             info=client.version_info()
         self.assertEqual(info,{"available":False,"error_type":"OSError"})
+
+    def test_koboldcpp_cancel_posts_server_abort_with_genkey(self):
+        client=KoboldCPPClient("http://127.0.0.1:5001/v1")
+        with patch("urllib.request.urlopen") as opened:
+            client.cancel("req-1")
+        self.assertTrue(opened.called)
+        req=opened.call_args.args[0]
+        self.assertEqual(req.full_url,"http://127.0.0.1:5001/api/extra/abort")
+        self.assertEqual(json.loads(req.data.decode()),{"genkey":"req-1"})
 
     def test_unknown_provider_fails_closed(self):
         with self.assertRaises(ProviderConfigError):
