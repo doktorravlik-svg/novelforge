@@ -5,6 +5,7 @@ but do not claim to test a live KoboldCPP or hosted provider.
 """
 import json
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -116,6 +117,61 @@ class ProviderStreamingTests(unittest.TestCase):
                 return True
             deadline.wait(0.005)
         return False
+
+    def test_cancel_interrupts_blocked_non_stream_read(self):
+        first_chunk_sent = threading.Event()
+        release_stream = threading.Event()
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                return
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(length)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                # Send a partial JSON body, then block without closing.
+                self.wfile.write(b'{"choices":[{"message":{"cont')
+                self.wfile.flush()
+                first_chunk_sent.set()
+                release_stream.wait(3)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.daemon_threads = True
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            client = OpenAICompatibleClient(
+                "http://127.0.0.1:%d/v1" % server.server_port,
+                connect_timeout=2, read_timeout=5,
+            )
+            errors = []
+
+            def run():
+                try:
+                    client.chat(
+                        [{"role": "user", "content": "write"}], "test-model",
+                        stream=False, request_uid="ns-cancel",
+                    )
+                except Exception as exc:
+                    errors.append(exc)
+
+            worker = threading.Thread(target=run)
+            worker.start()
+            self.assertTrue(first_chunk_sent.wait(2))
+            time.sleep(0.2)  # let the reader enter the poll loop
+            self.assertTrue(client.cancel("ns-cancel"))
+            worker.join(timeout=2)
+            self.assertFalse(worker.is_alive(), "cancel did not interrupt blocked non-stream read")
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], GenerationCancelled)
+        finally:
+            release_stream.set()
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,15 @@ class GenerationCancelled(ProviderError):
 
 
 class OpenAICompatibleClient:
+    # Short socket timeout used by the poll-based read loops. A blocked read
+    # wakes at least this often so a cancel event is noticed promptly even on
+    # Windows, where closing a socket from another thread does not interrupt a
+    # thread already blocked in a buffered read.
+    POLL_TIMEOUT = 0.5
+    # Upper bound on a single response body to avoid unbounded memory use
+    # (CWE-400) if a misconfigured endpoint streams a huge payload.
+    MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+
     def __init__(self, base_url, timeout=600, connect_timeout=10, read_timeout=180,
                  diagnostics=None, provider_name="openai_compatible", api_key=None,
                  extra_headers=None, native_parameters=False, chat_path="/chat/completions",
@@ -62,7 +71,7 @@ class OpenAICompatibleClient:
         request = urllib.request.Request(self.base_url + self.models_path, headers=headers, method="GET")
         try:
             with urllib.request.urlopen(request, timeout=min(self.connect_timeout, 15)) as response:
-                data = json.loads(response.read().decode("utf-8"))
+                data = json.loads(self._cap_bytes(response.read()).decode("utf-8"))
                 http_status = getattr(response, "status", 200)
             if self.diagnostics is not None:
                 self.diagnostics.record("provider_health_passed", provider=self.provider_name,
@@ -77,11 +86,17 @@ class OpenAICompatibleClient:
             return {"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)}
 
     def cancel(self, request_uid):
-        """Signal cancellation and shut down the active socket to interrupt a blocked read.
+        """Signal cancellation to the thread that owns the active request.
 
-        The request-owning thread closes the HTTPResponse in its finally block. Closing
-        the response here as well can race with its iterator and produce AttributeError,
-        which is caught and converted to GenerationCancelled by the streaming path.
+        Real urllib responses are read through a poll loop (short socket
+        timeout + cancel check), so the reader thread notices the event and
+        closes the response itself within one poll interval. Forcibly shutting
+        down or closing the socket from this thread is unsafe for TLS
+        (ssl.SSLSocket is not thread-safe and shutdown() may block or raise
+        SSLError while another thread is inside recv) and unnecessary once the
+        poll loop is running. Lightweight test/custom responses that expose no
+        pollable socket are closed as a fallback so a blocked iterator is
+        released.
         """
         with self._active_lock:
             active = self._active.get(request_uid)
@@ -90,25 +105,9 @@ class OpenAICompatibleClient:
             event, response = active
             event.set()
         if response is not None:
-            # Interrupt real urllib socket reads without closing the response
-            # concurrently with its iterator. Lightweight test/custom response
-            # objects may not expose a socket; close those as a fallback.
             sock = None
             try:
-                raw = getattr(getattr(response, "fp", None), "raw", None)
-                sock = getattr(raw, "_sock", None)
-                if sock is not None:
-                    # Shutdown wakes a pending recv on POSIX. On Windows, closing
-                    # the underlying socket as well is needed to reliably release
-                    # a thread blocked in HTTPResponse's buffered readline().
-                    try:
-                        sock.shutdown(socket.SHUT_RDWR)
-                    except OSError:
-                        pass
-                    try:
-                        sock.close()
-                    except OSError:
-                        pass
+                sock = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
             except AttributeError:
                 sock = None
             if sock is None:
@@ -123,21 +122,55 @@ class OpenAICompatibleClient:
         if event.is_set():
             raise GenerationCancelled("generation cancelled by caller")
 
-    @staticmethod
-    def _read_response(response, cancel_event):
-        chunks = []
+    def _read_response(self, response, cancel_event, total_deadline):
         reader = getattr(response, "read1", None)
         if reader is None:
-            OpenAICompatibleClient._check_cancel(cancel_event)
-            return response.read()
+            # Lightweight/custom response without read1(): read it whole.
+            self._check_cancel(cancel_event)
+            return self._cap_bytes(response.read())
+        # Poll-based read so cancel() is noticed on Windows too (a blocked
+        # read1() is not interrupted by closing the socket from another thread).
+        poll_timeout = min(self.POLL_TIMEOUT, self.read_timeout, self.timeout)
+        try:
+            sock = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
+            if sock is not None:
+                sock.settimeout(poll_timeout)
+        except (AttributeError, OSError):
+            pass
+        chunks = []
+        total = 0
+        stall_deadline = min(time.monotonic() + max(self.read_timeout, poll_timeout), total_deadline)
         while True:
-            OpenAICompatibleClient._check_cancel(cancel_event)
-            chunk = reader(65536)
+            self._check_cancel(cancel_event)
+            try:
+                chunk = reader(65536)
+            except socket.timeout:
+                if cancel_event.is_set():
+                    raise GenerationCancelled("generation cancelled by caller")
+                now = time.monotonic()
+                if now >= total_deadline:
+                    raise ProviderError("%s response exceeded total timeout (%s seconds)" %
+                                         (self.provider_name, self.timeout))
+                if now >= stall_deadline:
+                    raise ProviderError("%s response stalled (read timeout: %s seconds)" %
+                                         (self.provider_name, self.read_timeout))
+                continue
             if not chunk:
                 break
             chunks.append(chunk)
-        OpenAICompatibleClient._check_cancel(cancel_event)
+            total += len(chunk)
+            if total > self.MAX_RESPONSE_BYTES:
+                raise ProviderError("%s response exceeded %d bytes" %
+                                     (self.provider_name, self.MAX_RESPONSE_BYTES))
+            stall_deadline = min(time.monotonic() + max(self.read_timeout, poll_timeout), total_deadline)
+        self._check_cancel(cancel_event)
         return b"".join(chunks)
+
+    def _cap_bytes(self, data):
+        if len(data) > self.MAX_RESPONSE_BYTES:
+            raise ProviderError("%s response exceeded %d bytes" %
+                                 (self.provider_name, self.MAX_RESPONSE_BYTES))
+        return data
 
     def chat(self, messages, model, profile=None, stream=False, on_update=None,
              cancel_event=None, request_uid=None):
@@ -176,6 +209,7 @@ class OpenAICompatibleClient:
                     raise KoboldCPPError("duplicate active request_uid")
                 self._active[request_uid] = (event, None)
         response = None
+        total_deadline = started_at + self.timeout
         try:
             self._check_cancel(event)
             response = urllib.request.urlopen(request, timeout=min(self.timeout, self.connect_timeout))
@@ -185,13 +219,9 @@ class OpenAICompatibleClient:
                         response.close()
                         raise GenerationCancelled("generation cancelled while connecting")
                     self._active[request_uid] = (event, response)
-            try:
-                response.fp.raw._sock.settimeout(min(self.read_timeout, self.timeout))
-            except (AttributeError, OSError):
-                pass
             if not stream:
                 try:
-                    raw = self._read_response(response, event)
+                    raw = self._read_response(response, event, total_deadline)
                 except socket.timeout as exc:
                     raise ProviderError("%s response stalled (read timeout: %s seconds)" %
                                          (self.provider_name, self.read_timeout)) from exc
@@ -203,17 +233,23 @@ class OpenAICompatibleClient:
             # thread does not reliably interrupt a thread blocked in
             # BufferedReader.readline(), so use a short socket timeout and
             # re-check the cancel event between reads. The full read_timeout is
-            # still enforced as a stall deadline, reset on every received chunk.
-            # Lightweight/custom responses may only expose iteration, so fall
-            # back to iterating them when readline() is unavailable.
-            poll_timeout = 0.5
+            # enforced as a stall deadline, reset on every received line (so SSE
+            # comments/keep-alives count as activity), and the overall duration
+            # is bounded by total_deadline (self.timeout). Lightweight/custom
+            # responses may only expose iteration, so fall back to iterating
+            # them when readline() is unavailable.
+            poll_timeout = min(self.POLL_TIMEOUT, self.read_timeout, self.timeout)
             readline = getattr(response, "readline", None)
             if readline is not None:
                 try:
                     response.fp.raw._sock.settimeout(poll_timeout)
                 except (AttributeError, OSError):
                     pass
-            stall_deadline = time.monotonic() + max(self.read_timeout, poll_timeout)
+
+            def next_stall_deadline():
+                return min(time.monotonic() + max(self.read_timeout, poll_timeout), total_deadline)
+
+            stall_deadline = next_stall_deadline()
 
             def iter_lines():
                 if readline is None:
@@ -227,7 +263,11 @@ class OpenAICompatibleClient:
                     except socket.timeout:
                         if event.is_set():
                             raise GenerationCancelled("generation cancelled by caller")
-                        if time.monotonic() >= stall_deadline:
+                        now = time.monotonic()
+                        if now >= total_deadline:
+                            raise ProviderError("%s stream exceeded total timeout (%s seconds)" %
+                                                 (self.provider_name, self.timeout))
+                        if now >= stall_deadline:
                             raise ProviderError("%s stream stalled (read timeout: %s seconds)" %
                                                  (self.provider_name, self.read_timeout))
                         continue
@@ -238,6 +278,9 @@ class OpenAICompatibleClient:
             try:
                 for raw_line in iter_lines():
                     self._check_cancel(event)
+                    # Any received line proves the connection is alive; reset the
+                    # stall deadline (covers SSE comments, keep-alives, blanks).
+                    stall_deadline = next_stall_deadline()
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line or line.startswith(":") or not line.startswith("data:"):
                         continue
@@ -248,18 +291,28 @@ class OpenAICompatibleClient:
                         chunk = json.loads(data_text)
                     except json.JSONDecodeError as exc:
                         raise ProviderError("Invalid SSE JSON chunk: %s" % exc) from exc
+                    if isinstance(chunk, dict) and "error" in chunk and not chunk.get("choices"):
+                        detail = chunk.get("error")
+                        if isinstance(detail, dict):
+                            detail = detail.get("message", detail)
+                        raise ProviderError("%s stream error: %s" % (self.provider_name, detail))
                     choices = chunk.get("choices") or []
                     if not choices:
                         continue
-                    delta = choices[0].get("delta") or {}
+                    choice = choices[0]
+                    delta = choice.get("delta") or {}
                     piece = delta.get("content", "")
                     if isinstance(piece, list):
-                        piece = "".join(p.get("text", "") for p in piece if isinstance(p, dict))
+                        piece = "".join(p.get("text", "") for p in piece
+                                        if isinstance(p, dict) and p.get("type") in ("text", "output_text"))
                     if piece:
                         accumulated.append(piece)
-                        stall_deadline = time.monotonic() + max(self.read_timeout, poll_timeout)
                         if on_update:
                             on_update("".join(accumulated))
+                    finish = choice.get("finish_reason")
+                    if finish in ("content_filter", "error"):
+                        raise ProviderError("%s generation stopped: finish_reason=%s" %
+                                             (self.provider_name, finish))
             except socket.timeout as exc:
                 if event.is_set():
                     raise GenerationCancelled("generation cancelled by caller") from exc
@@ -314,31 +367,40 @@ class KoboldCPPClient(OpenAICompatibleClient):
             native_parameters=True)
         self._version_cache = None
         self._version_cache_at = 0.0
+        self._version_cache_expiry = 0.0
         self._version_lock = threading.Lock()
 
     def version_info(self, cache_seconds=30):
-        """Return a privacy-safe KoboldCpp version/capability snapshot, cached briefly."""
+        """Return a privacy-safe KoboldCpp version/capability snapshot, cached briefly.
+
+        Successful lookups are cached for ``cache_seconds``. A transient network
+        failure is cached only briefly (at most a couple of seconds) so a server
+        that is still starting up is not reported as unavailable for the full TTL
+        (avoids cache poisoning).
+        """
         now = time.monotonic()
         with self._version_lock:
-            if self._version_cache is not None and now - self._version_cache_at < cache_seconds:
+            if self._version_cache is not None and now < self._version_cache_expiry:
                 return dict(self._version_cache)
             parsed = urlsplit(self.base_url)
             path = parsed.path.rstrip("/")
-            if path.endswith("/v1"):
+            if path.lower().endswith("/v1"):
                 path = path[:-3]
             url = urlunsplit((parsed.scheme, parsed.netloc, path + "/api/extra/version", "", ""))
             result = {"available": False}
+            available = False
             response = None
             try:
                 request = urllib.request.Request(url, headers={"Accept": "application/json"})
                 response = urllib.request.urlopen(request, timeout=2)
-                payload = json.loads(response.read().decode("utf-8"))
+                payload = json.loads(self._cap_bytes(response.read()).decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise ValueError("version response must be an object")
                 version = payload.get("version")
                 if isinstance(version, (str, int, float)):
                     result["version"] = str(version)[:40]
                     result["available"] = True
+                    available = True
                 capabilities = {}
                 for key in ("llm", "vision", "audio", "transcribe", "tts", "embeddings",
                              "txt2img", "music", "websearch", "jinja", "mcp", "router",
@@ -358,6 +420,8 @@ class KoboldCPPClient(OpenAICompatibleClient):
                         response.close()
                     except Exception:
                         pass
+            ttl = cache_seconds if available else min(cache_seconds, 2.0)
             self._version_cache = result
             self._version_cache_at = now
+            self._version_cache_expiry = now + ttl
             return dict(result)

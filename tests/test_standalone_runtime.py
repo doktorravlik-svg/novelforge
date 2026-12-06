@@ -392,5 +392,63 @@ class StandaloneRuntimeTests(unittest.TestCase):
             self.assertIn("event_before_rotation", rotated.read_text(encoding="utf-8"))
             self.assertIn("event_after_rotation", path.read_text(encoding="utf-8"))
 
+    def test_stream_error_chunk_raises_provider_error(self):
+        from novelforge_runtime.koboldcpp_client import ProviderError
+        lines = [b'data: {"error": {"message": "Rate limit exceeded"}}\n']
+
+        class ErrorResponse(_Response):
+            def __iter__(self):
+                return iter(lines)
+
+        client = KoboldCPPClient()
+        with patch("urllib.request.urlopen", return_value=ErrorResponse(b"")):
+            with self.assertRaises(ProviderError):
+                client.chat([], "local-model", stream=True)
+
+    def test_finish_reason_content_filter_raises_provider_error(self):
+        from novelforge_runtime.koboldcpp_client import ProviderError
+        lines = [
+            b'data: {"choices":[{"delta":{"content":"partial"},"finish_reason":"content_filter"}]}\n',
+        ]
+
+        class FilteredResponse(_Response):
+            def __iter__(self):
+                return iter(lines)
+
+        client = KoboldCPPClient()
+        with patch("urllib.request.urlopen", return_value=FilteredResponse(b"")):
+            with self.assertRaises(ProviderError):
+                client.chat([], "local-model", stream=True)
+
+    def test_version_info_negative_cache_is_brief_and_v1_is_case_insensitive(self):
+        import time as _time
+        import urllib.error
+        client = KoboldCPPClient(base_url="http://127.0.0.1:5001/V1")
+        calls = []
+
+        def boom(*args, **kwargs):
+            calls.append(args)
+            raise urllib.error.URLError("down")
+
+        with patch("urllib.request.urlopen", side_effect=boom):
+            first = client.version_info()
+        self.assertFalse(first["available"])
+        # A transient failure must not be cached for the full 30s TTL.
+        self.assertLessEqual(client._version_cache_expiry - _time.monotonic(), 2.0)
+        # /V1 is stripped case-insensitively before building the version URL.
+        called_url = calls[0][0].full_url
+        self.assertTrue(called_url.endswith("/api/extra/version"))
+        self.assertNotIn("/V1/", called_url)
+
+    def test_response_size_is_capped(self):
+        from novelforge_runtime.koboldcpp_client import ProviderError
+        client = KoboldCPPClient()
+        client.MAX_RESPONSE_BYTES = 8
+        with patch("urllib.request.urlopen",
+                   return_value=_Response(b'{"choices":[]}')):
+            with self.assertRaises(ProviderError):
+                client.chat([], "local-model")
+
+
 if __name__ == "__main__":
     unittest.main()
