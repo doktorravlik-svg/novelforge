@@ -1,7 +1,8 @@
-"""NovelForge Runtime Adapter 0.1.9.
-Реализует Этап 1 плана: 8 P0-исправлений + сохранение events/INIT/SUMMARY.
-Инфраструктурный гейт: run_infra_tests() == 100%. Интеграции: run_integration_tests().
-НЕ ПРОГОНЯЛОСЬ при написании — запускайте тесты локально."""
+"""NovelForge Runtime Adapter (modular package: novelforge_adapter/).
+
+Детерминированное ядро целостности: sha256-проверки, триггеры БД, оптимистичная
+блокировка (state_version), строгий валидатор вывода. Актуальные версии — в
+SCHEMA_VERSION / ADAPTER_RELEASE ниже. Тесты: python -m pytest tests/ -q."""
 import re, os, json, hashlib, sqlite3, time, uuid, threading, importlib.util
 
 SCHEMA_VERSION = "0.1.15"
@@ -460,6 +461,10 @@ class SQLiteStore:
         if getattr(self._transaction_state, "active", False):
             try:
                 self.conn.rollback()
+            except sqlite3.Error:
+                # A failed ROLLBACK (e.g. no active transaction after a prior
+                # error) must not mask the caller's original exception.
+                pass
             finally:
                 self._transaction_state.active = False
                 self.lock.release()
