@@ -110,8 +110,13 @@ def delete_profile(path, name):
     file_path = Path(path).expanduser().resolve()
     if not file_path.is_file():
         raise ProfileError("custom profile does not exist")
-    data = json.loads(file_path.read_text(encoding="utf-8"))
-    profiles = data.get("profiles", {})
+    try:
+        data = json.loads(file_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ProfileError("cannot read profile file: %s" % exc) from exc
+    if not isinstance(data, dict) or not isinstance(data.get("profiles"), dict):
+        raise ProfileError("profile file must contain version=1 and a profiles object")
+    profiles = data["profiles"]
     if name not in profiles:
         raise ProfileError("custom profile does not exist: %s" % name)
     del profiles[name]

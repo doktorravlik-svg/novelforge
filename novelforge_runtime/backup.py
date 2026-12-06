@@ -51,8 +51,8 @@ def create_backup(database_path, destination_path):
         raise BackupError("source database does not exist: %s" % source)
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=destination.name + ".", suffix=".tmp", dir=str(destination.parent))
-    os.close(fd)
     try:
+        os.close(fd)
         _copy_database(source, temporary)
         validation = _validate(temporary)
         os.replace(temporary, destination)
@@ -78,8 +78,8 @@ def restore_backup(database_path, backup_path, keep_current=True):
     if Path(str(target) + "-wal").exists() or Path(str(target) + "-shm").exists():
         raise BackupError("close all NovelForge processes; SQLite sidecars prevent safe restore")
     fd, temporary = tempfile.mkstemp(prefix=target.name + ".restore.", suffix=".tmp", dir=str(target.parent))
-    os.close(fd)
     try:
+        os.close(fd)
         _copy_database(source, temporary)
         copied_validation = _validate(temporary)
         if copied_validation["schema_version"] != validation["schema_version"]:

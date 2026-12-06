@@ -5,7 +5,7 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from .agent_roles import AgentRoleRunner
 from novelforge_adapter.common import NotFoundError
@@ -13,7 +13,7 @@ from novelforge_adapter.common import NotFoundError
 _MAX_BODY = 2 * 1024 * 1024
 _WEB_DIR = Path(__file__).resolve().parent / "web"
 _UI_FILE = _WEB_DIR / "index.html"
-_STATIC_FILES = {"/app.js": ("app.js", "text/javascript; charset=utf-8"), "/modules/api.js": ("modules/api.js", "text/javascript; charset=utf-8"), "/modules/dom.js": ("modules/dom.js", "text/javascript; charset=utf-8"), "/modules/state.js": ("modules/state.js", "text/javascript; charset=utf-8"), "/modules/navigator.js": ("modules/navigator.js", "text/javascript; charset=utf-8"), "/modules/editor.js": ("modules/editor.js", "text/javascript; charset=utf-8"), "/modules/agents.js": ("modules/agents.js", "text/javascript; charset=utf-8"), "/modules/markdown.js": ("modules/markdown.js", "text/javascript; charset=utf-8"), "/modules/diagnostics-bootstrap.js": ("modules/diagnostics-bootstrap.js", "text/javascript; charset=utf-8"), "/vendor/marked-18.4.0.umd.js": ("vendor/marked-18.4.0.umd.js", "text/javascript; charset=utf-8"), "/vendor/purify-3.5.1.min.js": ("vendor/purify-3.5.1.min.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.umd.js": ("vendor/autumnnote.umd.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.css": ("vendor/autumnnote.css", "text/css; charset=utf-8"), "/vendor/uk.umd.js": ("vendor/uk.umd.js", "text/javascript; charset=utf-8"), "/diff.js": ("diff.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
+_STATIC_FILES = {"/app.js": ("app.js", "text/javascript; charset=utf-8"), "/modules/api.js": ("modules/api.js", "text/javascript; charset=utf-8"), "/modules/dom.js": ("modules/dom.js", "text/javascript; charset=utf-8"), "/modules/state.js": ("modules/state.js", "text/javascript; charset=utf-8"), "/modules/navigator.js": ("modules/navigator.js", "text/javascript; charset=utf-8"), "/modules/editor.js": ("modules/editor.js", "text/javascript; charset=utf-8"), "/modules/agents.js": ("modules/agents.js", "text/javascript; charset=utf-8"), "/modules/markdown.js": ("modules/markdown.js", "text/javascript; charset=utf-8"), "/modules/diagnostics-bootstrap.js": ("modules/diagnostics-bootstrap.js", "text/javascript; charset=utf-8"), "/modules/shortcuts.js": ("modules/shortcuts.js", "text/javascript; charset=utf-8"), "/vendor/marked-18.4.0.umd.js": ("vendor/marked-18.4.0.umd.js", "text/javascript; charset=utf-8"), "/vendor/purify-3.5.1.min.js": ("vendor/purify-3.5.1.min.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.umd.js": ("vendor/autumnnote.umd.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.css": ("vendor/autumnnote.css", "text/css; charset=utf-8"), "/vendor/uk.umd.js": ("vendor/uk.umd.js", "text/javascript; charset=utf-8"), "/diff.js": ("diff.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
 MAX_AGENT_ROLE_JOBS = 100
 MAX_CONCURRENT_AGENT_ROLE_JOBS = 8
 
@@ -41,6 +41,8 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "NovelForgeAuthoring/0.1"
+        # Per-connection read timeout (Slowloris / hung-client protection).
+        timeout = 30
 
         def log_message(self, _format, *_args):
             # Avoid logging prompts or manuscript text.
@@ -57,9 +59,13 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:")
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                # Client closed the connection (e.g. tab closed mid-generation); not an error.
+                pass
 
         def _read_json(self):
             try:
@@ -78,9 +84,14 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
             return value
 
         def _check_local_host(self):
-            host_header = self.headers.get("Host", "").lower()
-            if not (host_header.startswith("127.0.0.1:") or host_header.startswith("localhost:")
-                    or host_header.startswith("[::1]:") or host_header in ("127.0.0.1", "localhost", "[::1]")):
+            host_header = self.headers.get("Host", "")
+            try:
+                parsed_host = urlsplit("//" + host_header)
+                host_ok = (parsed_host.hostname in ("127.0.0.1", "localhost", "::1")
+                           and parsed_host.username is None and parsed_host.password is None)
+            except ValueError:
+                host_ok = False
+            if not host_ok:
                 self._send(403, {"ok": False, "error": "local Host header required"})
                 return False
             origin = self.headers.get("Origin")
@@ -133,7 +144,10 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         provider_status = {"ok": False, "error": str(exc)}
                     provider_name = getattr(runtime.client, "provider_name", "custom")
                     if provider_name == "koboldcpp" and hasattr(runtime.client, "version_info"):
-                        version_info = runtime.client.version_info()
+                        try:
+                            version_info = runtime.client.version_info()
+                        except Exception as exc:
+                            version_info = {"available": False, "error_type": type(exc).__name__}
                         provider_status["version_info"] = version_info
                     else:
                         version_info = {}
@@ -159,7 +173,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                 elif parsed.path == "/api/agent-reports":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     role_id = (query.get("role_id") or [None])[0]
-                    limit = int((query.get("limit") or ["50"])[0])
+                    limit = max(1, min(int((query.get("limit") or ["50"])[0]), 500))
                     if not branch_uid:
                         raise ValueError("branch_uid is required")
                     self._send(200, {"ok": True, "reports": adapter.list_agent_reports(
@@ -275,7 +289,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     object_type = (query.get("target_type") or [""])[0]
                     target_uid = (query.get("target_uid") or [""])[0]
                     mode = (query.get("mode") or ["Universal"])[0]
-                    budget = int((query.get("budget") or ["6000"])[0])
+                    budget = max(1, min(int((query.get("budget") or ["6000"])[0]), 100000))
                     include_notes = (query.get("include_notes") or ["1"])[0] == "1"
                     include_beats = (query.get("include_beats") or ["0"])[0] == "1"
                     context = runtime._build_context(branch_uid, mode, "context_preview",
@@ -359,9 +373,14 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         parent_uid=data.get("parent_uid") or None)
                     self._send(201, {"ok": True, "object": result})
                 elif self.path == "/api/documents":
+                    branch_uid = data.get("branch_uid")
+                    title = data.get("title") or ""
+                    if not isinstance(branch_uid, str) or not branch_uid.strip():
+                        raise ValueError("branch_uid is required")
+                    if not isinstance(title, str):
+                        raise ValueError("title must be text")
                     result = adapter.create_freeform_document(
-                        data.get("branch_uid", ""), title=data.get("title", ""),
-                        actor="standalone_ui")
+                        branch_uid, title=title, actor="standalone_ui")
                     self._send(201, {"ok": True, "document": result})
                 elif self.path == "/api/writing/save":
                     branch_uid = data.get("branch_uid")
@@ -400,19 +419,14 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     if not isinstance(request_uid, str) or not request_uid.strip():
                         raise ValueError("request_uid is required")
                     with agent_report_cache_lock:
-                        cached = agent_report_cache.get(request_uid)
+                        cached = agent_report_cache.pop(request_uid, None)
                         if cached is not None and time.monotonic() - cached[0] > 1800:
-                            agent_report_cache.pop(request_uid, None)
                             cached = None
                     if cached is None:
                         raise ValueError("no unexpired server-generated report for request_uid")
-                    report = cached[1]
-                    saved = adapter.save_agent_report(report)
-                    with agent_report_cache_lock:
-                        cached = agent_report_cache.get(request_uid)
-                        if cached is not None:
-                            cached[1]["persisted"] = True
-                            cached[1]["report_uid"] = saved["report_uid"]
+                    if cached[1].get("persisted"):
+                        raise ValueError("report already saved")
+                    saved = adapter.save_agent_report(cached[1])
                     self._send(201, {"ok": True, "report": saved})
                 elif self.path == "/api/agent-roles/cancel":
                     request_uid = data.get("request_uid")

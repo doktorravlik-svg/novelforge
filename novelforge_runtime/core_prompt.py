@@ -17,7 +17,14 @@ def build_core_prompt(core_source, mode=None):
     else:
         with open(core_source, "r", encoding="utf-8") as stream:
             core = json.load(stream)
-    prompts = {item["identifier"]: item for item in core["prompts"]}
+    raw_prompts = core.get("prompts")
+    if not isinstance(raw_prompts, list):
+        raise ValueError("Core prompt JSON must contain a 'prompts' list")
+    prompts = {}
+    for item in raw_prompts:
+        if not isinstance(item, dict) or not isinstance(item.get("identifier"), str):
+            raise ValueError("each core prompt must be an object with an identifier")
+        prompts[item["identifier"]] = item
     if mode is not None and mode not in MODE_PROMPT_IDS:
         raise ValueError("Unsupported NovelForge mode: %s" % mode)
     selected_id = MODE_PROMPT_IDS.get(mode) if mode else None
@@ -32,7 +39,7 @@ def build_core_prompt(core_source, mode=None):
         if prompt is None:
             raise ValueError("Core prompt_order references missing module: %s" % identifier)
         if identifier.startswith("mode_"):
-            if selected_id == identifier or (selected_id is None and entry.get("enabled", prompt["enabled"])):
+            if selected_id == identifier or (selected_id is None and entry.get("enabled", prompt["enabled"]) and prompt["enabled"]):
                 output.append(prompt["content"])
         elif entry.get("enabled", prompt["enabled"]) and prompt["enabled"]:
             output.append(prompt["content"])

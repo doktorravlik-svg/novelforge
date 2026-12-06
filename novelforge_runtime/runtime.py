@@ -71,6 +71,8 @@ class NovelForgeRuntime:
             raise ValueError("mode must be Novel, Co-writer, Universal or RP")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("generation prompt must not be empty")
+        if participants is not None and not isinstance(participants, (list, tuple)):
+            raise ValueError("participants must be a list of strings")
         if mode == "RP":
             target_type = "rp"
             if selected_draft_uid is not None or parent_draft_uid is not None:
@@ -140,7 +142,8 @@ class NovelForgeRuntime:
         if profile_override is not None:
             if not isinstance(profile_override, dict):
                 raise ValueError("profile_override must be an object")
-            unknown_profile_fields = set(profile_override) - set(effective_profile)
+            allowed_profile_fields = set(effective_profile) | {"presence_penalty", "frequency_penalty", "stop", "seed"}
+            unknown_profile_fields = set(profile_override) - allowed_profile_fields
             if unknown_profile_fields:
                 raise ValueError("unsupported profile override fields: " + ", ".join(sorted(unknown_profile_fields)))
             effective_profile.update(profile_override)
@@ -175,7 +178,7 @@ class NovelForgeRuntime:
                     parent_draft_uid=parent_draft_uid or selected_draft_uid,
                     reason="NovelForge Runtime generation", capture_fidelity=capture_fidelity,
                     generation_metadata={"provider":provider_name,"model":self.model,
-                        "profile":self.profile,"stream":bool(stream),
+                        "profile":effective_profile,"stream":bool(stream),
                         "api_base":getattr(self.client,"base_url",None),
                         "selected_draft_uid":selected_draft_uid, "agent_role":agent_role})
         except Exception as exc:

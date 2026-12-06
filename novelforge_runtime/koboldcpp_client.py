@@ -71,7 +71,7 @@ class OpenAICompatibleClient:
         request = urllib.request.Request(self.base_url + self.models_path, headers=headers, method="GET")
         try:
             with urllib.request.urlopen(request, timeout=min(self.connect_timeout, 15)) as response:
-                data = json.loads(self._cap_bytes(response.read()).decode("utf-8"))
+                data = json.loads(self._read_capped(response).decode("utf-8"))
                 http_status = getattr(response, "status", 200)
             if self.diagnostics is not None:
                 self.diagnostics.record("provider_health_passed", provider=self.provider_name,
@@ -171,6 +171,15 @@ class OpenAICompatibleClient:
             raise ProviderError("%s response exceeded %d bytes" %
                                  (self.provider_name, self.MAX_RESPONSE_BYTES))
         return data
+
+    def _read_capped(self, response):
+        # Read at most MAX_RESPONSE_BYTES+1 so an oversized body is rejected
+        # before it is fully buffered. Fall back for readers without a size arg.
+        try:
+            data = response.read(self.MAX_RESPONSE_BYTES + 1)
+        except TypeError:
+            data = response.read()
+        return self._cap_bytes(data)
 
     def chat(self, messages, model, profile=None, stream=False, on_update=None,
              cancel_event=None, request_uid=None):
@@ -393,7 +402,7 @@ class KoboldCPPClient(OpenAICompatibleClient):
             try:
                 request = urllib.request.Request(url, headers={"Accept": "application/json"})
                 response = urllib.request.urlopen(request, timeout=2)
-                payload = json.loads(self._cap_bytes(response.read()).decode("utf-8"))
+                payload = json.loads(self._read_capped(response).decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise ValueError("version response must be an object")
                 version = payload.get("version")

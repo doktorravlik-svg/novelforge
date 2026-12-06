@@ -48,11 +48,16 @@ def load_provider_config(path=None, selected=None, environ=None):
     headers=cfg.get("headers",{})
     if not isinstance(headers,dict) or not all(isinstance(k,str) and isinstance(v,str) for k,v in headers.items()):
         raise ProviderConfigError("provider headers must be a string-to-string object")
+    def _to_float(value, label):
+        try:
+            return float(value)
+        except (TypeError, ValueError) as exc:
+            raise ProviderConfigError("provider %s %s must be a number" % (provider_id, label)) from exc
     return {"id":provider_id,"type":kind,"base_url":base_url.rstrip("/"),"model":model,
         "api_key":environ.get(key_env,"") if key_env else environ.get("NOVELFORGE_API_KEY",""),
-        "connect_timeout":float(cfg.get("connect_timeout",environ.get("NOVELFORGE_CONNECT_TIMEOUT","10"))),
-        "read_timeout":float(cfg.get("read_timeout",environ.get("NOVELFORGE_READ_TIMEOUT","180"))),
-        "timeout":float(cfg.get("timeout",environ.get("NOVELFORGE_REQUEST_TIMEOUT","600"))),
+        "connect_timeout":_to_float(cfg.get("connect_timeout",environ.get("NOVELFORGE_CONNECT_TIMEOUT","10")),"connect_timeout"),
+        "read_timeout":_to_float(cfg.get("read_timeout",environ.get("NOVELFORGE_READ_TIMEOUT","180")),"read_timeout"),
+        "timeout":_to_float(cfg.get("timeout",environ.get("NOVELFORGE_REQUEST_TIMEOUT","600")),"timeout"),
         "native_parameters":bool(cfg.get("native_parameters",False)),"headers":headers,
         "chat_path":cfg.get("chat_path","/chat/completions"),"models_path":cfg.get("models_path","/models")}
 
