@@ -48,7 +48,7 @@ class AgentReportPersistenceTests(unittest.TestCase):
 
     def test_schema_version_and_immutable_table_exist(self):
         self.assertEqual(self.adapter.db.query(
-            "SELECT value FROM meta WHERE key='schema_version'")[0]["value"], "0.1.12")
+            "SELECT value FROM meta WHERE key='schema_version'")[0]["value"], "0.1.14")
         names = {row["name"] for row in self.adapter.db.query(
             "SELECT name FROM sqlite_master WHERE type='trigger'")}
         self.assertIn("trg_agent_reports_immutable_update", names)
@@ -131,7 +131,7 @@ class AgentReportPersistenceTests(unittest.TestCase):
         connection.close()
         self.adapter = Adapter(self.path, REGISTRY)
         self.assertEqual(self.adapter.db.query(
-            "SELECT value FROM meta WHERE key='schema_version'")[0]["value"], "0.1.12")
+            "SELECT value FROM meta WHERE key='schema_version'")[0]["value"], "0.1.14")
         self.assertIn("agent_reports", {row["name"] for row in self.adapter.db.query(
             "SELECT name FROM sqlite_master WHERE type='table'")})
 

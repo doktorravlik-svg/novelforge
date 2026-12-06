@@ -14,11 +14,13 @@ from .canon_proposals import CanonProposalMixin
 from .continuity_review import DeclaredContinuityMixin
 from .editorial_review import EditorialReviewMixin
 from .agent_reports import AgentReportMixin
+from .search import SearchMixin
 
 
 class Adapter(SchemaMixin, BranchMixin, DraftMixin, LedgerMixin, LifecycleMixin,
               OrchestrationMixin, FreeformMixin, CandidateMixin, ContextMixin,
-              WritingMixin, CanonProposalMixin, DeclaredContinuityMixin, EditorialReviewMixin, AgentReportMixin):
+              WritingMixin, CanonProposalMixin, DeclaredContinuityMixin, EditorialReviewMixin, AgentReportMixin,
+              SearchMixin):
     def __init__(self, db_path, registry_dict, pov_mode="limited"):
         self.db = SQLiteStore(db_path)
         self.registry = FieldRegistry(registry_dict)

@@ -212,11 +212,13 @@ class FreeformMixin:
                 old_hash = old[0]["content_hash"]
             self.db.exec("UPDATE writing_freeform_drafts SET status='accepted',accepted_at=? WHERE draft_uid=?",
                          (now_ts(),draft_uid))
-            if old_uid:
-                self.db.exec("UPDATE writing_freeform_drafts SET status='archived' WHERE draft_uid=?",(old_uid,))
+            # Move the accepted pointer before archiving the previous version so the
+            # status-transition trigger never sees the currently accepted draft archived.
             self.db.exec("UPDATE writing_freeform_state SET accepted_draft_uid=?,status='accepted',updated_at=? "
                          "WHERE branch_uid=? AND document_uid=?",
                          (draft_uid,now_ts(),branch_uid,document_uid))
+            if old_uid:
+                self.db.exec("UPDATE writing_freeform_drafts SET status='archived' WHERE draft_uid=?",(old_uid,))
             self.db.exec("INSERT INTO writing_freeform_audit "
                 "(audit_uid,branch_uid,document_uid,draft_uid,action,before_hash,after_hash,reason,actor,"
                 "source_message_uid,source_swipe_uid,source_revision,created_at) "

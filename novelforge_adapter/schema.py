@@ -58,6 +58,8 @@ class SchemaMixin:
                 ("0.1.10", self._mig_0110),
                 ("0.1.11", self._mig_0111),
                 ("0.1.12", self._mig_0112),
+                ("0.1.13", self._mig_0113),
+                ("0.1.14", self._mig_0114),
             ]
             for ver, fn in steps:
                 if prev is None or self._ver_tuple(prev) < self._ver_tuple(ver):
@@ -410,7 +412,9 @@ class SchemaMixin:
                            "scene_state","message_revisions","branch_snapshots",
                             "writing_projects","writing_series","writing_books","writing_arcs",
                             "writing_chapters","writing_scenes","writing_object_state","writing_scene_notes","writing_scene_beats",
-                            "writing_scene_drafts","writing_chapter_drafts","writing_audit","writing_canon_proposals","writing_canon_proposal_audit","agent_reports"}
+                            "writing_scene_drafts","writing_chapter_drafts","writing_audit","writing_canon_proposals","writing_canon_proposal_audit","agent_reports",
+                            "writing_freeform_documents","writing_freeform_drafts","writing_freeform_state","writing_freeform_audit",
+                            "fts_narrative"}
         present = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required_tables - present
         if missing:
@@ -447,6 +451,10 @@ class SchemaMixin:
             "writing_canon_proposals": {"proposal_uid","branch_uid","target_type","target_uid","source_draft_uid","source_hash","proposed_record","rationale","status","created_by","created_at","reviewed_by","review_reason","reviewed_at","applied_record_uid","applied_at"},
             "writing_canon_proposal_audit": {"audit_uid","proposal_uid","branch_uid","action","actor","reason","created_at"},
             "agent_reports": {"report_uid","branch_uid","role_id","provider","model","request_uid","branch_state_version","target_type","target_uid","source_draft_uid","source_version_no","source_content_hash","prompt_text","prompt_hash","context_source_refs","context_stats","report_text","report_hash","created_at"},
+            "writing_freeform_documents": {"document_uid","story_uid","title","metadata","created_at","updated_at"},
+            "writing_freeform_drafts": {"draft_uid","branch_uid","document_uid","version_no","content","content_hash","status","source_type","source_message_uid","source_swipe_uid","source_revision","parent_draft_uid","reason","metadata","created_at","accepted_at"},
+            "writing_freeform_state": {"branch_uid","document_uid","status","accepted_draft_uid","metadata","updated_at"},
+            "writing_freeform_audit": {"audit_uid","branch_uid","document_uid","draft_uid","action","before_hash","after_hash","reason","actor","source_message_uid","source_swipe_uid","source_revision","is_baseline","created_at"},
         }
         for table, need in required_cols.items():
             have = {r["name"] for r in self.db.query("PRAGMA table_info(%s)" % table)}
@@ -481,7 +489,16 @@ class SchemaMixin:
                              "trg_writing_accept_scene_update","trg_writing_accept_chapter_update",
                              "trg_writing_audit_owner_insert","trg_scene_draft_status_transition","trg_chapter_draft_status_transition",
                              "trg_writing_audit_immutable_update",
-                             "trg_writing_audit_immutable_delete","trg_agent_reports_immutable_update","trg_agent_reports_immutable_delete","trg_canon_proposal_immutable","trg_canon_proposal_status","trg_canon_proposal_no_delete","trg_canon_proposal_audit_immutable_update","trg_canon_proposal_audit_immutable_delete"}
+                             "trg_writing_audit_immutable_delete","trg_agent_reports_immutable_update","trg_agent_reports_immutable_delete","trg_canon_proposal_immutable","trg_canon_proposal_status","trg_canon_proposal_no_delete","trg_canon_proposal_audit_immutable_update","trg_canon_proposal_audit_immutable_delete",
+                             "trg_freeform_draft_owner_insert","trg_freeform_state_owner_insert","trg_freeform_draft_immutable",
+                             "trg_freeform_audit_immutable_update","trg_freeform_audit_immutable_delete",
+                             "trg_freeform_draft_no_delete","trg_freeform_draft_status_transition",
+                             "trg_writing_accept_freeform_insert","trg_writing_accept_freeform_update",
+                             "trg_fts_scene_draft_insert","trg_fts_scene_draft_update",
+                             "trg_fts_chapter_draft_insert","trg_fts_chapter_draft_update",
+                             "trg_fts_freeform_draft_insert","trg_fts_freeform_draft_update",
+                             "trg_fts_scene_note_insert","trg_fts_scene_note_update",
+                             "trg_fts_ledger_insert","trg_fts_ledger_update"}
         triggers = {r["name"] for r in self.db.query("SELECT name FROM sqlite_master WHERE type='trigger'")}
         if required_triggers - triggers:
             raise StorageError("missing writing ownership triggers: " + ",".join(sorted(required_triggers - triggers)))
@@ -674,3 +691,142 @@ class SchemaMixin:
         ]
         for statement in statements:
             self.db.exec(statement)
+
+    def _mig_0113(self):
+        """Bring Freeform drafts to parity with scene/chapter drafts (defense-in-depth).
+
+        Adds no-delete, a strict status machine and accepted-pointer validation so
+        freeform candidates cannot be deleted or accepted from a rejected state and
+        the accepted pointer always resolves to an accepted draft.
+        """
+        statements = [
+            """CREATE TRIGGER IF NOT EXISTS trg_freeform_draft_no_delete BEFORE DELETE ON writing_freeform_drafts
+               BEGIN SELECT RAISE(ABORT,'freeform draft versions cannot be deleted'); END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_freeform_draft_status_transition BEFORE UPDATE OF status ON writing_freeform_drafts
+               WHEN NEW.status<>OLD.status BEGIN
+               SELECT CASE WHEN NOT ((OLD.status='candidate' AND NEW.status IN ('review','accepted','rejected'))
+                   OR (OLD.status='review' AND NEW.status IN ('accepted','rejected'))
+                   OR (OLD.status='accepted' AND NEW.status='archived'))
+                   THEN RAISE(ABORT,'invalid freeform draft status transition') END;
+               SELECT CASE WHEN NEW.status='archived' AND EXISTS
+                   (SELECT 1 FROM writing_freeform_state WHERE accepted_draft_uid=OLD.draft_uid)
+                   THEN RAISE(ABORT,'cannot archive the currently accepted freeform draft') END;
+               SELECT CASE WHEN NEW.status='accepted' AND NEW.accepted_at IS NULL
+                   THEN RAISE(ABORT,'accepted freeform draft requires accepted_at') END;
+               END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_writing_accept_freeform_insert BEFORE INSERT ON writing_freeform_state
+               WHEN NEW.accepted_draft_uid IS NOT NULL BEGIN
+               SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_freeform_drafts d WHERE d.branch_uid=NEW.branch_uid
+                   AND d.document_uid=NEW.document_uid AND d.draft_uid=NEW.accepted_draft_uid AND d.status='accepted')
+               THEN RAISE(ABORT,'accepted freeform draft pointer mismatch') END; END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_writing_accept_freeform_update BEFORE UPDATE OF accepted_draft_uid,branch_uid,document_uid
+               ON writing_freeform_state WHEN NEW.accepted_draft_uid IS NOT NULL BEGIN
+               SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM writing_freeform_drafts d WHERE d.branch_uid=NEW.branch_uid
+                   AND d.document_uid=NEW.document_uid AND d.draft_uid=NEW.accepted_draft_uid AND d.status='accepted')
+               THEN RAISE(ABORT,'accepted freeform draft pointer mismatch') END; END""",
+        ]
+        for statement in statements:
+            self.db.exec(statement)
+
+    def _mig_0114(self):
+        """Full-text narrative index (FTS5) with branch/lifecycle-scoped sync triggers.
+
+        The index is derived state: it never participates in integrity hashing and
+        its triggers only touch fts_narrative, never branches.state_version. POV ACL
+        is enforced at query time in SearchMixin, not in SQL.
+        """
+        statements = [
+            """CREATE VIRTUAL TABLE IF NOT EXISTS fts_narrative USING fts5(
+                branch_uid UNINDEXED,
+                source_kind UNINDEXED,
+                source_uid UNINDEXED,
+                parent_uid UNINDEXED,
+                title,
+                body,
+                tokenize = 'unicode61 remove_diacritics 2'
+            )""",
+            # scene drafts
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_scene_draft_insert AFTER INSERT ON writing_scene_drafts
+               WHEN NEW.status='accepted' BEGIN
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               VALUES(NEW.branch_uid,'scene_draft',NEW.draft_uid,NEW.scene_uid,'',NEW.content);
+               END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_scene_draft_update AFTER UPDATE OF status ON writing_scene_drafts
+               WHEN NEW.status='accepted' OR OLD.status='accepted' BEGIN
+               DELETE FROM fts_narrative WHERE source_kind='scene_draft' AND source_uid=NEW.draft_uid;
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               SELECT NEW.branch_uid,'scene_draft',NEW.draft_uid,NEW.scene_uid,'',NEW.content
+               WHERE NEW.status='accepted';
+               END""",
+            # chapter drafts
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_chapter_draft_insert AFTER INSERT ON writing_chapter_drafts
+               WHEN NEW.status='accepted' BEGIN
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               VALUES(NEW.branch_uid,'chapter_draft',NEW.draft_uid,NEW.chapter_uid,'',NEW.content);
+               END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_chapter_draft_update AFTER UPDATE OF status ON writing_chapter_drafts
+               WHEN NEW.status='accepted' OR OLD.status='accepted' BEGIN
+               DELETE FROM fts_narrative WHERE source_kind='chapter_draft' AND source_uid=NEW.draft_uid;
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               SELECT NEW.branch_uid,'chapter_draft',NEW.draft_uid,NEW.chapter_uid,'',NEW.content
+               WHERE NEW.status='accepted';
+               END""",
+            # freeform drafts
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_freeform_draft_insert AFTER INSERT ON writing_freeform_drafts
+               WHEN NEW.status='accepted' BEGIN
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               VALUES(NEW.branch_uid,'freeform_draft',NEW.draft_uid,NEW.document_uid,'',NEW.content);
+               END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_freeform_draft_update AFTER UPDATE OF status ON writing_freeform_drafts
+               WHEN NEW.status='accepted' OR OLD.status='accepted' BEGIN
+               DELETE FROM fts_narrative WHERE source_kind='freeform_draft' AND source_uid=NEW.draft_uid;
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               SELECT NEW.branch_uid,'freeform_draft',NEW.draft_uid,NEW.document_uid,'',NEW.content
+               WHERE NEW.status='accepted';
+               END""",
+            # scene notes
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_scene_note_insert AFTER INSERT ON writing_scene_notes
+               WHEN NEW.lifecycle_state='active' BEGIN
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               VALUES(NEW.branch_uid,'scene_note',NEW.note_uid,NEW.scene_uid,NEW.note_type,NEW.content);
+               END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_scene_note_update AFTER UPDATE OF lifecycle_state,content ON writing_scene_notes
+               BEGIN
+               DELETE FROM fts_narrative WHERE source_kind='scene_note' AND source_uid=NEW.note_uid;
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               SELECT NEW.branch_uid,'scene_note',NEW.note_uid,NEW.scene_uid,NEW.note_type,NEW.content
+               WHERE NEW.lifecycle_state='active';
+               END""",
+            # ledger
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_ledger_insert AFTER INSERT ON ledger
+               WHEN NEW.lifecycle_state='active' AND NEW.assertion_status='active' BEGIN
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               VALUES(NEW.branch_uid,'ledger',NEW.record_uid,NEW.rec_type,NEW.field_path,NEW.now_value);
+               END""",
+            """CREATE TRIGGER IF NOT EXISTS trg_fts_ledger_update AFTER UPDATE OF lifecycle_state,assertion_status,now_value ON ledger
+               BEGIN
+               DELETE FROM fts_narrative WHERE source_kind='ledger' AND source_uid=NEW.record_uid;
+               INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body)
+               SELECT NEW.branch_uid,'ledger',NEW.record_uid,NEW.rec_type,NEW.field_path,NEW.now_value
+               WHERE NEW.lifecycle_state='active' AND NEW.assertion_status='active';
+               END""",
+        ]
+        for statement in statements:
+            self.db.exec(statement)
+        # One-time backfill so existing databases get a populated index.
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'scene_draft',draft_uid,scene_uid,'',content FROM writing_scene_drafts WHERE status='accepted'")
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'chapter_draft',draft_uid,chapter_uid,'',content FROM writing_chapter_drafts WHERE status='accepted'")
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'freeform_draft',draft_uid,document_uid,'',content FROM writing_freeform_drafts WHERE status='accepted'")
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'scene_note',note_uid,scene_uid,note_type,content FROM writing_scene_notes WHERE lifecycle_state='active'")
+        self.db.exec(
+            "INSERT INTO fts_narrative(branch_uid,source_kind,source_uid,parent_uid,title,body) "
+            "SELECT branch_uid,'ledger',record_uid,rec_type,field_path,now_value FROM ledger "
+            "WHERE lifecycle_state='active' AND assertion_status='active'")
