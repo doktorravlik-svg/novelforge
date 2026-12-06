@@ -5,6 +5,7 @@ This mixin only reads it and enforces the three-axis KnowledgeAccessController
 so a limited-POV query never leaks secret/knowledge/clue records.
 """
 from .common import *
+from .morphology import tokenize_narrative, stem_narrative_token
 
 
 def _load_simplemma():
@@ -19,40 +20,42 @@ def _load_simplemma():
 class SearchMixin:
     @staticmethod
     def _fts_query(query, lang=None):
-        """Turn arbitrary user text into a safe, language-agnostic FTS5 query.
+        """Build a safe, language-agnostic FTS5 query with zero-dependency stemming.
 
-        Each whitespace-separated token is wrapped in double quotes (internal
-        quotes doubled) so FTS5 metacharacters (", *, NEAR, OR, -, parentheses)
-        are treated literally and cannot raise a syntax error.
+        Tokens are produced by the script-aware tokenizer (hyphens/apostrophes
+        preserved), then reduced to a conservative stem (Snowball-style RV + affix
+        stripping for ru/uk, small suffix stemmer for en). Each token becomes an
+        exact-form OR stem-prefix clause so both the surface form and all word
+        forms sharing the stem match, with the exact form available for BM25.
 
-        Tokens of length >= 3 get a trailing ``*`` (prefix match). This is a
-        library-free way to match word forms across languages (Russian cases,
-        English -ing/-s, etc.).
-
-        Optional morphology: if ``simplemma`` is installed and ``lang`` is given,
-        each token is first reduced to its lemma (query-time only, the index keeps
-        raw text) so a prefix on the lemma matches forms whose surface prefix
-        diverges (e.g. "меча" -> "меч"* matches "мечом"). Without simplemma the
-        behaviour is unchanged (pure prefix), so the dependency stays optional.
+        If ``simplemma`` is installed and ``lang`` is given, it overrides the
+        built-in stemmer (query-time only; the index keeps raw text). Without it
+        the module stays fully self-contained.
         """
-        tokens = [t for t in str(query or "").split() if t]
+        tokens = tokenize_narrative(query)
         if not tokens:
             return ""
         lemma = _load_simplemma()
-        parts = []
-        for token in tokens:
-            base = token
+        clauses = []
+        for raw in tokens:
+            token = raw.lower()
+            esc_token = token.replace('"', '""')
+            if len(token) < 3:
+                clauses.append('"' + esc_token + '"')
+                continue
             if lemma is not None and lang:
                 try:
-                    base = lemma.lemmatize(token, lang=lang) or token
+                    stem = lemma.lemmatize(token, lang=lang) or token
                 except Exception:
-                    base = token
-            safe = base.replace('"', '""')
-            if len(base) >= 3:
-                parts.append('"' + safe + '"*')
+                    stem = stem_narrative_token(token)
             else:
-                parts.append('"' + safe + '"')
-        return " ".join(parts)
+                stem = stem_narrative_token(token)
+            esc_stem = stem.replace('"', '""')
+            if stem != token:
+                clauses.append('("' + esc_token + '" OR "' + esc_stem + '"*)')
+            else:
+                clauses.append('"' + esc_token + '"*')
+        return " AND ".join(clauses)
 
     def search_narrative(self, branch_uid, query, pov_char=None, participants=None,
                          kinds=None, limit=20, lang=None):
