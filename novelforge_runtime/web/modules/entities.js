@@ -33,7 +33,7 @@ export function createEntityFeature(deps) {
     const refs = (entity.source_refs || []).length;
     pop.innerHTML = '<div class="topline"><b>' + esc(entity.label || entity.id) + '</b><span class="pill">' + esc(entity.kind || "entity") + '</span></div>'
       + '<p class="muted">' + esc(entity.id) + '</p>'
-      + '<p class="muted">' + refs + ' declaration reference(s)</p>';
+      + '<p class="muted">' + refs + ' ' + (window.NF_I18N?.t('entity.popover.references') || 'declaration reference(s)') + '</p>';
     pop.hidden = false;
     const w = pop.offsetWidth || 260, h = pop.offsetHeight || 120;
     pop.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + "px";
