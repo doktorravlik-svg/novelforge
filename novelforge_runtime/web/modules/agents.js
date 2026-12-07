@@ -226,7 +226,7 @@ export function createAgentFeature(deps) {
         const before = step.role === "writer" ? (await api("/api/drafts?branch_uid=" + encodeURIComponent(runBranch) + "&target_type=" + encodeURIComponent(runType) + "&target_uid=" + encodeURIComponent(runTarget))).drafts || [] : [];
         if (!isNavigationContextCurrent(state, runContext)) throw new Error("Pipeline context changed; old branch output was discarded");
         const result = await runPipelineStep(step.role, prompt, candidateUid, runBranch, runType, runTarget, job => {
-          if (job.phase === "generating") step.detail = "Receiving provider output… (" + (job.progress_chars || 0) + " chars)";
+          if (job.phase === "generating") step.detail = window.NF_I18N?.t("agents.receivingOutput") || "Receiving provider output… (" + (job.progress_chars || 0) + " chars)";
           pipelineStepMarkup(steps);
         });
         if (!isNavigationContextCurrent(state, runContext) || state.pipelineCancelRequested) throw new Error("Pipeline context changed or cancellation requested; output was discarded");

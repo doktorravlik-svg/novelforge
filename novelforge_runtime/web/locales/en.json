@@ -591,7 +591,8 @@
     "preparingContext": "Preparing context and waiting for provider…",
     "pipelineCompleted": "Pipeline completed — review the Candidate and reports before accepting anything",
     "pipelineAlreadyRunning": "A pipeline is already running; wait or cancel it first",
-    "selectFreeformFirst": "Select a Freeform document, Chapter or Scene first"
+    "selectFreeformFirst": "Select a Freeform document, Chapter or Scene first",
+    "receivingOutput": "Receiving provider output… ("
   },
   "status": {
     "adapterReady": "Adapter ready",
