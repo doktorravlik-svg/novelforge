@@ -264,8 +264,10 @@
           "cancel": "Cancel role",
           "saveReport": "Save report",
           "progressLabel": "Preparing role…",
-          "progressCount": "{count} chars"
-        }
+          "progressCount": "{count} chars",
+          "empty": "Select a branch and target, then run a role."
+        },
+        "hint": "Run one specialist at a time. Writer creates a Candidate; review roles return reports only and never modify the manuscript or Canon."
       },
       "reports": {
         "title": "Saved Agent Reports",
@@ -287,7 +289,8 @@
     "candidates": {
       "title": "Candidates",
       "count": "{count, plural, one {# version} other {# versions}}",
-      "empty": "Select a document to view its Candidates."
+      "empty": "Select a document to view its Candidates.",
+      "countZero": "0 versions"
     },
     "checks": {
       "timeline": {
@@ -603,7 +606,9 @@
     "document": "Document",
     "canon": "Canon",
     "openEditor": "Open Editor",
-    "open": "Open"
+    "open": "Open",
+    "placeholder": "Search scenes and commands…",
+    "footerHint": "Esc to close · ↑ ↓ to navigate · Enter to run"
   },
   "continuity": {},
   "forms": {
