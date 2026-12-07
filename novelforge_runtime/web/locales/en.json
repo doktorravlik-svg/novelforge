@@ -98,7 +98,12 @@
     "generating": "Generating…",
     "ready": "ready",
     "databaseChecking": "Database: local SQLite · checking inference provider…",
-    "untitledManuscript": "Untitled manuscript"
+    "untitledManuscript": "Untitled manuscript",
+    "editorPlaceholder": "Select a Candidate to inspect or edit its text…",
+    "editorUnavailable": "Editor unavailable: ",
+    "koboldCppVersion": " · KoboldCpp v",
+    "sendingTestRequest": "Sending a minimal test request…",
+    "emptyResponse": "empty response"
   },
   "navigator": {
     "branches": {

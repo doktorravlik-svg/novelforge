@@ -98,7 +98,12 @@
     "generating": "Генерация…",
     "ready": "готово",
     "databaseChecking": "База: локальная SQLite · проверка провайдера инференса…",
-    "untitledManuscript": "Безымянная рукопись"
+    "untitledManuscript": "Безымянная рукопись",
+    "editorPlaceholder": "Выберите кандидата для просмотра или редактирования текста…",
+    "editorUnavailable": "Редактор недоступен: ",
+    "koboldCppVersion": " · KoboldCpp v",
+    "sendingTestRequest": "Отправка минимального тестового запроса…",
+    "emptyResponse": "пустой ответ"
   },
   "navigator": {
     "branches": {
