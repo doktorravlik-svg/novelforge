@@ -1,16 +1,19 @@
 // i18n module: loads locale JSON and provides t(key, params) + pluralization.
+// Auto-discovers available locales from /api/locales; no hard-coded list.
 export async function createI18n(deps) {
   const { $, state } = deps;
-  const locales = { en: null, ru: null };
-  let currentLang = "ru"; // default for Russian prose project
+  const locales = new Map();
+  let currentLang = "ru";
+  let availableLocales = [];
 
   async function loadLocale(lang) {
-    if (locales[lang]) return locales[lang];
+    if (locales.has(lang)) return locales.get(lang);
     try {
       const resp = await fetch("/locales/" + lang + ".json", { headers: { Accept: "application/json" } });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
-      locales[lang] = await resp.json();
-      return locales[lang];
+      const data = await resp.json();
+      locales.set(lang, data);
+      return data;
     } catch (e) {
       console.warn("[i18n] failed to load " + lang + ": " + e.message);
       return null;
@@ -26,31 +29,33 @@ export async function createI18n(deps) {
     try {
       const pr = new Intl.PluralRules(currentLang, { type: "cardinal" });
       const category = pr.select(count);
-      // ICU-like template: {count, plural, one {# word} few {# words} other {# words}}
-      const match = template.match(/\{count,\s*plural\s*,\s*([^}]+)\}/);
-      if (match) {
-        const clauses = match[1].trim().split(/\s+/);
-        let result = template;
-        for (const clause of clauses) {
-          const [cat, ...rest] = clause.split(/\s+/, 2);
-          if (cat === category || cat === "other") {
-            const text = rest.join(" ").replace(/[{}]/g, "").replace("#", count.toLocaleString());
-            result = result.replace(match[0], text);
-            break;
-          }
+      // ICU template: {count, plural, one {# version} few {# versions} many {# versions} other {# versions}}
+      const outerMatch = template.match(/\{count,\s*plural\s*,\s*([\s\S]*?)\s*\}/);
+      if (!outerMatch) return template.replace("{count}", count.toLocaleString());
+      const inner = outerMatch[1];
+      // Parse category {text} pairs
+      const clauseRegex = /(\w+)\s*\{([^{}]*)\}/g;
+      let result = template;
+      let clauseMatch;
+      while ((clauseMatch = clauseRegex.exec(inner)) !== null) {
+        const cat = clauseMatch[1];
+        const text = clauseMatch[2];
+        if (cat === category || cat === "other") {
+          result = result.replace(outerMatch[0], text.replace("#", count.toLocaleString()));
+          break;
         }
-        return result;
       }
-      return template.replace("{count}", count.toLocaleString());
+      return result;
     } catch (e) {
       return template.replace("{count}", count.toLocaleString());
     }
   }
 
   function t(key, params) {
-    const dict = locales[currentLang] || locales.en || {};
+    const dict = locales.get(currentLang) || locales.get("en");
+    if (!dict) return key;
     let val = getNested(dict, key);
-    if (val === undefined && locales.en) val = getNested(locales.en, key);
+    if (val === undefined && locales.has("en")) val = getNested(locales.get("en"), key);
     if (val === undefined) return key;
     if (typeof val !== "string") return key;
     if (params) {
@@ -67,7 +72,7 @@ export async function createI18n(deps) {
   }
 
   async function setLang(lang) {
-    if (!locales[lang]) {
+    if (!locales.has(lang)) {
       const loaded = await loadLocale(lang);
       if (!loaded) return false;
     }
@@ -79,14 +84,48 @@ export async function createI18n(deps) {
 
   function getLang() { return currentLang; }
 
+  async function discoverLocales() {
+    try {
+      const resp = await fetch("/api/locales", { headers: { Accept: "application/json" } });
+      const data = await resp.json();
+      if (data.ok && Array.isArray(data.locales) && data.locales.length) {
+        availableLocales = data.locales;
+      }
+    } catch (e) {
+      console.warn("[i18n] fallback locales:", e.message);
+    }
+    if (!availableLocales.length) {
+      availableLocales = [{ code: "ru", label: "Русский" }, { code: "en", label: "English" }];
+    }
+    return availableLocales;
+  }
+
+  function getAvailableCodes() {
+    return new Set(availableLocales.map(l => l.code));
+  }
+
   async function init() {
+    await discoverLocales();
+    const codes = getAvailableCodes();
     const saved = localStorage.getItem("nf_lang");
-    if (saved && locales[saved]) currentLang = saved;
-    else if (navigator.language.startsWith("ru")) currentLang = "ru";
-    else currentLang = "en";
+    if (saved && codes.has(saved)) currentLang = saved;
+    else if (navigator.language.startsWith("ru") && codes.has("ru")) currentLang = "ru";
+    else if (codes.has("en")) currentLang = "en";
+    else currentLang = availableLocales[0]?.code || "ru";
+
     await loadLocale(currentLang);
-    await loadLocale("en"); // fallback
+    await loadLocale("en");
     document.documentElement.lang = currentLang;
+
+    // Populate #langSelect
+    const select = $("langSelect");
+    if (select) {
+      select.innerHTML = availableLocales.map(l =>
+        '<option value="' + l.code + '"' + (l.code === currentLang ? ' selected' : '') + '>' + l.label + '</option>'
+      ).join("");
+      select.value = currentLang;
+    }
+    applyStatic();
     return true;
   }
 
@@ -117,5 +156,5 @@ export async function createI18n(deps) {
     applyStatic();
   }
 
-  return { init, t, setLang, getLang, loadLocale, refresh, applyStatic };
+  return { init, t, setLang, getLang, loadLocale, refresh, applyStatic, getAvailableCodes };
 }

@@ -1,5 +1,6 @@
 """Loopback-only HTTP API and static authoring UI for NovelForge."""
 import json
+import re
 import threading
 import time
 import uuid
@@ -13,7 +14,28 @@ from novelforge_adapter.common import NotFoundError
 _MAX_BODY = 2 * 1024 * 1024
 _WEB_DIR = Path(__file__).resolve().parent / "web"
 _UI_FILE = _WEB_DIR / "index.html"
-_STATIC_FILES = {"/app.js": ("app.js", "text/javascript; charset=utf-8"), "/modules/api.js": ("modules/api.js", "text/javascript; charset=utf-8"), "/modules/dom.js": ("modules/dom.js", "text/javascript; charset=utf-8"), "/modules/state.js": ("modules/state.js", "text/javascript; charset=utf-8"), "/modules/navigator.js": ("modules/navigator.js", "text/javascript; charset=utf-8"), "/modules/editor.js": ("modules/editor.js", "text/javascript; charset=utf-8"), "/modules/agents.js": ("modules/agents.js", "text/javascript; charset=utf-8"), "/modules/entities.js": ("modules/entities.js", "text/javascript; charset=utf-8"), "/modules/i18n.js": ("modules/i18n.js", "text/javascript; charset=utf-8"), "/modules/markdown.js": ("modules/markdown.js", "text/javascript; charset=utf-8"), "/modules/diagnostics-bootstrap.js": ("modules/diagnostics-bootstrap.js", "text/javascript; charset=utf-8"), "/modules/shortcuts.js": ("modules/shortcuts.js", "text/javascript; charset=utf-8"), "/locales/en.json": ("locales/en.json", "application/json; charset=utf-8"), "/locales/ru.json": ("locales/ru.json", "application/json; charset=utf-8"), "/vendor/marked-18.4.0.umd.js": ("vendor/marked-18.4.0.umd.js", "text/javascript; charset=utf-8"), "/vendor/purify-3.5.1.min.js": ("vendor/purify-3.5.1.min.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.umd.js": ("vendor/autumnnote.umd.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.css": ("vendor/autumnnote.css", "text/css; charset=utf-8"), "/vendor/uk.umd.js": ("vendor/uk.umd.js", "text/javascript; charset=utf-8"), "/diff.js": ("diff.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
+_LOCALES_DIR = _WEB_DIR / "locales"
+_LOCALE_CODE_RE = re.compile(r"^[a-z]{2}(?:-[a-zA-Z]{2,4})?$")
+_STATIC_FILES = {"/app.js": ("app.js", "text/javascript; charset=utf-8"), "/modules/api.js": ("modules/api.js", "text/javascript; charset=utf-8"), "/modules/dom.js": ("modules/dom.js", "text/javascript; charset=utf-8"), "/modules/state.js": ("modules/state.js", "text/javascript; charset=utf-8"), "/modules/navigator.js": ("modules/navigator.js", "text/javascript; charset=utf-8"), "/modules/editor.js": ("modules/editor.js", "text/javascript; charset=utf-8"), "/modules/agents.js": ("modules/agents.js", "text/javascript; charset=utf-8"), "/modules/entities.js": ("modules/entities.js", "text/javascript; charset=utf-8"), "/modules/i18n.js": ("modules/i18n.js", "text/javascript; charset=utf-8"), "/modules/markdown.js": ("modules/markdown.js", "text/javascript; charset=utf-8"), "/modules/diagnostics-bootstrap.js": ("modules/diagnostics-bootstrap.js", "text/javascript; charset=utf-8"), "/modules/shortcuts.js": ("modules/shortcuts.js", "text/javascript; charset=utf-8"), "/vendor/marked-18.4.0.umd.js": ("vendor/marked-18.4.0.umd.js", "text/javascript; charset=utf-8"), "/vendor/purify-3.5.1.min.js": ("vendor/purify-3.5.1.min.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.umd.js": ("vendor/autumnnote.umd.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.css": ("vendor/autumnnote.css", "text/css; charset=utf-8"), "/vendor/uk.umd.js": ("vendor/uk.umd.js", "text/javascript; charset=utf-8"), "/diff.js": ("diff.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
+
+def _discover_locales():
+    items = []
+    if not _LOCALES_DIR.is_dir():
+        return items
+    for path in sorted(_LOCALES_DIR.glob("*.json")):
+        code = path.stem
+        if not _LOCALE_CODE_RE.match(code):
+            continue
+        label = code.upper()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("_meta"), dict):
+                label = str(data["_meta"].get("label") or label)[:40]
+        except Exception:
+            pass
+        items.append({"code": code, "label": label})
+    return items
+
 MAX_AGENT_ROLE_JOBS = 100
 MAX_CONCURRENT_AGENT_ROLE_JOBS = 8
 
@@ -134,6 +156,23 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                 except OSError as exc:
                     self._error(exc)
                 return
+
+            # Dynamic locale serving: /locales/<code>.json
+            if parsed.path.startswith("/locales/") and parsed.path.endswith(".json"):
+                code = parsed.path[len("/locales/"):-len(".json")]
+                if _LOCALE_CODE_RE.match(code):
+                    target = _LOCALES_DIR / f"{code}.json"
+                    if target.is_file():
+                        self._send(200, target.read_bytes(), "application/json; charset=utf-8")
+                        return
+                self._send(404, {"ok": False, "error": "locale not found"})
+                return
+
+            # Locale list endpoint
+            if parsed.path == "/api/locales":
+                self._send(200, {"ok": True, "locales": _discover_locales()})
+                return
+
             query = parse_qs(parsed.query)
             try:
                 if parsed.path == "/api/health":
