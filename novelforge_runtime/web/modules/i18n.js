@@ -66,8 +66,11 @@ export async function createI18n(deps) {
     return val;
   }
 
-  function setLang(lang) {
-    if (!locales[lang]) return false;
+  async function setLang(lang) {
+    if (!locales[lang]) {
+      const loaded = await loadLocale(lang);
+      if (!loaded) return false;
+    }
     currentLang = lang;
     document.documentElement.lang = lang;
     try { localStorage.setItem("nf_lang", lang); } catch (e) {}
