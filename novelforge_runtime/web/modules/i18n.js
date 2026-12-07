@@ -27,23 +27,25 @@ export function createI18n(deps) {
   function formatPlural(template, count) {
     if (!template) return String(count);
     try {
-      const pr = new Intl.PluralRules(currentLang, { type: "cardinal" });
-      const category = pr.select(count);
-      // ICU template: {count, plural, one {# version} few {# versions} many {# versions} other {# versions}}
-      const outerMatch = template.match(/\{count,\s*plural\s*,\s*([\s\S]*?)\s*\}/);
-      if (!outerMatch) return template.replace("{count}", count.toLocaleString());
-      const inner = outerMatch[1];
-      // Parse category {text} pairs
-      const clauseRegex = /(\w+)\s*\{([^{}]*)\}/g;
-      const forms = {};
-      let clauseMatch;
-      while ((clauseMatch = clauseRegex.exec(inner)) !== null) {
-        forms[clauseMatch[1]] = clauseMatch[2];
+      const start = template.indexOf("{count,");
+      if (start < 0) return template.replace("{count}", count.toLocaleString());
+      let depth = 0, end = -1;
+      for (let i = start; i < template.length; i++) {
+        const ch = template[i];
+        if (ch === "{") depth++;
+        else if (ch === "}") { depth--; if (depth === 0) { end = i; break; } }
       }
+      if (end < 0) return template.replace("{count}", count.toLocaleString());
+      const inner = template.slice(start + 1, end);
+      const pidx = inner.indexOf("plural");
+      const body = inner.slice(inner.indexOf(",", pidx) + 1);
+      const forms = {};
+      const clauseRegex = /(\w+)\s*\{([^{}]*)\}/g;
+      let m;
+      while ((m = clauseRegex.exec(body)) !== null) forms[m[1]] = m[2];
+      const category = new Intl.PluralRules(currentLang, { type: "cardinal" }).select(count);
       const text = forms[category] !== undefined ? forms[category] : (forms.other !== undefined ? forms.other : "");
-      let result = template;
-      result = result.replace(outerMatch[0], text.replace("#", count.toLocaleString()));
-      return result;
+      return template.slice(0, start) + text.replace(/#/g, count.toLocaleString()) + template.slice(end + 1);
     } catch (e) {
       return template.replace("{count}", count.toLocaleString());
     }

@@ -12,11 +12,13 @@
       "providerTestStatus": {
         "running": "Отправка тестового запроса…",
         "success": "Модель ответила · {provider} · {ms} мс",
-        "failure": "Модель не вернула текст · {error}"
+        "failure": "Модель не вернула текст · {error}",
+        "idle": "Тест инференса ещё не запускался"
       },
       "agentRoleStatus": {
         "cleared": "Вывод агента очищен для нового контекста"
-      }
+      },
+      "testModel": "Проверить ответ модели"
     },
     "diagnostics": {
       "summary": "Диагностика рантайма",
@@ -37,7 +39,8 @@
         "shortcut": "Ctrl+K",
         "shortcutMac": "⌘K",
         "title": "Поиск по рукописи и командам ({shortcut})"
-      }
+      },
+      "status": "Работа через кандидатов"
     },
     "writingViews": {
       "tabs": {
@@ -80,7 +83,10 @@
     },
     "selectBranchFirst": "Выберите ветку",
     "selectTargetFirst": "Выберите цель",
-    "selectBranchAndTarget": "Выберите ветку и цель"
+    "selectBranchAndTarget": "Выберите ветку и цель",
+    "agentRoleStatus": {
+      "cleared": "Agent output cleared for the new writing context"
+    }
   },
   "navigator": {
     "branches": {
@@ -204,7 +210,9 @@
           "note": "Это только авторские декларации. Требования проверяются против более ранних сцен той же книги. Ссылки событий соединяют стабильные ID событий с персонажем, локацией и/или стори-таймом. NovelForge не выводит события или перемещения из прозы.",
           "advancedJson": "Продвинутое: редактировать JSON непрерывности",
           "applyJson": "Применить JSON к визуальному редактору",
-          "save": "Сохранить декларации непрерывности"
+          "save": "Сохранить декларации непрерывности",
+          "presenceTitle": "Присутствие и перемещение персонажей",
+          "eventsTitle": "События"
         }
       }
     },
@@ -370,7 +378,12 @@
       "runtimeProfile": "Профиль рантайма",
       "profileStatus": "Загрузка доступных профилей семплирования…",
       "generate": "Сгенерировать кандидата",
-      "cancel": "Отменить генерацию"
+      "cancel": "Отменить генерацию",
+      "modes": {
+        "novel": "Novel",
+        "coWriter": "Co-writer",
+        "universal": "Universal"
+      }
     },
     "couldNotLoadCandidates": "Не удалось загрузить кандидатов",
     "noCandidatesYet": "Кандидатов пока нет. Напишите инструкцию выше и сгенерируйте, или создайте ручную правку.",
@@ -444,7 +457,9 @@
     "onlyEventLink": "Только ссылка на событие",
     "yes": "да",
     "no": "нет",
-    "savedAgentReports": "Сохранённые отчёты агентов"
+    "savedAgentReports": "Сохранённые отчёты агентов",
+    "none": "нет",
+    "unknown": "неизвестно"
   },
   "_meta": {
     "label": "Русский"
@@ -519,7 +534,12 @@
     "pipelineStartedMsg": "Пайплайн запущен",
     "running": "Выполняется",
     "selectSceneTargetFirst": "Выберите сцену",
-    "selectSourceCandidateFirst": "Выберите кандидата"
+    "selectSourceCandidateFirst": "Выберите кандидата",
+    "roles": {
+      "run": {
+        "selectSource": "Select source Candidate…"
+      }
+    }
   },
   "status": {
     "adapterReady": "Adapter готов",
@@ -553,7 +573,8 @@
     "chapter": "Глава",
     "document": "Документ",
     "canon": "Канон",
-    "openEditor": "Открыть редактор"
+    "openEditor": "Открыть редактор",
+    "open": "Open"
   },
   "continuity": {},
   "forms": {
@@ -593,7 +614,8 @@
     "enterGenerationInstruction": "Введите инструкцию генерации",
     "candidateCreated": "Кандидат создан",
     "requestNoLongerActive": "Запрос больше не активен",
-    "koboldCppLocal": "KoboldCpp локальный"
+    "koboldCppLocal": "KoboldCpp локальный",
+    "cancellationRequested": "Cancellation requested"
   },
   "search": {
     "scene": "Сцена",

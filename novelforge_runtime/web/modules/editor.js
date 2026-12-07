@@ -19,10 +19,10 @@ export function createEditor(deps) {
     if (!isNavigationContextCurrent(state, context)) return;
     drafts = d.drafts || [];
     if (selected && !drafts.some(x => x.draft_uid === selected)) selected = null;
-    $("draftCount").textContent = drafts.length + " versions";
-    $("agentSourceDraft").innerHTML = '<option value="">Select source Candidate…</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
+    $("draftCount").textContent = window.NF_I18N ? window.NF_I18N.t("inspector.candidates.count", {count: drafts.length}) : drafts.length + " versions";
+    $("agentSourceDraft").innerHTML = '<option value="">'+(window.NF_I18N?.t("agents.roles.run.selectSource")||"Select source Candidate…")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
     if (selected) $("agentSourceDraft").value = selected;
-    $("revision").innerHTML = '<option value="">New generation (no revision source)</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
+    $("revision").innerHTML = '<option value="">'+(window.NF_I18N?.t("editor.generate.newGeneration")||"New generation (no revision source)")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
     $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
     $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
     if (drafts.length > 1) {
@@ -30,7 +30,7 @@ export function createEditor(deps) {
       $("compareB").value = drafts[drafts.length - 1].draft_uid;
     }
     $("drafts").innerHTML = drafts.length
-      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.source_type) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · root Candidate') + '</p><pre>' + esc(x.content) + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">Edit / inspect</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">Review</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">Reject</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">Accept</button>' : "") + '</div></div>').join("")
+      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.source_type) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · root Candidate') + '</p><pre>' + esc(x.content) + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">" + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + "</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">" + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + "</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">" + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + "</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">" + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + "</button>' : "") + '</div></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.') + '</div>';
     document.querySelectorAll("[data-action]").forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id));
   }
@@ -43,6 +43,7 @@ export function createEditor(deps) {
         setEditorContent(d?.content || "");
         updateEditorWordCount();
         $("revision").value = uid;
+        if (deps.showEditor) deps.showEditor();
         await loadDrafts();
         return;
       }
@@ -88,6 +89,7 @@ export function createEditor(deps) {
     const a = drafts.find(x => x.draft_uid === $("compareA").value);
     const b = drafts.find(x => x.draft_uid === $("compareB").value);
     if (!a || !b) { $("diffOutput").textContent = window.NF_I18N?.t("editor.selectTwoVersions") || "Select two versions"; return; }
+    if (a.draft_uid === b.draft_uid) { $("diffOutput").textContent = window.NF_I18N?.t("editor.selectTwoVersions") || "Select two versions"; return; }
     renderCandidateDiff(a, b);
   }
 

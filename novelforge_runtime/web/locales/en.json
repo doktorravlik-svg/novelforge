@@ -12,11 +12,13 @@
       "providerTestStatus": {
         "running": "Sending a minimal test request…",
         "success": "Model responded · {provider} · {ms} ms",
-        "failure": "Model did not return text · {error}"
+        "failure": "Model did not return text · {error}",
+        "idle": "No inference test run yet"
       },
       "agentRoleStatus": {
         "cleared": "Agent output cleared for the new writing context"
-      }
+      },
+      "testModel": "Test model response"
     },
     "diagnostics": {
       "summary": "Runtime diagnostics",
@@ -37,7 +39,8 @@
         "shortcut": "Ctrl+K",
         "shortcutMac": "⌘K",
         "title": "Search manuscript and commands ({shortcut})"
-      }
+      },
+      "status": "Candidate-first authoring"
     },
     "writingViews": {
       "tabs": {
@@ -80,7 +83,10 @@
     },
     "selectBranchFirst": "Select a branch first",
     "selectTargetFirst": "Select a target first",
-    "selectBranchAndTarget": "Select a branch and target first"
+    "selectBranchAndTarget": "Select a branch and target first",
+    "agentRoleStatus": {
+      "cleared": "Agent output cleared for the new writing context"
+    }
   },
   "navigator": {
     "branches": {
@@ -204,7 +210,9 @@
           "note": "These are author-declared facts only. Requirements are checked against earlier scenes in the same book. Event links connect stable event IDs to a character, location and/or story-time. NovelForge does not infer events or movement from prose.",
           "advancedJson": "Advanced: edit continuity JSON",
           "applyJson": "Apply JSON to visual editor",
-          "save": "Save continuity declarations"
+          "save": "Save continuity declarations",
+          "presenceTitle": "Character presence and movement",
+          "eventsTitle": "Events"
         }
       }
     },
@@ -370,7 +378,12 @@
       "runtimeProfile": "Runtime profile",
       "profileStatus": "Loading available sampling profiles…",
       "generate": "Generate Candidate",
-      "cancel": "Cancel generation"
+      "cancel": "Cancel generation",
+      "modes": {
+        "novel": "Novel",
+        "coWriter": "Co-writer",
+        "universal": "Universal"
+      }
     },
     "couldNotLoadCandidates": "Could not load Candidates",
     "noCandidatesYet": "No Candidates yet. Write an instruction above and generate, or create a manual revision.",
@@ -444,7 +457,9 @@
     "onlyEventLink": "Only event link",
     "yes": "yes",
     "no": "no",
-    "savedAgentReports": "Saved agent reports"
+    "savedAgentReports": "Saved agent reports",
+    "none": "none",
+    "unknown": "unknown"
   },
   "_meta": {
     "label": "English"
@@ -519,7 +534,12 @@
     "pipelineStartedMsg": "Pipeline started",
     "running": "Running",
     "selectSceneTargetFirst": "Select a scene target first",
-    "selectSourceCandidateFirst": "Select a source Candidate first"
+    "selectSourceCandidateFirst": "Select a source Candidate first",
+    "roles": {
+      "run": {
+        "selectSource": "Select source Candidate…"
+      }
+    }
   },
   "status": {
     "adapterReady": "Adapter ready",
@@ -553,7 +573,8 @@
     "chapter": "Chapter",
     "document": "Document",
     "canon": "Canon",
-    "openEditor": "Open Editor"
+    "openEditor": "Open Editor",
+    "open": "Open"
   },
   "continuity": {},
   "forms": {
@@ -593,7 +614,8 @@
     "enterGenerationInstruction": "Enter a generation instruction",
     "candidateCreated": "Candidate created",
     "requestNoLongerActive": "Request is no longer active",
-    "koboldCppLocal": "KoboldCpp local"
+    "koboldCppLocal": "KoboldCpp local",
+    "cancellationRequested": "Cancellation requested"
   },
   "search": {
     "scene": "Scene",

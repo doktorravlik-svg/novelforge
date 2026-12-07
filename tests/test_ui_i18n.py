@@ -1,0 +1,69 @@
+"""UI i18n regression: key coverage, ICU pluralization, workflow compile paths."""
+import json, re, shutil, subprocess, sys, tempfile, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "novelforge_runtime" / "web"
+
+def leaf(d, key):
+    cur = d
+    for part in key.split("."):
+        if not isinstance(cur, dict) or part not in cur:
+            return None
+        cur = cur[part]
+    return cur if isinstance(cur, str) else None
+
+class I18nTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ru = json.loads((WEB / "locales" / "ru.json").read_text(encoding="utf-8"))
+        cls.en = json.loads((WEB / "locales" / "en.json").read_text(encoding="utf-8"))
+        cls.html = (WEB / "index.html").read_text(encoding="utf-8")
+        cls.js = "\n".join(p.read_text(encoding="utf-8") for p in [WEB / "app.js"] + sorted((WEB / "modules").glob("*.js")))
+        html_keys = set(re.findall(r'data-i18n(?:-title)?="([^"]+)"', cls.html))
+        js_keys = set(re.findall(r'\bt\(\s*"([A-Za-z0-9_.]+)"', cls.js))
+        cls.keys = html_keys | js_keys
+
+    def test_static_and_dynamic_keys_resolve_in_ru(self):
+        missing = sorted(k for k in self.keys if leaf(self.ru, k) is None)
+        self.assertEqual(missing, [], f"missing ru keys: {missing}")
+
+    def test_en_coverage_report(self):
+        missing = sorted(k for k in self.keys if leaf(self.en, k) is None)
+        if missing:
+            print(f"[i18n] WARNING: {len(missing)} keys missing in en.json (follow-up E9.1b): {missing[:10]}")
+
+    def test_no_wrong_key_regressions(self):
+        self.assertNotIn('<option data-i18n="editor.generate.mode"', self.html)
+        self.assertNotIn('data-i18n="app.workspaceControls.themeSelect.obsidian">English', self.html)
+        self.assertIn('id="testProvider" data-i18n="app.status.testModel"', self.html)
+        self.assertIn('data-i18n="app.status.providerTestStatus.idle"', self.html)
+
+    def test_workflow_compile_paths_exist(self):
+        yml = (ROOT / ".github" / "workflows" / "adapter-tests.yml").read_text(encoding="utf-8")
+        block = yml.split("Compile adapter and test modules", 1)[1].split("- name:", 1)[0]
+        paths = re.findall(r'[\w./-]+\.(?:py|mjs|js)', block)
+        missing = [p for p in paths if not (ROOT / p).exists()]
+        self.assertEqual(missing, [], f"workflow compiles missing files: {missing}")
+
+    @unittest.skipUnless(shutil.which("node"), "node not available")
+    def test_pluralization_ru(self):
+        harness = (
+            'import { createI18n } from ' + json.dumps((WEB / "modules" / "i18n.js").as_uri()) + ';\n'
+            'import { readFileSync } from "node:fs";\n'
+            'globalThis.document = { documentElement: {} };\n'
+            'globalThis.localStorage = { setItem(){}, getItem(){ return null; } };\n'
+            'const base = ' + json.dumps(WEB.as_uri() + "/") + ';\n'
+            'globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL("." + url, base), "utf-8")) });\n'
+            'const i18n = createI18n({ $: () => null, state: {} });\n'
+            'await i18n.setLang("ru");\n'
+            'console.log(JSON.stringify([1,2,5,21].map(c => i18n.t("inspector.candidates.count", {count:c})).concat([i18n.t("app.editorWordCount", {count:3})])));\n'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            hp = Path(td) / "h.mjs"; hp.write_text(harness, encoding="utf-8")
+            out = subprocess.run([shutil.which("node"), str(hp)], capture_output=True, text=True, check=True)
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertEqual(got, ["1 версия", "2 версии", "5 версий", "21 версия",
+                               "3 слова · буфер редактора (не принятая рукопись)"])
+
+if __name__ == "__main__":
+    unittest.main()
