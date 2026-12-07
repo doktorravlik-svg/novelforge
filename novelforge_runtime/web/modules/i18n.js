@@ -1,6 +1,6 @@
 // i18n module: loads locale JSON and provides t(key, params) + pluralization.
 // Auto-discovers available locales from /api/locales; no hard-coded list.
-export async function createI18n(deps) {
+export function createI18n(deps) {
   const { $, state } = deps;
   const locales = new Map();
   let currentLang = "ru";
