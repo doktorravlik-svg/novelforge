@@ -96,7 +96,9 @@
     "selectChapterOrScene": "Select a Chapter or Scene.",
     "selectBranch": "Select a branch.",
     "generating": "Generating…",
-    "ready": "ready"
+    "ready": "ready",
+    "databaseChecking": "Database: local SQLite · checking inference provider…",
+    "untitledManuscript": "Untitled manuscript"
   },
   "navigator": {
     "branches": {

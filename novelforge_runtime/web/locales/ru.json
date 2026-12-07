@@ -96,7 +96,9 @@
     "selectChapterOrScene": "Выберите главу или сцену.",
     "selectBranch": "Выберите ветку.",
     "generating": "Генерация…",
-    "ready": "готово"
+    "ready": "готово",
+    "databaseChecking": "База: локальная SQLite · проверка провайдера инференса…",
+    "untitledManuscript": "Безымянная рукопись"
   },
   "navigator": {
     "branches": {

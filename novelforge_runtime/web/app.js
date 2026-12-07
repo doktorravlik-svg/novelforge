@@ -133,7 +133,7 @@ $("refresh").onclick=async()=>{try{await loadBranches();if(uiState.branch){await
 $("refreshDocs").onclick=()=>loadDocuments().catch(e=>status("genStatus",e.message,true));
 $("refreshHierarchy").onclick=()=>loadHierarchy().catch(e=>status("genStatus",e.message,true));
 $("createBranch").onclick=()=>withLock("createBranch",async()=>{try{const body={branch_uid:$("newBranch").value.trim(),story_uid:$("newStory").value.trim(),chat_uid:$("newChat").value.trim()||"standalone"};await api("/api/branches",body);await selectBranch(body.branch_uid);status("genStatus", (window.NF_I18N && window.NF_I18N.t("forms.branchCreated") || "Branch created"))}catch(e){status("genStatus",e.message,true)}});
-$("createDocument").onclick=()=>withLock("createDocument",async()=>{try{if(!uiState.branch)throw new Error(window.NF_I18N?.t("forms.selectOrCreateBranch") || "Select or create a branch first");const d=await api("/api/documents",{branch_uid:uiState.branch,title:$("newDocument").value.trim()||"Untitled manuscript"});$("newDocument").value="";await selectDocument(d.document.document_uid);status("genStatus","Document created")}catch(e){status("genStatus",e.message,true)}});
+$("createDocument").onclick=()=>withLock("createDocument",async()=>{try{if(!uiState.branch)throw new Error(window.NF_I18N?.t("forms.selectOrCreateBranch") || "Select or create a branch first");const d=await api("/api/documents",{branch_uid:uiState.branch,title:$("newDocument").value.trim()||window.NF_I18N?.t("app.untitledManuscript") || "Untitled manuscript"});$("newDocument").value="";await selectDocument(d.document.document_uid);status("genStatus","Document created")}catch(e){status("genStatus",e.message,true)}});
 $("generate").onclick=async()=>{
  let requestUid=null,context=null;
  try{
