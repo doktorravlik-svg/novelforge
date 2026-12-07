@@ -116,3 +116,30 @@ button:not(.secondary):not(.danger):not([role="tab"]):not([class*="an-"]){color:
 .entity-popover{position:fixed;z-index:1500;width:min(260px,calc(100vw - 16px));padding:10px 12px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0006;font-size:13px}
 .entity-popover[hidden]{display:none!important}
 .entity-popover p{margin:4px 0 0}
+
+/* Search trigger button in workspace controls */
+.search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+  justify-content: space-between;
+  color: var(--muted);
+  background: var(--bg);
+}
+.search-trigger:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.search-trigger kbd {
+  font: 11px/1 ui-monospace, Consolas, monospace;
+  padding: 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel2);
+  color: var(--muted);
+}
+@media (max-width: 960px) {
+  .search-trigger { min-width: auto; }
+  .search-trigger kbd { display: none; }
+}
