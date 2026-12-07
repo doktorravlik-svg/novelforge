@@ -30,21 +30,21 @@ export function findingTone(f) {
 
 export function findingCards(findings, emptyText) {
   if (!Array.isArray(findings) || !findings.length) {
-    return '<div class="item finding-good"><b>✓ ' + (window.NF_I18N?.t('dom.checkPassed') || '✓ Проверка пройдена') + '</b><p>' +
-      esc(emptyText || (window.NF_I18N?.t('dom.noFindings') || 'Замечаний не найдено.')) + '</p></div>';
+    return '<div class="item finding-good"><b>✓ ' + (window.NF_I18N?.t('dom.checkPassed') || '✓ Check passed') + '</b><p>' +
+      esc(emptyText || (window.NF_I18N?.t('dom.noFindings') || 'No findings.')) + '</p></div>';
   }
   return findings.map(f => {
     const tone = findingTone(f);
-    const label = tone === "critical" ? (window.NF_I18N?.t("dom.criticalFinding") || "Критическое замечание")
-      : tone === "warning" ? (window.NF_I18N?.t("dom.warning") || "Предупреждение")
-      : tone === "good" ? (window.NF_I18N?.t("dom.checkPassed") || "Проверка пройдена") : (window.NF_I18N?.t("dom.info") || "Информация");
+    const label = tone === "critical" ? (window.NF_I18N?.t("dom.criticalFinding") || "Critical finding")
+      : tone === "warning" ? (window.NF_I18N?.t("dom.warning") || "Warning")
+      : tone === "good" ? (window.NF_I18N?.t("dom.checkPassed") || "Проверка пройдена") : (window.NF_I18N?.t("dom.info") || "Info");
     return '<article class="item finding-card finding-' + tone +
       '"><div class="topline"><span class="finding-badge">' + label +
       '</span><b>' + esc(f.code || (window.NF_I18N?.t("dom.finding") || "Finding")) + '</b></div><p>' +
       esc(f.message || "") + '</p>' +
-      (f.recommendation ? '<p class="muted">' + (window.NF_I18N?.t('dom.recommendation') || 'Рекомендация') + ': ' +
+      (f.recommendation ? '<p class="muted">' + (window.NF_I18N?.t('dom.recommendation') || 'Recommendation') + ': ' +
         esc(f.recommendation) + '</p>' : '') +
-      '<details><summary>' + (window.NF_I18N?.t('dom.evidenceAndRefs') || 'Доказательства и ссылки') + '</summary><pre>' +
+      '<details><summary>' + (window.NF_I18N?.t('dom.evidenceAndRefs') || 'Evidence and references') + '</summary><pre>' +
       esc(JSON.stringify({source_refs: f.source_refs || {}, evidence: f.evidence || {}}, null, 2)) +
       '</pre></details></article>';
   }).join("");
@@ -53,7 +53,7 @@ export function findingCards(findings, emptyText) {
 export function canonRecordMarkup(record) {
   const r = record && typeof record === "object" ? record : {};
   const labels = {
-    type: window.NF_I18N?.t("dom.recordType") || "Тип записи", id: window.NF_I18N?.t("dom.identifier") || "Идентификатор", field: window.NF_I18N?.t("dom.mutableField") || "Изменяемое поле",
+    type: window.NF_I18N?.t("dom.recordType") || "Record type", id: window.NF_I18N?.t("dom.identifier") || "Identifier", field: window.NF_I18N?.t("dom.mutableField") || "Изменяемое поле",
     scope: window.NF_I18N?.t("dom.scope") || "Область", ref: window.NF_I18N?.t("dom.sourceRef") || "Ссылка на источник", was: window.NF_I18N?.t("dom.currentValue") || "Текущее значение",
     now: window.NF_I18N?.t("dom.proposedValue") || "Предлагаемое значение", cause: window.NF_I18N?.t("dom.reason") || "Причина", when: window.NF_I18N?.t("dom.storyTime") || "Время истории",
     certainty: window.NF_I18N?.t("dom.certainty") || "Уверенность", status: window.NF_I18N?.t("dom.status") || "Статус"
