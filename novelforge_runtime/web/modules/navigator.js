@@ -33,8 +33,8 @@ export function createNavigator(deps) {
       for (const s of h.series) out += node("series", s.title, add("book", s.series_uid));
       for (const b of h.books) out += node("book", b.title, add("arc", b.book_uid) + add("chapter", b.book_uid));
       for (const a of h.arcs) out += node("arc", a.title, add("chapter", a.arc_uid));
-      for (const c of h.chapters) out += node("chapter", "Chapter " + c.chapter_number + " · " + c.title, '<button class="secondary" data-target="chapter" data-id="' + esc(c.chapter_uid) + '">Write in chapter</button>' + add("scene", c.chapter_uid));
-      for (const s of h.scenes) out += node("scene", "Scene " + s.scene_number + " · " + s.title, '<button class="secondary" data-target="scene" data-id="' + esc(s.scene_uid) + '">Write in scene</button>');
+      for (const c of h.chapters) out += node("chapter", (window.NF_I18N?.t("navigator.chapterLabel") || "Chapter") + " " + c.chapter_number + " · " + c.title, '<button class="secondary" data-target="chapter" data-id="' + esc(c.chapter_uid) + '">Write in chapter</button>' + add("scene", c.chapter_uid));
+      for (const s of h.scenes) out += node("scene", (window.NF_I18N?.t("navigator.sceneLabel") || "Scene") + " " + s.scene_number + " · " + s.title, '<button class="secondary" data-target="scene" data-id="' + esc(s.scene_uid) + '">Write in scene</button>');
     }
     $("hierarchy").innerHTML = out;
     document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addHierarchy(b.dataset.add, b.dataset.parent));
@@ -43,8 +43,8 @@ export function createNavigator(deps) {
 
   async function addHierarchy(type, parent) {
     try {
-      if (!state.branch) throw new Error("Select a branch first");
-      const title = ask("Name for " + type + ":");
+      if (!state.branch) throw new Error(window.NF_I18N?.t("navigator.selectBranchFirst") || "Select a branch first");
+      const title = ask((window.NF_I18N?.t("navigator.nameFor") || "Name for") + " " + type + ":");
       if (!title || !title.trim()) return;
       await api("/api/hierarchy", { branch_uid: state.branch, object_type: type, parent_uid: parent || null, title: title.trim() });
       await loadHierarchy();
@@ -81,7 +81,7 @@ export function createNavigator(deps) {
     const d = await api("/api/documents?branch_uid=" + encodeURIComponent(branchSnapshot));
     if (state.branch !== branchSnapshot) return;
     $("documents").innerHTML = d.documents.length
-      ? d.documents.map(x => '<div class="item ' + (state.documentUid === x.document_uid ? "active" : "") + '" data-doc="' + esc(x.document_uid) + '"><b>' + esc(x.title || "Untitled document") + '</b><p class="muted">' + esc(x.document_uid) + ' · ' + esc(x.status) + '</p></div>').join("")
+      ? d.documents.map(x => '<div class="item ' + (state.documentUid === x.document_uid ? "active" : "") + '" data-doc="' + esc(x.document_uid) + '"><b>' + esc(x.title || (window.NF_I18N?.t("navigator.untitledDocument") || "Untitled document")) + '</b><p class="muted">' + esc(x.document_uid) + ' · ' + esc(x.status) + '</p></div>').join("")
       : '<div class="empty">No Freeform documents in this branch.</div>';
     document.querySelectorAll("[data-doc]").forEach(n => n.onclick = () => selectDocument(n.dataset.doc));
     if (state.documentUid && !d.documents.some(x => x.document_uid === state.documentUid)) state.documentUid = null;
@@ -113,8 +113,8 @@ export function createNavigator(deps) {
   }
 
   function renderTarget() {
-    $("targetInfo").textContent = state.targetUid ? (state.targetType + " selected") : "No target selected";
-    $("workTitle").textContent = "Writing workspace";
+    $("targetInfo").textContent = state.targetUid ? (state.targetType + " selected") : (window.NF_I18N?.t("navigator.noTargetSelected") || "No target selected");
+    $("workTitle").textContent = window.NF_I18N?.t("navigator.writingWorkspace") || "Writing workspace";
     const structural = state.targetType === "scene" || state.targetType === "chapter";
     $("loadDetails").disabled = !structural;
     $("saveMetadata").disabled = !structural;

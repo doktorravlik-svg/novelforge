@@ -12,7 +12,7 @@ export function createEditor(deps) {
       d = await api("/api/drafts?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid));
     } catch (e) {
       drafts = []; selected = null;
-      $("drafts").innerHTML = '<div class="empty">Could not load Candidates.</div>';
+      $("drafts").innerHTML = '<div class="empty">' + (window.NF_I18N?.t('editor.couldNotLoadCandidates') || 'Could not load Candidates.') + '</div>';
       status("genStatus", e.message, true);
       return;
     }
@@ -31,7 +31,7 @@ export function createEditor(deps) {
     }
     $("drafts").innerHTML = drafts.length
       ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.source_type) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · root Candidate') + '</p><pre>' + esc(x.content) + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">Edit / inspect</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">Review</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">Reject</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">Accept</button>' : "") + '</div></div>').join("")
-      : '<div class="empty">No Candidates yet. Write an instruction above and generate, or create a manual revision.</div>';
+      : '<div class="empty">' + (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.') + '</div>';
     document.querySelectorAll("[data-action]").forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id));
   }
 
@@ -46,11 +46,11 @@ export function createEditor(deps) {
         await loadDrafts();
         return;
       }
-      const reason = action === "accept" ? "Author accepted Candidate" : action === "reject" ? "Author rejected Candidate" : "Author sent Candidate to review";
+      const reason = action === "accept" ? (window.NF_I18N?.t("editor.authorAcceptedCandidate") || "Author accepted Candidate") : action === "reject" ? (window.NF_I18N?.t("editor.authorRejectedCandidate") || "Author rejected Candidate") : (window.NF_I18N?.t("editor.authorSentToReview") || "Author sent Candidate to review");
       const context = captureNavigationContext(state);
       await api("/api/drafts/" + encodeURIComponent(uid) + "/" + action, { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, reason });
       if (!isNavigationContextCurrent(state, context)) return;
-      status("genStatus", "Candidate " + action + " completed");
+      status("genStatus", (window.NF_I18N?.t("common.empty") || "Candidate ") + action + " " + (window.NF_I18N?.t("common.empty") || "completed"));
       await loadDrafts();
     } catch (e) {
       status("genStatus", e.message, true);
@@ -78,7 +78,7 @@ export function createEditor(deps) {
         else right.push(e.value);
       }
       flush();
-      $("diffOutput").innerHTML = "<table class=diff-table><thead><tr><th>Version A</th><th>Version B</th></tr></thead><tbody>" + rows.join("") + "</tbody></table>";
+      $("diffOutput").innerHTML = "<table class=diff-table><thead><tr><th>" + (window.NF_I18N?.t("editor.versionA") || "Version A") + "</th><th>" + (window.NF_I18N?.t("editor.versionB") || "Version B") + "</th></tr></thead><tbody>" + rows.join("") + "</tbody></table>";
     } else {
       $("diffOutput").innerHTML = edits.map(e => '<div class="diff-' + e.type + '">' + esc(e.value) + '</div>').join("");
     }
@@ -87,20 +87,20 @@ export function createEditor(deps) {
   function compareCandidates() {
     const a = drafts.find(x => x.draft_uid === $("compareA").value);
     const b = drafts.find(x => x.draft_uid === $("compareB").value);
-    if (!a || !b) { $("diffOutput").textContent = "Select two versions"; return; }
+    if (!a || !b) { $("diffOutput").textContent = window.NF_I18N?.t("editor.selectTwoVersions") || "Select two versions"; return; }
     renderCandidateDiff(a, b);
   }
 
   async function saveRevision() {
     try {
-      if (!state.branch || !state.targetUid) throw new Error("Select a branch and writing target first");
+      if (!state.branch || !state.targetUid) throw new Error(window.NF_I18N?.t("editor.selectBranchAndTarget") || "Select a branch and writing target first");
       const content = getEditorContent();
-      if (!content.trim()) throw new Error("Candidate text is empty");
+      if (!content.trim()) throw new Error(window.NF_I18N?.t("editor.candidateTextEmpty") || "Candidate text is empty");
       const context = captureNavigationContext(state);
       const d = await api("/api/drafts/manual", { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, content, parent_draft_uid: selected, reason: $("editReason").value });
       if (!isNavigationContextCurrent(state, context)) return;
       selected = d.draft.draft_uid;
-      status("genStatus", "New immutable Candidate saved");
+      status("genStatus", window.NF_I18N?.t("editor.newCandidateSaved") || "New immutable Candidate saved");
       await loadDrafts();
       const created = drafts.find(x => x.draft_uid === selected);
       setEditorContent(created?.content || content);
