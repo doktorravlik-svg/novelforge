@@ -135,9 +135,11 @@ export function createI18n(deps) {
       const key = el.getAttribute("data-i18n");
       const val = t(key);
       if (val !== key) {
-        if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") {
-          const attr = el.getAttribute("data-i18n-attr") || "placeholder";
+        const attr = el.getAttribute("data-i18n-attr");
+        if (attr) {
           el.setAttribute(attr, val);
+        } else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") {
+          el.setAttribute("placeholder", val);
         } else {
           el.textContent = val;
         }
