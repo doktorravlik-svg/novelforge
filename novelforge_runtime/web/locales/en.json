@@ -104,7 +104,9 @@
     "koboldCppVersion": " · KoboldCpp v",
     "sendingTestRequest": "Sending a minimal test request…",
     "emptyResponse": "empty response",
-    "mentionIndexUnavailable": "Mention index unavailable: "
+    "mentionIndexUnavailable": "Mention index unavailable: ",
+    "noProfileLoaded": "No profile loaded; using the Runtime default.",
+    "profilesUnavailable": "Profiles unavailable: "
   },
   "navigator": {
     "branches": {
@@ -583,7 +585,13 @@
     "noSavedReports": "No saved Agent Reports in this branch.",
     "openInEditor": "Open in editor",
     "technicalDetails": "Technical details",
-    "ephemeralReport": "Ephemeral report"
+    "ephemeralReport": "Ephemeral report",
+    "markdownPreviewUnavailable": "Markdown preview unavailable; showing plain text: ",
+    "roleAlreadyRunning": "A role is already running; wait or cancel it first",
+    "preparingContext": "Preparing context and waiting for provider…",
+    "pipelineCompleted": "Pipeline completed — review the Candidate and reports before accepting anything",
+    "pipelineAlreadyRunning": "A pipeline is already running; wait or cancel it first",
+    "selectFreeformFirst": "Select a Freeform document, Chapter or Scene first"
   },
   "status": {
     "adapterReady": "Adapter ready",

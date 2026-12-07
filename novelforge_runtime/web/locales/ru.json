@@ -104,7 +104,9 @@
     "koboldCppVersion": " · KoboldCpp v",
     "sendingTestRequest": "Отправка минимального тестового запроса…",
     "emptyResponse": "пустой ответ",
-    "mentionIndexUnavailable": "Индекс упоминаний недоступен: "
+    "mentionIndexUnavailable": "Индекс упоминаний недоступен: ",
+    "noProfileLoaded": "Профиль не загружен; используется значение по умолчанию.",
+    "profilesUnavailable": "Профили недоступны: "
   },
   "navigator": {
     "branches": {
@@ -583,7 +585,13 @@
     "noSavedReports": "В этой ветке нет сохранённых отчётов агентов.",
     "openInEditor": "Открыть в редакторе",
     "technicalDetails": "Технические детали",
-    "ephemeralReport": "Временный отчёт"
+    "ephemeralReport": "Временный отчёт",
+    "markdownPreviewUnavailable": "Предпросмотр Markdown недоступен; показан обычный текст: ",
+    "roleAlreadyRunning": "Роль уже выполняется; дождитесь завершения или отмените её",
+    "preparingContext": "Подготовка контекста и ожидание провайдера…",
+    "pipelineCompleted": "Пайплайн завершён — проверьте кандидата и отчёты перед принятием",
+    "pipelineAlreadyRunning": "Пайплайн уже выполняется; дождитесь завершения или отмените его",
+    "selectFreeformFirst": "Сначала выберите свободный документ, главу или сцену"
   },
   "status": {
     "adapterReady": "Adapter готов",

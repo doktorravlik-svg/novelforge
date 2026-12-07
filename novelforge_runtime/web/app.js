@@ -175,7 +175,7 @@ $("themeSelect").onchange=()=>{document.documentElement.dataset.theme=$("themeSe
 function getRuntimeProfileOverride(){return uiState.runtimeProfiles?.[uiState.runtimeProfile]||null}
 function renderRuntimeProfileStatus(){
  const profile=getRuntimeProfileOverride(),label=uiState.runtimeProfile||"unknown";
- if(!profile){$("runtimeProfileStatus").textContent="No profile loaded; using the Runtime default.";return}
+ if(!profile){$("runtimeProfileStatus").textContent=window.NF_I18N?.t("app.noProfileLoaded") || "No profile loaded; using the Runtime default.";return}
  const fields=["temperature","top_p","top_k","min_p","max_tokens","rep_pen"].filter(key=>profile[key]!==undefined).map(key=>key+" "+profile[key]);
  $("runtimeProfileStatus").textContent=label+" · "+fields.join(" · ");
 }
@@ -189,7 +189,7 @@ async function loadRuntimeProfiles(){
   const preferred=names.includes(uiState.runtimeProfile)?uiState.runtimeProfile:names.includes(result.active)?result.active:names[0];
   select.innerHTML=names.map(name=>'<option value="'+esc(name)+'">'+esc(name)+'</option>').join("");
   uiState.runtimeProfile=preferred;select.value=preferred;renderRuntimeProfileStatus();saveUIPrefs();
- }catch(error){select.innerHTML='<option value="">Runtime default</option>';uiState.runtimeProfiles={};uiState.runtimeProfile="";$("runtimeProfileStatus").textContent="Profiles unavailable: "+error.message}
+ }catch(error){select.innerHTML='<option value="">Runtime default</option>';uiState.runtimeProfiles={};uiState.runtimeProfile="";$("runtimeProfileStatus").textContent=window.NF_I18N?.t("app.profilesUnavailable") || "Profiles unavailable: "+error.message}
 }
 $("runtimeProfile").onchange=()=>{uiState.runtimeProfile=$("runtimeProfile").value;renderRuntimeProfileStatus();saveUIPrefs()};
 async function refreshWorkspaceStatus(){try{const h=await api("/api/health"),p=h.provider||h.koboldcpp||{id:"unknown"};const local=String(p.id).toLowerCase()==="koboldcpp"?window.NF_I18N?.t("forms.koboldCppLocal") || "KoboldCpp local":"provider "+p.id+" (endpoint locality depends on configuration)";$("workspaceStatus").textContent=(window.NF_I18N?.t("app.databaseInference") || "Database: local SQLite · Inference: ") + local}catch(e){$("workspaceStatus").textContent="Database: local SQLite · Runtime status unavailable"}}
