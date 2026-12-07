@@ -151,7 +151,10 @@
     "writeInScene": "Писать в сцене",
     "noFreeformDocuments": "В этой ветке нет свободных документов.",
     "selectDocument": "Выберите документ.",
-    "freeformNotApplicable": "Свободный документ — структурные метаданные неприменимы"
+    "freeformNotApplicable": "Свободный документ — структурные метаданные неприменимы",
+    "addNode": "+ {type}",
+    "nodeCreated": "{type} создан",
+    "targetSelected": "{type} выбран"
   },
   "inspector": {
     "title": "Инспектор",

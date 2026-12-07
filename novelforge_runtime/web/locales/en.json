@@ -151,7 +151,10 @@
     "writeInScene": "Write in scene",
     "noFreeformDocuments": "No Freeform documents in this branch.",
     "selectDocument": "Select a document.",
-    "freeformNotApplicable": "Freeform target — structural metadata is not applicable"
+    "freeformNotApplicable": "Freeform target — structural metadata is not applicable",
+    "addNode": "+ {type}",
+    "nodeCreated": "{type} created",
+    "targetSelected": "{type} selected"
   },
   "inspector": {
     "title": "Inspector",

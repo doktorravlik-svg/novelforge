@@ -8,12 +8,12 @@ export function createAgentFeature(deps) {
   } = deps;
 
   function agentReportActionsMarkup() {
-    return '<div class="toolbar"><button class="secondary" id="copyAgentReport">Copy report</button><button class="secondary" id="exportAgentReport">Export Markdown</button></div>';
+    return '<div class="toolbar"><button class="secondary" id="copyAgentReport">' + (window.NF_I18N?.t("agents.copyReport") || "Copy report") + '</button><button class="secondary" id="exportAgentReport">' + (window.NF_I18N?.t("agents.exportMarkdown") || "Export Markdown") + '</button></div>';
   }
 
   function agentReportBodyMarkup(value) {
     const source = String(value ?? "");
-    return '<div class="agent-report-preview"><div class="toolbar"><button class="secondary" type="button" data-agent-report-preview>Preview</button></div><div class="agent-report-body" data-mode="plain"><pre class="draft">' + esc(source) + '</pre></div></div>';
+    return '<div class="agent-report-preview"><div class="toolbar"><button class="secondary" type="button" data-agent-report-preview>' + (window.NF_I18N?.t("agents.preview") || "Preview") + '</button></div><div class="agent-report-body" data-mode="plain"><pre class="draft">' + esc(source) + '</pre></div></div>';
   }
 
   function bindAgentReportPreview(value) {
@@ -65,7 +65,7 @@ export function createAgentFeature(deps) {
       "- Source Candidate: " + source,
       "- Report UID: " + (report.report_uid || report.request_uid || "unsaved"),
       "- Report SHA-256: " + (report.report_hash || "not persisted"), "",
-      "## Original instruction", "", prompt || "(not stored)", "",
+      "## " + (window.NF_I18N?.t("agents.originalInstruction") || "Original instruction"), "", prompt || "(not stored)", "",
       "## Report", "", body,
     ].join("\n");
   }
@@ -307,8 +307,8 @@ export function createAgentFeature(deps) {
         status("agentRoleStatus", versionLabel + (draftUid ? " · " + draftUid : ""));
         $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(versionLabel) + '</b><span class="pill">Not accepted</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p>' +
           (preview ? '<pre class="draft candidate-result-preview">' + esc(preview) + '</pre>' : '<p class="muted">The Candidate was created. Open it in the editor to inspect its text.</p>') +
-          (draftUid ? '<button type="button" class="secondary" data-open-created-candidate>Open in editor</button>' : '') +
-          '<details><summary>Technical details</summary><pre>' + esc(JSON.stringify(result.result, null, 2)) + '</pre></details></div>';
+          (draftUid ? '<button type="button" class="secondary" data-open-created-candidate>' + (window.NF_I18N?.t("agents.openInEditor") || "Open in editor") + '</button>' : '') +
+          '<details><summary>' + (window.NF_I18N?.t("agents.technicalDetails") || "Technical details") + '</summary><pre>' + esc(JSON.stringify(result.result, null, 2)) + '</pre></details></div>';
         const openButton = $("agentRoleOutput").querySelector("[data-open-created-candidate]");
         if (openButton) openButton.onclick = async () => {
           const opened = await openDraft(draftUid);
@@ -319,7 +319,7 @@ export function createAgentFeature(deps) {
         state.currentAgentRequestUid = result.request_uid; $("saveAgentReport").hidden = false; $("saveAgentReport").disabled = false;
         status("agentRoleStatus", window.NF_I18N?.t("agents.reportReadyNotSaved") || "Report ready · not saved to project state");
         const exportable = { ...result, role_id: result.role_id || role, branch_uid: runBranch, report: result.report };
-        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(result.label) + '</b><span class="pill">Ephemeral report</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p><p class="muted">Source: ' + esc(result.source?.draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · Context blocks: ' + esc(result.context?.block_count || 0) + ' · Estimated tokens: ' + esc(result.context?.estimated_tokens || 0) + '</p>' + agentReportBodyMarkup(result.report) + '<p class="muted">Manuscript changed: no · Candidate changed: no · Canon changed: no</p>' + agentReportActionsMarkup() + '</div>';
+        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(result.label) + '</b><span class="pill">' + (window.NF_I18N?.t("agents.ephemeralReport") || "Ephemeral report") + '</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p><p class="muted">Source: ' + esc(result.source?.draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · Context blocks: ' + esc(result.context?.block_count || 0) + ' · Estimated tokens: ' + esc(result.context?.estimated_tokens || 0) + '</p>' + agentReportBodyMarkup(result.report) + '<p class="muted">Manuscript changed: no · Candidate changed: no · Canon changed: no</p>' + agentReportActionsMarkup() + '</div>';
         bindAgentReportPreview(result.report);
         bindAgentReportActions(exportable);
       }

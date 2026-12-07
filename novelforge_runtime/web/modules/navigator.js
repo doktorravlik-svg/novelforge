@@ -23,7 +23,7 @@ export function createNavigator(deps) {
     const d = await api("/api/hierarchy?branch_uid=" + encodeURIComponent(branchSnapshot));
     if (state.branch !== branchSnapshot) return;
     const h = d.hierarchy;
-    const add = (type, id) => '<button class="secondary" data-add="' + type + '" data-parent="' + esc(id) + '">+ ' + type + '</button>';
+    const add = (type, id) => '<button class="secondary" data-add="' + type + '" data-parent="' + esc(id) + '">' + (window.NF_I18N?.t('navigator.addNode', {type: type}) || ('+ ' + type)) + '</button>';
     const node = (type, title, actions) => '<div class="item"><div class="topline"><b>' + esc(title) + '</b><span class="pill">' + type + '</span></div><div class="toolbar">' + actions + '</div></div>';
     let out = "";
     if (!h.project) {
@@ -48,7 +48,7 @@ export function createNavigator(deps) {
       if (!title || !title.trim()) return;
       await api("/api/hierarchy", { branch_uid: state.branch, object_type: type, parent_uid: parent || null, title: title.trim() });
       await loadHierarchy();
-      status("genStatus", type + " created");
+      status("genStatus", window.NF_I18N?.t("navigator.nodeCreated", {type: type}) || (type + " created"));
     } catch (e) {
       status("genStatus", e.message, true);
     }
@@ -113,7 +113,7 @@ export function createNavigator(deps) {
   }
 
   function renderTarget() {
-    $("targetInfo").textContent = state.targetUid ? (state.targetType + " selected") : (window.NF_I18N?.t("navigator.noTargetSelected") || "No target selected");
+    $("targetInfo").textContent = state.targetUid ? (window.NF_I18N?.t("navigator.targetSelected", {type: state.targetType}) || (state.targetType + " selected")) : (window.NF_I18N?.t("navigator.noTargetSelected") || "No target selected");
     $("workTitle").textContent = window.NF_I18N?.t("navigator.writingWorkspace") || "Writing workspace";
     const structural = state.targetType === "scene" || state.targetType === "chapter";
     $("loadDetails").disabled = !structural;
