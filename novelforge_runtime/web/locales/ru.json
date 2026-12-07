@@ -103,7 +103,8 @@
     "editorUnavailable": "Редактор недоступен: ",
     "koboldCppVersion": " · KoboldCpp v",
     "sendingTestRequest": "Отправка минимального тестового запроса…",
-    "emptyResponse": "пустой ответ"
+    "emptyResponse": "пустой ответ",
+    "mentionIndexUnavailable": "Индекс упоминаний недоступен: "
   },
   "navigator": {
     "branches": {

@@ -103,7 +103,8 @@
     "editorUnavailable": "Editor unavailable: ",
     "koboldCppVersion": " · KoboldCpp v",
     "sendingTestRequest": "Sending a minimal test request…",
-    "emptyResponse": "empty response"
+    "emptyResponse": "empty response",
+    "mentionIndexUnavailable": "Mention index unavailable: "
   },
   "navigator": {
     "branches": {
