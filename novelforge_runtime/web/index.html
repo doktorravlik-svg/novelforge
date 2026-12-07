@@ -30,35 +30,35 @@
 <div class="stack"><div><label data-i18n="navigator.documents.newTitle">New document title</label><input id="newDocument" placeholder="Chapter draft / Working notes" data-i18n="accessibility.chapterDraftWorkingNotes" data-i18n-attr="placeholder"></div><button id="createDocument" data-i18n="navigator.documents.createButton">Create document</button></div>
 </section>
 <div class="muted">Local SQLite database. Inference may use a local or remote provider. Candidate acceptance is explicit.</div>
-</aside><div id="navResize" class="resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize Project Navigator" data-i18n="accessibility.resizeProjectNavigator" data-i18n-attr="aria-label" aria-valuemin="200" aria-valuemax="400" aria-valuenow="260" tabindex="0"></div><section id="writingPane" class="pane writing-pane stack"><div class="writing-toolbar"><div><span class="eyebrow" data-i18n="app.workspace">NOVELFORGE WORKSPACE</span><h2 data-i18n="app.writingSurface">Writing Surface</h2><span id="editorWordCount" class="status">0 words · editor buffer</span></div><div class="workspace-controls"><button class="secondary" id="toggleNavigator" data-i18n="app.workspaceControls.navigator">Navigator</button><button class="secondary" id="toggleInspector" data-i18n="app.workspaceControls.inspector">Inspector</button><button class="secondary" id="zenToggle" data-i18n="app.workspaceControls.zen">Zen</button><button type="button" id="openSearchPalette" class="secondary search-trigger" title="Search manuscript and commands (Ctrl+K)"><span>Search…</span><kbd>Ctrl+K</kbd></button><select id="langSelect" title="Interface language" data-i18n-title="accessibility.interfaceLanguage"><option value="en">English</option><option value="ru" selected>Русский</option></select><select id="themeSelect"><option value="obsidian" data-i18n="app.workspaceControls.themeSelect.obsidian">Obsidian</option><option value="paper" data-i18n="app.workspaceControls.themeSelect.paper">Paper</option><option value="sepia" data-i18n="app.workspaceControls.themeSelect.sepia">Sepia</option></select></div></div><div class="writing-view-tabs" role="tablist" aria-label="Writing views" data-i18n="accessibility.writingViews" data-i18n-attr="aria-label"><button id="viewEditor" role="tab" aria-selected="true" data-i18n="app.writingViews.tabs.editor">Editor</button><button id="viewDiff" role="tab" aria-selected="false" data-i18n="app.writingViews.tabs.diff">Diff</button><button id="viewTimeline" role="tab" aria-selected="false" data-i18n="app.writingViews.tabs.timeline">Chapter Timeline</button></div><div id="writingViewEditor">
+</aside><div id="navResize" class="resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize Project Navigator" data-i18n="accessibility.resizeProjectNavigator" data-i18n-attr="aria-label" aria-valuemin="200" aria-valuemax="400" aria-valuenow="260" tabindex="0"></div><section id="writingPane" class="pane writing-pane stack"><div class="writing-toolbar"><div><span class="eyebrow" data-i18n="app.workspace">NOVELFORGE WORKSPACE</span><h2 data-i18n="app.writingSurface">Writing Surface</h2><span id="editorWordCount" class="status">0 words · editor buffer</span></div><div class="workspace-controls"><button class="secondary" id="toggleNavigator" data-i18n="app.workspaceControls.navigator">Navigator</button><button class="secondary" id="toggleInspector" data-i18n="app.workspaceControls.inspector">Inspector</button><button class="secondary" id="zenToggle" data-i18n="app.workspaceControls.zen">Zen</button><button type="button" id="openSearchPalette" class="secondary search-trigger" title="Search manuscript and commands (Ctrl+K)"><span data-i18n="common.search">Search…</span><kbd>Ctrl+K</kbd></button><select id="langSelect" title="Interface language" data-i18n-title="accessibility.interfaceLanguage"><option value="en">English</option><option value="ru" selected>Русский</option></select><select id="themeSelect"><option value="obsidian" data-i18n="app.workspaceControls.themeSelect.obsidian">Obsidian</option><option value="paper" data-i18n="app.workspaceControls.themeSelect.paper">Paper</option><option value="sepia" data-i18n="app.workspaceControls.themeSelect.sepia">Sepia</option></select></div></div><div class="writing-view-tabs" role="tablist" aria-label="Writing views" data-i18n="accessibility.writingViews" data-i18n-attr="aria-label"><button id="viewEditor" role="tab" aria-selected="true" data-i18n="app.writingViews.tabs.editor">Editor</button><button id="viewDiff" role="tab" aria-selected="false" data-i18n="app.writingViews.tabs.diff">Diff</button><button id="viewTimeline" role="tab" aria-selected="false" data-i18n="app.writingViews.tabs.timeline">Chapter Timeline</button></div><div id="writingViewEditor">
 <section class="panel stack">
 <div class="topline"><h2 data-i18n="app.writingViews.candidateEditor">Candidate editor</h2><div class="row" style="margin-left:auto;gap:8px"><button type="button" id="btnEditorStyle" class="secondary" popovertarget="editorStylePopover" data-i18n="app.writingViews.sheetStyle">Aa Sheet style</button><span id="editInfo" class="muted" data-i18n="app.writingViews.editInfo">Edits create a new version; existing versions are immutable.</span></div></div>
 <div id="editorStylePopover" popover="auto" class="editor-style-popover">
 <div class="style-pop-grid">
-<label>Sheet background
+<label><span data-i18n="editor.sheetStyle.bg">Sheet background</span>
 <select id="cfgEditorBg">
 <option value="theme" data-i18n="editor.sheetStyle.theme">Match interface theme</option>
-<option value="sepia">Warm paper (#f8f1e5)</option>
-<option value="paper">Clean sheet (#fcfbf8)</option>
-<option value="slate">Soft graphite (#1b1e26)</option>
-<option value="oled">Deep night (#0d0f12)</option>
+<option value="sepia" data-i18n="editor.sheetStyle.sepia">Warm paper (#f8f1e5)</option>
+<option value="paper" data-i18n="editor.sheetStyle.paper">Clean sheet (#fcfbf8)</option>
+<option value="slate" data-i18n="editor.sheetStyle.slate">Soft graphite (#1b1e26)</option>
+<option value="oled" data-i18n="editor.sheetStyle.oled">Deep night (#0d0f12)</option>
 </select>
 </label>
-<label>Text font
+<label><span data-i18n="editor.sheetStyle.font">Text font</span>
 <select id="cfgEditorFont">
 <option value="ui-serif, Georgia, serif" data-i18n="editor.sheetStyle.literary">Literary (Serif)</option>
 <option value="system-ui, -apple-system, sans-serif" data-i18n="editor.sheetStyle.modern">Modern (Sans)</option>
 <option value="ui-monospace, Consolas, monospace" data-i18n="editor.sheetStyle.typewriter">Typewriter (Mono)</option>
 </select>
 </label>
-<div class="split"><div><label data-i18n="editor.sheetStyle.fontSize">Font size (px)</label><input type="number" id="cfgEditorSize" min="13" max="24" value="16"></div><div><label data-i18n="editor.sheetStyle.lineHeight">Line height</label><select id="cfgEditorLine"><option value="1.5">1.5 (Compact)</option><option value="1.75" selected>1.75 (Book)</option><option value="2.0">2.0 (Airy)</option></select></div></div>
-<label>Editor toolbar language
+<div class="split"><div><label data-i18n="editor.sheetStyle.fontSize">Font size (px)</label><input type="number" id="cfgEditorSize" min="13" max="24" value="16"></div><div><label data-i18n="editor.sheetStyle.lineHeight">Line height</label><select id="cfgEditorLine"><option value="1.5" data-i18n="editor.sheetStyle.compact">1.5 (Compact)</option><option value="1.75" selected data-i18n="editor.sheetStyle.book">1.75 (Book)</option><option value="2.0" data-i18n="editor.sheetStyle.airy">2.0 (Airy)</option></select></div></div>
+<label><span data-i18n="editor.sheetStyle.lang">Editor toolbar language</span>
 <select id="cfgEditorLang"><option value="en">English</option><option value="uk">Українська</option></select>
 </label>
-<label>Text width
+<label><span data-i18n="editor.sheetStyle.width">Text width</span>
 <select id="cfgEditorWidth">
-<option value="680px">Book column (680px)</option>
-<option value="860px">Wide column (860px)</option>
+<option value="680px" data-i18n="editor.sheetStyle.bookColumn">Book column (680px)</option>
+<option value="860px" data-i18n="editor.sheetStyle.wideColumn">Wide column (860px)</option>
 <option value="100%" data-i18n="editor.sheetStyle.fullWidth">Full width</option>
 </select>
 </label>
@@ -72,7 +72,7 @@
 <div class="topline"><h2 id="workTitle" data-i18n="editor.generate.title">Generation</h2><span id="targetInfo" class="pill" data-i18n="editor.generate.targetInfo">No document selected</span></div>
 <div><label data-i18n="editor.generate.instruction">Generation instruction</label><textarea id="prompt" placeholder="Describe what should happen next, the scene's purpose, tone, constraints…"></textarea></div>
 <div class="split">
-<div><label data-i18n="editor.generate.mode">Writing mode</label><select id="mode"><option data-i18n="editor.generate.modes.novel">Novel</option><option data-i18n="editor.generate.modes.coWriter">Co-writer</option><option data-i18n="editor.generate.modes.universal">Universal</option></select></div>
+<div><label data-i18n="editor.generate.mode">Writing mode</label><select id="mode"><option value="novel" data-i18n="editor.generate.modes.novel">Novel</option><option value="co_writer" data-i18n="editor.generate.modes.coWriter">Co-writer</option><option value="universal" data-i18n="editor.generate.modes.universal">Universal</option></select></div>
 <div><label data-i18n="editor.generate.revisionSource">Revision source Candidate</label><select id="revision"><option value="" data-i18n="editor.generate.newGeneration">New generation (no revision source)</option></select></div>
 </div>
 <div class="split"><div><label for="runtimeProfile" data-i18n="editor.generate.runtimeProfile">Runtime profile</label><select id="runtimeProfile"><option value="">Loading profiles…</option></select></div><div id="runtimeProfileStatus" class="muted" aria-live="polite">Loading available sampling profiles…</div></div>
@@ -146,7 +146,7 @@
 </section>
 <section class="panel stack">
 <div class="topline"><h2 data-i18n="inspector.checks.contextPack.title">Context Pack inspector</h2><span class="muted">Preview only — does not call the model</span></div>
-<div class="split"><div><label data-i18n="inspector.checks.contextPack.budget">Context budget (tokens)</label><input id="contextBudget" type="number" min="256" max="50000" value="6000"></div><div><label data-i18n="inspector.checks.contextPack.mode">Preview mode</label><select id="contextMode"><option data-i18n="editor.generate.modes.universal">Universal</option><option data-i18n="editor.generate.modes.novel">Novel</option><option data-i18n="editor.generate.modes.coWriter">Co-writer</option></select></div></div>
+<div class="split"><div><label data-i18n="inspector.checks.contextPack.budget">Context budget (tokens)</label><input id="contextBudget" type="number" min="256" max="50000" value="6000"></div><div><label data-i18n="inspector.checks.contextPack.mode">Preview mode</label><select id="contextMode"><option value="universal" data-i18n="editor.generate.modes.universal">Universal</option><option value="novel" data-i18n="editor.generate.modes.novel">Novel</option><option value="co_writer" data-i18n="editor.generate.modes.coWriter">Co-writer</option></select></div></div>
 <div class="toolbar"><button class="secondary" id="previewContext" data-i18n="inspector.checks.contextPack.preview">Preview context</button><span id="contextStatus" class="status"></span></div>
 <div id="contextOutput" class="stack"></div>
 </section>
