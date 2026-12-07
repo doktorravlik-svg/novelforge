@@ -92,7 +92,11 @@
     "archive": "Архивировать",
     "buildingContextPreview": "Построение предпросмотра контекста…",
     "estimatedTokens": "Оценка токенов:",
-    "databaseInference": "База: локальная SQLite · Инференс:"
+    "databaseInference": "База: локальная SQLite · Инференс:",
+    "selectChapterOrScene": "Выберите главу или сцену.",
+    "selectBranch": "Выберите ветку.",
+    "generating": "Генерация…",
+    "ready": "готово"
   },
   "navigator": {
     "branches": {

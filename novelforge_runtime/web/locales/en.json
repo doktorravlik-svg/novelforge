@@ -92,7 +92,11 @@
     "archive": "Archive",
     "buildingContextPreview": "Building context preview…",
     "estimatedTokens": "Estimated tokens:",
-    "databaseInference": "Database: local SQLite · Inference:"
+    "databaseInference": "Database: local SQLite · Inference:",
+    "selectChapterOrScene": "Select a Chapter or Scene.",
+    "selectBranch": "Select a branch.",
+    "generating": "Generating…",
+    "ready": "ready"
   },
   "navigator": {
     "branches": {
