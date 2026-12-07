@@ -35,16 +35,14 @@ export function createI18n(deps) {
       const inner = outerMatch[1];
       // Parse category {text} pairs
       const clauseRegex = /(\w+)\s*\{([^{}]*)\}/g;
-      let result = template;
+      const forms = {};
       let clauseMatch;
       while ((clauseMatch = clauseRegex.exec(inner)) !== null) {
-        const cat = clauseMatch[1];
-        const text = clauseMatch[2];
-        if (cat === category || cat === "other") {
-          result = result.replace(outerMatch[0], text.replace("#", count.toLocaleString()));
-          break;
-        }
+        forms[clauseMatch[1]] = clauseMatch[2];
       }
+      const text = forms[category] !== undefined ? forms[category] : (forms.other !== undefined ? forms.other : "");
+      let result = template;
+      result = result.replace(outerMatch[0], text.replace("#", count.toLocaleString()));
       return result;
     } catch (e) {
       return template.replace("{count}", count.toLocaleString());

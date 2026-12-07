@@ -52,8 +52,8 @@ export function createEntityFeature(deps) {
     if (!node || node.nodeType !== Node.TEXT_NODE) return null;
     const text = node.nodeValue || "";
     let start = offset, end = offset;
-    while (start > 0 && /[\w'-]/.test(text[start - 1])) start--;
-    while (end < text.length && /[\w'-]/.test(text[end])) end++;
+    while (start > 0 && /[\w\u0400-\u04FF'-]/.test(text[start - 1])) start--;
+    while (end < text.length && /[\w\u0400-\u04FF'-]/.test(text[end])) end++;
     return text.slice(start, end);
   }
 

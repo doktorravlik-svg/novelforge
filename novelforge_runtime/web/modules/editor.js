@@ -50,7 +50,7 @@ export function createEditor(deps) {
       const context = captureNavigationContext(state);
       await api("/api/drafts/" + encodeURIComponent(uid) + "/" + action, { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, reason });
       if (!isNavigationContextCurrent(state, context)) return;
-      status("genStatus", (window.NF_I18N?.t("common.empty") || "Candidate ") + action + " " + (window.NF_I18N?.t("common.empty") || "completed"));
+      status("genStatus", (window.NF_I18N?.t("editor.candidate") || "Candidate ") + action + " " + (window.NF_I18N?.t("agents.completed") || "completed"));
       await loadDrafts();
     } catch (e) {
       status("genStatus", e.message, true);

@@ -40,7 +40,7 @@ export function findingCards(findings, emptyText) {
       : tone === "good" ? (window.NF_I18N?.t("dom.checkPassed") || "Проверка пройдена") : (window.NF_I18N?.t("dom.info") || "Информация");
     return '<article class="item finding-card finding-' + tone +
       '"><div class="topline"><span class="finding-badge">' + label +
-      '</span><b>' + esc(f.code || (window.NF_I18N?.t("common.empty") || "Finding")) + '</b></div><p>' +
+      '</span><b>' + esc(f.code || (window.NF_I18N?.t("dom.finding") || "Finding")) + '</b></div><p>' +
       esc(f.message || "") + '</p>' +
       (f.recommendation ? '<p class="muted">' + (window.NF_I18N?.t('dom.recommendation') || 'Рекомендация') + ': ' +
         esc(f.recommendation) + '</p>' : '') +

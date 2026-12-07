@@ -180,7 +180,7 @@ export function createAgentFeature(deps) {
   }
 
   function pipelineStepMarkup(steps) {
-    $("pipelineProgress").innerHTML = steps.map(x => '<div class="item pipeline-step pipeline-' + x.state + '"><div class="topline"><b>' + esc(x.label) + '</b><span class="pill">' + esc(x.state === "running" ? (window.NF_I18N?.t("common.empty") || "") : x.state === "done" ? (window.NF_I18N?.t("common.empty") || "") : x.state === "failed" ? (window.NF_I18N?.t("common.empty") || "") : x.state === "cancelled" ? (window.NF_I18N?.t("common.empty") || "") : (window.NF_I18N?.t("common.empty") || "")) + '</span></div>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : "") + (x.output ? '<pre class="draft">' + esc(x.output) + '</pre>' : "") + '</div>').join("");
+    $("pipelineProgress").innerHTML = steps.map(x => '<div class="item pipeline-step pipeline-' + x.state + '"><div class="topline"><b>' + esc(x.label) + '</b><span class="pill">' + esc(x.state === "running" ? (window.NF_I18N?.t("agents.running") || "Running") : x.state === "done" ? (window.NF_I18N?.t("agents.completed") || "Done") : x.state === "failed" ? (window.NF_I18N?.t("agents.failed") || "Failed") : x.state === "cancelled" ? (window.NF_I18N?.t("agents.cancelled") || "Cancelled") : (window.NF_I18N?.t("agents.queued") || "Queued")) + '</span></div>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : "") + (x.output ? '<pre class="draft">' + esc(x.output) + '</pre>' : "") + '</div>').join("");
   }
 
   async function runPipelineStep(role, prompt, source, runBranch, runType, runTarget, onProgress) {
@@ -205,8 +205,8 @@ export function createAgentFeature(deps) {
     const preset = $("pipelinePreset").value, basePrompt = $("agentPrompt").value.trim();
     if (!runBranch) throw new Error(window.NF_I18N?.t("agents.selectBranchFirst") || "Select a branch first");
     if (!basePrompt) throw new Error(window.NF_I18N?.t("agents.enterPipelineInstruction") || "Enter the pipeline instruction in Role instruction");
-    if (preset === "scene" && (runType !== "scene" || !runTarget)) throw new Error((window.NF_I18N?.t("common.empty") || ""));
-    if (preset === "review" && !$("agentSourceDraft").value) throw new Error((window.NF_I18N?.t("common.empty") || ""));
+    if (preset === "scene" && (runType !== "scene" || !runTarget)) throw new Error((window.NF_I18N?.t("agents.selectSceneTargetFirst") || "Select a scene target first"));
+    if (preset === "review" && !$("agentSourceDraft").value) throw new Error((window.NF_I18N?.t("agents.selectSourceCandidateFirst") || "Select a source Candidate first"));
     if (state.activeRoleRequestUid) throw new Error("A role is already running; wait or cancel it first");
     state.pipelineCancelRequested = false;
     $("runPipeline").disabled = true; $("cancelPipeline").disabled = false; $("runAgentRole").disabled = true;
