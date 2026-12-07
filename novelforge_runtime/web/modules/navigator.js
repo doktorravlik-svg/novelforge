@@ -9,8 +9,8 @@ export function createNavigator(deps) {
   async function loadBranches() {
     const d = await api("/api/branches");
     $("branches").innerHTML = d.branches.length
-      ? '<label for="branchSelector">Active branch</label><select id="branchSelector"><option value="">Choose a branch…</option>' + d.branches.map(b => '<option value="' + esc(b.branch_uid) + '">' + esc(b.branch_uid) + ' · ' + esc(b.story_uid) + ' · v' + esc(b.state_version) + '</option>').join("") + '</select>'
-      : '<div class="empty">No branches yet. Create one to begin.</div>';
+      ? '<label for="branchSelector">' + (window.NF_I18N?.t("navigator.activeBranch") || "Active branch") + '</label><select id="branchSelector"><option value="">' + (window.NF_I18N?.t("navigator.chooseBranch") || "Choose a branch…") + '</option>' + d.branches.map(b => '<option value="' + esc(b.branch_uid) + '">' + esc(b.branch_uid) + ' · ' + esc(b.story_uid) + ' · v' + esc(b.state_version) + '</option>').join("") + '</select>'
+      : '<div class="empty">' + (window.NF_I18N?.t("navigator.noBranchesYet") || "No branches yet. Create one to begin.") + '</div>';
     if ($("branchSelector")) $("branchSelector").value = state.branch || "";
     if ($("branchSelector")) $("branchSelector").onchange = () => {
       if ($("branchSelector").value) selectBranch($("branchSelector").value);
@@ -27,14 +27,14 @@ export function createNavigator(deps) {
     const node = (type, title, actions) => '<div class="item"><div class="topline"><b>' + esc(title) + '</b><span class="pill">' + type + '</span></div><div class="toolbar">' + actions + '</div></div>';
     let out = "";
     if (!h.project) {
-      out = '<div class="empty">No Project yet.</div><button data-add="project" data-parent="">Create Project</button>';
+      out = '<div class="empty">' + (window.NF_I18N?.t("navigator.noProjectYet") || "No Project yet.") + '</div><button data-add="project" data-parent="">' + (window.NF_I18N?.t("navigator.createProject") || "Create Project") + '</button>';
     } else {
       out += node("project", h.project.title, add("series", h.project.project_uid) + add("book", h.project.project_uid));
       for (const s of h.series) out += node("series", s.title, add("book", s.series_uid));
       for (const b of h.books) out += node("book", b.title, add("arc", b.book_uid) + add("chapter", b.book_uid));
       for (const a of h.arcs) out += node("arc", a.title, add("chapter", a.arc_uid));
-      for (const c of h.chapters) out += node("chapter", (window.NF_I18N?.t("navigator.chapterLabel") || "Chapter") + " " + c.chapter_number + " · " + c.title, '<button class="secondary" data-target="chapter" data-id="' + esc(c.chapter_uid) + '">Write in chapter</button>' + add("scene", c.chapter_uid));
-      for (const s of h.scenes) out += node("scene", (window.NF_I18N?.t("navigator.sceneLabel") || "Scene") + " " + s.scene_number + " · " + s.title, '<button class="secondary" data-target="scene" data-id="' + esc(s.scene_uid) + '">Write in scene</button>');
+      for (const c of h.chapters) out += node("chapter", (window.NF_I18N?.t("navigator.chapterLabel") || "Chapter") + " " + c.chapter_number + " · " + c.title, '<button class="secondary" data-target="chapter" data-id="' + esc(c.chapter_uid) + '">' + (window.NF_I18N?.t("navigator.writeInChapter") || "Write in chapter") + '</button>' + add("scene", c.chapter_uid));
+      for (const s of h.scenes) out += node("scene", (window.NF_I18N?.t("navigator.sceneLabel") || "Scene") + " " + s.scene_number + " · " + s.title, '<button class="secondary" data-target="scene" data-id="' + esc(s.scene_uid) + '">' + (window.NF_I18N?.t("navigator.writeInScene") || "Write in scene") + '</button>');
     }
     $("hierarchy").innerHTML = out;
     document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addHierarchy(b.dataset.add, b.dataset.parent));
@@ -82,12 +82,12 @@ export function createNavigator(deps) {
     if (state.branch !== branchSnapshot) return;
     $("documents").innerHTML = d.documents.length
       ? d.documents.map(x => '<div class="item ' + (state.documentUid === x.document_uid ? "active" : "") + '" data-doc="' + esc(x.document_uid) + '"><b>' + esc(x.title || (window.NF_I18N?.t("navigator.untitledDocument") || "Untitled document")) + '</b><p class="muted">' + esc(x.document_uid) + ' · ' + esc(x.status) + '</p></div>').join("")
-      : '<div class="empty">No Freeform documents in this branch.</div>';
+      : '<div class="empty">' + (window.NF_I18N?.t("navigator.noFreeformDocuments") || "No Freeform documents in this branch.") + '</div>';
     document.querySelectorAll("[data-doc]").forEach(n => n.onclick = () => selectDocument(n.dataset.doc));
     if (state.documentUid && !d.documents.some(x => x.document_uid === state.documentUid)) state.documentUid = null;
     renderTarget();
     if (state.documentUid) await loadDrafts();
-    else if (!state.targetUid) $("drafts").innerHTML = '<div class="empty">Select a document.</div>';
+    else if (!state.targetUid) $("drafts").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("navigator.selectDocument") || "Select a document.") + '</div>';
   }
 
   async function selectDocument(uid) {
@@ -107,7 +107,7 @@ export function createNavigator(deps) {
     renderTarget();
     await loadDocuments();
     await loadDrafts();
-    $("detailsStatus").textContent = "Freeform target — structural metadata is not applicable";
+    $("detailsStatus").textContent = window.NF_I18N?.t("navigator.freeformNotApplicable") || "Freeform target — structural metadata is not applicable";
     $("notesList").innerHTML = "";
     $("beatsList").innerHTML = "";
   }

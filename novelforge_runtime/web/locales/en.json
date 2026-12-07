@@ -86,7 +86,13 @@
     "selectBranchAndTarget": "Select a branch and target first",
     "agentRoleStatus": {
       "cleared": "Agent output cleared for the new writing context"
-    }
+    },
+    "noNotes": "No notes",
+    "noBeats": "No beats",
+    "archive": "Archive",
+    "buildingContextPreview": "Building context preview…",
+    "estimatedTokens": "Estimated tokens:",
+    "databaseInference": "Database: local SQLite · Inference:"
   },
   "navigator": {
     "branches": {
@@ -135,7 +141,17 @@
     "nameFor": "Name for",
     "untitledDocument": "Untitled document",
     "noTargetSelected": "No target selected",
-    "writingWorkspace": "Writing workspace"
+    "writingWorkspace": "Writing workspace",
+    "activeBranch": "Active branch",
+    "chooseBranch": "Choose a branch…",
+    "noBranchesYet": "No branches yet. Create one to begin.",
+    "noProjectYet": "No Project yet.",
+    "createProject": "Create Project",
+    "writeInChapter": "Write in chapter",
+    "writeInScene": "Write in scene",
+    "noFreeformDocuments": "No Freeform documents in this branch.",
+    "selectDocument": "Select a document.",
+    "freeformNotApplicable": "Freeform target — structural metadata is not applicable"
   },
   "inspector": {
     "title": "Inspector",
@@ -539,7 +555,17 @@
       "run": {
         "selectSource": "Select source Candidate…"
       }
-    }
+    },
+    "copyReport": "Copy report",
+    "exportMarkdown": "Export Markdown",
+    "originalInstruction": "Original instruction",
+    "clipboardUnavailable": "Clipboard access is unavailable; use Export Markdown",
+    "selectBranch": "Select a branch.",
+    "selectReport": "Select report…",
+    "noSavedReports": "No saved Agent Reports in this branch.",
+    "openInEditor": "Open in editor",
+    "technicalDetails": "Technical details",
+    "ephemeralReport": "Ephemeral report"
   },
   "status": {
     "adapterReady": "Adapter ready",

@@ -113,7 +113,7 @@ export function createAgentFeature(deps) {
   }
 
   async function loadAgentReports() {
-    if (!state.branch) { $("agentReportsHistory").innerHTML = '<div class="empty">Select a branch.</div>'; return; }
+    if (!state.branch) { $("agentReportsHistory").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("agents.selectBranch") || "Select a branch.") + '</div>'; return; }
     const branchSnapshot = state.branch;
     const navigationEpoch = state.navigationEpoch;
     try {
@@ -123,12 +123,12 @@ export function createAgentFeature(deps) {
       const option = r => '<option value="' + esc(r.report_uid) + '">' + esc(r.role_id) + ' · ' + esc(r.created_at) + ' · ' + esc(r.report_uid) + (r.stale ? " · stale" : "") + '</option>';
       for (const id of ["agentReportCompareA", "agentReportCompareB"]) {
         const select = $(id), previous = select.value;
-        select.innerHTML = '<option value="">Select report…</option>' + items.map(option).join("");
+        select.innerHTML = '<option value="">' + (window.NF_I18N?.t("agents.selectReport") || "Select report…") + '</option>' + items.map(option).join("");
         if (items.some(r => r.report_uid === previous)) select.value = previous;
       }
       $("agentReportsHistory").innerHTML = items.length
         ? items.map(r => '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? '<span class="bad">Stale</span>' : window.NF_I18N?.t("agents.current") || "Current") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + esc(r.created_at) + ' · ' + esc(r.report_uid) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · branch v' + esc(r.branch_state_version) + (r.stale_reasons?.length ? ' · ' + esc(r.stale_reasons.join(", ")) : "") + '</p><button class="secondary" data-open-agent-report="' + esc(r.report_uid) + '">Open report</button></div>').join("")
-        : '<div class="empty">No saved Agent Reports in this branch.</div>';
+        : '<div class="empty">' + (window.NF_I18N?.t("agents.noSavedReports") || "No saved Agent Reports in this branch.") + '</div>';
       document.querySelectorAll("[data-open-agent-report]").forEach(b => b.onclick = () => openAgentReport(b.dataset.openAgentReport));
     } catch (e) {
       if (state.branch === branchSnapshot) $("agentReportsHistory").textContent = e.message;

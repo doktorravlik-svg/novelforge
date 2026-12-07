@@ -86,7 +86,13 @@
     "selectBranchAndTarget": "Выберите ветку и цель",
     "agentRoleStatus": {
       "cleared": "Agent output cleared for the new writing context"
-    }
+    },
+    "noNotes": "Нет заметок",
+    "noBeats": "Нет битов",
+    "archive": "Архивировать",
+    "buildingContextPreview": "Построение предпросмотра контекста…",
+    "estimatedTokens": "Оценка токенов:",
+    "databaseInference": "База: локальная SQLite · Инференс:"
   },
   "navigator": {
     "branches": {
@@ -135,7 +141,17 @@
     "nameFor": "Название для",
     "untitledDocument": "Документ без названия",
     "noTargetSelected": "Цель не выбрана",
-    "writingWorkspace": "Рабочее пространство письма"
+    "writingWorkspace": "Рабочее пространство письма",
+    "activeBranch": "Активная ветка",
+    "chooseBranch": "Выберите ветку…",
+    "noBranchesYet": "Веток пока нет. Создайте первую.",
+    "noProjectYet": "Проекта пока нет.",
+    "createProject": "Создать проект",
+    "writeInChapter": "Писать в главе",
+    "writeInScene": "Писать в сцене",
+    "noFreeformDocuments": "В этой ветке нет свободных документов.",
+    "selectDocument": "Выберите документ.",
+    "freeformNotApplicable": "Свободный документ — структурные метаданные неприменимы"
   },
   "inspector": {
     "title": "Инспектор",
@@ -539,7 +555,17 @@
       "run": {
         "selectSource": "Select source Candidate…"
       }
-    }
+    },
+    "copyReport": "Копировать отчёт",
+    "exportMarkdown": "Экспорт Markdown",
+    "originalInstruction": "Исходная инструкция",
+    "clipboardUnavailable": "Буфер обмена недоступен; используйте экспорт Markdown",
+    "selectBranch": "Выберите ветку.",
+    "selectReport": "Выберите отчёт…",
+    "noSavedReports": "В этой ветке нет сохранённых отчётов агентов.",
+    "openInEditor": "Открыть в редакторе",
+    "technicalDetails": "Технические детали",
+    "ephemeralReport": "Временный отчёт"
   },
   "status": {
     "adapterReady": "Adapter готов",
