@@ -64,7 +64,7 @@
       "revisionSource": "Кандидат-джерело для правки",
       "newGeneration": "Нова генерація (без джерела правки)",
       "runtimeProfile": "Профіль виконання",
-      "runtimeProfileStatus": "Загрузка доступних профілей сэмплінгу…",
+      "runtimeProfileStatus": "Завантаження доступних профілів семплінгу…",
       "generate": "Згенерувати кандидата",
       "cancelGenerate": "Скасувати генерацію",
       "diff": {
@@ -95,7 +95,7 @@
     "noNotes": "Немає приміток",
     "noBeats": "Немає бейтів",
     "archive": "Архів",
-    "buildingContextPreview": "Побудова прев'ю контекstu…",
+    "buildingContextPreview": "Побудова прев'ю контексту…",
     "estimatedTokens": "Оцінені токени:",
     "databaseInference": "База даних: локальний SQLite · Інференс:",
     "selectChapterOrScene": "Оберіть главу або сцену.",
@@ -117,7 +117,7 @@
     "branches": {
       "title": "Гілки історії",
       "refresh": "Оновити",
-      "empty": "Загрузка гілок…",
+      "empty": "Завантаження гілок…",
       "noBranches": "Ще немає гілок. Створіть одну, щоб почати.",
       "selectLabel": "Активна гілка",
       "create": {
@@ -194,13 +194,13 @@
         "extractProposals": "Створити пропозиції зі обраного кандидата",
         "empty": "Оберіть гілку.",
         "fromCandidate": "З кандидата: {draftUid} · {targetType} · {targetUid}",
-        "approve": "✓ Здобутися пропозицію",
-        "reject": "✕ Вигадати",
+        "approve": "✓ Схвалити пропозицію",
+        "reject": "✕ Відхилити",
         "apply": "Застосувати в Каноні"
       },
       "details": {
         "title": "Деталі глави / сцени",
-        "load": "Загрузка деталей",
+        "load": "Завантаження деталей",
         "fields": {
           "title": "Назва",
           "pov": "POV персонаж (UID)",
@@ -261,14 +261,14 @@
         "title": "Ролі агентів",
         "subtitle": "Явні · нейтральні щодо провайдера",
         "pipelines": {
-          "title": "Конвейери агентів",
+          "title": "Конвеєри агентів",
           "subtitle": "Послідовні · явні",
-          "preset": "Пресет конвейера",
+          "preset": "Пресет конвеєра",
           "scene": "Сцена turnkey · Планувальник → Писар → Редактор сполучності",
           "review": "Глибока рев'зія · Лайн-редактор → Читач",
-          "run": "Запустити конвейер",
-          "cancel": "Скасувати конвейер",
-          "empty": "Конвейер не запускається автоматично. Перевірте обрану сцену, кандидата та інструкцію перед запуском."
+          "run": "Запустити конвеєр",
+          "cancel": "Скасувати конвеєр",
+          "empty": "Конвеєр не запускається автоматично. Перевірте обрану сцену, кандидата та інструкцію перед запуском."
         },
         "run": {
           "role": "Роль",
@@ -325,14 +325,14 @@
         "subtitle": "Явні заяви · пов'язані з доказами",
         "character": "UID персонажа",
         "book": "Доповідна UID книги",
-        "load": "Загрузка історії локацій",
+        "load": "Завантаження історії локацій",
         "empty": "Введіть UID персонажа, щоб оглянути заявлені рухи."
       },
       "eventLinks": {
         "title": "Посилання на події",
         "subtitle": "Персонаж · локація · час історії",
         "filter": "Доповідний фільтр ID події",
-        "load": "Загрузка посилань на події",
+        "load": "Завантаження посилань на події",
         "empty": "Не завантажено жодних посилань на події."
       },
       "impact": {
@@ -399,7 +399,7 @@
       "actions": {
         "select": "Редагувати / оглянути",
         "review": "Рев'ізія",
-        "reject": "Вигадати",
+        "reject": "Відхилити",
         "accept": "Прийняти"
       }
     },
@@ -420,7 +420,7 @@
       "revisionSource": "Кандидат-джерело для правки",
       "newGeneration": "Нова генерація (без джерела правки)",
       "runtimeProfile": "Профіль виконання",
-      "profileStatus": "Загрузка доступних профілей сэмплінгу…",
+      "profileStatus": "Завантаження доступних профілів семплінгу…",
       "generate": "Згенерувати кандидата",
       "cancel": "Скасувати генерацію",
       "modes": {
@@ -430,7 +430,7 @@
       }
     },
     "couldNotLoadCandidates": "Не вдалося завантажити кандидатів",
-    "noCandidatesYet": "Ще немає kandidatів. Напишіть інструкцію вище і згенеруйте, або створіть ручну правку.",
+    "noCandidatesYet": "Ще немає кандидатів. Напишіть інструкцію вище і згенеруйте, або створіть ручну правку.",
     "authorAcceptedCandidate": "Автор прийняв кандидата",
     "authorRejectedCandidate": "Автор відкинув кандидата",
     "authorSentToReview": "Автор надіслав кандидата на рев'зію",
@@ -445,7 +445,11 @@
       "ai": "AI-кандидат",
       "human": "Людина",
       "revision": "Ручна правка"
-    }
+    },
+    "unsaved": "Не збережено",
+    "needTwoVersions": "Для порівняння потрібно щонайменше 2 версії (кандидати). Доступно: {count}.",
+    "diffUnavailable": "Модуль порівняння недоступний",
+    "unsavedChangesWarning": "У вас є незбережені зміни. Скасувати їх?"
   },
   "entity": {
     "popover": {
@@ -454,7 +458,7 @@
   },
   "common": {
     "empty": "Не знайдено відповідної команди, сцени або тексту рукопису.",
-    "loading": "Загрузка…",
+    "loading": "Завантаження…",
     "error": "Помилка",
     "cancel": "Скасувати",
     "save": "Зберегти",
@@ -486,8 +490,8 @@
     "findings": "знаходення",
     "noDeclarationViolations": "Не знайдено порушень заяв.",
     "fromCandidate": "З кандидата",
-    "approveProposal": "Здобутися пропозицію",
-    "reject": "Вигадати",
+    "approveProposal": "Схвалити пропозицію",
+    "reject": "Відхилити",
     "applyInCanon": "Застосувати в Каноні",
     "noCanonProposals": "Немає пропозицій канону.",
     "hasRemarks": "Має зауваження",
@@ -549,8 +553,8 @@
     "selectTwoReports": "Оберіть два збережені звіти",
     "chooseDifferentReports": "Оберіть два різні звіти",
     "runWriterCreateCandidate": "Запустити Писар · створити кандидата",
-    "pipelineCancelled": "Конвейер скасовано",
-    "pipelineStarted": "Конвейер запущено",
+    "pipelineCancelled": "Конвеєр скасовано",
+    "pipelineStarted": "Конвеєр запущено",
     "planner": "Планувальник",
     "writer": "Писар",
     "continuityEditor": "Редактор сполучності",
@@ -574,13 +578,13 @@
     "candidateNotAvailable": "Кандидат недоступний для поточної цілі",
     "reportReadyNotSaved": "Звіт готовий · не збережено в стан проєкту",
     "reportSavedMsg": "Звіт збережено · ",
-    "cancellationRequested": "Скасування запитувано",
+    "cancellationRequested": "Запит на скасування надіслано",
     "requestNoLongerActive": "Запит більше не активний",
     "candidateV": "Кандидат v",
     "candidateCreatedMsg": "Кандидат створено",
-    "enterPipelineInstruction": "Введіть інструкцію конвейера в інструкції ролі",
-    "pipelineCancelledMsg": "Конвейер скасовано",
-    "pipelineStartedMsg": "Конвейер запущено",
+    "enterPipelineInstruction": "Введіть інструкцію конвеєра в інструкції ролі",
+    "pipelineCancelledMsg": "Конвеєр скасовано",
+    "pipelineStartedMsg": "Конвеєр запущено",
     "running": "Виконується",
     "selectSceneTargetFirst": "Спершу оберіть сценну ціль",
     "selectSourceCandidateFirst": "Спершу оберіть джерельний кандидата",
@@ -602,10 +606,14 @@
     "markdownPreviewUnavailable": "Прев'ю Markdown недоступне; показується повний текст: ",
     "roleAlreadyRunning": "Роль вже виконується; чекайте або скашіть її спочатку",
     "preparingContext": "Підготовка контексту та очікування провайдера…",
-    "pipelineCompleted": "Конвейер завершено — огляньте кандидата та звіти перед прийняттям чогось",
-    "pipelineAlreadyRunning": "Конвейер вже виконується; чекайте або скашіть його спочатку",
+    "pipelineCompleted": "Конвеєр завершено — огляньте кандидата та звіти перед прийняттям чогось",
+    "pipelineAlreadyRunning": "Конвеєр вже виконується; чекайте або скашіть його спочатку",
     "selectFreeformFirst": "Спершу оберіть документ безструктурного формату, главу або сцену",
-    "receivingOutput": "Отримання виводу провайдера… ("
+    "receivingOutput": "Отримання виводу провайдера… (",
+    "openReport": "Відкрити звіт",
+    "readOnlyComparison": "Порівняння лише для читання · без виклику моделі · без змін стану проєкту",
+    "notAccepted": "Не прийнято",
+    "noStateChanged": "Рукопис змінено: ні · Кандидата змінено: ні · Канон змінено: ні"
   },
   "status": {
     "adapterReady": "Адаптер готовий",
@@ -629,9 +637,9 @@
     "toggleZen": "Переключити Zen режим",
     "writingSurface": "Площа написання",
     "openAgentsInspector": "Відкрити інспектор агентів",
-    "agentRolesPipelines": "Ролі та конвейери агентів",
+    "agentRolesPipelines": "Ролі та конвеєри агентів",
     "openCandidatesInspector": "Відкрити інспектор кандидатів",
-    "candidateVersions": "Версії kandidatів",
+    "candidateVersions": "Версії кандидатів",
     "openChecksInspector": "Відкрити інспектор перевірок",
     "auditContinuity": "Аудит і сполучність",
     "openSceneChapter": "Відкрити сцену / главу",
@@ -642,7 +650,7 @@
     "openEditor": "Відкрити редактор",
     "open": "Відкрити",
     "placeholder": "Пошук сцен і команд…",
-    "footerHint": "Esc для закриття · ↑ ↓ для навігації · Enter для запусту"
+    "footerHint": "Esc для закриття · ↑ ↓ для навігації · Enter для запуску"
   },
   "continuity": {},
   "forms": {
@@ -683,7 +691,7 @@
     "candidateCreated": "Кандидат створено",
     "requestNoLongerActive": "Запит більше не активний",
     "koboldCppLocal": "KoboldCpp локально",
-    "cancellationRequested": "Скасування запитувано"
+    "cancellationRequested": "Запит на скасування надіслано"
   },
   "search": {
     "scene": "Сцена",
@@ -711,5 +719,8 @@
     "markdownSourceMustBeString": "Джерело Markdown має бути рядком",
     "markedUnavailable": "Marked недоступний",
     "reportTooLarge": "Звіт занадто великий для прев'ю Markdown"
+  },
+  "canon": {
+    "reviewReason": "Причина перевірки / застосування:"
   }
 }
