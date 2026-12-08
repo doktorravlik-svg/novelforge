@@ -259,7 +259,10 @@ export function createAgentFeature(deps) {
       }
     } finally {
       state.activePipelineRequestUid = null; state.pipelineCancelRequested = false;
-      $("runPipeline").disabled = false; $("cancelPipeline").disabled = true; $("runAgentRole").disabled = false;
+      if (!state.activeRoleRequestUid) {
+        $("runPipeline").disabled = false; $("runAgentRole").disabled = false;
+      }
+      $("cancelPipeline").disabled = true;
     }
   }
 

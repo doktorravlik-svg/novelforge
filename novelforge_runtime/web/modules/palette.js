@@ -28,9 +28,9 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
   function searchResultItem(hit) {
     const kind = hit.source_kind || "result";
     let hint = kind, run = () => {};
-    if (kind === "scene_draft" || kind === "scene_note") { hint = (window.NF_I18N?.t("commands.scene") || "Scene") + " · " + kind; run = () => { if (hit.parent_uid) selectHierarchyTarget("scene", hit.parent_uid); }; }
-    else if (kind === "chapter_draft") { hint = (window.NF_I18N?.t("commands.chapter") || "Chapter") + " · " + kind; run = () => { if (hit.parent_uid) selectHierarchyTarget("chapter", hit.parent_uid); }; }
-    else if (kind === "freeform_draft") { hint = (window.NF_I18N?.t("commands.document") || "Document") + " · " + kind; run = () => { if (hit.parent_uid) selectDocument(hit.parent_uid); }; }
+    if (kind === "scene_draft" || kind === "scene_note") { hint = (window.NF_I18N?.t("commands.scene") || "Scene") + " · " + kind; run = () => { if (hit.parent_uid) { selectHierarchyTarget("scene", hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") openDraft(hit.source_uid); } }; }
+    else if (kind === "chapter_draft") { hint = (window.NF_I18N?.t("commands.chapter") || "Chapter") + " · " + kind; run = () => { if (hit.parent_uid) { selectHierarchyTarget("chapter", hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") openDraft(hit.source_uid); } }; }
+    else if (kind === "freeform_draft") { hint = (window.NF_I18N?.t("commands.document") || "Document") + " · " + kind; run = () => { if (hit.parent_uid) { selectDocument(hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") openDraft(hit.source_uid); } }; }
     else { hint = (window.NF_I18N?.t("commands.canon") || "Canon") + " · " + kind; }
     return { label: hit.title || hit.source_uid || kind, hint: hint + (hit.snippet ? " · " + hit.snippet : ""), run: run };
   }
@@ -97,7 +97,7 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!options.length) return;
         commandIndex = (commandIndex + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; options.forEach((x, i) => { x.classList.toggle("active", i === commandIndex); x.setAttribute("aria-selected", String(i === commandIndex)); }); options[commandIndex]?.scrollIntoView({ block: "nearest" }); }
         else if (e.key === "Enter" && options[commandIndex]) { e.preventDefault(); options[commandIndex].click(); }
-        else if (e.key === "Escape") { e.preventDefault(); closeCommandPalette(); }
+        else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeCommandPalette(); }
       });
     }
     const palette = $("commandPalette");

@@ -75,8 +75,6 @@ export function createEditor(deps) {
       await api("/api/drafts/" + encodeURIComponent(uid) + "/" + action, { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, reason });
       if (!isNavigationContextCurrent(state, context)) return;
       status("genStatus", (window.NF_I18N?.t("editor.candidate") || "Candidate ") + action + " " + (window.NF_I18N?.t("agents.completed") || "completed"));
-      state.editorDirty = false;
-      state.editorOriginalContent = "";
       await loadDrafts();
     } catch (e) {
       status("genStatus", e.message, true);
@@ -126,7 +124,7 @@ export function createEditor(deps) {
       const content = getEditorContent();
       if (!content.trim()) throw new Error(window.NF_I18N?.t("editor.candidateTextEmpty") || "Candidate text is empty");
       const context = captureNavigationContext(state);
-      const d = await api("/api/drafts/manual", { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, content, parent_draft_uid: selected, reason: $("editReason").value });
+      const d = await api("/api/drafts/manual", { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, content, parent_draft_uid: selected, reason: $("editReason").value.trim() || "manual author revision" });
       if (!isNavigationContextCurrent(state, context)) return;
       selected = d.draft.draft_uid;
       status("genStatus", window.NF_I18N?.t("editor.newCandidateSaved") || "New immutable Candidate saved");

@@ -14,7 +14,7 @@ main.workspace-grid{max-width:none;width:100%;height:calc(100vh - 126px);height:
 .workspace-status{min-height:30px;padding:4px 16px;display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
 #editor{min-height:48vh;font:16px/1.75 ui-serif,Georgia,serif;padding:16px}#prompt{min-height:86px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media(max-width:1180px){main.workspace-grid{grid-template-columns:220px minmax(0,1fr);height:auto;min-height:calc(100vh - 126px);min-height:calc(100dvh - 126px)}#inspectorPane{grid-column:1/-1;max-height:48vh}.inspector-panel{max-height:38vh}}
+
 @media(max-width:760px){main.workspace-grid.nav-collapsed,main.workspace-grid.inspector-collapsed,main.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important}main.workspace-grid{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}.nav-pane,.writing-pane,.inspector-pane{grid-column:1;max-height:none}.nav-pane{max-height:42vh}.inspector-pane{max-height:55vh}.workspace-status{flex-wrap:wrap}.inspector-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#editor{min-height:40vh}}
 
 .resize-handle{width:6px;min-width:6px;cursor:col-resize;touch-action:none;position:relative;border-radius:6px;outline:none}
