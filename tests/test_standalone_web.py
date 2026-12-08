@@ -413,6 +413,8 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/shortcuts.js", "text/javascript", "export function handleWorkspaceShortcut"),
             ("/vendor/marked-18.4.0.umd.js", "text/javascript", "marked v18.4.0"),
             ("/vendor/purify-3.5.1.min.js", "text/javascript", "DOMPurify 3.5.1"),
+            ("/vendor/ru.umd.js", "text/javascript", "Locale_ru"),
+            ("/vendor/uk.umd.js", "text/javascript", "Locale_uk"),
             ("/diff.js", "text/javascript", "diffLines"),
             ("/style.css", "text/css", ":root{"),
         ):
