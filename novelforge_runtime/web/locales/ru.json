@@ -113,8 +113,7 @@
     "emptyResponse": "пустой ответ",
     "mentionIndexUnavailable": "Индекс упоминаний недоступен: ",
     "noProfileLoaded": "Профиль не загружен; используется значение по умолчанию.",
-    "profilesUnavailable": "Профили недоступны: ",
-    "enterCharacterUid": "Сначала укажите UID персонажа"
+    "profilesUnavailable": "Профили недоступны: "
   },
   "navigator": {
     "branches": {
@@ -593,11 +592,6 @@
     "running": "Выполняется",
     "selectSceneTargetFirst": "Выберите сцену",
     "selectSourceCandidateFirst": "Выберите кандидата",
-    "roles": {
-      "run": {
-        "selectSource": "Выберите исходного кандидата…"
-      }
-    },
     "copyReport": "Копировать отчёт",
     "exportMarkdown": "Экспорт Markdown",
     "originalInstruction": "Исходная инструкция",

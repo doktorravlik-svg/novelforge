@@ -411,9 +411,9 @@ Staging вынесен в `_stage()` (переиспользуется `commit` 
 | 13 | Смена языка интерфейса: (а) `loadDetails()` затирал несохранённые метаданные/outline; (б) восстановление формы в `.finally()` писало значения старой сцены в новую при навигации во время загрузки; (в) язык редактора не обновлялся | Snapshot/restore полей формы вокруг `loadDetails()` с guard `isNavigationContextCurrent(langContext)` в `.finally()`; `renderTarget()`; пересоздание AutumnNote в новом языке UI только для чистого (не dirty) редактора | `app.js` |
 | 14 | `#cfgEditorLang`: (а) при dirty изменение селекта молча не применялось, но писалось в localStorage; (б) кнопка «Сбросить стили» не пересоздавала редактор; (в) два слушателя `input` на одном селекте; (г) `setLang` затирал ручной язык редактора и мог обнулить селект при отсутствии `<option>` | Единый владелец слушателя: откат селекта/`cfg`/localStorage + статус-подсказка `editor.sheetStyle.langDeferred` при `false` от колбэка; reset вызывает `onEditorLangChange` (с тем же откатом); ручной выбор ставит `cfg.langManual` — `setLang` его не перетирает; guard наличия `<option>` (как у `themeSelect`); lazy-retry init (п. 2) | `modules/editor.js`, `app.js`, `locales/*.json` |
 
-Итог: паритет ключей en = ru = uk = **577** (добавлены `editor.sheetStyle.langDeferred` и `common.openScene` во все три локали).
+Итог: паритет ключей en = ru = uk = **576** (добавлены `editor.sheetStyle.langDeferred` и `common.openScene`, удалены дубликат `app.enterCharacterUid` и мёртвый дубль `agents.roles.run.selectSource` во все три локали).
 
 ### Тесты после исправлений
 - `python tests/test_authoring_ui_js.py` — **passed** (ассерт п. 14 обновлён под `readEditorStyleLang() || i18n.getLang()`)
 - `node --check` по всем изменённым JS — **OK**
-- Паритет ключей локалей flatten-сравнением — **577/577/577** (множества ключей идентичны)
+- Паритет ключей локалей flatten-сравнением — **576/576/576** (множества ключей идентичны, дублей ключей нет)

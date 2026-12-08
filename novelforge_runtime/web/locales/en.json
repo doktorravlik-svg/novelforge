@@ -113,8 +113,7 @@
     "emptyResponse": "empty response",
     "mentionIndexUnavailable": "Mention index unavailable: ",
     "noProfileLoaded": "No profile loaded; using the Runtime default.",
-    "profilesUnavailable": "Profiles unavailable: ",
-    "enterCharacterUid": "Enter a character UID first"
+    "profilesUnavailable": "Profiles unavailable: "
   },
   "navigator": {
     "branches": {
@@ -593,11 +592,6 @@
     "running": "Running",
     "selectSceneTargetFirst": "Select a scene target first",
     "selectSourceCandidateFirst": "Select a source Candidate first",
-    "roles": {
-      "run": {
-        "selectSource": "Select source Candidate…"
-      }
-    },
     "copyReport": "Copy report",
     "exportMarkdown": "Export Markdown",
     "originalInstruction": "Original instruction",

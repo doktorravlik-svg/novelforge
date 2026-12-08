@@ -113,8 +113,7 @@
     "emptyResponse": "порожна відповідь",
     "mentionIndexUnavailable": "Індекс згадок недоступний: ",
     "noProfileLoaded": "Профіль не завантажений; використовується стандартний Runtime.",
-    "profilesUnavailable": "Профілі недоступні: ",
-    "enterCharacterUid": "Спочатку вкажіть UID персонажа"
+    "profilesUnavailable": "Профілі недоступні: "
   },
   "navigator": {
     "branches": {
@@ -193,7 +192,7 @@
       "canonReview": {
         "title": "Ревізія канону",
         "refresh": "Оновити",
-        "subtitle": "Ревізія окрема від Канону. Застосування — явне коміт.",
+        "subtitle": "Ревізія окрема від Канону. Застосування — явний коміт.",
         "extractProposals": "Створити пропозиції зі обраного кандидата",
         "empty": "Оберіть гілку.",
         "fromCandidate": "З кандидата: {draftUid} · {targetType} · {targetUid}",
@@ -536,7 +535,7 @@
     "scope": "Область",
     "sourceRef": "Посилання на джерело",
     "currentValue": "Поточне значення",
-    "proposedValue": "Пропозоване значення",
+    "proposedValue": "Запропоноване значення",
     "reason": "Причина",
     "storyTime": "Час історії",
     "certainty": "Впевненість",
@@ -591,13 +590,8 @@
     "pipelineCancelledMsg": "Конвеєр скасовано",
     "pipelineStartedMsg": "Конвеєр запущено",
     "running": "Виконується",
-    "selectSceneTargetFirst": "Спершу оберіть сценну ціль",
+    "selectSceneTargetFirst": "Спершу оберіть ціль (сцену)",
     "selectSourceCandidateFirst": "Спершу оберіть джерельного кандидата",
-    "roles": {
-      "run": {
-        "selectSource": "Оберіть джерельного кандидата…"
-      }
-    },
     "copyReport": "Копіювати звіт",
     "exportMarkdown": "Експорт Markdown",
     "originalInstruction": "Оригінальна інструкція",
@@ -611,7 +605,7 @@
     "markdownPreviewUnavailable": "Прев'ю Markdown недоступне; показується повний текст: ",
     "roleAlreadyRunning": "Роль вже виконується; дочекайтеся завершення або скасуйте її",
     "preparingContext": "Підготовка контексту та очікування провайдера…",
-    "pipelineCompleted": "Конвеєр завершено — огляньте кандидата та звіти перед прийняттям чогось",
+    "pipelineCompleted": "Конвеєр завершено — огляньте кандидата та звіти перед прийняттям змін",
     "pipelineAlreadyRunning": "Конвеєр вже виконується; дочекайтеся завершення або скасуйте його",
     "selectFreeformFirst": "Спершу оберіть документ безструктурного формату, главу або сцену",
     "receivingOutput": "Отримання виводу провайдера… (",
