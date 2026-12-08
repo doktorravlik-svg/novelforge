@@ -58,6 +58,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
 
   function updateMentionMenu(el) {
     const menu = $("mentionMenu");
+    if (!menu) return;
     const caret = el.selectionStart ?? el.value.length;
     const before = el.value.slice(0, caret);
     const at = before.lastIndexOf("@");
@@ -90,7 +91,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     el.addEventListener("keydown", e => {
       if (e.isComposing) return;
       const menu = $("mentionMenu");
-      if (menu.hidden || mentionTarget !== el) return;
+      if (!menu || menu.hidden || mentionTarget !== el) return;
       if (e.key === "Tab") { hideMentionMenu(); return; }
       const options = [...menu.querySelectorAll("[data-mention-index]")];
       if (e.key === "Escape") { hideMentionMenu(); e.preventDefault(); }

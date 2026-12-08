@@ -158,7 +158,9 @@ export function createEditor(deps) {
       const ok = window.confirm(window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?");
       if (!ok) return null;
     }
+    const context = captureNavigationContext(state);
     if (!drafts.some(item => item.draft_uid === uid)) await loadDrafts();
+    if (!isNavigationContextCurrent(state, context)) return null;
     const draft = drafts.find(item => item.draft_uid === uid);
     if (!draft) return null;
     selected = uid;

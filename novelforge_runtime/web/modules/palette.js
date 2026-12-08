@@ -56,20 +56,29 @@ export function createPaletteFeature({ $, api, state, esc, setWritingView, setIn
       : '<div class="empty">No matching command, scene or manuscript text.</div>';
     $("commandResults").querySelectorAll("[data-command-index]").forEach(b => {
       b.onclick = () => { const item = items[Number(b.dataset.commandIndex)]; closeCommandPalette(); item?.run(); };
-      b.onmouseenter = () => { commandIndex = Number(b.dataset.commandIndex); };
+      b.onmouseenter = () => {
+        commandIndex = Number(b.dataset.commandIndex);
+        $("commandResults").querySelectorAll("[data-command-index]").forEach((x, i) => {
+          x.classList.toggle("active", i === commandIndex);
+          x.setAttribute("aria-selected", String(i === commandIndex));
+        });
+      };
     });
     return items;
   }
 
   let previousFocus = null;
   function openCommandPalette() {
+    const palette = $("commandPalette");
+    const search = $("commandSearch");
+    if (!palette || !search) return;
     previousFocus = document.activeElement;
     buildCommandItems();
-    $("commandPalette").hidden = false;
-    $("commandSearch").value = "";
+    palette.hidden = false;
+    search.value = "";
     commandIndex = 0;
     renderCommandResults();
-    $("commandSearch").focus();
+    search.focus();
   }
   function closeCommandPalette() {
     $("commandPalette").hidden = true;
