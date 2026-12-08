@@ -1,5 +1,5 @@
 // modules/continuity.js — Continuity declarations, validation, timelines, impact.
-export function createContinuityFeature({ $, api, state, esc, status, i18n, getDefinitions, setDefinitions, withLock }) {
+export function createContinuityFeature({ $, $$, api, state, esc, status, i18n, getDefinitions, setDefinitions, withLock, findingCards, captureNavigationContext, isNavigationContextCurrent }) {
   // getDefinitions() returns current continuityDefinitions object
   // setDefinitions(defs) updates it (called on language change)
 
@@ -22,7 +22,7 @@ export function createContinuityFeature({ $, api, state, esc, status, i18n, getD
     if (!def) return "";
     return '<div class="continuity-row split" data-continuity-row="' + category + '">' + def.fields.map(([field, label]) =>
       '<div><label>' + esc(label) + '</label><input data-field="' + esc(field) + '" value="' + esc(item[field] || "") + '"></div>'
-    ).join("") + '<button type="button" class="secondary danger" data-remove-row>Remove</button></div>';
+    ).join("") + '<button type="button" class="secondary danger" data-continuity-remove>Remove</button></div>';
   }
 
   function addContinuityRow(category, item = {}) {
@@ -54,8 +54,8 @@ export function createContinuityFeature({ $, api, state, esc, status, i18n, getD
     for (const cat of Object.keys(defs)) {
       const el = $("continuity" + cat.charAt(0).toUpperCase() + cat.slice(1) + "Count");
       if (el) {
-        const rows = document.querySelectorAll('[data-continuity-row="' + cat + '"]').length;
-        el.textContent = rows;
+        const rows = $$('[data-continuity-row="' + cat + '"]').length;
+        el.textContent = String(rows);
       }
     }
   }
@@ -64,14 +64,15 @@ export function createContinuityFeature({ $, api, state, esc, status, i18n, getD
     const result = {};
     const defs = getDefinitions();
     for (const [category, def] of Object.entries(defs)) {
-      const rows = document.querySelectorAll('[data-continuity-row="' + category + '"]');
+      const rows = $$('[data-continuity-row="' + category + '"]');
       const items = [];
       rows.forEach(row => {
         const item = {};
-        row.querySelectorAll("[data-field]").forEach(input => {
+        $$("[data-field]", row).forEach(input => {
           item[input.dataset.field] = input.value;
         });
-        items.push(item);
+        // Skip fully-empty rows (user clicked "+ Add rule" but left it blank).
+        if (Object.values(item).some(v => String(v ?? "").trim())) items.push(item);
       });
       if (items.length) result[category] = items;
     }
@@ -79,8 +80,106 @@ export function createContinuityFeature({ $, api, state, esc, status, i18n, getD
   }
 
   function bind() {
-    // Event delegation for continuity rows is handled by app.js
+    // Continuity row add/remove delegation lives in details.bind()
+    // ("#continuityEditor" click handler); this bind wires the Checks buttons.
+    $("loadLocationTimeline").onclick = async () => {
+      try { await loadLocationTimeline(); }
+      catch (e) { $("locationTimelineOutput").textContent = e.message; }
+    };
+    $("loadEventLinks").onclick = async () => {
+      try { await loadEventLinks(); }
+      catch (e) { $("eventLinksOutput").textContent = e.message; }
+    };
+    $("runImpactAnalysis").onclick = async () => {
+      try { await runImpactAnalysis(); }
+      catch (e) { $("impactOutput").textContent = e.message; }
+    };
   }
 
-  return { bind, buildContinuityDefinitions, continuityRowMarkup, addContinuityRow, validateContinuityValue, renderContinuityForm, updateContinuityCounts, collectContinuityForm };
+  async function loadLocationTimeline() {
+    if (!state.branch) throw new Error(window.NF_I18N?.t("app.selectBranchFirst") || "Select a branch first");
+    const character = $("locationTimelineCharacter").value.trim();
+    if (!character) throw new Error(window.NF_I18N?.t("app.enterCharacterUid") || "Enter a character UID first");
+    const context = captureNavigationContext(state);
+    const q = "/api/continuity/locations?branch_uid=" + encodeURIComponent(context.branch) + "&character_uid=" + encodeURIComponent(character) + "&book_uid=" + encodeURIComponent($("locationTimelineBook").value.trim());
+    const d = await api(q);
+    if (!isNavigationContextCurrent(state, context)) return;
+    const t = d.timeline;
+    const yesNo = (value) => i18n.t(value ? "common.yes" : "common.no");
+    const issuesMarkup = (t.metadata_issues || []).map(x =>
+      '<article class="item finding-warning"><b>⚠ ' + i18n.t("common.incompleteMetadata") + "</b><p>" + esc(x.message) + '</p><p class="muted">Scene: ' + esc(x.scene_uid) + "</p></article>"
+    ).join("");
+    const transitionsMarkup = t.timeline.map(x =>
+      '<article class="timeline-item"><span class="timeline-dot"></span><b>' + esc(x.scene_title) + '</b><p class="muted">' + esc(x.book_title) + " · " + esc(x.chapter_title) + "</p><p>" + esc(x.story_time_anchor || i18n.t("common.timeNotSet")) + "</p><p>" + esc(x.evidence.map(e => e.action + " · " + e.location_uid).join("; ")) + '</p><p class="muted">' + i18n.t("common.afterScene") + ": " + esc(x.locations_after_scene.join(", ") || i18n.t("common.none")) + " · " + esc(x.scene_uid) + "</p></article>"
+    ).join("");
+    $("locationTimelineOutput").innerHTML =
+      '<div class="item"><b>' + esc(t.timeline.length) + " " + i18n.t("common.transitions") + '</b><p class="muted">'
+      + i18n.t("common.currentLocations") + ": " + esc(t.current_locations.join(", ") || i18n.t("common.none"))
+      + " · " + i18n.t("common.stateKnown") + ": " + esc(yesNo(t.location_state_known))
+      + " · " + i18n.t("common.declarationsComplete") + ": " + esc(yesNo(t.location_state_complete))
+      + "</p></div>" + issuesMarkup
+      + '<div class="timeline">' + transitionsMarkup + "</div>";
+  }
+
+  async function loadEventLinks() {
+    if (!state.branch) throw new Error(window.NF_I18N?.t("app.selectBranchFirst") || "Select a branch first");
+    const context = captureNavigationContext(state);
+    const q = "/api/continuity/events?branch_uid=" + encodeURIComponent(context.branch) + "&event_id=" + encodeURIComponent($("eventLinkFilter").value.trim());
+    const d = await api(q);
+    if (!isNavigationContextCurrent(state, context)) return;
+    const t = d.timeline;
+    const issuesMarkup = (t.metadata_issues || []).map(x =>
+      '<article class="item finding-warning"><b>⚠ ' + i18n.t("common.incompleteMetadata") + "</b><p>" + esc(x.message) + '</p><p class="muted">Scene: ' + esc(x.scene_uid) + "</p></article>"
+    ).join("");
+    const linksMarkup = t.links.map(x => {
+      const parts = [
+        x.character_uid && i18n.t("common.character") + " " + x.character_uid,
+        x.location_uid && i18n.t("common.location") + " " + x.location_uid,
+        x.story_time && i18n.t("common.time") + " " + x.story_time,
+        x.relationship,
+      ].filter(Boolean).join(" · ") || i18n.t("common.onlyEventLink");
+      return '<article class="timeline-item"><span class="timeline-dot"></span><b>' + esc(x.event_id) + " · " + esc(x.link_type) + "</b><p>" + esc(parts) + '</p><p class="muted">' + esc(x.book_title) + " · " + esc(x.chapter_title) + " · " + esc(x.scene_title) + " · " + esc(x.scene_uid) + "</p></article>";
+    }).join("");
+    $("eventLinksOutput").innerHTML =
+      '<div class="item"><b>' + esc(t.link_count) + " " + i18n.t("common.eventLinks") + '</b><p class="muted">'
+      + esc(i18n.t("common.authorDeclarationsOnly"))
+      + "</p></div>" + issuesMarkup
+      + '<div class="timeline">' + linksMarkup + "</div>";
+  }
+
+  async function runImpactAnalysis() {
+    if (!state.branch || !state.targetUid || !["scene", "chapter"].includes(state.targetType)) throw new Error(window.NF_I18N?.t("app.selectTargetFirst") || "Select a target first");
+    const context = captureNavigationContext(state);
+    const q = "/api/impact?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid);
+    const d = await api(q);
+    if (!isNavigationContextCurrent(state, context)) return;
+    const a = d.impact;
+    const labels = {
+      direct_source: i18n.t("common.directDependency"),
+      context_reference: i18n.t("common.contextReference"),
+      downstream_source: i18n.t("common.dependentMaterial"),
+      branch_scope_unknown: i18n.t("common.branchScopeUnknown"),
+      not_stale: i18n.t("common.notStale"),
+    };
+    const counts = Object.entries(a.report_counts || {}).map(([k, v]) => k + ": " + v).join(" · ");
+    const continuityMarkup = a.continuity.map(x =>
+      '<article class="item"><b>' + esc(x.scene_title) + '</b><p class="muted">'
+      + esc(x.chapter_title) + " · " + esc(x.story_time_anchor || i18n.t("common.timeNotSet"))
+      + " · " + esc(x.finding_count) + " " + i18n.t("common.findings")
+      + "</p>" + findingCards(x.findings, i18n.t("common.noDeclarationViolations")) + "</article>"
+    ).join("");
+    const reportsMarkup = a.reports.map(x =>
+      '<article class="item"><b>' + esc(x.role_id) + " · " + esc(labels[x.impact] || x.impact)
+      + '</b><p class="muted">' + esc(x.report_uid)
+      + " · " + esc((x.stale_reasons || []).join(", ") || i18n.t("common.none")) + "</p></article>"
+    ).join("");
+    $("impactOutput").innerHTML =
+      '<div class="item"><b>' + esc(a.affected_scene_count) + " " + i18n.t("common.affectedScenes") + '</b><p class="muted">'
+      + i18n.t("common.reports") + ": " + esc(counts)
+      + " · " + i18n.t("common.modelNotCalled") + "</p></div>"
+      + "<h3>" + i18n.t("common.continuityCheck") + "</h3>" + continuityMarkup
+      + "<h3>" + i18n.t("common.savedAgentReports") + "</h3>" + reportsMarkup;
+  }
+
+  return { bind, buildContinuityDefinitions, continuityRowMarkup, addContinuityRow, validateContinuityValue, renderContinuityForm, updateContinuityCounts, collectContinuityForm, loadLocationTimeline, loadEventLinks, runImpactAnalysis, refresh: loadLocationTimeline };
 }

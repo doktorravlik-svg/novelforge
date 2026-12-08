@@ -71,8 +71,8 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
     // Set inspector tab without triggering saveUIPrefs
     if (["scene", "agents", "candidates", "checks", "generate"].includes(p.tab)) {
       state.inspectorTab = p.tab;
-      document.querySelectorAll("[data-inspector-tab]").forEach(x => { const a = x.dataset.inspectorTab === p.tab; x.setAttribute("aria-selected", String(a)); x.tabIndex = a ? 0 : -1; });
-      document.querySelectorAll("[data-inspector-panel]").forEach(x => { const a = x.dataset.inspectorPanel === p.tab; x.classList.toggle("active", a); x.hidden = !a; });
+      document.querySelectorAll("[data-inspector-tab]").forEach(x => { const el = /** @type {HTMLElement} */ (x); const a = el.dataset.inspectorTab === p.tab; el.setAttribute("aria-selected", String(a)); el.tabIndex = a ? 0 : -1; });
+      document.querySelectorAll("[data-inspector-panel]").forEach(x => { const el = /** @type {HTMLElement} */ (x); const a = el.dataset.inspectorPanel === p.tab; el.classList.toggle("active", a); el.hidden = !a; });
     }
   }
 
@@ -89,9 +89,9 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
   function setInspectorTab(name, focus = false) {
     if (!["scene", "agents", "candidates", "checks", "generate"].includes(name)) name = "scene";
     state.inspectorTab = name;
-    document.querySelectorAll("[data-inspector-tab]").forEach(x => { const a = x.dataset.inspectorTab === name; x.setAttribute("aria-selected", String(a)); x.tabIndex = a ? 0 : -1; });
-    document.querySelectorAll("[data-inspector-panel]").forEach(x => { const a = x.dataset.inspectorPanel === name; x.classList.toggle("active", a); x.hidden = !a; });
-    if (focus) document.querySelector('[data-inspector-tab="' + CSS.escape(name) + '"]')?.focus();
+    document.querySelectorAll("[data-inspector-tab]").forEach(x => { const el = /** @type {HTMLElement} */ (x); const a = el.dataset.inspectorTab === name; el.setAttribute("aria-selected", String(a)); el.tabIndex = a ? 0 : -1; });
+    document.querySelectorAll("[data-inspector-panel]").forEach(x => { const el = /** @type {HTMLElement} */ (x); const a = el.dataset.inspectorPanel === name; el.classList.toggle("active", a); el.hidden = !a; });
+    if (focus) /** @type {HTMLElement | null} */ (document.querySelector('[data-inspector-tab="' + CSS.escape(name) + '"]'))?.focus();
     saveUIPrefs();
   }
 
@@ -115,19 +115,22 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
         applyPaneWidths();
       }
     });
-    // Keyboard navigation for inspector tabs
+    // Inspector tabs: click + keyboard navigation
     document.querySelectorAll("[data-inspector-tab]").forEach(tab => {
-      tab.addEventListener("keydown", e => {
+      const el = /** @type {HTMLElement} */ (tab);
+      el.addEventListener("click", () => setInspectorTab(el.dataset.inspectorTab));
+      el.addEventListener("keydown", e => {
+        const key = /** @type {KeyboardEvent} */ (e).key;
         const tabs = [...document.querySelectorAll("[data-inspector-tab]")];
         const idx = tabs.indexOf(tab);
-        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        if (key === "ArrowRight" || key === "ArrowLeft") {
           e.preventDefault();
-          const next = e.key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
-          setInspectorTab(tabs[next].dataset.inspectorTab, true);
+          const next = key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+          setInspectorTab(/** @type {HTMLElement} */ (tabs[next]).dataset.inspectorTab, true);
         }
       });
     });
   }
 
-  return { bind, applyPaneWidths, resizePane, wireResize, saveUIPrefs, loadUIPrefs, applyWritingView, setInspectorTab, setWritingView };
+  return { bind, applyPaneWidths, resizePane, wireResize, saveUIPrefs, loadUIPrefs, applyWritingView, setInspectorTab, setWritingView, refresh: loadUIPrefs };
 }

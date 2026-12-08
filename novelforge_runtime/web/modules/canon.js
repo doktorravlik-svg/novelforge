@@ -18,7 +18,7 @@ export function createCanonFeature({ $, $$, api, state, esc, status, i18n, edito
     $$("[data-canon]").forEach(b => b.onclick = () => canonAction(b.dataset.canon, b.dataset.id));
     } catch (e) {
       if (isNavigationContextCurrent(state, context)) {
-        $("canonProposals").innerHTML = '<div class="empty">' + (i18n.t('common.error') || "Error: ") + esc(e.message) + '</div>';
+        $("canonProposals").innerHTML = '<div class="empty">' + ((i18n.t('common.error') || "Error").replace(/:?\s*$/, "") + ": ") + esc(e.message) + '</div>';
       }
     }
   }
@@ -34,6 +34,7 @@ export function createCanonFeature({ $, $$, api, state, esc, status, i18n, edito
       const branch = b.branches.find(x => x.branch_uid === branchUid);
       if (!branch) throw new Error(window.NF_I18N?.t("forms.branchNoLongerExists") || "Branch no longer exists");
       const v = branch.state_version;
+      /** @type {Record<string, any>} */
       const body = { branch_uid: branchUid, proposal_uid: id, expected_version: v, reason };
       if (action === "apply") body.action = "apply";
       else { body.action = "review"; body.decision = action; }
@@ -68,5 +69,5 @@ export function createCanonFeature({ $, $$, api, state, esc, status, i18n, edito
     $("refreshCanon").onclick = () => loadCanonProposals();
   }
 
-  return { bind, loadCanonProposals, canonAction };
+  return { bind, loadCanonProposals, canonAction, refresh: loadCanonProposals };
 }

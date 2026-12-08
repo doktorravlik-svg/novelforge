@@ -1,0 +1,214 @@
+// modules/details.js — Chapter/Scene metadata, notes, beats, continuity, audit, context preview.
+export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, withLock, continuity, loadBranches, captureNavigationContext, isNavigationContextCurrent, findingCards }) {
+
+  function clearTargetDetails() {
+    state.details = null;
+    ["metaTitle", "metaPov", "metaLocation", "metaTime", "outline", "continuityJson", "noteContent", "beatContent"].forEach(id => { if ($(id)) $(id).value = ""; });
+    ["notesList", "beatsList", "continuity-requires", "continuity-establishes", "continuity-requires_presence", "continuity-establishes_presence", "continuity-arrivals", "continuity-departures", "continuity-requires_events", "continuity-establishes_events", "continuity-event_links"].forEach(id => { if ($(id)) $(id).innerHTML = ""; });
+    ["detailsStatus", "sceneTimeline", "locationTimelineOutput", "eventLinksOutput", "impactOutput", "contextOutput", "editorialOutput", "auditOutput"].forEach(id => { if ($(id)) $(id).textContent = ""; });
+  }
+
+  async function loadDetails() {
+    let context = null;
+    try {
+      if (!state.branch || !state.targetUid || !["chapter", "scene"].includes(state.targetType)) throw new Error(window.NF_I18N?.t("forms.selectChapterOrScene") || "Select a Chapter or Scene first");
+      context = captureNavigationContext(state);
+      const d = await api("/api/writing/details?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + context.targetType + "&target_uid=" + encodeURIComponent(context.targetUid));
+      if (!isNavigationContextCurrent(state, context)) return;
+      state.details = d.details;
+      const o = state.details.object, st = state.details.state || {};
+      $("metaTitle").value = o.title || "";
+      $("metaPov").value = o.pov_uid || "";
+      $("metaLocation").value = o.location_uid || "";
+      $("metaTime").value = state.targetType === "scene" ? (o.story_time_anchor || "") : (o.story_time_start || "");
+      $("outline").value = st.outline_text || "";
+      const continuityValue = (() => {
+        try { const meta = typeof st.metadata === "string" ? JSON.parse(st.metadata || "{}") : (st.metadata || {}); return (meta && typeof meta === "object" ? meta.continuity_review : null) || {}; } catch { return {} }
+      })();
+      continuity.renderContinuityForm(continuityValue);
+      $("continuityJson").value = JSON.stringify(continuityValue, null, 2);
+      $("continuityEditor").classList.toggle("hidden", state.targetType !== "scene");
+      $("sceneExtras")?.classList.remove("hidden");
+      $("notesList").innerHTML = (state.details.notes || []).map(n => '<div class="item"><b>' + esc(n.note_type) + '</b><p>' + esc(n.content) + '</p><button class="secondary danger" data-archive-note="' + esc(n.note_uid) + '">' + (window.NF_I18N?.t("app.archive") || "Archive") + '</button></div>').join("") || '<div class="muted">' + (window.NF_I18N?.t("app.noNotes") || "No notes") + '</div>';
+      $("beatsList").innerHTML = (state.details.beats || []).map(b => '<div class="item"><b>' + esc(b.beat_order + 1) + '. ' + esc(b.beat_type) + ' · ' + esc(b.status) + '</b><p>' + esc(b.content) + '</p><button class="secondary danger" data-archive-beat="' + esc(b.beat_uid) + '">' + (window.NF_I18N?.t("app.archive") || "Archive") + '</button></div>').join("") || '<div class="muted">' + (window.NF_I18N?.t("app.noBeats") || "No beats") + '</div>';
+      $$("[data-archive-note]", $("notesList")).forEach(b => b.onclick = () => saveWriting("archive_note", { item_uid: b.dataset.archiveNote }));
+      $$("[data-archive-beat]", $("beatsList")).forEach(b => b.onclick = () => saveWriting("archive_beat", { item_uid: b.dataset.archiveBeat }));
+      status("detailsStatus", window.NF_I18N?.t("forms.detailsLoaded") || "Details loaded");
+      await loadTimeline();
+    } catch (e) {
+      if (!context || isNavigationContextCurrent(state, context)) status("detailsStatus", e.message, true);
+    }
+  }
+
+  async function saveWriting(action, extra = {}) {
+    if (!state.branch || !state.targetUid) throw new Error(i18n.t("app.selectBranchAndTarget"));
+    const context = captureNavigationContext(state);
+    let expectedVersion = state.details?.state?.state_version;
+    if (expectedVersion == null) {
+      const branchRecord = ((await api("/api/branches")).branches || []).find(b => b.branch_uid === state.branch);
+      if (!branchRecord) throw new Error(window.NF_I18N?.t("forms.branchNoLongerExists") || "Branch no longer exists");
+      expectedVersion = branchRecord.state_version;
+    }
+    if (!isNavigationContextCurrent(state, context)) return null;
+    const d = await api("/api/writing/save", { branch_uid: state.branch, target_type: state.targetType, target_uid: state.targetUid, expected_version: expectedVersion, action, ...extra });
+    // User may have navigated away while saving — don't reload this form into the new target.
+    if (!isNavigationContextCurrent(state, context)) return d;
+    await loadDetails();
+    if (!isNavigationContextCurrent(state, context)) return d;
+    await loadBranches();
+    return d;
+  }
+
+  async function loadChapterBoard() {
+    const context = captureNavigationContext(state);
+    try {
+      const el = $("sceneTimeline");
+      if (!state.branch || !state.details || !["chapter", "scene"].includes(state.targetType)) {
+        el.innerHTML = '<div class="empty">' + (window.NF_I18N?.t("app.selectChapterOrScene") || "Select a Chapter or Scene.") + "</div>";
+        return;
+      }
+      const chapterUid = state.targetType === "chapter" ? state.targetUid : state.details.object.chapter_uid;
+      if (!chapterUid) {
+        el.innerHTML = '<div class="empty">' + (window.NF_I18N?.t("app.sceneHasNoParentChapter") || "This scene has no parent chapter.") + "</div>";
+        return;
+      }
+      const timeline = await api("/api/writing/timeline?branch_uid=" + encodeURIComponent(state.branch) + "&chapter_uid=" + encodeURIComponent(chapterUid));
+      let review = { review: { findings: [] } };
+      try {
+        review = await api("/api/editorial-review?branch_uid=" + encodeURIComponent(state.branch) + "&target_type=chapter&target_uid=" + encodeURIComponent(chapterUid));
+      } catch (e) { console.warn("[chapterBoard] editorial review failed:", e.message); }
+      if (!isNavigationContextCurrent(state, context)) return;
+      const findings = review?.review?.findings || [], scenes = timeline.timeline?.scenes || [];
+      el.innerHTML = '<div class="scene-board">' + scenes.map(s => {
+        const own = findings.filter(f => f.source_refs?.scene_uid === s.scene_uid);
+        const hasDecl = Object.values(s.continuity_review || {}).some(v => Array.isArray(v) && v.length);
+        const check = own.length ? i18n.t("common.hasRemarks") : hasDecl ? i18n.t("common.declarationsVerified") : i18n.t("common.noDeclarations");
+        const tone = own.length ? "warning" : hasDecl ? "good" : "neutral";
+        return '<article class="scene-card" data-board-scene="' + esc(s.scene_uid) + '"><div class="topline"><b>Scene ' + esc(s.scene_number) + " · " + esc(s.title) + '</b><span class="pill">' + esc(s.branch_status) + '</span></div><p class="muted">' + esc(s.story_time_anchor || i18n.t("common.timeNotSet")) + '</p><p>POV: ' + esc(s.pov_uid || i18n.t("common.notSpecified")) + " · Location: " + esc(s.location_uid || i18n.t("common.notSpecified")) + "</p><p>" + esc(s.beat_count) + " beats · " + esc(s.note_count) + " notes</p>" + '<p class="' + tone + '">' + esc(check) + '</p><button class="secondary" data-board-open="' + esc(s.scene_uid) + '">' + esc(i18n.t("common.openScene")) + "</button></article>";
+      }).join("") + "</div>";
+      $$("[data-board-open]").forEach(b => b.onclick = () => selectSceneFromBoard(b.dataset.boardOpen));
+    } catch (e) { if (isNavigationContextCurrent(state, context)) $("sceneTimeline").textContent = e.message; }
+  }
+
+  // Board/timeline navigation goes through the Navigator via a callback
+  // injected by app.js (details -> navigator would be a circular import).
+  /** @type {(sceneUid: string) => void} */
+  let selectSceneFromBoard = () => {};
+
+  async function loadTimeline() {
+    let context = null;
+    try {
+      const el = $("sceneTimeline");
+      if (!state.branch || !state.details || !["chapter", "scene"].includes(state.targetType)) {
+        el.innerHTML = '<div class="empty">' + (window.NF_I18N?.t("app.selectChapterOrScene") || "Select a Chapter or Scene.") + "</div>";
+        return;
+      }
+      const chapterUid = state.targetType === "chapter" ? state.targetUid : state.details.object.chapter_uid;
+      if (!chapterUid) {
+        el.innerHTML = '<div class="empty">' + (window.NF_I18N?.t("app.sceneHasNoParentChapter") || "This scene has no parent chapter.") + "</div>";
+        return;
+      }
+      context = captureNavigationContext(state);
+      const d = await api("/api/writing/timeline?branch_uid=" + encodeURIComponent(context.branch) + "&chapter_uid=" + encodeURIComponent(chapterUid));
+      if (!isNavigationContextCurrent(state, context)) return;
+      const items = d.timeline.scenes || [];
+      el.innerHTML = items.length ? items.map(s => '<div class="item ' + (state.targetType === "scene" && state.targetUid === s.scene_uid ? "active" : "") + '"><div class="topline"><b>Scene ' + esc(s.scene_number) + " · " + esc(s.title) + '</b><span class="pill">' + esc(s.branch_status) + '</span></div><p class="muted">' + esc(s.scene_uid) + " · " + esc(s.story_time_anchor || "time not set") + '</p><p class="muted">' + esc(s.note_count) + " notes · " + esc(s.beat_count) + " Beats · " + esc(s.draft_count) + " Candidates" + (s.accepted_draft_uid ? " · accepted: " + esc(s.accepted_draft_uid) : "") + '</p><button class="secondary" data-timeline-scene="' + esc(s.scene_uid) + '">Open scene</button></div>').join("") : '<div class="empty">No scenes in this chapter yet.</div>';
+      $$("[data-timeline-scene]").forEach(b => b.onclick = () => selectSceneFromBoard(b.dataset.timelineScene));
+    } catch (e) { if (!context || isNavigationContextCurrent(state, context)) $("sceneTimeline").textContent = e.message; }
+  }
+
+  function bindBoardNavigation(selectHierarchyTarget) {
+    selectSceneFromBoard = (sceneUid) => selectHierarchyTarget("scene", sceneUid);
+  }
+
+  function bind() {
+    const boardButton = $("refreshBoard");
+    if (boardButton) boardButton.onclick = () => loadChapterBoard();
+    $("loadDetails").onclick = loadDetails;
+    $("saveMetadata").onclick = async () => {
+      try {
+        /** @type {Record<string, any>} */
+        const fields = { title: $("metaTitle").value, pov_uid: $("metaPov").value || null };
+        if (state.targetType === "scene") { fields.location_uid = $("metaLocation").value || null; fields.story_time_anchor = $("metaTime").value || null; } else { fields.story_time_start = $("metaTime").value || null; }
+        await saveWriting("metadata", { fields });
+        status("detailsStatus", window.NF_I18N?.t("forms.metadataSaved") || "Metadata saved");
+      } catch (e) { status("detailsStatus", e.message, true); }
+    };
+    $("continuityEditor").addEventListener("click", event => {
+      const target = /** @type {HTMLElement | null} */ (event.target);
+      const add = /** @type {HTMLElement | null} */ (target?.closest("[data-continuity-add]"));
+      if (add) { continuity.addContinuityRow(add.dataset.continuityAdd); continuity.updateContinuityCounts(); return; }
+      const remove = /** @type {HTMLElement | null} */ (target?.closest("[data-continuity-remove]"));
+      if (remove) { remove.closest("[data-continuity-row]")?.remove(); continuity.updateContinuityCounts(); }
+    });
+    $("applyContinuityJson").onclick = () => {
+      try {
+        const value = JSON.parse($("continuityJson").value || "{}");
+        continuity.validateContinuityValue(value);
+        continuity.renderContinuityForm(value);
+        status("detailsStatus", window.NF_I18N?.t("forms.jsonApplied") || "JSON applied to visual editor");
+      } catch (e) { status("detailsStatus", e.message, true); }
+    };
+    $("saveContinuity").onclick = async () => {
+      try {
+        const continuityData = continuity.collectContinuityForm();
+        $("continuityJson").value = JSON.stringify(continuityData, null, 2);
+        await saveWriting("continuity", { continuity: continuityData });
+        status("detailsStatus", window.NF_I18N?.t("forms.continuitySaved") || "Continuity declarations saved");
+      } catch (e) { status("detailsStatus", e.message, true); }
+    };
+    $("saveOutline").onclick = async () => {
+      try {
+        await saveWriting("outline", { outline_text: $("outline").value });
+        status("detailsStatus", window.NF_I18N?.t("forms.outlineSaved") || "Outline saved");
+      } catch (e) { status("detailsStatus", e.message, true); }
+    };
+    $("addNote").onclick = () => withLock("addNote", async () => {
+      try {
+        await saveWriting("note", { note_type: $("noteType").value, content: $("noteContent").value });
+        $("noteContent").value = "";
+        status("detailsStatus", window.NF_I18N?.t("forms.noteAdded") || "Note added");
+      } catch (e) { status("detailsStatus", e.message, true); }
+    });
+    $("addBeat").onclick = () => withLock("addBeat", async () => {
+      try {
+        await saveWriting("beat", { beat_type: $("beatType").value, content: $("beatContent").value, is_optional: true });
+        $("beatContent").value = "";
+        status("detailsStatus", window.NF_I18N?.t("forms.beatAdded") || "Beat added");
+      } catch (e) { status("detailsStatus", e.message, true); }
+    });
+    $("runEditorialReview").onclick = async () => {
+      const context = captureNavigationContext(state);
+      try {
+        if (!state.branch || !state.targetUid || !["chapter", "scene"].includes(state.targetType)) throw new Error(window.NF_I18N?.t("forms.selectChapterOrScene") || "Select a Chapter or Scene first");
+        const d = await api("/api/editorial-review?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid)), r = d.review;
+        if (!isNavigationContextCurrent(state, context)) return;
+        $("editorialOutput").innerHTML = '<div class="item"><b>' + esc(r.finding_count) + ' finding(s)</b><p class="muted">Reviewed ' + esc(r.targets_reviewed.length) + ' target(s) · model called: no · manuscript / Candidates / Canon changed: no</p></div>' + (typeof findingCards === "function" ? findingCards(r.findings, "No deterministic editorial findings.") : "");
+      } catch (e) { if (isNavigationContextCurrent(state, context)) $("editorialOutput").textContent = e.message; }
+    };
+    $("runAudit").onclick = async () => {
+      const context = captureNavigationContext(state);
+      try {
+        if (!state.branch || !state.targetUid || !["chapter", "scene"].includes(state.targetType)) throw new Error(window.NF_I18N?.t("forms.selectChapterOrScene") || "Select a Chapter or Scene first");
+        const d = await api("/api/audit?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid)), a = d.audit;
+        if (!isNavigationContextCurrent(state, context)) return;
+        $("auditOutput").innerHTML = '<div class="item"><b>' + esc(a.finding_count) + ' finding(s)</b><p class="muted">Scope: ' + esc(a.scope) + ' · Semantic continuity checked: no</p></div>' + (typeof findingCards === "function" ? findingCards(a.findings, "No structural findings.") : "");
+      } catch (e) { if (isNavigationContextCurrent(state, context)) $("auditOutput").textContent = e.message; }
+    };
+    $("previewContext").onclick = async () => {
+      const context = captureNavigationContext(state);
+      try {
+        if (!state.branch || !state.targetUid) throw new Error(i18n.t("app.selectBranchAndTarget"));
+        status("contextStatus", window.NF_I18N?.t("app.buildingContextPreview") || "Building context preview…");
+        const q = "/api/context?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid) + "&mode=" + encodeURIComponent($("contextMode").value) + "&budget=" + encodeURIComponent($("contextBudget").value) + "&include_notes=1&include_beats=1";
+        const d = await api(q);
+        if (!isNavigationContextCurrent(state, context)) return;
+        const c = d.context;
+        $("contextOutput").innerHTML = '<div class="item"><b>' + (window.NF_I18N?.t("app.estimatedTokens") || "Estimated tokens:") + ' ' + esc(c.estimated_tokens) + ' / ' + esc(c.budget) + '</b><p class="muted">' + esc(c.blocks.length) + ' context blocks · ' + esc(c.dropped.length) + ' dropped records</p></div>' + c.blocks.map(b => '<details class="item"><summary>' + esc(b.rec_type) + ' · ' + esc(b.field_path) + '</summary><pre>' + esc(b.now_value) + '</pre></details>').join("") + (c.dropped.length ? '<details class="item"><summary>Dropped sources</summary><pre>' + esc(JSON.stringify(c.dropped, null, 2)) + '</pre></details>' : '');
+        status("contextStatus", "Context preview ready; no model call made");
+      } catch (e) { if (isNavigationContextCurrent(state, context)) status("contextStatus", e.message, true); }
+    };
+  }
+
+  return { bind, loadDetails, saveWriting, clearTargetDetails, loadChapterBoard, loadTimeline, bindBoardNavigation, refresh: loadDetails };
+}

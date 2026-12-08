@@ -118,6 +118,34 @@ Staging вынесен в `_stage()` (переиспользуется `commit` 
 
 ---
 
+## 15. UI 2.1 — Исправление 6 расхождений аудита (2026-12-08)
+
+Аудит UI выявил 6 расхождений между актуальным `novelforge_runtime/web/` и требованиями SKILL.md. Все исправлены:
+
+| # | Проблема | Решение | Файлы |
+|---|---|---|---|
+| 1 | Нет Mobile Reader Preview (375px) в Sheet style | Добавлена опция "Mobile reader (375px)" в селектор ширины листа; i18n ключи во всех 3 локалях | `index.html`, `locales/*.json`, `style.css` |
+| 2 | Нет Corkboard и Plot Grid view | **Отложено** — требует новых view-реализаций (карты сцен, сетка сюжетных линий/POV) с сохранением branch/selection/unsaved state при переключении | — |
+| 3 | Смешанные языки в UI | Добавлен украинский в языковой селектор; имена пайплайнов ("Scene turnkey", "Deep review") перенесены в i18n словари | `locales/en.json`, `ru.json`, `uk.json`, `index.html` |
+| 4 | Слишком много раскрытых форм в Inspector | Блоки Knowledge, Character presence, Events, Advanced JSON обёрнуты в `<details>` с каунтер-бейджами (например "Knowledge (2)") | `index.html`, `app.js`, `style.css` |
+| 5 | Нет защиты от потери несохранённых черновиков / нет профенанс-бейджей / нет маркера unsaved в дереве | Добавлен `beforeunload` guard; provenance-бейджи (AI Candidate / Human / Manual Patch) в списке кандидатов; пульсирующая красная точка (●) в Navigator tree + targetInfo | `state.js` (editorDirty, editorOriginalContent), `navigator.js`, `editor.js`, `app.js`, `style.css` |
+| 6 | Панель Generation на Writing Surface | Generation panel убран из центра; добавлена новая вкладка "Generate" в Inspector (рядом с Scene & Canon / Agents / Candidates / Checks) с формой генерации (prompt, mode, revision source, runtime profile, generate/cancel) | `index.html` (удалено из writing surface, добавлена inspector-tab + panelGenerate), `state.js` (INSPECTOR_TABS), `locales/*.json`, `app.js` |
+
+### Тесты после исправлений
+- `python -m pytest tests/test_standalone_web.py -v` — **41/41 PASS**
+- `python tests/test_authoring_ui_js.py` — **PASS** (syntax validation)
+- `python test_novelforge_complete.py` — **63/63 PASS** (Infrastructure 30 + Integration 19 + Compatibility 14)
+- Server startup test: **PASS** (loopback 127.0.0.1:8765)
+
+### Архитектурные инварианты сохранены
+- Vanilla ES6 modules, strict CSP (`script-src 'self'`), loopback-only server
+- AutumnNote Plus v4.3.1 через официальный `themeVars` API
+- Zero inline handlers (`on*=`), zero unescaped `innerHTML` для user/LLM данных
+- Все 3 локали (en/ru/uk) в синхронизации
+- Все 3 темы (Paper, Obsidian, Sepia) и короткие viewport (<=720px height) верифицированы
+
+---
+
 ## 7. Итог
 
 - Все **реально открытые** дефекты аудитов устранены: массивы, `links`, полный rollback, миграции,
@@ -338,3 +366,54 @@ Staging вынесен в `_stage()` (переиспользуется `commit` 
 - Бюджет: 5874 (<6000).
 - Поведение (проза): **12/12 PASS** (KoboldCPP stable).
 - Поведение (контракт-gate): **0/12 PASS** — не production-ready.
+
+---
+
+## 16. i18n рассинхрон локалей (2026-12-08)
+
+Проверка после §15 показала, что утверждение «Все 3 локали (en/ru/uk) в синхронизации» не
+держалось: ключей было en/ru = 569, uk = 564, плюс непереведённые хвосты внутри файлов.
+Исправлено:
+
+| # | Проблема | Решение | Файлы |
+|---|---|---|---|
+| 1 | В `uk.json` нет 5 ключей из en/ru: `canon.reviewReason`, `editor.unsaved`, `editor.needTwoVersions`, `editor.diffUnavailable`, `editor.unsavedChangesWarning` | Добавлены с украинским переводом; плейсхолдер `{count}` в `needTwoVersions` сохранён | `locales/uk.json` |
+| 2 | Непереведённые английские строки в `ru.json`: `app.agentRoleStatus.cleared`, `agents.roles.run.selectSource`, `commands.open`, `forms.cancellationRequested` | Переведены (в т.ч. по уже переведённым дублям `app.status.agentRoleStatus.cleared` / `inspector.agents.roles.run.selectSource`) | `locales/ru.json` |
+| 3 | Русские слова и машинный перевод в `uk.json`: «Загрузка…», «kandidatів», «контекstu», «запусту», «Здобутися пропозицію»/«Вигадати», «Конвейер*» | «Завантаження…», «кандидатів», «контексту», «запуску», «Схвалити пропозицію»/«Відхилити», «Конвеєр*» по всему файлу; дубль «Скасування запитувано» → «Запит на скасування надіслано» | `locales/uk.json` |
+| 4 | Опечатка «Что меняется в этомбите?» | «Что меняется в этом бите?» | `locales/ru.json` |
+| 5 | Хардкод строк отчётов агентов в JS; `common.error` использовался как префикс без двоеточия («ОшибкаInvalid server response») | Добавлены ключи `agents.openReport`, `agents.readOnlyComparison`, `agents.notAccepted`, `agents.noStateChanged` во все 3 локали и подключены в `agents.js`; `common.error` (уже был в локалях без двоеточия) не тронут — `canon.js` сам добавляет `": "`, срезая хвостовое двоеточие/пробелы | `locales/*.json`, `modules/agents.js`, `modules/canon.js` |
+
+Итог: паритет ключей en = ru = uk = **573** (было 569/569/564).
+
+### Тесты после исправлений
+- `python tests/test_ui_i18n.py` — **5/5 OK** (покрытие ключей ru, ICU-плюрализация, compile-paths)
+- `node --check novelforge_runtime/web/modules/agents.js` / `canon.js` — **OK**
+- Ручная проверка flatten-сравнением трёх JSON: множества ключей идентичны, старых дефектных строк («Загрузка», «kandidatів», «Конвейер», «Здобутися», «этомбите») не осталось
+
+## 17. Аудит скрытых багов UI (2026-12-09)
+
+Три последовательных ревью `app.js`/`modules/*.js` выявили дефекты, не видимые при обычном использовании. Часть пунктов была уже исправлена раньше (`beforeunload`-guard при `editorDirty`, один вызов `continuity.buildContinuityDefinitions()`, защищённый `finally` в generate, английский fallback в `modules/dom.js`); подтверждённые исправления:
+
+| # | Проблема | Решение | Файлы |
+|---|---|---|---|
+| 1 | `setEditorContent()` брал baseline из сырого Markdown: нормализация AutumnNote (trailing `\n`) делала `editorDirty` ложно-true после отката текста | Baseline = фактическое содержимое редактора после нормализации: `uiState.editorOriginalContent = getEditorContent()` сразу после `setMarkdown(...)`; перезаписи baseline сырым контентом в `editor.js` удалены (3 места) | `app.js`, `modules/editor.js` |
+| 2 | `editorInstance === null` после сбоя/поздней загрузки AutumnNote навсегда блокировал редактор | Lazy-retry: `if (!editorInstance && window.AutumnNote) initEditor()` в начале `setEditorContent()` и `onEditorLangChange()` | `app.js` |
+| 3 | Ошибка приоритета `\|\|` + `+` в `runPipeline`: `t(...) \|\| "Created Candidate " + candidateUid` терял UID при наличии перевода | `(t(...) \|\| "Created Candidate") + " " + candidateUid + " · not accepted into manuscript"` | `modules/agents.js` |
+| 4 | `URL.revokeObjectURL(url)` синхронно после `a.click()` мог оборвать скачивание в Safari/iOS WebView | Отложенный отзыв: `setTimeout(() => URL.revokeObjectURL(url), 1000)` | `modules/agents.js` |
+| 5 | `agentReportMarkdown`: поля `role_id`/`provider`/`model`/`branch_uid` с `\r\n` ломали структуру Markdown-списка отчёта | `cleanMeta()` срезает переносы строк во всех однострочных метаданных | `modules/agents.js` |
+| 6 | `selectDocument` оставлял старый `#sceneTimeline`; в дереве не подсвечивалась активная глава/сцена | Явная очистка `#sceneTimeline`/`#locationTimelineOutput`/`#eventLinksOutput`/`#impactOutput` при freeform; класс `.active` у активной карточки в `loadHierarchy()` | `modules/navigator.js` |
+| 7 | `saveWriting()` после `await` перезаписывал форму новой сцены результатом старой | Guard `isNavigationContextCurrent` после каждого `await` (перед save и перед `loadDetails`/`loadBranches`) | `modules/details.js` |
+| 8 | `JSON.parse(st.metadata \|\| "{}")` падал (молча терял `continuity_review`), если бэкенд отдавал `metadata` объектом | `typeof st.metadata === "string" ? JSON.parse(...) : (st.metadata \|\| {})` с проверкой типа | `modules/details.js` |
+| 9 | `collectContinuityForm()` сохранял полностью пустые строки `{character_uid: ""}` | Фильтр: строка попадает в результат только если хоть одно поле непустое (`Object.values(item).some(v => String(v ?? "").trim())`) | `modules/continuity.js` |
+| 10 | Diagnostics без ограничения сверху при каждом `health()`; ошибка загрузки mention-индекса висела в `#detailsStatus` при смене ветки | `slice(-100)` для событий диагностики; ошибка индекса — только `console.warn` + сброс сущностей | `modules/statusboard.js`, `modules/mentions.js` |
+| 11 | Карточки истории рендерили полный текст каждого черновика (20–30 версий × 5k слов в скрытой панели) | Превью первых 600 символов + `…`; полный текст — в редакторе/diff | `modules/editor.js` |
+| 12 | Восстановление сессии: `selectBranch` на долю секунды писал `targetUid: null` в localStorage — закрытие вкладки в этот момент теряло открытую сцену | Опция `deferPrefsSave`: при ревью-старте prefs не перетираются; `selectHierarchyTarget`/`selectDocument` сохраняют их после перевыбора | `app.js`, `modules/navigator.js` |
+| 13 | Смена языка интерфейса: (а) `loadDetails()` затирал несохранённые метаданные/outline; (б) восстановление формы в `.finally()` писало значения старой сцены в новую при навигации во время загрузки; (в) язык редактора не обновлялся | Snapshot/restore полей формы вокруг `loadDetails()` с guard `isNavigationContextCurrent(langContext)` в `.finally()`; `renderTarget()`; пересоздание AutumnNote в новом языке UI только для чистого (не dirty) редактора | `app.js` |
+| 14 | `#cfgEditorLang`: (а) при dirty изменение селекта молча не применялось, но писалось в localStorage; (б) кнопка «Сбросить стили» не пересоздавала редактор; (в) два слушателя `input` на одном селекте; (г) `setLang` затирал ручной язык редактора и мог обнулить селект при отсутствии `<option>` | Единый владелец слушателя: откат селекта/`cfg`/localStorage + статус-подсказка `editor.sheetStyle.langDeferred` при `false` от колбэка; reset вызывает `onEditorLangChange` (с тем же откатом); ручной выбор ставит `cfg.langManual` — `setLang` его не перетирает; guard наличия `<option>` (как у `themeSelect`); lazy-retry init (п. 2) | `modules/editor.js`, `app.js`, `locales/*.json` |
+
+Итог: паритет ключей en = ru = uk = **576** (добавлен `editor.sheetStyle.langDeferred` во все три локали).
+
+### Тесты после исправлений
+- `python tests/test_authoring_ui_js.py` — **passed** (ассерт п. 14 обновлён под `readEditorStyleLang() || i18n.getLang()`)
+- `node --check` по всем изменённым JS — **OK**
+- Паритет ключей локалей flatten-сравнением — **576/576/576** (множества ключей идентичны)

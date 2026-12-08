@@ -27,7 +27,7 @@ function escapeHtml(value) {
 
 function isSafeHref(rawValue) {
   const value = String(rawValue ?? "").trim();
-  if (!value || /[\u0000-\u0020\u007f\\]/.test(value) || value.startsWith("//")) return false;
+  if (!value || /[\u0000-\u0020\u007f\\\s]/.test(value) || value.startsWith("//")) return false;
   const scheme = /^([a-z][a-z\d+.-]*):/i.exec(value);
   if (!scheme) return true;
   return ["http", "https", "mailto"].includes(scheme[1].toLowerCase());

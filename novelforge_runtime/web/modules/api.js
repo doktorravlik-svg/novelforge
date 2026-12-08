@@ -54,7 +54,8 @@ export async function api(path, body) {
   }
   let data;
   try {
-    data = await response.json();
+    const text = await response.text();
+    data = text ? JSON.parse(text) : {};
   } catch {
     throw new Error("Invalid server response");
   }

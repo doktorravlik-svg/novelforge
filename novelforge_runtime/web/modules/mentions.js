@@ -3,6 +3,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
   let mentionItems = [];
   let mentionMatches = [];
   let mentionActiveIndex = 0;
+  /** @type {HTMLInputElement | HTMLTextAreaElement | null} */
   let mentionTarget = null;
   let mentionStart = -1;
   let mentionEnd = -1;
@@ -37,7 +38,11 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     } catch (e) {
       if (isNavigationContextCurrent(state, context)) {
         mentionItems = [];
-        status("detailsStatus", (window.NF_I18N?.t("app.mentionIndexUnavailable") || "Mention index unavailable: ") + e.message, true);
+        entities.refresh([]);
+        // Don't surface a background index-load failure in #detailsStatus unless the
+        // user is actually working in the details panel (avoids a stale error
+        // clobbering/being clobbered on branch switch). Log for diagnostics.
+        console.warn("[mentions] continuity index unavailable:", e.message);
       }
     }
   }
@@ -77,7 +82,8 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
       '<button type="button" role="option" aria-selected="' + (i === 0 ? "true" : "false") + '" data-mention-index="' + i + '"><span class="pill">' + esc(x.kind) + '</span> <b>' + esc(x.label) + '</b><span class="muted">' + esc(x.id) + '</span></button>'
     ).join("");
     menu.hidden = false;
-    menu.querySelectorAll("[data-mention-index]").forEach(b => {
+    menu.querySelectorAll("[data-mention-index]").forEach(raw => {
+      const b = /** @type {HTMLElement} */ (raw);
       b.onmousedown = (e) => { e.preventDefault(); chooseMention(matches[Number(b.dataset.mentionIndex)]); };
     });
   }
@@ -93,7 +99,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
       const menu = $("mentionMenu");
       if (!menu || menu.hidden || mentionTarget !== el) return;
       if (e.key === "Tab") { hideMentionMenu(); return; }
-      const options = [...menu.querySelectorAll("[data-mention-index]")];
+      const options = /** @type {HTMLElement[]} */ ([...menu.querySelectorAll("[data-mention-index]")]);
       if (e.key === "Escape") { hideMentionMenu(); e.preventDefault(); }
       else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -117,5 +123,5 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     });
   }
 
-  return { bind, loadContinuityIndex, hideMentionMenu, getItems: () => mentionItems };
+  return { bind, loadContinuityIndex, hideMentionMenu, getItems: () => mentionItems, refresh: loadContinuityIndex };
 }

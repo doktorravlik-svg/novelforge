@@ -191,7 +191,7 @@ export function createI18n(deps) {
     document.querySelectorAll("[data-i18n-title]").forEach(el => {
       const key = el.getAttribute("data-i18n-title");
       const val = t(key);
-      if (val !== key) el.title = val;
+      if (val !== key) /** @type {HTMLElement} */ (el).title = val;
     });
   }
 

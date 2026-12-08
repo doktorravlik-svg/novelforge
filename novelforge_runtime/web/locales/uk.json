@@ -87,6 +87,7 @@
       }
     },
     "selectBranchFirst": "Спершу оберіть гілку",
+    "enterCharacterUid": "Спочатку вкажіть UID персонажа",
     "selectTargetFirst": "Спершу оберіть ціль",
     "selectBranchAndTarget": "Спершу оберіть гілку та ціль",
     "agentRoleStatus": {
@@ -99,6 +100,7 @@
     "estimatedTokens": "Оцінені токени:",
     "databaseInference": "База даних: локальний SQLite · Інференс:",
     "selectChapterOrScene": "Оберіть главу або сцену.",
+    "sceneHasNoParentChapter": "У вибраної сцени не вказана батьківська глава.",
     "selectBranch": "Оберіть гілку.",
     "generating": "Генерація…",
     "ready": "готово",
@@ -111,7 +113,8 @@
     "emptyResponse": "порожна відповідь",
     "mentionIndexUnavailable": "Індекс згадок недоступний: ",
     "noProfileLoaded": "Профіль не завантажений; використовується стандартний Runtime.",
-    "profilesUnavailable": "Профілі недоступні: "
+    "profilesUnavailable": "Профілі недоступні: ",
+    "enterCharacterUid": "Спочатку вкажіть UID персонажа"
   },
   "navigator": {
     "branches": {
@@ -381,6 +384,7 @@
       "book": "1.75 (Книжковий)",
       "airy": "2.0 (Прозорий)",
       "lang": "Мова панелі редактора",
+      "langDeferred": "Мова редактора застосується після збереження або скасування незбережених змін.",
       "width": "Ширина тексту",
       "bookColumn": "Книжкова колонка (680px)",
       "wideColumn": "Широка колонка (860px)",

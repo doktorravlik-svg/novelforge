@@ -68,12 +68,13 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
     return items;
   }
 
+  /** @type {HTMLElement | null} */
   let previousFocus = null;
   function openCommandPalette() {
     const palette = $("commandPalette");
     const search = $("commandSearch");
     if (!palette || !search) return;
-    previousFocus = document.activeElement;
+    previousFocus = /** @type {HTMLElement | null} */ (document.activeElement);
     buildCommandItems();
     palette.hidden = false;
     search.value = "";
@@ -108,5 +109,5 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
 
   }
 
-  return { bind, openCommandPalette, closeCommandPalette, buildCommandItems, renderCommandResults };
+  return { bind, openCommandPalette, closeCommandPalette, buildCommandItems, renderCommandResults, refresh: buildCommandItems };
 }

@@ -8,6 +8,7 @@ export const state = {
   writingView: "editor",
   runtimeProfile: "stable",
   runtimeProfiles: {},
+  /** @type {{branchUid?: string, targetType?: string, targetUid?: string}} */
   restoredSession: {},
   branch: null,
   navigationEpoch: 0,

@@ -7,6 +7,7 @@
     "strict": false,
     "noEmit": true
   },
-  "include": ["**/*.js"]
+  "include": ["**/*.js", "**/*.d.ts"],
+  "exclude": ["vendor/**"]
 }
-PYEOF
+

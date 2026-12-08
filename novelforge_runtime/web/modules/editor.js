@@ -1,6 +1,6 @@
 // Editor/Candidate feature module. Candidate state is private to this domain.
 export function createEditor(deps) {
-  const { api, $, $$, esc, status, state, captureNavigationContext, isNavigationContextCurrent, updateEditorWordCount, diff, getEditorContent, setEditorContent } = deps;
+  const { api, $, $$, esc, status, state, captureNavigationContext, isNavigationContextCurrent, diff, getEditorContent, setEditorContent } = deps;
   let drafts = [];
   let selected = null;
 
@@ -47,7 +47,7 @@ export function createEditor(deps) {
       compareCandidates();
     }
     $("drafts").innerHTML = drafts.length
-      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span><span class="pill provenance">' + esc(provenanceBadgeLabel(x.source_type)) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(x.content) + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
+      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span><span class="pill provenance">' + esc(provenanceBadgeLabel(x.source_type)) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.') + '</div>';
     $$("[data-action]", $("drafts")).forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id));
   }
@@ -61,9 +61,8 @@ export function createEditor(deps) {
         }
         selected = uid;
         const d = drafts.find(x => x.draft_uid === uid);
-        setEditorContent(d?.content || "");
+        setEditorContent(d?.content || ""); // baseline = normalized editor content
         state.editorDirty = false;
-        state.editorOriginalContent = d?.content || "";
         updateEditorWordCount();
         $("revision").value = uid;
         if (deps.showEditor) deps.showEditor();
@@ -76,6 +75,7 @@ export function createEditor(deps) {
       if (!isNavigationContextCurrent(state, context)) return;
       status("genStatus", (window.NF_I18N?.t("editor.candidate") || "Candidate ") + action + " " + (window.NF_I18N?.t("agents.completed") || "completed"));
       await loadDrafts();
+      if (action === "accept" && deps.loadTimeline) await deps.loadTimeline();
     } catch (e) {
       status("genStatus", e.message, true);
     }
@@ -128,8 +128,7 @@ export function createEditor(deps) {
       if (!isNavigationContextCurrent(state, context)) return;
       selected = d.draft.draft_uid;
       status("genStatus", window.NF_I18N?.t("editor.newCandidateSaved") || "New immutable Candidate saved");
-      state.editorDirty = false;
-      state.editorOriginalContent = content;
+      state.editorDirty = false; // baseline normalized by setEditorContent below
       $("editReason").value = "manual author revision";
       await loadDrafts();
       const created = drafts.find(x => x.draft_uid === selected);
@@ -166,9 +165,8 @@ export function createEditor(deps) {
     const draft = drafts.find(item => item.draft_uid === uid);
     if (!draft) return null;
     selected = uid;
-    setEditorContent(draft.content || "");
+    setEditorContent(draft.content || ""); // baseline = normalized editor content
     state.editorDirty = false;
-    state.editorOriginalContent = draft.content || "";
     updateEditorWordCount();
     $("revision").value = uid;
     highlightSelectedDraft(uid);
@@ -179,5 +177,99 @@ export function createEditor(deps) {
   function resetForBranch() { drafts = []; selected = null; }
   function getSelected() { return selected; }
 
-  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected, openDraft, saveRevision };
+  function updateEditorWordCount() {
+    const content = getEditorContent();
+    const trimmed = content.trim();
+    const count = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+    const el = $("editorWordCount");
+    if (el) el.textContent = count.toLocaleString() + " words · editor buffer";
+    state.editorDirty = content !== state.editorOriginalContent;
+  }
+
+  const EDITOR_PRESETS = {
+    theme: { bg: "var(--panel)", fg: "var(--text)", bar: "var(--panel2)" },
+    sepia: { bg: "#f8f1e5", fg: "#352c22", bar: "#eee4d4" },
+    paper: { bg: "#fcfbf8", fg: "#202634", bar: "#f0f2f6" },
+    slate: { bg: "#1b1e26", fg: "#edf0f6", bar: "#222631" },
+    oled: { bg: "#0d0f12", fg: "#e2e6ee", bar: "#161920" },
+  };
+
+  let editorStyleCustomizerStarted = false;
+
+  function initEditorStyleCustomizer() {
+    if (editorStyleCustomizerStarted) return () => {};
+    editorStyleCustomizerStarted = true;
+    const defaults = { bg: "theme", font: "ui-serif, Georgia, serif", size: 16, line: "1.75", width: "100%", lang: window.NF_I18N?.getLang?.() || "en" };
+    let cfg = { ...defaults };
+    try { cfg = { ...defaults, ...JSON.parse(localStorage.getItem("nf_editor_style") || "{}") } } catch { }
+    const apply = () => {
+      const p = EDITOR_PRESETS[cfg.bg] || EDITOR_PRESETS.theme;
+      const root = document.documentElement.style;
+      root.setProperty("--ed-bg", p.bg);
+      root.setProperty("--ed-fg", p.fg);
+      root.setProperty("--ed-bar", p.bar);
+      root.setProperty("--ed-font", cfg.font);
+      root.setProperty("--ed-size", cfg.size + "px");
+      root.setProperty("--ed-line", cfg.line);
+      root.setProperty("--ed-max-w", cfg.width);
+      try { localStorage.setItem("nf_editor_style", JSON.stringify(cfg)) } catch { }
+    };
+    const bind = (id, key) => {
+      const el = $(id);
+      if (!el) return;
+      el.value = cfg[key];
+      el.addEventListener("input", () => { cfg[key] = el.value; apply(); });
+    };
+    bind("cfgEditorBg", "bg");
+    bind("cfgEditorFont", "font");
+    bind("cfgEditorSize", "size");
+    bind("cfgEditorLine", "line");
+    bind("cfgEditorWidth", "width");
+    // Single owner of #cfgEditorLang: no bind("cfgEditorLang") — a second generic
+    // listener would re-apply the reverted value after a deferred switch.
+    // cfgEditorLang drives the AutumnNote instance (no live setLang: app.js
+    // recreates the editor, preserving clean content). A manual pick sets
+    // cfg.langManual so setLang() never overwrites the user's own choice.
+    const langEl = $("cfgEditorLang");
+    if (langEl) langEl.value = cfg.lang;
+    if (langEl) langEl.addEventListener("input", () => {
+      const requested = langEl.value;
+      const applied = deps.onEditorLangChange?.(requested);
+      if (applied === false) {
+        // Deferred (dirty editor): roll the select + stored cfg back to the
+        // language the live editor actually uses, and tell the user why.
+        langEl.value = cfg.lang;
+        status("genStatus", window.NF_I18N?.t("editor.sheetStyle.langDeferred") || "Editor language applies after the unsaved changes are saved or discarded.");
+      } else {
+        cfg.lang = requested;
+        cfg.langManual = true;
+        apply();
+      }
+    });
+    const reset = $("btnResetEditorStyle");
+    if (reset) reset.onclick = () => {
+      const prevLang = cfg.lang;
+      const prevLangManual = cfg.langManual;
+      cfg = { ...defaults };
+      ["cfgEditorBg", "cfgEditorFont", "cfgEditorSize", "cfgEditorLine", "cfgEditorWidth", "cfgEditorLang"].forEach((id, i) => {
+        const el = $(id);
+        if (el) el.value = cfg[["bg", "font", "size", "line", "width", "lang"][i]];
+      });
+      apply();
+      // Reset also resets the toolbar language: recreate AutumnNote in defaults.lang
+      // (deferred with the same select rollback when the editor is dirty).
+      const applied = deps.onEditorLangChange?.(cfg.lang);
+      if (applied === false) {
+        cfg.lang = prevLang;
+        cfg.langManual = prevLangManual;
+        if (langEl) langEl.value = prevLang;
+        apply();
+        status("genStatus", window.NF_I18N?.t("editor.sheetStyle.langDeferred") || "Editor language applies after the unsaved changes are saved or discarded.");
+      }
+    };
+    apply();
+    return apply;
+  }
+
+  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected, openDraft, saveRevision, updateEditorWordCount, initEditorStyleCustomizer };
 }

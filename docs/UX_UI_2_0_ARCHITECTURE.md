@@ -37,11 +37,12 @@ Existing API:
 
 ### Center — Writing Surface
 - Breadcrumb: Project / Book / Chapter / Scene or Freeform document.
-- Current Candidate/editor content, revision reason, immutable parent/version context.
-- Generation instruction and mode as a compact Prompt Bar; generation/cancellation remain explicit.
+- Current Candidate/editor content (AutumnNote Plus v4.3.1 WYSIWYG), revision reason, immutable parent/version context.
 - Word count for the currently displayed text; distinguish selected Candidate from accepted manuscript.
 - Zen mode hides side panes but does not change data or generation state.
 - Diff mode is a view over two immutable versions. Paragraph-level accept/reject, when implemented, creates a new child Candidate; never edits either source version.
+- **Generation controls moved to Inspector → Generate tab** — center panel remains a clean paper-like sheet.
+- **Sheet style customizer** (Aa button): 5 parameters — sheet background (theme/sepia/paper/slate/oled), font family (serif/sans/mono), font size (13–24px), line height (1.5/1.75/2.0), text width (680px/860px/100%/Mobile reader 375px). Saved in `localStorage["nf_editor_style"]`, applied via AutumnNote `themeVars` API and CSS variables.
 
 Existing API:
 - GET /api/drafts?branch_uid=...&target_type=...&target_uid=...
@@ -52,10 +53,11 @@ Existing API:
 
 ### Right — Inspector
 Use tabs with stable selection and independent scroll:
-1. Scene & Canon — target metadata, outline, notes, beats, structured continuity declarations, Canon Proposals.
+1. Scene & Canon — target metadata, outline, notes, beats, structured continuity declarations, Canon Proposals. Advanced sections (Knowledge, Character Presence, Events, Advanced JSON) are collapsible `<details>` with count badges.
 2. Agents — Agent Roles, progress/cancel, ephemeral result, explicit Save Report, saved report history and report comparison.
-3. Candidates — Candidate list, statuses, provenance, compare, accepted pointer; distinguish Candidate acceptance from Canon validity.
+3. Candidates — Candidate list with provenance badges (AI Candidate / Human / Manual Patch), statuses, compare, accepted pointer; distinguish Candidate acceptance from Canon validity. Unsaved draft guard (`beforeunload`) preserves author text.
 4. Checks — Integrity Audit, Editorial Review, declared continuity, Character Location Timeline, Event Links, Impact/Stale, Context Pack Inspector.
+5. Generate — Generation instruction (prompt), writing mode (Novel/Co-writer/Universal), revision source Candidate, runtime profile selector, generate/cancel controls. Reads active branch/target from UI state and calls `/api/drafts` generation endpoint.
 
 Existing API:
 - GET /api/writing/details; POST /api/writing/save
@@ -143,7 +145,13 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - [x] Run Python compile, UI JavaScript syntax, standalone API, Agent Role and continuity/impact tests (GitHub Actions PASS on 12d3604e8f020aa5cef2a1b3c40b38f54cc34c3f).
 - [x] Verify existing UI handlers and DOM IDs through Authoring UI regression tests.
 - [x] Verify static assets, MIME types, strict CSP and unknown asset rejection.
+- [x] Add Ukrainian to language selector; move pipeline names to i18n dictionaries.
+- [x] Add Mobile Reader Preview (375px) to Sheet style width options.
+- [x] Wrap Inspector advanced blocks in `<details>` with count badges.
+- [x] Add unsaved draft guard (`beforeunload`), provenance badges, unsaved marker in tree.
+- [x] Move Generation panel from Writing Surface to Inspector (new Generate tab).
 - [ ] Update README and PROJECT_HANDOFF with exact commit and CI state.
+- [ ] Implement Corkboard and Plot Grid view switching (preserve branch/selection/unsaved state).
 
 ## 8. Deferred API gaps identified by audit
 
@@ -159,6 +167,17 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - `web/diff.js` contains a local Myers shortest-edit-script implementation. Candidate comparison supports Inline and Side-by-side views and remains read-only.
 - Session preferences persist the selected branch and target (scene, chapter or Freeform) alongside pane state, theme and Inspector tab. Startup restores only if the saved branch still exists.
 - Audit and Editorial Review findings render severity-aware cards; evidence/source references remain expandable. Character Location and Event Link histories use evidence-linked vertical timelines. Canon Proposals render labelled fields with Raw JSON behind a disclosure.
+- **Inspector advanced blocks** (Knowledge, Character Presence, Events, Advanced JSON) are collapsible `<details>` with count badges (e.g., "Knowledge (2)").
+- **Provenance badges** in Candidates list: AI Candidate / Human / Manual Patch.
+- **Unsaved draft protection**: `beforeunload` guard, unsaved marker (● pulsing red pill) in Navigator tree and targetInfo.
+- **Generation panel** relocated to Inspector → Generate tab with prompt, mode (Novel/Co-writer/Universal), revision source selector, runtime profile picker, generate/cancel controls.
+- **Sheet style customizer** includes Mobile Reader Preview (375px) width option.
+- **Ukrainian locale** added to UI language selector; pipeline names ("Scene turnkey", "Deep review") moved to i18n dictionaries.
+- **Locale parity (en/ru/uk)**: all three dictionaries (`locales/en.json`, `ru.json`, `uk.json`) are kept at exact key-set parity — 576 keys each as of 2026-12-09 (573 + `editor.sheetStyle.langDeferred` + recently added `enterCharacterUid`/`sceneHasNoParentChapter` keys; uk previously lagged by 5 editor/canon keys and contained Russian leftovers and machine-translated approve/reject labels; all fixed). Agent report strings are localized via `agents.openReport`, `agents.readOnlyComparison`, `agents.notAccepted` and `agents.noStateChanged` in `modules/agents.js` instead of hard-coded English; the `common.error` label carries no colon, and `modules/canon.js` appends `": "` when using it as a prefix.
+- **Sheet-style language (`#cfgEditorLang`)**: single listener owner in `modules/editor.js`. A manual toolbar-language pick sets `cfg.langManual` in `nf_editor_style` and recreates the AutumnNote instance via `onEditorLangChange` (clean editor only). When the editor is dirty the switch is deferred: select, `cfg` and localStorage roll back to the live language and the status line explains (`editor.sheetStyle.langDeferred`). "Reset to defaults" also recreates the editor in `defaults.lang` (same deferred rollback). UI-language switches (`setLang` in `app.js`) sync the editor language only while `langManual` is unset and only when the select offers that option; a dirty editor is never recreated. Both `setEditorContent` and `onEditorLangChange` lazy-retry `initEditor()` so a late/failed AutumnNote load cannot brick the editor.
+- **Session restore**: `selectBranch(..., { deferPrefsSave: true })` during startup restore avoids briefly persisting `targetUid: null`; `selectHierarchyTarget`/`selectDocument` save prefs again after re-selection.
+- **Details-form safety across navigation**: `saveWriting()` checks `isNavigationContextCurrent` after every `await`; language-switch snapshot/restore of metadata/outline fields is guarded by the captured navigation context, so a mid-load navigation never writes the old scene's values into the new scene's form. `st.metadata` is accepted as JSON string or object. Fully-empty continuity rows are filtered out in `collectContinuityForm()`.
+- **Candidate history performance**: draft cards render a 600-character preview (`…` suffix), not full text; the full text lives in the editor/diff. Runtime diagnostics rendering is capped at the last 100 events.
 - The static server allowlist includes `/diff.js`; CSP remains self-only with no `unsafe-inline`. No build system or runtime CDN was added.
 
 
@@ -166,7 +185,7 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 
 - Added a branch-scoped `/api/continuity/index` projection from explicit scene metadata, POV and scene location fields. It returns character, location, event and fact IDs with scene/chapter source references and malformed-metadata diagnostics.
 - The index explicitly marks `natural_language_inference: false`; it does not mine prose or invent entities. The UI consumes it for `@` suggestions in generation/agent prompts and note text, with keyboard navigation and exact ID insertion.
-- The index is loaded on branch change and is not persisted in localStorage. A branch switch replaces the entire suggestion set.
+- The index is loaded on branch change and is not persisted in localStorage. A branch switch replaces the entire suggestion set. A failed background index load only logs to the console and clears entities — it no longer writes into `#detailsStatus`, so it cannot clobber (or be clobbered by) the details panel state.
 
 
 ## 9. Sequential Agent Pipelines

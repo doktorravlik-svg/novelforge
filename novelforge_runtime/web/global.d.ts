@@ -17,7 +17,8 @@ declare global {
   interface Window {
     NF_I18N?: NfI18n;
     NovelForgeDiff?: NovelForgeDiff;
-    AutumnNote?: unknown; // если используется глобальный редактор AutumnNote Plus
+    AutumnNote?: any;
+    AutumnNoteLocale_uk?: any;
+    AutumnNoteLocale_ru?: any;
   }
 }
-

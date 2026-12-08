@@ -23,7 +23,7 @@ export function createNavigator(deps) {
         $("branchSelector").value = state.branch || "";
         return;
       }
-      selectBranch(nextBranch);
+      selectBranch(nextBranch, { assumeDirtyConfirmed: true });
     };
   }
 
@@ -35,7 +35,7 @@ export function createNavigator(deps) {
     const h = d.hierarchy;
     const add = (type, id) => '<button class="secondary" data-add="' + type + '" data-parent="' + esc(id) + '">' + (window.NF_I18N?.t('navigator.addNode', {type: type}) || ('+ ' + type)) + '</button>';
     const unsavedMarker = (type, uid) => (state.targetType === type && state.targetUid === uid && state.editorDirty) ? '<span class="pill unsaved" title="Unsaved changes">●</span>' : '';
-    const node = (type, title, actions, uid) => '<div class="item"><div class="topline"><b>' + esc(title) + '</b><span class="pill">' + type + '</span>' + unsavedMarker(type, uid) + '</div><div class="toolbar">' + actions + '</div></div>';
+    const node = (type, title, actions, uid) => '<div class="item' + (state.targetType === type && state.targetUid === uid ? " active" : "") + '"><div class="topline"><b>' + esc(title) + '</b><span class="pill">' + type + '</span>' + unsavedMarker(type, uid) + '</div><div class="toolbar">' + actions + '</div></div>';
     let out = "";
     if (!h.project) {
       out = '<div class="empty">' + (window.NF_I18N?.t("navigator.noProjectYet") || "No Project yet.") + '</div><button data-add="project" data-parent="">' + (window.NF_I18N?.t("navigator.createProject") || "Create Project") + '</button>';
@@ -99,8 +99,6 @@ export function createNavigator(deps) {
     if (state.navigationEpoch !== navigationEpoch) return;
     await loadDetails();
     if (state.navigationEpoch !== navigationEpoch) return;
-    await loadTimeline();
-    if (state.navigationEpoch !== navigationEpoch) return;
     if (state.writingView === "timeline") await loadChapterBoard();
   }
 
@@ -154,6 +152,11 @@ export function createNavigator(deps) {
     if ($("detailsStatus")) $("detailsStatus").textContent = window.NF_I18N?.t("navigator.freeformNotApplicable") || "Freeform target — structural metadata is not applicable";
     if ($("notesList")) $("notesList").innerHTML = "";
     if ($("beatsList")) $("beatsList").innerHTML = "";
+    // Freeform has no structural scene timeline / continuity outputs.
+    if ($("sceneTimeline")) $("sceneTimeline").innerHTML = "";
+    if ($("locationTimelineOutput")) $("locationTimelineOutput").textContent = "";
+    if ($("eventLinksOutput")) $("eventLinksOutput").textContent = "";
+    if ($("impactOutput")) $("impactOutput").textContent = "";
   }
 
   function renderTarget() {

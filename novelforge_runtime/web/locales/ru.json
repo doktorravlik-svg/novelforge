@@ -87,6 +87,7 @@
       }
     },
     "selectBranchFirst": "Выберите ветку",
+    "enterCharacterUid": "Сначала укажите UID персонажа",
     "selectTargetFirst": "Выберите цель",
     "selectBranchAndTarget": "Выберите ветку и цель",
     "agentRoleStatus": {
@@ -99,6 +100,7 @@
     "estimatedTokens": "Оценка токенов:",
     "databaseInference": "База: локальная SQLite · Инференс:",
     "selectChapterOrScene": "Выберите главу или сцену.",
+    "sceneHasNoParentChapter": "У выбранной сцены не указана родительская глава.",
     "selectBranch": "Выберите ветку.",
     "generating": "Генерация…",
     "ready": "готово",
@@ -111,7 +113,8 @@
     "emptyResponse": "пустой ответ",
     "mentionIndexUnavailable": "Индекс упоминаний недоступен: ",
     "noProfileLoaded": "Профиль не загружен; используется значение по умолчанию.",
-    "profilesUnavailable": "Профили недоступны: "
+    "profilesUnavailable": "Профили недоступны: ",
+    "enterCharacterUid": "Сначала укажите UID персонажа"
   },
   "navigator": {
     "branches": {
@@ -381,6 +384,7 @@
       "book": "1.75 (Книга)",
       "airy": "2.0 (Воздушно)",
       "lang": "Язык тулбара редактора",
+      "langDeferred": "Язык редактора применится после сохранения или отмены несохранённых изменений.",
       "width": "Ширина текста",
       "bookColumn": "Колонка книги (680px)",
       "wideColumn": "Широкая колонка (860px)",

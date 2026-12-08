@@ -87,6 +87,7 @@
       }
     },
     "selectBranchFirst": "Select a branch first",
+    "enterCharacterUid": "Enter a character UID first",
     "selectTargetFirst": "Select a target first",
     "selectBranchAndTarget": "Select a branch and target first",
     "agentRoleStatus": {
@@ -99,6 +100,7 @@
     "estimatedTokens": "Estimated tokens:",
     "databaseInference": "Database: local SQLite · Inference:",
     "selectChapterOrScene": "Select a Chapter or Scene.",
+    "sceneHasNoParentChapter": "This scene has no parent chapter.",
     "selectBranch": "Select a branch.",
     "generating": "Generating…",
     "ready": "ready",
@@ -111,7 +113,8 @@
     "emptyResponse": "empty response",
     "mentionIndexUnavailable": "Mention index unavailable: ",
     "noProfileLoaded": "No profile loaded; using the Runtime default.",
-    "profilesUnavailable": "Profiles unavailable: "
+    "profilesUnavailable": "Profiles unavailable: ",
+    "enterCharacterUid": "Enter a character UID first"
   },
   "navigator": {
     "branches": {
@@ -381,6 +384,7 @@
       "book": "1.75 (Book)",
       "airy": "2.0 (Airy)",
       "lang": "Editor toolbar language",
+      "langDeferred": "Editor language applies after the unsaved changes are saved or discarded.",
       "width": "Text width",
       "bookColumn": "Book column (680px)",
       "wideColumn": "Wide column (860px)",

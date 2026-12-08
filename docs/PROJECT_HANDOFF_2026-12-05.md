@@ -424,7 +424,7 @@ Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
 - Full EN/RU localization across `app.js`, `navigator.js`, `editor.js`, `agents.js`, `dom.js`, `entities.js`, `index.html`
 - `modules/i18n.js`: auto-discovery from `/api/locales`, ICU plural parser (brace-balanced), `Intl.DisplayNames` labels, localStorage restore, async `setLang()`, `applyStatic()`
 - Backend: `_discover_locales()` scans `locales/*.json`, `GET /api/locales` returns `{code, label}` from `_meta.label`
-- Ukrainian locale (`uk.json`, 564 keys) added; Russian editor locale (`ru.umd.js`) loaded and registered
+- Ukrainian locale (`uk.json`) added; Russian editor locale (`ru.umd.js`) loaded and registered. All three locales are now at exact key parity — 573 keys each (see locale sync follow-up below; +3 keys incl. `editor.sheetStyle.langDeferred` added 2026-12-09 → 576)
 - Universal browser language auto-detection in `init()` (any locale present in `/locales/`)
 - `setLang()` validates success and reverts select on failure
 
@@ -455,3 +455,12 @@ Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
 - JS syntax validated (`tests/test_authoring_ui_js.py`)
 - All static assets whitelisted and covered by `test_standalone_web.py`
 - Branch: `work/novelforge-output-contract-e1-e8`, PR #3 open against `main`
+
+**Locale sync follow-up (2026-12-08)**
+- Key counts before the fix were en/ru = 569, uk = 564. `uk.json` was missing 5 keys present in en/ru: `canon.reviewReason`, `editor.unsaved`, `editor.needTwoVersions`, `editor.diffUnavailable`, `editor.unsavedChangesWarning` — all added (Ukrainian translations, `{count}` placeholder preserved).
+- Untranslated leftovers fixed in `ru.json`: `app.agentRoleStatus.cleared`, `agents.roles.run.selectSource`, `commands.open`, `forms.cancellationRequested`; typo `inspector.scene.details.beats.placeholder` («этомбите» → «этом бите»).
+- Russian leftovers / machine-translation errors fixed in `uk.json`: «Загрузка…» → «Завантаження…» (6 keys), «kandidatів» → «кандидатів», «контекstu» → «контексту», «запусту» → «запуску», «Здобутися пропозицію»/«Вигадати» → «Схвалити пропозицію»/«Відхилити», «Конвейер*» → «Конвеєр*» throughout, «Скасування запитувано» → «Запит на скасування надіслано».
+- New keys added to all three locales and wired into code (previously hard-coded in `modules/agents.js`): `agents.openReport`, `agents.readOnlyComparison`, `agents.notAccepted`, `agents.noStateChanged`.
+- `common.error` already existed in all locales without a colon («Error»/«Ошибка»/«Помилка»), so the label values are unchanged; `modules/canon.js` now appends `": "` itself (stripping any trailing colon/whitespace first), fixing the glued «ОшибкаInvalid server response» output.
+- Key counts after the fix: en = ru = uk = 573 (exact key-set parity, verified by flattening all three JSONs).
+- Verification: `python tests/test_ui_i18n.py` — 5/5 OK; `node --check` on `modules/agents.js` and `modules/canon.js` — OK.
