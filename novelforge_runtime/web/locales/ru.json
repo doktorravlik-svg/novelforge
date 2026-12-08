@@ -714,5 +714,8 @@
     "markdownSourceMustBeString": "Источник Markdown должен быть строкой",
     "markedUnavailable": "Marked недоступен",
     "reportTooLarge": "Отчёт слишком большой для предпросмотра Markdown"
+  },
+  "canon": {
+    "reviewReason": "Причина проверки / применения:"
   }
 }

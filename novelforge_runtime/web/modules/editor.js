@@ -20,6 +20,7 @@ export function createEditor(deps) {
     try {
       d = await api("/api/drafts?branch_uid=" + encodeURIComponent(context.branch) + "&target_type=" + encodeURIComponent(context.targetType) + "&target_uid=" + encodeURIComponent(context.targetUid));
     } catch (e) {
+      if (!isNavigationContextCurrent(state, context)) return;
       drafts = []; selected = null;
       $("drafts").innerHTML = '<div class="empty">' + (window.NF_I18N?.t('editor.couldNotLoadCandidates') || 'Could not load Candidates.') + '</div>';
       status("genStatus", e.message, true);
@@ -34,11 +35,15 @@ export function createEditor(deps) {
     $("revision").innerHTML = '<option value="">'+(window.NF_I18N?.t("editor.generate.newGeneration")||"New generation (no revision source)")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
     $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
     $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
+    const prevA = $("compareA").value;
+    const prevB = $("compareB").value;
     if (drafts.length < 2) {
       $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", {count: drafts.length}) || ("Для сравнения нужно минимум 2 версии (Candidate). Сейчас доступно: " + drafts.length + ".")) + '</div>';
     } else {
-      $("compareA").value = drafts[drafts.length - 2].draft_uid;
-      $("compareB").value = drafts[drafts.length - 1].draft_uid;
+      if (prevA && drafts.some(x => x.draft_uid === prevA)) $("compareA").value = prevA;
+      else $("compareA").value = drafts[drafts.length - 2].draft_uid;
+      if (prevB && drafts.some(x => x.draft_uid === prevB)) $("compareB").value = prevB;
+      else $("compareB").value = drafts[drafts.length - 1].draft_uid;
       compareCandidates();
     }
     $("drafts").innerHTML = drafts.length
@@ -78,8 +83,8 @@ export function createEditor(deps) {
       let rows = [], left = [], right = [];
       const flush = () => {
         for (let i = 0; i < Math.max(left.length, right.length); i++) {
-          const l = left[i] === undefined ? "" : esc(left[i]);
-          const r = right[i] === undefined ? "" : esc(right[i]);
+          const l = left[i] === undefined ? "\u00A0" : esc(left[i]) || "\u00A0";
+          const r = right[i] === undefined ? "\u00A0" : esc(right[i]) || "\u00A0";
           rows.push("<tr><td>" + l + "</td><td>" + r + "</td></tr>");
         }
         left = []; right = [];
@@ -117,6 +122,7 @@ export function createEditor(deps) {
       if (!isNavigationContextCurrent(state, context)) return;
       selected = d.draft.draft_uid;
       status("genStatus", window.NF_I18N?.t("editor.newCandidateSaved") || "New immutable Candidate saved");
+      $("editReason").value = "manual author revision";
       await loadDrafts();
       const created = drafts.find(x => x.draft_uid === selected);
       setEditorContent(created?.content || content);
@@ -143,7 +149,6 @@ export function createEditor(deps) {
     setEditorContent(draft.content || "");
     $("revision").value = uid;
     updateEditorWordCount();
-    await loadDrafts();
     return draft;
   }
 

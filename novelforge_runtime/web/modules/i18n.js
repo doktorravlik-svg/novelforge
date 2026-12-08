@@ -7,9 +7,10 @@ export function createI18n(deps) {
   let availableLocales = [];
 
   async function loadLocale(lang) {
+    if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(lang)) return null;
     if (locales.has(lang)) return locales.get(lang);
     try {
-      const resp = await fetch("/locales/" + lang + ".json", { headers: { Accept: "application/json" } });
+      const resp = await fetch("/locales/" + encodeURIComponent(lang) + ".json", { headers: { Accept: "application/json" } });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       const data = await resp.json();
       locales.set(lang, data);
@@ -28,26 +29,26 @@ export function createI18n(deps) {
     if (!template) return String(count);
     try {
       const start = template.indexOf("{count,");
-      if (start < 0) return template.replace("{count}", count.toLocaleString());
+      if (start < 0) return template.replace("{count}", count.toLocaleString(currentLang));
       let depth = 0, end = -1;
       for (let i = start; i < template.length; i++) {
         const ch = template[i];
         if (ch === "{") depth++;
         else if (ch === "}") { depth--; if (depth === 0) { end = i; break; } }
       }
-      if (end < 0) return template.replace("{count}", count.toLocaleString());
+      if (end < 0) return template.replace("{count}", count.toLocaleString(currentLang));
       const inner = template.slice(start + 1, end);
       const pidx = inner.indexOf("plural");
       const body = inner.slice(inner.indexOf(",", pidx) + 1);
       const forms = {};
-      const clauseRegex = /(\w+)\s*\{([^{}]*)\}/g;
+      const clauseRegex = /(\w+)\s*\{((?:[^{}]*)|(?:\{[^{}]*\}[^{}]*)*)\}/g;
       let m;
       while ((m = clauseRegex.exec(body)) !== null) forms[m[1]] = m[2];
       const category = new Intl.PluralRules(currentLang, { type: "cardinal" }).select(count);
       const text = forms[category] !== undefined ? forms[category] : (forms.other !== undefined ? forms.other : "");
-      return template.slice(0, start) + text.replace(/#/g, count.toLocaleString()) + template.slice(end + 1);
+      return template.slice(0, start) + text.replace(/#/g, count.toLocaleString(currentLang)) + template.slice(end + 1);
     } catch (e) {
-      return template.replace("{count}", count.toLocaleString());
+      return template.replace("{count}", count.toLocaleString(currentLang));
     }
   }
 
@@ -58,15 +59,17 @@ export function createI18n(deps) {
     if (val === undefined && locales.has("en")) val = getNested(locales.get("en"), key);
     if (val === undefined) return key;
     if (typeof val !== "string") return key;
-    if (params) {
-      for (const [k, v] of Object.entries(params)) {
-        val = val.replace(new RegExp("\\{" + k + "\\}", "g"), String(v));
-      }
-    }
-    // handle plural templates
+    // handle plural templates first (before param substitution)
     if (/\{count,\s*plural\b/.test(val)) {
       const count = params?.count ?? 0;
-      return formatPlural(val, count);
+      val = formatPlural(val, count);
+    }
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        if (k !== "count") {
+          val = val.replace(new RegExp("\\{" + k + "\\}", "g"), () => String(v));
+        }
+      }
     }
     return val;
   }
@@ -136,7 +139,8 @@ export function createI18n(deps) {
   async function init() {
     await discoverLocales();
     const codes = getAvailableCodes();
-    const saved = localStorage.getItem("nf_lang");
+    let saved = null;
+    try { saved = localStorage.getItem("nf_lang"); } catch (e) {}
     const browserLang = (navigator.language || "").split("-")[0].toLowerCase();
     if (saved && codes.has(saved)) currentLang = saved;
     else if (codes.has(browserLang)) currentLang = browserLang;
@@ -150,9 +154,13 @@ export function createI18n(deps) {
     // Populate #langSelect
     const select = $("langSelect");
     if (select) {
-      select.innerHTML = availableLocales.map(l =>
-        '<option value="' + l.code + '"' + (l.code === currentLang ? ' selected' : '') + '>' + l.label + '</option>'
-      ).join("");
+      select.innerHTML = availableLocales.map(l => {
+        const opt = document.createElement("option");
+        opt.value = l.code;
+        opt.textContent = l.label;
+        if (l.code === currentLang) opt.selected = true;
+        return opt.outerHTML;
+      }).join("");
       select.value = currentLang;
     }
     applyStatic();
@@ -168,9 +176,9 @@ export function createI18n(deps) {
         const attr = el.getAttribute("data-i18n-attr");
         if (attr) {
           el.setAttribute(attr, val);
-        } else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") {
+        } else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
           el.setAttribute("placeholder", val);
-        } else {
+        } else if (el.tagName !== "SELECT") {
           el.textContent = val;
         }
       }

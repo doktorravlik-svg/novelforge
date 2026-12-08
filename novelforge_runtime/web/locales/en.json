@@ -714,5 +714,8 @@
     "markdownSourceMustBeString": "Markdown source must be a string",
     "markedUnavailable": "Marked is unavailable",
     "reportTooLarge": "Report is too large for Markdown preview"
+  },
+  "canon": {
+    "reviewReason": "Review / apply reason:"
   }
 }

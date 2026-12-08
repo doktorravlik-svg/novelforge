@@ -63,6 +63,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     if (/[\s@]/.test(query)) { hideMentionMenu(); return; }
     const matches = mentionItems.filter(x => (x.id + " " + x.label).toLowerCase().includes(query.toLowerCase())).slice(0, 10);
     if (!matches.length) { hideMentionMenu(); return; }
+    if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
     mentionTarget = el;
     mentionStart = at;
     mentionEnd = caret;
@@ -83,6 +84,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     el.addEventListener("click", () => updateMentionMenu(el));
     el.addEventListener("keyup", e => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) updateMentionMenu(el); });
     el.addEventListener("keydown", e => {
+      if (e.isComposing) return;
       const menu = $("mentionMenu");
       if (menu.hidden || mentionTarget !== el) return;
       if (e.key === "Tab") { hideMentionMenu(); return; }
@@ -98,7 +100,8 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
         options[mentionActiveIndex].click();
       }
     });
-    el.addEventListener("blur", () => setTimeout(hideMentionMenu, 150));
+    let blurTimer = null;
+    el.addEventListener("blur", () => { blurTimer = setTimeout(hideMentionMenu, 150); });
   }
 
   function bind() {
@@ -106,7 +109,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     bindMentionInput("agentPrompt");
     bindMentionInput("noteContent");
     document.addEventListener("click", e => {
-      if (!e.target.closest("#mentionMenu") && e.target !== mentionTarget) hideMentionMenu();
+      if (e.target instanceof Element && !e.target.closest("#mentionMenu") && e.target !== mentionTarget) hideMentionMenu();
     });
   }
 

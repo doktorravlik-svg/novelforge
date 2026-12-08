@@ -30,7 +30,7 @@ export function findingTone(f) {
 
 export function findingCards(findings, emptyText) {
   if (!Array.isArray(findings) || !findings.length) {
-    return '<div class="item finding-good"><b>✓ ' + (window.NF_I18N?.t('dom.checkPassed') || '✓ Check passed') + '</b><p>' +
+    return '<div class="item finding-good"><b>✓ ' + (window.NF_I18N?.t('dom.checkPassed') || 'Check passed') + '</b><p>' +
       esc(emptyText || (window.NF_I18N?.t('dom.noFindings') || 'No findings.')) + '</p></div>';
   }
   return findings.map(f => {

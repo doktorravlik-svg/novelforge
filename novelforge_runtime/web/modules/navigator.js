@@ -18,7 +18,7 @@ export function createNavigator(deps) {
   }
 
   async function loadHierarchy() {
-    if (!state.branch) return;
+    if (!state.branch) { $("hierarchy").innerHTML = ""; return; }
     const branchSnapshot = state.branch;
     const d = await api("/api/hierarchy?branch_uid=" + encodeURIComponent(branchSnapshot));
     if (state.branch !== branchSnapshot) return;
@@ -77,7 +77,7 @@ export function createNavigator(deps) {
   }
 
   async function loadDocuments() {
-    if (!state.branch) return;
+    if (!state.branch) { $("documents").innerHTML = ""; return; }
     const branchSnapshot = state.branch;
     const d = await api("/api/documents?branch_uid=" + encodeURIComponent(branchSnapshot));
     if (state.branch !== branchSnapshot) return;
@@ -107,7 +107,6 @@ export function createNavigator(deps) {
     updateEditorWordCount();
     renderTarget();
     await loadDocuments();
-    await loadDrafts();
     $("detailsStatus").textContent = window.NF_I18N?.t("navigator.freeformNotApplicable") || "Freeform target — structural metadata is not applicable";
     $("notesList").innerHTML = "";
     $("beatsList").innerHTML = "";

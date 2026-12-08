@@ -4,22 +4,28 @@ import { captureNavigationContext, isNavigationContextCurrent } from "./state.js
 export function createCanonFeature({ $, api, state, esc, status, i18n, editor, loadBranches, canonRecordMarkup }) {
   async function loadCanonProposals() {
     if (!state.branch) {
-      $("canonProposals").innerHTML = window.NF_I18N?.t('app.selectBranch') || "Select a branch.";
+      $("canonProposals").innerHTML = i18n.t('app.selectBranch') || "Select a branch.";
       return;
     }
     const context = captureNavigationContext(state);
-    const d = await api("/api/canon-proposals?branch_uid=" + encodeURIComponent(context.branch));
-    if (!isNavigationContextCurrent(state, context)) return;
-    const items = d.proposals || [];
+    try {
+      const d = await api("/api/canon-proposals?branch_uid=" + encodeURIComponent(context.branch));
+      if (!isNavigationContextCurrent(state, context)) return;
+      const items = d.proposals || [];
     $("canonProposals").innerHTML = items.length
       ? items.map(p => '<article class="draft"><div class="topline"><b>' + esc(p.proposed_record?.id || p.proposal_uid) + '</b><span class="pill">' + esc(p.status) + '</span></div><p class="muted">' + i18n.t('common.fromCandidate') + ': ' + esc(p.source_draft_uid) + ' · ' + esc(p.target_type) + ' · ' + esc(p.target_uid) + '</p>' + canonRecordMarkup(p.proposed_record) + (p.status === "pending" ? '<div class="toolbar"><button data-canon="approved" data-id="' + esc(p.proposal_uid) + '">' + i18n.t('common.approveProposal') + '</button><button class="danger" data-canon="rejected" data-id="' + esc(p.proposal_uid) + '">' + i18n.t('common.reject') + '</button></div>' : '') + (p.status === "approved" ? '<button data-canon="apply" data-id="' + esc(p.proposal_uid) + '">' + i18n.t('common.applyInCanon') + '</button>' : '') + '</article>').join("")
       : '<div class="empty">' + i18n.t('common.noCanonProposals') + '</div>';
     document.querySelectorAll("[data-canon]").forEach(b => b.onclick = () => canonAction(b.dataset.canon, b.dataset.id));
+    } catch (e) {
+      if (isNavigationContextCurrent(state, context)) {
+        $("canonProposals").innerHTML = '<div class="empty">' + (i18n.t('common.error') || "Error: ") + esc(e.message) + '</div>';
+      }
+    }
   }
 
   async function canonAction(action, id) {
     try {
-      const reason = window.prompt("Review / apply reason:");
+      const reason = window.prompt(i18n.t("canon.reviewReason") || "Review / apply reason:");
       if (reason === null) return;
       const b = await api("/api/branches");
       const branch = b.branches.find(x => x.branch_uid === state.branch);

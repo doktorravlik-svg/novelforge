@@ -20,10 +20,12 @@ export const state = {
   currentAgentRequestUid: null,
   activePipelineRequestUid: null,
   pipelineCancelRequested: false,
+  editorDirty: false,
+  editorOriginalContent: "",
 };
 
 const THEMES = new Set(["obsidian", "paper", "sepia"]);
-const INSPECTOR_TABS = new Set(["scene", "agents", "candidates", "checks"]);
+const INSPECTOR_TABS = new Set(["scene", "agents", "candidates", "checks", "generate"]);
 const WRITING_VIEWS = new Set(["editor", "diff", "timeline"]);
 
 function boundedNumber(value, fallback, min, max) {

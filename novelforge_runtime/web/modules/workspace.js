@@ -1,5 +1,5 @@
 // modules/workspace.js — Panel layout, resize, UI prefs.
-export function createWorkspaceFeature({ $, state, uiKey, UI_STORAGE_KEY, readUIPreferences, writeUIPreferences }) {
+export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, writeUIPreferences }) {
   function applyPaneWidths() {
     const w = $("workspace");
     w.style.setProperty("--nav-width", state.navWidth + "px");
@@ -66,8 +66,14 @@ export function createWorkspaceFeature({ $, state, uiKey, UI_STORAGE_KEY, readUI
     w.classList.toggle("inspector-collapsed", p.inspector);
     w.classList.toggle("zen-mode", p.zen);
     document.documentElement.dataset.theme = p.theme;
-    $("themeSelect").value = p.theme;
-    setInspectorTab(p.tab);
+    const themeSelect = $("themeSelect");
+    if (themeSelect && [...themeSelect.options].some(o => o.value === p.theme)) themeSelect.value = p.theme;
+    // Set inspector tab without triggering saveUIPrefs
+    if (["scene", "agents", "candidates", "checks", "generate"].includes(p.tab)) {
+      state.inspectorTab = p.tab;
+      document.querySelectorAll("[data-inspector-tab]").forEach(x => { const a = x.dataset.inspectorTab === p.tab; x.setAttribute("aria-selected", String(a)); x.tabIndex = a ? 0 : -1; });
+      document.querySelectorAll("[data-inspector-panel]").forEach(x => { const a = x.dataset.inspectorPanel === p.tab; x.classList.toggle("active", a); x.hidden = !a; });
+    }
   }
 
   function applyWritingView() {
@@ -93,11 +99,24 @@ export function createWorkspaceFeature({ $, state, uiKey, UI_STORAGE_KEY, readUI
     if (!["editor", "diff", "timeline"].includes(name)) return;
     state.writingView = name;
     applyWritingView();
+    saveUIPrefs();
   }
 
   function bind() {
     wireResize("navResize", "nav");
     wireResize("inspectorResize", "inspector");
+    // Keyboard navigation for inspector tabs
+    document.querySelectorAll("[data-inspector-tab]").forEach(tab => {
+      tab.addEventListener("keydown", e => {
+        const tabs = [...document.querySelectorAll("[data-inspector-tab]")];
+        const idx = tabs.indexOf(tab);
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          const next = e.key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+          setInspectorTab(tabs[next].dataset.inspectorTab, true);
+        }
+      });
+    });
   }
 
   return { bind, applyPaneWidths, resizePane, wireResize, saveUIPrefs, loadUIPrefs, applyWritingView, setInspectorTab, setWritingView };
