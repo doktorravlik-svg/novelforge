@@ -424,7 +424,7 @@ Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
 - Full EN/RU localization across `app.js`, `navigator.js`, `editor.js`, `agents.js`, `dom.js`, `entities.js`, `index.html`
 - `modules/i18n.js`: auto-discovery from `/api/locales`, ICU plural parser (brace-balanced), `Intl.DisplayNames` labels, localStorage restore, async `setLang()`, `applyStatic()`
 - Backend: `_discover_locales()` scans `locales/*.json`, `GET /api/locales` returns `{code, label}` from `_meta.label`
-- Ukrainian locale (`uk.json`) added; Russian editor locale (`ru.umd.js`) loaded and registered. All three locales are now at exact key parity — 573 keys each (see locale sync follow-up below; +3 keys incl. `editor.sheetStyle.langDeferred` added 2026-12-09 → 576)
+- Ukrainian locale (`uk.json`) added; Russian editor locale (`ru.umd.js`) loaded and registered. All three locales are now at exact key parity — 573 keys each (see locale sync follow-up below; +3 keys incl. `editor.sheetStyle.langDeferred` added 2026-12-09 → 576, + `common.openScene` → 577)
 - Universal browser language auto-detection in `init()` (any locale present in `/locales/`)
 - `setLang()` validates success and reverts select on failure
 

@@ -74,7 +74,7 @@
         "versionB": "Версия Б",
         "diffMode": "Режим diff",
         "inline": "Встроенный",
-        "sideBySide": "Побочно",
+        "sideBySide": "В две колонки",
         "compare": "Сравнить версии",
         "empty": "Выберите два кандидата для сравнения.",
         "versionsRequired": "Выберите две версии"
@@ -267,19 +267,19 @@
           "title": "Пайплайны агентов",
           "subtitle": "Последовательные · явные",
           "preset": "Пресет пайплайна",
-          "scene": "Сцена под ключ · Planner → Writer → Continuity Editor",
-          "review": "Глубокая редактура · Line Editor → Reader",
+          "scene": "Сцена под ключ · Сценарист → Автор → Редактор логики",
+          "review": "Глубокая редактура · Стилист → Бета-ридер",
           "run": "Запустить пайплайн",
           "cancel": "Отменить пайплайн",
           "empty": "Пайплайн не запускается автоматически. Проверьте выбранную сцену, кандидата и инструкцию перед запуском."
         },
         "run": {
           "role": "Роль",
-          "planner": "Planner",
-          "writer": "Writer",
-          "continuityEditor": "Continuity Editor",
-          "lineEditor": "Line Editor",
-          "reader": "Reader",
+          "planner": "Сценарист",
+          "writer": "Автор",
+          "continuityEditor": "Редактор логики",
+          "lineEditor": "Стилист",
+          "reader": "Бета-ридер",
           "sourceCandidate": "Кандидат-источник (для ролей ревью)",
           "selectSource": "Выберите исходного кандидата…",
           "instruction": "Инструкция роли",
@@ -291,7 +291,7 @@
           "progressCount": "{count} симв.",
           "empty": "Выберите ветку и цель, затем запустите роль."
         },
-        "hint": "Запускайте по одному специалисту. Writer создаёт Candidate; роли проверки возвращают только отчёты и никогда не меняют рукопись или Canon."
+        "hint": "Запускайте по одному специалисту. Автор создаёт кандидата; роли проверки возвращают только отчёты и никогда не меняют рукопись или Канон."
       },
       "reports": {
         "title": "Сохранённые отчёты агентов",
@@ -301,13 +301,13 @@
           "title": "Сравнить сохранённые отчёты",
           "reportA": "Отчёт А",
           "reportB": "Отчёт Б",
-          "compareButton": "Сравнить побочно",
+          "compareButton": "Сравнить рядом",
           "empty": "Выберите два сохранённых отчёта."
         }
       },
       "errors": {
-        "sceneRequired": "Сцена под ключ требует выбранную Scene",
-        "sourceRequired": "Глубокая редактура требует source Candidate"
+        "sceneRequired": "Сцена под ключ требует выбранную сцену",
+        "sourceRequired": "Глубокая редактура требует исходного кандидата"
       }
     },
     "candidates": {
@@ -353,7 +353,7 @@
         "preview": "Предварительный просмотр контекста"
       },
       "editorialReview": {
-        "title": "Редакционный ревью",
+        "title": "Редакционное ревью",
         "subtitle": "Подтверждённый доказательствами · только чтение",
         "note": "Агрегирует детерминированные проверки целостности и авторские декларации непрерывности. Не оценивает прозу, не вызывает модель, не переписывает кандидатов, не меняет Канон.",
         "run": "Ревью выбранной Главы / Сцены"
@@ -412,7 +412,7 @@
       "compare": "Сравнить версии",
       "modes": {
         "inline": "Встроенный",
-        "sideBySide": "Побочно"
+        "sideBySide": "В две колонки"
       }
     },
     "generate": {
@@ -502,6 +502,7 @@
     "declarationsVerified": "Декларации проверены",
     "noDeclarations": "Нет деклараций",
     "timeNotSet": "время не задано",
+    "openScene": "Открыть сцену",
     "notSpecified": "не указан",
     "directDependency": "Прямая зависимость",
     "contextReference": "Упоминание в контексте",
@@ -556,15 +557,15 @@
     "selectBranchFirst": "Сначала выберите ветку",
     "selectTwoReports": "Выберите два сохранённых отчёта",
     "chooseDifferentReports": "Выберите два разных отчёта",
-    "runWriterCreateCandidate": "Запустить Writer · создать кандидата",
+    "runWriterCreateCandidate": "Запустить Автор · создать кандидата",
     "pipelineCancelled": "Пайплайн отменён",
     "pipelineStarted": "Пайплайн запущен",
-    "planner": "Planner",
-    "writer": "Writer",
-    "continuityEditor": "Continuity Editor",
-    "lineEditor": "Line Editor",
-    "reader": "Reader",
-    "writerCompletedNoUid": "Writer завершил, но UID нового кандидата не удалось безопасно определить",
+    "planner": "Сценарист",
+    "writer": "Автор",
+    "continuityEditor": "Редактор логики",
+    "lineEditor": "Стилист",
+    "reader": "Бета-ридер",
+    "writerCompletedNoUid": "Автор завершил, но UID нового кандидата не удалось безопасно определить",
     "candidateCreated": "Кандидат создан",
     "reportSaved": "Отчёт сохранён",
     "reportEphemeral": "Отчёт временный, пока автор явно не сохранит его",

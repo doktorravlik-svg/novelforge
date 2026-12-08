@@ -502,6 +502,7 @@
     "declarationsVerified": "Declarations verified",
     "noDeclarations": "No declarations",
     "timeNotSet": "time not set",
+    "openScene": "Open scene",
     "notSpecified": "not specified",
     "directDependency": "Direct dependency",
     "contextReference": "Context reference",
