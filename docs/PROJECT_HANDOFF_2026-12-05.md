@@ -414,3 +414,44 @@ Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
 - Push CI #1721: SUCCESS — https://github.com/doktorravlik-svg/novelforge/actions/runs/47556803992
 - PR CI #1722: SUCCESS — https://github.com/doktorravlik-svg/novelforge/actions/runs/47556809379
 - The Windows socket teardown change is therefore CI-verified on the hosted runner. This does **not** replace the required Windows 11 / KoboldCpp 1.126 socket cancellation run.
+
+
+---
+
+### UI / i18n update — commits through `602bc5e` (2026-12-08)
+
+**i18n system (completed)**
+- Full EN/RU localization across `app.js`, `navigator.js`, `editor.js`, `agents.js`, `dom.js`, `entities.js`, `index.html`
+- `modules/i18n.js`: auto-discovery from `/api/locales`, ICU plural parser (brace-balanced), `Intl.DisplayNames` labels, localStorage restore, async `setLang()`, `applyStatic()`
+- Backend: `_discover_locales()` scans `locales/*.json`, `GET /api/locales` returns `{code, label}` from `_meta.label`
+- Ukrainian locale (`uk.json`, 564 keys) added; Russian editor locale (`ru.umd.js`) loaded and registered
+- Universal browser language auto-detection in `init()` (any locale present in `/locales/`)
+- `setLang()` validates success and reverts select on failure
+
+**UI fixes**
+- `setInspectorTab`: added `"generate"` tab
+- Scoped global `document.querySelectorAll` to containers in `editor.js` (`$("drafts")`) and `navigator.js` (`$("hierarchy")`, `$("documents")`)
+- `sceneExtras` hidden class removed in `loadDetails()`
+- `branchSelector` session restore fixed (no longer depends on DOM select element)
+- `pipelinePreset` options fixed (removed `data-i18n-attr="title"`, added visible text)
+- `style.css` inspector-tabs grid: `repeat(4)` → `repeat(5)`
+- `Ru.umd.js` → `ru.umd.js` rename, added to static whitelist + test coverage
+
+**Diff / Timeline improvements**
+- `setWritingView("diff")` triggers compare automatically
+- `compareA`/`compareB` onchange handlers added
+- Placeholder text when <2 candidates; auto-compare when ≥2
+- `renderCandidateDiff` guards for missing `window.NovelForgeDiff`
+- `loadChapterBoard`: non-fatal editorial-review failure; error message for missing `chapter_uid`
+- Timeline view restored on session restore via `loadChapterBoard()` in `loadUIPrefs()`
+
+**Editor locale**
+- `ru.umd.js` (lowercase) loaded in `index.html`, registered in `initEditor()` for Russian
+- `cfgEditorLang` select includes ru/uk/en options
+- `initEditorStyleCustomizer` ternary fixed to support ru
+
+**Verification**
+- 324 tests pass (`python -m unittest discover -s tests -p "test_*.py"`)
+- JS syntax validated (`tests/test_authoring_ui_js.py`)
+- All static assets whitelisted and covered by `test_standalone_web.py`
+- Branch: `work/novelforge-output-contract-e1-e8`, PR #3 open against `main`
