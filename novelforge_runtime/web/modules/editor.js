@@ -33,17 +33,17 @@ export function createEditor(deps) {
     $("agentSourceDraft").innerHTML = '<option value="">'+(window.NF_I18N?.t("inspector.agents.roles.run.selectSource")||"Select source Candidate…")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
     if (selected) $("agentSourceDraft").value = selected;
     $("revision").innerHTML = '<option value="">'+(window.NF_I18N?.t("editor.generate.newGeneration")||"New generation (no revision source)")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
-    $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
-    $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
     const prevA = $("compareA").value;
     const prevB = $("compareB").value;
+    $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
+    $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
     if (drafts.length < 2) {
       $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", {count: drafts.length}) || ("Для сравнения нужно минимум 2 версии (Candidate). Сейчас доступно: " + drafts.length + ".")) + '</div>';
     } else {
       if (prevA && drafts.some(x => x.draft_uid === prevA)) $("compareA").value = prevA;
-      else $("compareA").value = drafts[drafts.length - 2].draft_uid;
+      else if (drafts.length >= 2) $("compareA").value = drafts[0].draft_uid;
       if (prevB && drafts.some(x => x.draft_uid === prevB)) $("compareB").value = prevB;
-      else $("compareB").value = drafts[drafts.length - 1].draft_uid;
+      else if (drafts.length >= 2) $("compareB").value = drafts[drafts.length - 1].draft_uid;
       compareCandidates();
     }
     $("drafts").innerHTML = drafts.length
@@ -65,10 +65,7 @@ export function createEditor(deps) {
         updateEditorWordCount();
         $("revision").value = uid;
         if (deps.showEditor) deps.showEditor();
-        // Update selected class without full reload
-        $("drafts").querySelectorAll("[data-draft]").forEach(el => {
-          el.classList.toggle("selected", el.dataset.draft === uid);
-        });
+        highlightSelectedDraft(uid);
         return;
       }
       const reason = action === "accept" ? (window.NF_I18N?.t("editor.authorAcceptedCandidate") || "Author accepted Candidate") : action === "reject" ? (window.NF_I18N?.t("editor.authorRejectedCandidate") || "Author rejected Candidate") : (window.NF_I18N?.t("editor.authorSentToReview") || "Author sent Candidate to review");
@@ -76,6 +73,8 @@ export function createEditor(deps) {
       await api("/api/drafts/" + encodeURIComponent(uid) + "/" + action, { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, reason });
       if (!isNavigationContextCurrent(state, context)) return;
       status("genStatus", (window.NF_I18N?.t("editor.candidate") || "Candidate ") + action + " " + (window.NF_I18N?.t("agents.completed") || "completed"));
+      state.editorDirty = false;
+      state.editorOriginalContent = "";
       await loadDrafts();
     } catch (e) {
       status("genStatus", e.message, true);
@@ -147,8 +146,18 @@ export function createEditor(deps) {
     $("saveRevision").onclick = saveRevision;
   }
 
+  function highlightSelectedDraft(uid) {
+    $("drafts").querySelectorAll("[data-draft]").forEach(el => {
+      el.classList.toggle("selected", el.dataset.draft === uid);
+    });
+  }
+
   async function openDraft(uid) {
     if (!uid) return null;
+    if (state.editorDirty) {
+      const ok = window.confirm(window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?");
+      if (!ok) return null;
+    }
     if (!drafts.some(item => item.draft_uid === uid)) await loadDrafts();
     const draft = drafts.find(item => item.draft_uid === uid);
     if (!draft) return null;
@@ -156,6 +165,7 @@ export function createEditor(deps) {
     setEditorContent(draft.content || "");
     $("revision").value = uid;
     updateEditorWordCount();
+    highlightSelectedDraft(uid);
     return draft;
   }
 

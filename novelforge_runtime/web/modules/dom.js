@@ -51,7 +51,7 @@ export function findingCards(findings, emptyText) {
 }
 
 export function canonRecordMarkup(record) {
-  const r = record && typeof record === "object" ? record : {};
+  const r = record && typeof record === "object" && !Array.isArray(record) ? record : {};
   const labels = {
     type: window.NF_I18N?.t("dom.recordType") || "Record type", id: window.NF_I18N?.t("dom.identifier") || "Identifier", field: window.NF_I18N?.t("dom.mutableField") || "Изменяемое поле",
     scope: window.NF_I18N?.t("dom.scope") || "Область", ref: window.NF_I18N?.t("dom.sourceRef") || "Ссылка на источник", was: window.NF_I18N?.t("dom.currentValue") || "Текущее значение",

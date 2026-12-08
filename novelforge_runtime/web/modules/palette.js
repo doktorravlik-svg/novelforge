@@ -21,7 +21,7 @@ export function createPaletteFeature({ $, api, state, esc, setWritingView, setIn
     ];
     document.querySelectorAll("#hierarchy [data-target]").forEach(b => {
       const label = b.closest(".item")?.querySelector("b")?.textContent || b.dataset.id;
-      commandItems.push({ label: (window.NF_I18N?.t("commands.open") || "Open ") + " " + label, hint: window.NF_I18N?.t("commands.openSceneChapter") || "Scene / Chapter", run: () => selectHierarchyTarget(b.dataset.target, b.dataset.id) });
+      commandItems.push({ label: (window.NF_I18N?.t("commands.open") || "Open") + " " + label, hint: window.NF_I18N?.t("commands.openSceneChapter") || "Scene / Chapter", run: () => selectHierarchyTarget(b.dataset.target, b.dataset.id) });
     });
   }
 
@@ -52,9 +52,12 @@ export function createPaletteFeature({ $, api, state, esc, setWritingView, setIn
     const items = [...base, ...searchResults];
     commandIndex = Math.min(commandIndex, Math.max(0, items.length - 1));
     $("commandResults").innerHTML = items.length
-      ? items.map((x, i) => '<button type="button" role="option" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
+      ? items.map((x, i) => '<button type="button" role="option" class="command-result' + (i === commandIndex ? " active" : "") + '" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
       : '<div class="empty">No matching command, scene or manuscript text.</div>';
-    $("commandResults").querySelectorAll("[data-command-index]").forEach(b => b.onclick = () => { const item = items[Number(b.dataset.commandIndex)]; closeCommandPalette(); item?.run(); });
+    $("commandResults").querySelectorAll("[data-command-index]").forEach(b => {
+      b.onclick = () => { const item = items[Number(b.dataset.commandIndex)]; closeCommandPalette(); item?.run(); };
+      b.onmouseenter = () => { commandIndex = Number(b.dataset.commandIndex); };
+    });
     return items;
   }
 

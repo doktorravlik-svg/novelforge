@@ -1,6 +1,7 @@
 // modules/mentions.js — @mention autocomplete for continuity fields.
 export function createMentionFeature({ $, api, state, esc, status, entities, captureNavigationContext, isNavigationContextCurrent }) {
   let mentionItems = [];
+  let mentionMatches = [];
   let mentionActiveIndex = 0;
   let mentionTarget = null;
   let mentionStart = -1;
@@ -12,6 +13,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     if (menu) { menu.hidden = true; menu.innerHTML = ""; }
     mentionTarget = null;
     mentionStart = -1;
+    mentionMatches = [];
     mentionEnd = -1;
     mentionActiveIndex = 0;
   }
@@ -62,7 +64,8 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     if (at < 0 || (at > 0 && !/\s/.test(before[at - 1]))) { hideMentionMenu(); return; }
     const query = before.slice(at + 1);
     if (/[\s@]/.test(query)) { hideMentionMenu(); return; }
-    const matches = mentionItems.filter(x => (x.id + " " + x.label).toLowerCase().includes(query.toLowerCase())).slice(0, 10);
+    mentionMatches = mentionItems.filter(x => (x.id + " " + x.label).toLowerCase().includes(query.toLowerCase())).slice(0, 10);
+    const matches = mentionMatches;
     if (!matches.length) { hideMentionMenu(); return; }
     if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
     mentionTarget = el;
@@ -98,7 +101,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
         options[mentionActiveIndex]?.scrollIntoView({ block: "nearest" });
       } else if (e.key === "Enter" && options[mentionActiveIndex]) {
         e.preventDefault();
-        options[mentionActiveIndex].click();
+        if (mentionMatches[mentionActiveIndex]) chooseMention(mentionMatches[mentionActiveIndex]);
       }
     });
     el.addEventListener("blur", () => { blurTimer = setTimeout(hideMentionMenu, 150); });

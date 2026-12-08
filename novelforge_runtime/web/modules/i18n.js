@@ -5,6 +5,7 @@ export function createI18n(deps) {
   const locales = new Map();
   let currentLang = "ru";
   let availableLocales = [];
+  let langSeq = 0;
 
   async function loadLocale(lang) {
     if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(lang)) return null;
@@ -74,10 +75,13 @@ export function createI18n(deps) {
   }
 
   async function setLang(lang) {
+    if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(lang)) return false;
+    const seq = ++langSeq;
     if (!locales.has(lang)) {
       const loaded = await loadLocale(lang);
       if (!loaded) return false;
     }
+    if (seq !== langSeq) return false;
     currentLang = lang;
     document.documentElement.lang = lang;
     try { localStorage.setItem("nf_lang", lang); } catch (e) {}
