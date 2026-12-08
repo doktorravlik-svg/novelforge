@@ -38,7 +38,7 @@ export function createEditor(deps) {
     $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
     $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
     if (drafts.length < 2) {
-      $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", {count: drafts.length}) || ("Для сравнения нужно минимум 2 версии (Candidate). Сейчас доступно: " + drafts.length + ".")) + '</div>';
+      $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", {count: drafts.length}) || ("At least 2 versions (Candidates) are needed for comparison. Available: " + drafts.length + ".")) + '</div>';
     } else {
       if (prevA && drafts.some(x => x.draft_uid === prevA)) $("compareA").value = prevA;
       else if (drafts.length >= 2) $("compareA").value = drafts[0].draft_uid;
@@ -130,6 +130,8 @@ export function createEditor(deps) {
       if (!isNavigationContextCurrent(state, context)) return;
       selected = d.draft.draft_uid;
       status("genStatus", window.NF_I18N?.t("editor.newCandidateSaved") || "New immutable Candidate saved");
+      state.editorDirty = false;
+      state.editorOriginalContent = content;
       $("editReason").value = "manual author revision";
       await loadDrafts();
       const created = drafts.find(x => x.draft_uid === selected);
