@@ -41,7 +41,7 @@ export function findingCards(findings, emptyText) {
     const tone = findingTone(f);
     const label = tone === "critical" ? (window.NF_I18N?.t("dom.criticalFinding") || "Critical finding")
       : tone === "warning" ? (window.NF_I18N?.t("dom.warning") || "Warning")
-      : tone === "good" ? (window.NF_I18N?.t("dom.checkPassed") || "Проверка пройдена") : (window.NF_I18N?.t("dom.info") || "Info");
+      : tone === "good" ? (window.NF_I18N?.t("dom.checkPassed") || "Check passed") : (window.NF_I18N?.t("dom.info") || "Info");
     return '<article class="item finding-card finding-' + tone +
       '"><div class="topline"><span class="finding-badge">' + esc(label) +
       '</span><b>' + esc(f.code || (window.NF_I18N?.t("dom.finding") || "Finding")) + '</b></div><p>' +
@@ -57,10 +57,10 @@ export function findingCards(findings, emptyText) {
 export function canonRecordMarkup(record) {
   const r = record && typeof record === "object" && !Array.isArray(record) ? record : {};
   const labels = {
-    type: window.NF_I18N?.t("dom.recordType") || "Record type", id: window.NF_I18N?.t("dom.identifier") || "Identifier", field: window.NF_I18N?.t("dom.mutableField") || "Изменяемое поле",
-    scope: window.NF_I18N?.t("dom.scope") || "Область", ref: window.NF_I18N?.t("dom.sourceRef") || "Ссылка на источник", was: window.NF_I18N?.t("dom.currentValue") || "Текущее значение",
-    now: window.NF_I18N?.t("dom.proposedValue") || "Предлагаемое значение", cause: window.NF_I18N?.t("dom.reason") || "Причина", when: window.NF_I18N?.t("dom.storyTime") || "Время истории",
-    certainty: window.NF_I18N?.t("dom.certainty") || "Уверенность", status: window.NF_I18N?.t("dom.status") || "Статус"
+    type: window.NF_I18N?.t("dom.recordType") || "Record type", id: window.NF_I18N?.t("dom.identifier") || "Identifier", field: window.NF_I18N?.t("dom.mutableField") || "Mutable field",
+    scope: window.NF_I18N?.t("dom.scope") || "Scope", ref: window.NF_I18N?.t("dom.sourceRef") || "Source ref", was: window.NF_I18N?.t("dom.currentValue") || "Current value",
+    now: window.NF_I18N?.t("dom.proposedValue") || "Proposed value", cause: window.NF_I18N?.t("dom.reason") || "Reason", when: window.NF_I18N?.t("dom.storyTime") || "Story time",
+    certainty: window.NF_I18N?.t("dom.certainty") || "Certainty", status: window.NF_I18N?.t("dom.status") || "Status"
   };
   const order = ["type", "id", "field", "was", "now", "ref", "cause",
     "when", "certainty", "status", "scope"];

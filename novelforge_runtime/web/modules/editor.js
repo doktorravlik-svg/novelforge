@@ -62,6 +62,8 @@ export function createEditor(deps) {
         selected = uid;
         const d = drafts.find(x => x.draft_uid === uid);
         setEditorContent(d?.content || "");
+        state.editorDirty = false;
+        state.editorOriginalContent = d?.content || "";
         updateEditorWordCount();
         $("revision").value = uid;
         if (deps.showEditor) deps.showEditor();
@@ -165,8 +167,10 @@ export function createEditor(deps) {
     if (!draft) return null;
     selected = uid;
     setEditorContent(draft.content || "");
-    $("revision").value = uid;
+    state.editorDirty = false;
+    state.editorOriginalContent = draft.content || "";
     updateEditorWordCount();
+    $("revision").value = uid;
     highlightSelectedDraft(uid);
     return draft;
   }
