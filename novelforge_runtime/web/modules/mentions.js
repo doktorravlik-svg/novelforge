@@ -1,0 +1,115 @@
+// modules/mentions.js — @mention autocomplete for continuity fields.
+export function createMentionFeature({ $, api, state, esc, status, entities, captureNavigationContext, isNavigationContextCurrent }) {
+  let mentionItems = [];
+  let mentionActiveIndex = 0;
+  let mentionTarget = null;
+  let mentionStart = -1;
+  let mentionEnd = -1;
+
+  function hideMentionMenu() {
+    const menu = $("mentionMenu");
+    if (menu) { menu.hidden = true; menu.innerHTML = ""; }
+    mentionTarget = null;
+    mentionStart = -1;
+    mentionEnd = -1;
+    mentionActiveIndex = 0;
+  }
+
+  async function loadContinuityIndex() {
+    mentionItems = [];
+    hideMentionMenu();
+    if (!state.branch) return;
+    const context = captureNavigationContext(state);
+    const branchSnapshot = context.branch;
+    try {
+      const d = await api("/api/continuity/index?branch_uid=" + encodeURIComponent(branchSnapshot));
+      if (!isNavigationContextCurrent(state, context)) return;
+      const idx = d.index || {};
+      for (const kind of ["characters", "locations", "events", "facts"]) {
+        for (const item of idx[kind] || []) {
+          mentionItems.push({ kind, id: item.id, label: item.label || item.id, source_refs: item.source_refs || [] });
+        }
+      }
+      entities.refresh(mentionItems);
+    } catch (e) {
+      if (isNavigationContextCurrent(state, context)) {
+        mentionItems = [];
+        status("detailsStatus", (window.NF_I18N?.t("app.mentionIndexUnavailable") || "Mention index unavailable: ") + e.message, true);
+      }
+    }
+  }
+
+  function chooseMention(item) {
+    if (!mentionTarget || mentionStart < 0) return;
+    const el = mentionTarget;
+    const before = el.value.slice(0, mentionStart);
+    const after = el.value.slice(mentionEnd);
+    const insert = "@" + item.id + " ";
+    el.value = before + insert + after;
+    const pos = (before + insert).length;
+    el.focus();
+    el.setSelectionRange(pos, pos);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    hideMentionMenu();
+  }
+
+  function updateMentionMenu(el) {
+    const menu = $("mentionMenu");
+    const caret = el.selectionStart ?? el.value.length;
+    const before = el.value.slice(0, caret);
+    const at = before.lastIndexOf("@");
+    if (at < 0 || (at > 0 && !/\s/.test(before[at - 1]))) { hideMentionMenu(); return; }
+    const query = before.slice(at + 1);
+    if (/[\s@]/.test(query)) { hideMentionMenu(); return; }
+    const matches = mentionItems.filter(x => (x.id + " " + x.label).toLowerCase().includes(query.toLowerCase())).slice(0, 10);
+    if (!matches.length) { hideMentionMenu(); return; }
+    mentionTarget = el;
+    mentionStart = at;
+    mentionEnd = caret;
+    mentionActiveIndex = 0;
+    menu.innerHTML = matches.map((x, i) =>
+      '<button type="button" role="option" aria-selected="' + (i === 0 ? "true" : "false") + '" data-mention-index="' + i + '"><span class="pill">' + esc(x.kind) + '</span> <b>' + esc(x.label) + '</b><span class="muted">' + esc(x.id) + '</span></button>'
+    ).join("");
+    menu.hidden = false;
+    menu.querySelectorAll("[data-mention-index]").forEach(b => {
+      b.onclick = () => chooseMention(matches[Number(b.dataset.mentionIndex)]);
+    });
+  }
+
+  function bindMentionInput(id) {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("input", () => updateMentionMenu(el));
+    el.addEventListener("click", () => updateMentionMenu(el));
+    el.addEventListener("keyup", e => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) updateMentionMenu(el); });
+    el.addEventListener("keydown", e => {
+      const menu = $("mentionMenu");
+      if (menu.hidden || mentionTarget !== el) return;
+      if (e.key === "Tab") { hideMentionMenu(); return; }
+      const options = [...menu.querySelectorAll("[data-mention-index]")];
+      if (e.key === "Escape") { hideMentionMenu(); e.preventDefault(); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        mentionActiveIndex = (mentionActiveIndex + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+        options.forEach((x, i) => x.setAttribute("aria-selected", String(i === mentionActiveIndex)));
+        options[mentionActiveIndex]?.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter" && options[mentionActiveIndex]) {
+        e.preventDefault();
+        options[mentionActiveIndex].click();
+      }
+    });
+    el.addEventListener("blur", () => setTimeout(hideMentionMenu, 150));
+  }
+
+  function bind() {
+    bindMentionInput("prompt");
+    bindMentionInput("agentPrompt");
+    bindMentionInput("noteContent");
+    document.addEventListener("click", e => {
+      if (!e.target.closest("#mentionMenu") && e.target !== mentionTarget) hideMentionMenu();
+    });
+  }
+
+  return { bind, loadContinuityIndex, hideMentionMenu, getItems: () => mentionItems };
+}
+PYEOF

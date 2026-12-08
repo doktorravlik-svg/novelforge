@@ -411,6 +411,7 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/markdown.js", "text/javascript", "export function renderMarkdownFragment"),
             ("/modules/diagnostics-bootstrap.js", "text/javascript", "reportAssetFailure"),
             ("/modules/shortcuts.js", "text/javascript", "export function handleWorkspaceShortcut"),
+            ("/modules/mentions.js", "text/javascript", "export function createMentionFeature"),
             ("/vendor/marked-18.4.0.umd.js", "text/javascript", "marked v18.4.0"),
             ("/vendor/purify-3.5.1.min.js", "text/javascript", "DOMPurify 3.5.1"),
             ("/vendor/ru.umd.js", "text/javascript", "Locale_ru"),
