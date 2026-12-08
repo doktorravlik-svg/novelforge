@@ -137,8 +137,9 @@ export function createI18n(deps) {
     await discoverLocales();
     const codes = getAvailableCodes();
     const saved = localStorage.getItem("nf_lang");
+    const browserLang = (navigator.language || "").split("-")[0].toLowerCase();
     if (saved && codes.has(saved)) currentLang = saved;
-    else if (navigator.language.startsWith("ru") && codes.has("ru")) currentLang = "ru";
+    else if (codes.has(browserLang)) currentLang = browserLang;
     else if (codes.has("en")) currentLang = "en";
     else currentLang = availableLocales[0]?.code || "ru";
 

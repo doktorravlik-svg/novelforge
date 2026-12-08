@@ -34,9 +34,12 @@ export function createEditor(deps) {
     $("revision").innerHTML = '<option value="">'+(window.NF_I18N?.t("editor.generate.newGeneration")||"New generation (no revision source)")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
     $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
     $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
-    if (drafts.length > 1) {
-      $("compareA").value = drafts[0].draft_uid;
+    if (drafts.length < 2) {
+      $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", {count: drafts.length}) || ("Для сравнения нужно минимум 2 версии (Candidate). Сейчас доступно: " + drafts.length + ".")) + '</div>';
+    } else {
+      $("compareA").value = drafts[drafts.length - 2].draft_uid;
       $("compareB").value = drafts[drafts.length - 1].draft_uid;
+      compareCandidates();
     }
     $("drafts").innerHTML = drafts.length
       ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span><span class="pill provenance">' + esc(provenanceBadgeLabel(x.source_type)) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(x.content) + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
@@ -68,6 +71,8 @@ export function createEditor(deps) {
   }
 
   function renderCandidateDiff(a, b) {
+    if (!window.NovelForgeDiff?.diffLines) { $("diffOutput").textContent = window.NF_I18N?.t("editor.diffUnavailable") || "Diff module unavailable"; return; }
+    const diff = window.NovelForgeDiff;
     const edits = diff.diffLines(a.content, b.content);
     if ($("diffMode").value === "side-by-side") {
       let rows = [], left = [], right = [];
@@ -124,6 +129,8 @@ export function createEditor(deps) {
   function bind() {
     $("compare").onclick = compareCandidates;
     $("diffMode").onchange = compareCandidates;
+    $("compareA").onchange = compareCandidates;
+    $("compareB").onchange = compareCandidates;
     $("saveRevision").onclick = saveRevision;
   }
 

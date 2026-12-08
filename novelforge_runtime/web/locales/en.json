@@ -446,7 +446,9 @@
       "human": "Human",
       "revision": "Manual Patch"
     },
-    "unsaved": "Unsaved"
+    "unsaved": "Unsaved",
+    "needTwoVersions": "At least 2 versions (Candidates) are needed for comparison. Available: {count}.",
+    "diffUnavailable": "Diff module unavailable"
   },
   "entity": {
     "popover": {

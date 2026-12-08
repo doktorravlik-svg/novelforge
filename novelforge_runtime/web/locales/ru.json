@@ -446,7 +446,9 @@
       "human": "Человек",
       "revision": "Ручная правка"
     },
-    "unsaved": "Не сохранено"
+    "unsaved": "Не сохранено",
+    "needTwoVersions": "Для сравнения нужно минимум 2 версии (Candidate). Сейчас доступно: {count}.",
+    "diffUnavailable": "Модуль сравнения недоступен"
   },
   "entity": {
     "popover": {
