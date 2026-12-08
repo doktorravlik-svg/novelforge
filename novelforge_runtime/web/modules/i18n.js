@@ -84,19 +84,48 @@ export function createI18n(deps) {
 
   function getLang() { return currentLang; }
 
+  function formatLocaleLabel(code, rawLabel) {
+    if (rawLabel && rawLabel.toLowerCase() !== code.toLowerCase()) return rawLabel;
+    try {
+      const dn = new Intl.DisplayNames([code], { type: "language" });
+      const name = dn.of(code);
+      return name ? name.charAt(0).toUpperCase() + name.slice(1) : code.toUpperCase();
+    } catch {
+      return code.toUpperCase();
+    }
+  }
+
   async function discoverLocales() {
+    const map = new Map();
+
+    const select = $("langSelect");
+    if (select) {
+      [...select.options].forEach(opt => {
+        if (opt.value) map.set(opt.value, { code: opt.value, label: opt.textContent.trim() || formatLocaleLabel(opt.value) });
+      });
+    }
+
     try {
       const resp = await fetch("/api/locales", { headers: { Accept: "application/json" } });
       const data = await resp.json();
-      if (data.ok && Array.isArray(data.locales) && data.locales.length) {
-        availableLocales = data.locales;
+      if (data.ok && Array.isArray(data.locales)) {
+        for (const l of data.locales) {
+          const code = typeof l === "string" ? l : l.code;
+          const label = typeof l === "string" ? formatLocaleLabel(code) : formatLocaleLabel(code, l.label);
+          if (code) map.set(code, { code, label });
+        }
       }
     } catch (e) {
-      console.warn("[i18n] fallback locales:", e.message);
+      console.warn("[i18n] /api/locales unavailable, using HTML/fallback:", e.message);
     }
-    if (!availableLocales.length) {
-      availableLocales = [{ code: "ru", label: "Русский" }, { code: "en", label: "English" }];
+
+    if (!map.size) {
+      map.set("ru", { code: "ru", label: "Русский" });
+      map.set("uk", { code: "uk", label: "Українська" });
+      map.set("en", { code: "en", label: "English" });
     }
+
+    availableLocales = [...map.values()];
     return availableLocales;
   }
 

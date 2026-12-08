@@ -14,8 +14,56 @@ let editorInstance=null;
 let editorLanguage="en";
 let editorStyleApply=null;
 function getEditorContent(){return editorInstance?editorInstance.getMarkdown():""}
-function setEditorContent(markdown){if(editorInstance)editorInstance.setMarkdown(markdown||"")}
-function updateEditorWordCount(){const text=(editorInstance?editorInstance.getText():"").trim();const count=text?text.split(/\s+/).filter(Boolean).length:0;$("editorWordCount").textContent=window.NF_I18N?window.NF_I18N.t("app.editorWordCount",{count}):count.toLocaleString()+" words · editor buffer"}
+function setEditorContent(markdown){
+  if(editorInstance){
+    editorInstance.setMarkdown(markdown||"");
+    uiState.editorOriginalContent = markdown || "";
+    uiState.editorDirty = false;
+  }
+}
+function updateEditorWordCount(){
+  const text=(editorInstance?editorInstance.getText():"").trim();
+  const count=text?text.split(/\s+/).filter(Boolean).length:0;
+  $("editorWordCount").textContent=window.NF_I18N?window.NF_I18N.t("app.editorWordCount",{count}):count.toLocaleString()+" words · editor buffer";
+  // Track unsaved changes
+  const currentContent = getEditorContent();
+  const wasDirty = uiState.editorDirty;
+  uiState.editorDirty = currentContent !== uiState.editorOriginalContent;
+  if (wasDirty !== uiState.editorDirty) updateUnsavedMarkers();
+  renderTarget();
+}
+function updateUnsavedMarkers(){
+  const hierarchy = $("hierarchy");
+  if (!hierarchy) return;
+  hierarchy.querySelectorAll("[data-target]").forEach(btn => {
+    const type = btn.dataset.target;
+    const uid = btn.dataset.id;
+    const item = btn.closest(".item");
+    if (!item) return;
+    let marker = item.querySelector(".pill.unsaved");
+    const shouldShow = uiState.targetType === type && uiState.targetUid === uid && uiState.editorDirty;
+    if (shouldShow && !marker) {
+      marker = document.createElement("span");
+      marker.className = "pill unsaved";
+      marker.title = window.NF_I18N?.t("editor.unsaved") || "Unsaved";
+      marker.textContent = "●";
+      const topline = item.querySelector(".topline");
+      if (topline) topline.appendChild(marker);
+    } else if (!shouldShow && marker) {
+      marker.remove();
+    }
+  });
+}
+function checkUnsavedChanges(){
+  return uiState.editorDirty && getEditorContent().trim().length > 0;
+}
+window.addEventListener("beforeunload", (e) => {
+  if (checkUnsavedChanges()) {
+    e.preventDefault();
+    e.returnValue = "";
+    return "";
+  }
+});
 function initEditor(){if(editorInstance)return;try{if(editorLanguage==="uk"&&window.AutumnNoteLocale_uk)AutumnNote.registerLocale("uk",window.AutumnNoteLocale_uk);editorInstance=AutumnNote.create("#editor",{placeholder: window.NF_I18N?.t("app.editorPlaceholder") || "Select a Candidate to inspect or edit its text…",height:300,bubbleToolbar:true,codeHighlight:false,useFontAwesome:false,fontAwesomeAutoInject:false,lang:editorLanguage,mention:{trigger:"@",minChars:0,maxResults:10,debounce:80,onSearch:(query)=>{const q=query.toLowerCase();return mentionItems.filter(x=>(x.id+" "+x.label).toLowerCase().includes(q)).map(x=>({id:x.id,label:x.label+" ("+x.kind+")"}))},onInsert:(item)=>"@"+item.id+" "},onChange:()=>updateEditorWordCount()})}catch(e){editorInstance=null;status("editorWordCount","Editor unavailable: "+e.message,true)}}
 const EDITOR_PRESETS={theme:{bg:"var(--panel)",fg:"var(--text)",bar:"var(--panel2)"},sepia:{bg:"#f8f1e5",fg:"#352c22",bar:"#eee4d4"},paper:{bg:"#fcfbf8",fg:"#202634",bar:"#f0f2f6"},slate:{bg:"#1b1e26",fg:"#edf0f6",bar:"#222631"},oled:{bg:"#0d0f12",fg:"#e2e6ee",bar:"#161920"}}
 function initEditorStyleCustomizer(){const defaults={bg:"theme",font:"ui-serif, Georgia, serif",size:16,line:"1.75",width:"100%",lang:"en"};let cfg={...defaults};try{cfg={...defaults,...JSON.parse(localStorage.getItem("nf_editor_style")||"{}")}}catch(e){}const apply=()=>{const p=EDITOR_PRESETS[cfg.bg]||EDITOR_PRESETS.theme;const root=document.documentElement.style;root.setProperty("--ed-font",cfg.font);root.setProperty("--ed-size",cfg.size+"px");root.setProperty("--ed-line",cfg.line);root.setProperty("--ed-max-w",cfg.width);editorLanguage=cfg.lang==="uk"?"uk":"en";if(editorInstance){if(editorLanguage==="uk"&&window.AutumnNoteLocale_uk)AutumnNote.registerLocale("uk",window.AutumnNoteLocale_uk);editorInstance.updateOptions({lang:editorLanguage,themeVars:{bg:p.bg,text:p.fg,"bg-toolbar":p.bar,"statusbar-bg":p.bar,"line-height":cfg.line}})}try{localStorage.setItem("nf_editor_style",JSON.stringify(cfg))}catch(e){}};editorStyleApply=apply;const bind=(id,key)=>{const el=$(id);if(!el)return;el.value=cfg[key];el.addEventListener("input",()=>{cfg[key]=el.value;apply()})};bind("cfgEditorBg","bg");bind("cfgEditorFont","font");bind("cfgEditorSize","size");bind("cfgEditorLine","line");bind("cfgEditorWidth","width");bind("cfgEditorLang","lang");const reset=$("btnResetEditorStyle");if(reset)reset.onclick=()=>{cfg={...defaults};["cfgEditorBg","cfgEditorFont","cfgEditorSize","cfgEditorLine","cfgEditorWidth","cfgEditorLang"].forEach((id,i)=>{const el=$(id);if(el)el.value=cfg[["bg","font","size","line","width","lang"][i]]});apply()};apply()}
@@ -54,7 +102,7 @@ agents.bind();
 const entities=createEntityFeature({$,esc});
 entities.bind();
 const i18n=createI18n({$,state:uiState});
-await i18n.init();
+try { await i18n.init(); } catch (e) { console.warn("[i18n] init failed:", e.message); }
 window.NF_I18N=i18n;
 async function setLang(lang){if(await i18n.setLang(lang)){i18n.refresh();continuityDefinitions=buildContinuityDefinitions();if(uiState.details){renderContinuityForm((()=>{try{return JSON.parse(uiState.details.state?.metadata||"{}").continuity_review||{}}catch{return{}}})())}updateEditorWordCount();refreshWorkspaceStatus();health();if(uiState.branch){loadDrafts();loadCanonProposals();loadAgentReports();if(uiState.targetType==="chapter"||uiState.targetType==="scene"){loadTimeline();loadChapterBoard()}}saveUIPrefs()}}
 $("loadLocationTimeline").onclick=async()=>{try{if(!uiState.branch)throw new Error(i18n.t("app.selectBranchFirst"));const character=$("locationTimelineCharacter").value.trim();if(!character)throw new Error(i18n.t("app.selectBranchFirst"));const q="/api/continuity/locations?branch_uid="+encodeURIComponent(uiState.branch)+"&character_uid="+encodeURIComponent(character)+"&book_uid="+encodeURIComponent($("locationTimelineBook").value.trim()),d=await api(q),t=d.timeline;$("locationTimelineOutput").innerHTML='<div class="item"><b>'+esc(t.timeline.length)+' '+i18n.t('common.transitions')+'</b><p class="muted">'+i18n.t('common.currentLocations')+': '+esc(t.current_locations.join(", ")||i18n.t("common.none"))+' · '+i18n.t('common.stateKnown')+': '+esc(t.location_state_known?i18n.t("common.yes"):i18n.t("common.no"))+' · '+i18n.t('common.declarationsComplete')+': '+esc(t.location_state_complete?i18n.t("common.yes"):i18n.t("common.no"))+'</p></div>'+(t.metadata_issues||[]).map(x=>'<article class="item finding-warning"><b>⚠ '+i18n.t('common.incompleteMetadata')+'</b><p>'+esc(x.message)+'</p><p class="muted">Scene: '+esc(x.scene_uid)+'</p></article>').join("")+'<div class="timeline">'+t.timeline.map(x=>'<article class="timeline-item"><span class="timeline-dot"></span><b>'+esc(x.scene_title)+'</b><p class="muted">'+esc(x.book_title)+' · '+esc(x.chapter_title)+'</p><p>'+esc(x.story_time_anchor||i18n.t("common.timeNotSet"))+'</p><p>'+esc(x.evidence.map(e=>e.action+" · "+e.location_uid).join("; "))+'</p><p class="muted">'+i18n.t('common.afterScene')+': '+esc(x.locations_after_scene.join(", ")||i18n.t("common.none"))+' · '+esc(x.scene_uid)+'</p></article>').join("")+'</div>'}catch(e){$("locationTimelineOutput").textContent=e.message}};
@@ -113,13 +161,44 @@ let continuityDefinitions=buildContinuityDefinitions();
 function continuityRowMarkup(category,item={}){const def=continuityDefinitions[category];return '<div class="continuity-row split" data-continuity-row="'+category+'">'+def.fields.map(([field,label])=>'<div><label>'+label+'</label><input data-continuity-field="'+field+'" value="'+esc(item[field]||"")+'" placeholder="'+label+'"></div>').join("")+'<button type="button" class="secondary danger" data-continuity-remove title="Remove declaration">' + (window.NF_I18N && window.NF_I18N.t("forms.removeDeclaration") || "Remove declaration") + '</button></div>'}
 function addContinuityRow(category,item={}){if(!continuityDefinitions[category])return;const list=$("continuity-"+category);if(list)list.insertAdjacentHTML("beforeend",continuityRowMarkup(category,item))}
 function validateContinuityValue(value){if(!value||typeof value!=="object"||Array.isArray(value))throw new Error(window.NF_I18N?.t("forms.continuityJsonMustBeObject") || "Continuity JSON must be an object");for(const [category,items] of Object.entries(value)){const def=continuityDefinitions[category];if(!def)throw new Error("Unsupported continuity key: "+category);if(!Array.isArray(items))throw new Error(category+" must be an array");for(const item of items){if(!item||typeof item!=="object"||Array.isArray(item))throw new Error(category+" entries must be objects");if(category==="event_links"){if(typeof item.event_id!=="string"||!item.event_id.trim())throw new Error(window.NF_I18N?.t("forms.eventUidRequired") || "Event UID is required for event link");if(!["character_uid","location_uid","story_time"].some(k=>typeof item[k]==="string"&&item[k].trim()))throw new Error(window.NF_I18N?.t("forms.eventUidRequired") || "Event link must include a character, location or story-time");for(const k of ["character_uid","location_uid","story_time","relationship"])if(item[k]!=null&&(typeof item[k]!=="string"||!item[k].trim()))throw new Error(k+" must be non-empty text when supplied")}else{for(const [field,label] of def.fields)if(typeof item[field]!=="string"||!item[field].trim())throw new Error(label+" is required for "+def.label.toLowerCase())}}}return value}
-function renderContinuityForm(value={}){for(const category of Object.keys(continuityDefinitions)){const list=$("continuity-"+category);if(!list)continue;list.innerHTML="";const items=Array.isArray(value?.[category])?value[category]:[];items.forEach(item=>addContinuityRow(category,item))}}
+function renderContinuityForm(value={}){
+  const categoryCounts = {requires:0, establishes:0, requires_presence:0, establishes_presence:0, arrivals:0, departures:0, requires_events:0, establishes_events:0, event_links:0};
+  for(const category of Object.keys(continuityDefinitions)){
+    const list=$("continuity-"+category);
+    if(!list)continue;
+    list.innerHTML="";
+    const items=Array.isArray(value?.[category])?value[category]:[];
+    items.forEach(item=>addContinuityRow(category,item));
+    categoryCounts[category] = items.length;
+  }
+  // Update count badges
+  const knowledgeCount = (categoryCounts.requires||0) + (categoryCounts.establishes||0);
+  const presenceCount = (categoryCounts.requires_presence||0) + (categoryCounts.establishes_presence||0) + (categoryCounts.arrivals||0) + (categoryCounts.departures||0);
+  const eventsCount = (categoryCounts.requires_events||0) + (categoryCounts.establishes_events||0) + (categoryCounts.event_links||0);
+  const elK=$("continuityKnowledgeCount"); if(elK) elK.textContent=knowledgeCount;
+  const elP=$("continuityPresenceCount"); if(elP) elP.textContent=presenceCount;
+  const elE=$("continuityEventsCount"); if(elE) elE.textContent=eventsCount;
+}
+function updateContinuityCounts(){
+  const counts = {requires:0, establishes:0, requires_presence:0, establishes_presence:0, arrivals:0, departures:0, requires_events:0, establishes_events:0, event_links:0};
+  for(const category of Object.keys(continuityDefinitions)){
+    const list=$("continuity-"+category);
+    if(!list) continue;
+    counts[category] = list.querySelectorAll("[data-continuity-row]").length;
+  }
+  const knowledgeCount = (counts.requires||0) + (counts.establishes||0);
+  const presenceCount = (counts.requires_presence||0) + (counts.establishes_presence||0) + (counts.arrivals||0) + (counts.departures||0);
+  const eventsCount = (counts.requires_events||0) + (counts.establishes_events||0) + (counts.event_links||0);
+  const elK=$("continuityKnowledgeCount"); if(elK) elK.textContent=knowledgeCount;
+  const elP=$("continuityPresenceCount"); if(elP) elP.textContent=presenceCount;
+  const elE=$("continuityEventsCount"); if(elE) elE.textContent=eventsCount;
+}
 function collectContinuityForm(){const result={};for(const [category,def] of Object.entries(continuityDefinitions)){const items=[];$("continuity-"+category).querySelectorAll("[data-continuity-row]").forEach(row=>{const item={};let populated=false;for(const [field] of def.fields){const value=row.querySelector('[data-continuity-field="'+field+'"]').value.trim();if(value)item[field]=value;if(value)populated=true}if(!populated)return;if(category==="event_links"){if(!item.event_id)throw new Error(window.NF_I18N?.t("forms.eventUidRequired") || "Event UID is required for event link");if(!["character_uid","location_uid","story_time"].some(k=>item[k]))throw new Error(window.NF_I18N?.t("forms.eventUidRequired") || "Event link must include a character, location or story-time")}else{for(const [field,label] of def.fields)if(!item[field])throw new Error(label+" is required for "+def.label.toLowerCase())}items.push(item)});if(items.length)result[category]=items}return result}
 async function loadDetails(){let context=null;try{if(!uiState.branch||!uiState.targetUid||!["chapter","scene"].includes(uiState.targetType))throw new Error(window.NF_I18N?.t("forms.selectChapterOrScene") || "Select a Chapter or Scene first");context=captureNavigationContext(uiState);const d=await api("/api/writing/details?branch_uid="+encodeURIComponent(context.branch)+"&target_type="+context.targetType+"&target_uid="+encodeURIComponent(context.targetUid));if(!isNavigationContextCurrent(uiState,context))return;uiState.details=d.details;const o=uiState.details.object,state=uiState.details.state||{};$("metaTitle").value=o.title||"";$("metaPov").value=o.pov_uid||"";$("metaLocation").value=o.location_uid||"";$("metaTime").value=uiState.targetType==="scene"?(o.story_time_anchor||""):(o.story_time_start||"");$("outline").value=state.outline_text||"";const continuityValue=(()=>{try{return JSON.parse(state.metadata||"{}").continuity_review||{}}catch{return {}}})();renderContinuityForm(continuityValue);$("continuityJson").value=JSON.stringify(continuityValue,null,2);$("continuityEditor").classList.toggle("hidden",uiState.targetType!=="scene");$("notesList").innerHTML=(uiState.details.notes||[]).map(n=>'<div class="item"><b>'+esc(n.note_type)+'</b><p>'+esc(n.content)+'</p><button class="secondary danger" data-archive-note="'+esc(n.note_uid)+'">' + (window.NF_I18N?.t("app.archive") || "Archive") + '</button></div>').join("")||'<div class="muted">' + (window.NF_I18N?.t("app.noNotes") || "No notes") + '</div>';$("beatsList").innerHTML=(uiState.details.beats||[]).map(b=>'<div class="item"><b>'+esc(b.beat_order+1)+'. '+esc(b.beat_type)+' · '+esc(b.status)+'</b><p>'+esc(b.content)+'</p><button class="secondary danger" data-archive-beat="'+esc(b.beat_uid)+'">' + (window.NF_I18N?.t("app.archive") || "Archive") + '</button></div>').join("")||'<div class="muted">' + (window.NF_I18N?.t("app.noBeats") || "No beats") + '</div>';document.querySelectorAll("[data-archive-note]").forEach(b=>b.onclick=()=>saveWriting("archive_note",{item_uid:b.dataset.archiveNote}));document.querySelectorAll("[data-archive-beat]").forEach(b=>b.onclick=()=>saveWriting("archive_beat",{item_uid:b.dataset.archiveBeat}));status("detailsStatus",window.NF_I18N?.t("forms.detailsLoaded")||"Details loaded");await loadTimeline()}catch(e){if(!context||isNavigationContextCurrent(uiState,context))status("detailsStatus",e.message,true)}}
 async function saveWriting(action,extra={}){if(!uiState.branch||!uiState.targetUid)throw new Error(i18n.t("app.selectBranchAndTarget"));const d=await api("/api/writing/save",{branch_uid:uiState.branch,target_type:uiState.targetType,target_uid:uiState.targetUid,expected_version:uiState.details?.state?.state_version??(await api("/api/branches")).branches.find(b=>b.branch_uid===uiState.branch).state_version,action,...extra});await loadDetails();await loadBranches();return d}
 $("loadDetails").onclick=loadDetails;
 $("saveMetadata").onclick=async()=>{try{const fields={title:$("metaTitle").value,pov_uid:$("metaPov").value||null};if(uiState.targetType==="scene"){fields.location_uid=$("metaLocation").value||null;fields.story_time_anchor=$("metaTime").value||null}else{fields.story_time_start=$("metaTime").value||null}await saveWriting("metadata",{fields});status("detailsStatus",window.NF_I18N?.t("forms.metadataSaved")||"Metadata saved")}catch(e){status("detailsStatus",e.message,true)}};
-$("continuityEditor").addEventListener("click",event=>{const add=event.target.closest("[data-continuity-add]");if(add){addContinuityRow(add.dataset.continuityAdd);return}const remove=event.target.closest("[data-continuity-remove]");if(remove){remove.closest("[data-continuity-row]").remove()}});
+$("continuityEditor").addEventListener("click",event=>{const add=event.target.closest("[data-continuity-add]");if(add){addContinuityRow(add.dataset.continuityAdd);updateContinuityCounts();return}const remove=event.target.closest("[data-continuity-remove]");if(remove){remove.closest("[data-continuity-row]").remove();updateContinuityCounts()}});
 $("applyContinuityJson").onclick=()=>{try{const value=JSON.parse($("continuityJson").value||"{}");validateContinuityValue(value);renderContinuityForm(value);status("detailsStatus",window.NF_I18N?.t("forms.jsonApplied")||"JSON applied to visual editor")}catch(e){status("detailsStatus",e.message,true)}};
 $("saveContinuity").onclick=async()=>{try{const continuity=collectContinuityForm();$("continuityJson").value=JSON.stringify(continuity,null,2);await saveWriting("continuity",{continuity});status("detailsStatus",window.NF_I18N?.t("forms.continuitySaved")||"Continuity declarations saved")}catch(e){status("detailsStatus",e.message,true)}};
 $("saveOutline").onclick=async()=>{try{await saveWriting("outline",{outline_text:$("outline").value});status("detailsStatus",window.NF_I18N?.t("forms.outlineSaved")||"Outline saved")}catch(e){status("detailsStatus",e.message,true)}};
@@ -159,7 +238,7 @@ $("cancelGenerate").onclick=async()=>{if(!uiState.activeRequestUid)return;try{co
 $("refreshTimeline").onclick=loadTimeline;
 
 const uiKey=UI_STORAGE_KEY;function saveUIPrefs(){try{const w=$("workspace");writeUIPreferences(localStorage,uiKey,{nav:w.classList.contains("nav-collapsed"),inspector:w.classList.contains("inspector-collapsed"),zen:w.classList.contains("zen-mode"),theme:document.documentElement.dataset.theme||"obsidian",tab:uiState.inspectorTab,navWidth:uiState.navWidth,inspectorWidth:uiState.inspectorWidth,branchUid:uiState.branch||null,targetType:uiState.targetType||null,targetUid:uiState.targetUid||null,writingView:uiState.writingView,runtimeProfile:uiState.runtimeProfile})}catch(e){}}
-function setInspectorTab(name,focus=false){if(!["scene","agents","candidates","checks"].includes(name))name="scene";uiState.inspectorTab=name;document.querySelectorAll("[data-inspector-tab]").forEach(x=>{const a=x.dataset.inspectorTab===name;x.setAttribute("aria-selected",String(a));x.tabIndex=a?0:-1});document.querySelectorAll("[data-inspector-panel]").forEach(x=>{const a=x.dataset.inspectorPanel===name;x.classList.toggle("active",a);x.hidden=!a});if(focus)document.querySelector('[data-inspector-tab="'+CSS.escape(name)+'"]')?.focus();saveUIPrefs()}
+function setInspectorTab(name,focus=false){if(!["scene","agents","candidates","checks","generate"].includes(name))name="scene";uiState.inspectorTab=name;document.querySelectorAll("[data-inspector-tab]").forEach(x=>{const a=x.dataset.inspectorTab===name;x.setAttribute("aria-selected",String(a));x.tabIndex=a?0:-1});document.querySelectorAll("[data-inspector-panel]").forEach(x=>{const a=x.dataset.inspectorPanel===name;x.classList.toggle("active",a);x.hidden=!a});if(focus)document.querySelector('[data-inspector-tab="'+CSS.escape(name)+'"]')?.focus();saveUIPrefs()}
 function applyPaneWidths(){const w=$("workspace");w.style.setProperty("--nav-width",uiState.navWidth+"px");w.style.setProperty("--inspector-width",uiState.inspectorWidth+"px");$("navResize").setAttribute("aria-valuenow",String(uiState.navWidth));$("inspectorResize").setAttribute("aria-valuenow",String(uiState.inspectorWidth))}
 function loadUIPrefs(){const p=readUIPreferences(localStorage,uiKey);uiState.restoredSession={branchUid:p.branchUid,targetType:p.targetType,targetUid:p.targetUid};uiState.writingView=p.writingView;uiState.runtimeProfile=p.runtimeProfile;uiState.navWidth=p.navWidth;uiState.inspectorWidth=p.inspectorWidth;applyPaneWidths();const w=$("workspace");w.classList.toggle("nav-collapsed",p.nav);w.classList.toggle("inspector-collapsed",p.inspector);w.classList.toggle("zen-mode",p.zen);document.documentElement.dataset.theme=p.theme;$("themeSelect").value=p.theme;setInspectorTab(p.tab)}
 applyWritingView();
