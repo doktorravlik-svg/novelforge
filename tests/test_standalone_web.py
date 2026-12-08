@@ -415,6 +415,7 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/canon.js", "text/javascript", "export function createCanonFeature"),
             ("/modules/workspace.js", "text/javascript", "export function createWorkspaceFeature"),
             ("/modules/palette.js", "text/javascript", "export function createPaletteFeature"),
+            ("/modules/continuity.js", "text/javascript", "export function createContinuityFeature"),
             ("/vendor/marked-18.4.0.umd.js", "text/javascript", "marked v18.4.0"),
             ("/vendor/purify-3.5.1.min.js", "text/javascript", "DOMPurify 3.5.1"),
             ("/vendor/ru.umd.js", "text/javascript", "Locale_ru"),
