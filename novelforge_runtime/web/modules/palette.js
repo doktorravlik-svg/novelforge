@@ -1,0 +1,95 @@
+// modules/palette.js — Command palette (Ctrl+K) and manuscript search.
+export function createPaletteFeature({ $, api, state, esc, setWritingView, setInspectorTab, selectHierarchyTarget, selectDocument, loadDetails, loadDrafts, loadCanonProposals, loadTimeline, loadChapterBoard, editor, openDraft }) {
+  let commandItems = [];
+  let commandIndex = 0;
+  let searchResults = [];
+  let searchSeq = 0;
+  let searchTimer = null;
+
+  function buildCommandItems() {
+    commandItems = [
+      { label: window.NF_I18N?.t("commands.openEditor") || "Open Editor", hint: window.NF_I18N?.t("commands.writingSurface") || "Writing Surface", run: () => setWritingView("editor") },
+      { label: window.NF_I18N?.t("commands.openDiff") || "Open Diff", hint: window.NF_I18N?.t("commands.compareCandidates") || "Compare Candidates", run: () => setWritingView("diff") },
+      { label: window.NF_I18N?.t("commands.openTimeline") || "Open Chapter Timeline", hint: window.NF_I18N?.t("commands.sceneBoard") || "Scene Board", run: () => setWritingView("timeline") },
+      { label: window.NF_I18N?.t("commands.runContinuityAudit") || "Run Continuity / Audit Check", hint: window.NF_I18N?.t("commands.deterministicReadonly") || "Deterministic · read-only", run: () => { setInspectorTab("checks"); loadChapterBoard(); } },
+      { label: window.NF_I18N?.t("commands.extractCanonProposals") || "Extract Canon Proposals", hint: window.NF_I18N?.t("commands.fromSelectedCandidate") || "From selected Candidate", run: () => { setInspectorTab("canon"); } },
+      { label: window.NF_I18N?.t("commands.switchTheme") || "Switch Theme", hint: "Obsidian → Paper → Sepia", run: () => { const v = ["obsidian", "paper", "sepia"]; const i = v.indexOf($("themeSelect").value); $("themeSelect").value = v[(i + 1) % v.length]; $("themeSelect").dispatchEvent(new Event("change")); } },
+      { label: window.NF_I18N?.t("commands.toggleZen") || "Toggle Zen Mode", hint: window.NF_I18N?.t("commands.writingSurface") || "Writing Surface", run: () => $("zenToggle").click() },
+      { label: window.NF_I18N?.t("commands.openAgentsInspector") || "Open Agents Inspector", hint: window.NF_I18N?.t("commands.agentRolesPipelines") || "Agent Roles and Pipelines", run: () => setInspectorTab("agents") },
+      { label: window.NF_I18N?.t("commands.openCandidatesInspector") || "Open Candidates Inspector", hint: window.NF_I18N?.t("commands.candidateVersions") || "Candidate versions", run: () => setInspectorTab("candidates") },
+      { label: window.NF_I18N?.t("commands.openChecksInspector") || "Open Checks Inspector", hint: window.NF_I18N?.t("commands.auditContinuity") || "Audit and continuity", run: () => setInspectorTab("checks") },
+    ];
+    document.querySelectorAll("#hierarchy [data-target]").forEach(b => {
+      const label = b.closest(".item")?.querySelector("b")?.textContent || b.dataset.id;
+      commandItems.push({ label: (window.NF_I18N?.t("commands.open") || "Open ") + " " + label, hint: window.NF_I18N?.t("commands.openSceneChapter") || "Scene / Chapter", run: () => selectHierarchyTarget(b.dataset.target, b.dataset.id) });
+    });
+  }
+
+  function searchResultItem(hit) {
+    const kind = hit.source_kind || "result";
+    let hint = kind, run = () => {};
+    if (kind === "scene_draft" || kind === "scene_note") { hint = (window.NF_I18N?.t("commands.scene") || "Scene") + " · " + kind; run = () => selectHierarchyTarget("scene", hit.parent_uid); }
+    else if (kind === "chapter_draft") { hint = (window.NF_I18N?.t("commands.chapter") || "Chapter") + " · " + kind; run = () => selectHierarchyTarget("chapter", hit.parent_uid); }
+    else if (kind === "freeform_draft") { hint = (window.NF_I18N?.t("commands.document") || "Document") + " · " + kind; run = () => selectDocument(hit.parent_uid); }
+    else { hint = (window.NF_I18N?.t("commands.canon") || "Canon") + " · " + kind; }
+    return { label: hit.title || hit.source_uid || kind, hint: hint + (hit.snippet ? " · " + hit.snippet : ""), run: run };
+  }
+
+  async function renderCommandResults(doSearch) {
+    const q = $("commandSearch").value.trim();
+    const ql = q.toLowerCase();
+    const seq = ++searchSeq;
+    const base = commandItems.filter(x => (x.label + " " + x.hint).toLowerCase().includes(ql));
+    searchResults = [];
+    if (doSearch !== false && q && state.branch) {
+      try {
+        const d = await api("/api/search?branch_uid=" + encodeURIComponent(state.branch) + "&q=" + encodeURIComponent(q) + "&limit=8");
+        if (seq !== searchSeq) return;
+        searchResults = (d.results || []).map(searchResultItem);
+      } catch (e) { if (seq === searchSeq) searchResults = []; }
+    }
+    if (seq !== searchSeq) return;
+    const items = [...base, ...searchResults];
+    commandIndex = Math.min(commandIndex, Math.max(0, items.length - 1));
+    $("commandResults").innerHTML = items.length
+      ? items.map((x, i) => '<button type="button" role="option" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
+      : '<div class="empty">No matching command, scene or manuscript text.</div>';
+    document.querySelectorAll("[data-command-index]").forEach(b => b.onclick = () => { const item = items[Number(b.dataset.commandIndex)]; closeCommandPalette(); item?.run(); });
+    return items;
+  }
+
+  function openCommandPalette() {
+    buildCommandItems();
+    $("commandPalette").hidden = false;
+    $("commandSearch").value = "";
+    commandIndex = 0;
+    renderCommandResults();
+    $("commandSearch").focus();
+  }
+
+  function closeCommandPalette() {
+    $("commandPalette").hidden = true;
+  }
+
+  function bind() {
+    const searchInput = $("commandSearch");
+    if (searchInput) {
+      searchInput.addEventListener("input", () => { commandIndex = 0; renderCommandResults(false); clearTimeout(searchTimer); searchTimer = setTimeout(() => renderCommandResults(true), 130); });
+      searchInput.addEventListener("keydown", e => {
+        const options = [...$("commandResults").querySelectorAll("[data-command-index]")];
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); commandIndex = (commandIndex + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; options.forEach((x, i) => x.classList.toggle("active", i === commandIndex)); }
+        else if (e.key === "Enter" && options[commandIndex]) { e.preventDefault(); options[commandIndex].click(); }
+      });
+    }
+    const palette = $("commandPalette");
+    if (palette) palette.addEventListener("click", e => { if (e.target === palette) closeCommandPalette(); });
+    const searchBtn = $("openSearchPalette");
+    if (searchBtn) searchBtn.onclick = openCommandPalette;
+    document.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") { e.preventDefault(); openCommandPalette(); }
+    });
+  }
+
+  return { bind, openCommandPalette, closeCommandPalette, buildCommandItems, renderCommandResults };
+}
+PYEOF
