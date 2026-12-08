@@ -104,15 +104,7 @@ export function createPaletteFeature({ $, api, state, esc, setWritingView, setIn
     if (palette) palette.addEventListener("click", e => { if (e.target === palette) closeCommandPalette(); });
     const searchBtn = $("openSearchPalette");
     if (searchBtn) searchBtn.onclick = openCommandPalette;
-    document.addEventListener("keydown", e => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
-        const active = document.activeElement;
-        if (active && (active.id === "editor" || active.closest("#editor"))) return;
-        e.preventDefault();
-        if ($("commandPalette") && !$("commandPalette").hidden) closeCommandPalette();
-        else openCommandPalette();
-      }
-    });
+
   }
 
   return { bind, openCommandPalette, closeCommandPalette, buildCommandItems, renderCommandResults };

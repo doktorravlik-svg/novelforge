@@ -24,37 +24,45 @@ export function createCanonFeature({ $, api, state, esc, status, i18n, editor, l
   }
 
   async function canonAction(action, id) {
+    const context = captureNavigationContext(state);
+    const branchUid = state.branch;
     try {
       const reason = window.prompt(i18n.t("canon.reviewReason") || "Review / apply reason:");
       if (reason === null) return;
       const b = await api("/api/branches");
-      const branch = b.branches.find(x => x.branch_uid === state.branch);
+      if (!isNavigationContextCurrent(state, context)) return;
+      const branch = b.branches.find(x => x.branch_uid === branchUid);
       if (!branch) throw new Error(window.NF_I18N?.t("forms.branchNoLongerExists") || "Branch no longer exists");
       const v = branch.state_version;
-      const body = { branch_uid: state.branch, proposal_uid: id, expected_version: v, reason };
+      const body = { branch_uid: branchUid, proposal_uid: id, expected_version: v, reason };
       if (action === "apply") body.action = "apply";
       else { body.action = "review"; body.decision = action; }
       await api("/api/canon-proposals", body);
+      if (!isNavigationContextCurrent(state, context)) return;
       await loadCanonProposals();
       await loadBranches();
     } catch (e) {
-      status("canonStatus", e.message, true);
+      if (isNavigationContextCurrent(state, context)) status("canonStatus", e.message, true);
     }
   }
 
   function bind() {
     $("extractCanon").onclick = async () => {
+      const context = captureNavigationContext(state);
+      const branchUid = state.branch;
       try {
-        if (!state.branch || !state.targetUid || !editor.getSelected()) throw new Error(i18n.t("app.selectBranchAndTarget"));
+        if (!branchUid || !state.targetUid || !editor.getSelected()) throw new Error(i18n.t("app.selectBranchAndTarget"));
         const b = await api("/api/branches");
-        const branch = b.branches.find(x => x.branch_uid === state.branch);
+        if (!isNavigationContextCurrent(state, context)) return;
+        const branch = b.branches.find(x => x.branch_uid === branchUid);
         if (!branch) throw new Error(window.NF_I18N?.t("forms.branchNoLongerExists") || "Branch no longer exists");
         const v = branch.state_version;
-        await api("/api/canon-proposals", { branch_uid: state.branch, action: "extract", target_type: state.targetType, target_uid: state.targetUid, draft_uid: editor.getSelected(), expected_version: v });
+        await api("/api/canon-proposals", { branch_uid: branchUid, action: "extract", target_type: state.targetType, target_uid: state.targetUid, draft_uid: editor.getSelected(), expected_version: v });
+        if (!isNavigationContextCurrent(state, context)) return;
         await loadCanonProposals();
         await loadBranches();
       } catch (e) {
-        status("canonStatus", e.message, true);
+        if (isNavigationContextCurrent(state, context)) status("canonStatus", e.message, true);
       }
     };
     $("refreshCanon").onclick = () => loadCanonProposals();

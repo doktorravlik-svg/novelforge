@@ -1,5 +1,9 @@
 // Navigator feature module. Keeps branch/document/tree navigation separate from the app composition root.
 export function createNavigator(deps) {
+  function confirmDiscardUnsaved() {
+    if (!state.editorDirty) return true;
+    return window.confirm(window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?");
+  }
   const {
     api, $, esc, status, state,
     selectBranch, saveUIPrefs, clearTargetDetails, clearEditorSelection, updateEditorWordCount,
@@ -13,7 +17,13 @@ export function createNavigator(deps) {
       : '<div class="empty">' + (window.NF_I18N?.t("navigator.noBranchesYet") || "No branches yet. Create one to begin.") + '</div>';
     if ($("branchSelector")) $("branchSelector").value = state.branch || "";
     if ($("branchSelector")) $("branchSelector").onchange = () => {
-      if ($("branchSelector").value) selectBranch($("branchSelector").value);
+      const nextBranch = $("branchSelector").value;
+      if (!nextBranch) return;
+      if (!confirmDiscardUnsaved()) {
+        $("branchSelector").value = state.branch || "";
+        return;
+      }
+      selectBranch(nextBranch);
     };
   }
 
@@ -56,23 +66,41 @@ export function createNavigator(deps) {
   }
 
   async function selectHierarchyTarget(type, uid) {
-    if (type !== state.targetType || uid !== state.targetUid) {
-      const navigationEpoch = advanceNavigationContext(state);
+    const isTargetChanged = type !== state.targetType || uid !== state.targetUid;
+    if (isTargetChanged && !confirmDiscardUnsaved()) {
+      // Revert branch selector if needed
+      if ($("branchSelector")) $("branchSelector").value = state.branch || "";
+      return;
+    }
+
+    let navigationEpoch = state.navigationEpoch;
+    if (isTargetChanged) {
+      navigationEpoch = advanceNavigationContext(state);
       await cancelActiveRoleForNavigation();
       if (state.navigationEpoch !== navigationEpoch) return;
     }
+
     state.targetType = type;
     state.targetUid = uid;
-    saveUIPrefs();
     state.documentUid = null;
+    state.editorDirty = false;
+    state.editorOriginalContent = "";
+    saveUIPrefs();
     clearEditorSelection();
     clearTargetDetails();
     setEditorContent("");
     updateEditorWordCount();
     renderTarget();
+    // Clear diff output immediately
+    if ($("diffOutput")) $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.selectTwoVersions") || "Select two versions") + '</div>';
+    if ($("draftCount")) $("draftCount").textContent = "";
+
     await loadDrafts();
+    if (state.navigationEpoch !== navigationEpoch) return;
     await loadDetails();
+    if (state.navigationEpoch !== navigationEpoch) return;
     await loadTimeline();
+    if (state.navigationEpoch !== navigationEpoch) return;
     if (state.writingView === "timeline") await loadChapterBoard();
   }
 
@@ -92,24 +120,40 @@ export function createNavigator(deps) {
   }
 
   async function selectDocument(uid) {
-    if (state.targetType !== "freeform" || uid !== state.targetUid) {
-      const navigationEpoch = advanceNavigationContext(state);
+    const isTargetChanged = state.targetType !== "freeform" || uid !== state.targetUid;
+    if (isTargetChanged && !confirmDiscardUnsaved()) {
+      if ($("branchSelector")) $("branchSelector").value = state.branch || "";
+      return;
+    }
+
+    let navigationEpoch = state.navigationEpoch;
+    if (isTargetChanged) {
+      navigationEpoch = advanceNavigationContext(state);
       await cancelActiveRoleForNavigation();
       if (state.navigationEpoch !== navigationEpoch) return;
     }
+
     state.documentUid = uid;
     state.targetType = "freeform";
     state.targetUid = uid;
+    state.editorDirty = false;
+    state.editorOriginalContent = "";
     saveUIPrefs();
     clearEditorSelection();
     clearTargetDetails();
     setEditorContent("");
     updateEditorWordCount();
     renderTarget();
+    // Clear diff output immediately
+    if ($("diffOutput")) $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.selectTwoVersions") || "Select two versions") + '</div>';
+    if ($("draftCount")) $("draftCount").textContent = "";
+
     await loadDocuments();
-    $("detailsStatus").textContent = window.NF_I18N?.t("navigator.freeformNotApplicable") || "Freeform target — structural metadata is not applicable";
-    $("notesList").innerHTML = "";
-    $("beatsList").innerHTML = "";
+    if (state.navigationEpoch !== navigationEpoch) return;
+
+    if ($("detailsStatus")) $("detailsStatus").textContent = window.NF_I18N?.t("navigator.freeformNotApplicable") || "Freeform target — structural metadata is not applicable";
+    if ($("notesList")) $("notesList").innerHTML = "";
+    if ($("beatsList")) $("beatsList").innerHTML = "";
   }
 
   function renderTarget() {
