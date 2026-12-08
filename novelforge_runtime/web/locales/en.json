@@ -609,7 +609,11 @@
     "pipelineCompleted": "Pipeline completed — review the Candidate and reports before accepting anything",
     "pipelineAlreadyRunning": "A pipeline is already running; wait or cancel it first",
     "selectFreeformFirst": "Select a Freeform document, Chapter or Scene first",
-    "receivingOutput": "Receiving provider output… ("
+    "receivingOutput": "Receiving provider output… (",
+    "openReport": "Open report",
+    "readOnlyComparison": "Read-only comparison · no model call · no project state changes",
+    "notAccepted": "Not accepted",
+    "noStateChanged": "Manuscript changed: no · Candidate changed: no · Canon changed: no"
   },
   "status": {
     "adapterReady": "Adapter ready",
