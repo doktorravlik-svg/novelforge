@@ -90,7 +90,7 @@
     "selectTargetFirst": "Выберите цель",
     "selectBranchAndTarget": "Выберите ветку и цель",
     "agentRoleStatus": {
-      "cleared": "Agent output cleared for the new writing context"
+      "cleared": "Вывод агента очищен для нового контекста написания"
     },
     "noNotes": "Нет заметок",
     "noBeats": "Нет битов",
@@ -226,7 +226,7 @@
           "add": "Добавить бит",
           "type": "Тип бита",
           "content": "Текст бита",
-          "placeholder": "Что меняется в этомбите?",
+          "placeholder": "Что меняется в этом бите?",
           "empty": "Нет битов"
         },
         "continuity": {
@@ -590,7 +590,7 @@
     "selectSourceCandidateFirst": "Выберите кандидата",
     "roles": {
       "run": {
-        "selectSource": "Select source Candidate…"
+        "selectSource": "Выберите исходного кандидата…"
       }
     },
     "copyReport": "Копировать отчёт",
@@ -609,7 +609,11 @@
     "pipelineCompleted": "Пайплайн завершён — проверьте кандидата и отчёты перед принятием",
     "pipelineAlreadyRunning": "Пайплайн уже выполняется; дождитесь завершения или отмените его",
     "selectFreeformFirst": "Сначала выберите свободный документ, главу или сцену",
-    "receivingOutput": "Получение вывода провайдера… ("
+    "receivingOutput": "Получение вывода провайдера… (",
+    "openReport": "Открыть отчёт",
+    "readOnlyComparison": "Сравнение только для чтения · без вызова модели · без изменений состояния проекта",
+    "notAccepted": "Не принят",
+    "noStateChanged": "Рукопись изменена: нет · Кандидат изменён: нет · Канон изменён: нет"
   },
   "status": {
     "adapterReady": "Adapter готов",
@@ -644,7 +648,7 @@
     "document": "Документ",
     "canon": "Канон",
     "openEditor": "Открыть редактор",
-    "open": "Open",
+    "open": "Открыть",
     "placeholder": "Поиск по сценам и командам…",
     "footerHint": "Esc — закрыть · ↑ ↓ — навигация · Enter — выполнить"
   },
@@ -687,7 +691,7 @@
     "candidateCreated": "Кандидат создан",
     "requestNoLongerActive": "Запрос больше не активен",
     "koboldCppLocal": "KoboldCpp локальный",
-    "cancellationRequested": "Cancellation requested"
+    "cancellationRequested": "Запрос на отмену отправлен"
   },
   "search": {
     "scene": "Сцена",
