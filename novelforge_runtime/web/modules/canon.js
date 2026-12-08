@@ -56,4 +56,3 @@ export function createCanonFeature({ $, api, state, esc, status, i18n, editor, l
 
   return { bind, loadCanonProposals, canonAction };
 }
-PYEOF

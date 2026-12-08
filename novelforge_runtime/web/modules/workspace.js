@@ -73,7 +73,11 @@ export function createWorkspaceFeature({ $, state, uiKey, UI_STORAGE_KEY, readUI
   function applyWritingView() {
     const views = { editor: $("writingViewEditor"), diff: $("writingViewDiff"), timeline: $("writingViewTimeline") };
     for (const [k, v] of Object.entries(views)) { if (v) v.hidden = k !== state.writingView; }
-    document.querySelectorAll("[data-writing-view]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.writingView === state.writingView)));
+    const tabMap = { editor: "viewEditor", diff: "viewDiff", timeline: "viewTimeline" };
+    for (const [k, id] of Object.entries(tabMap)) {
+      const btn = $(id);
+      if (btn) btn.setAttribute("aria-selected", String(k === state.writingView));
+    }
   }
 
   function setInspectorTab(name, focus = false) {
@@ -98,4 +102,3 @@ export function createWorkspaceFeature({ $, state, uiKey, UI_STORAGE_KEY, readUI
 
   return { bind, applyPaneWidths, resizePane, wireResize, saveUIPrefs, loadUIPrefs, applyWritingView, setInspectorTab, setWritingView };
 }
-PYEOF

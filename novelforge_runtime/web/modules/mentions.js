@@ -112,4 +112,3 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
 
   return { bind, loadContinuityIndex, hideMentionMenu, getItems: () => mentionItems };
 }
-PYEOF
