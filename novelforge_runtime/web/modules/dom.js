@@ -76,6 +76,6 @@ export function canonRecordMarkup(record) {
       }
       return '<div><dt>' + esc(labels[k] || k) + '</dt><dd>' + esc(val) + '</dd></div>';
     }).join("") +
-    '</dl><details><summary>' + (window.NF_I18N?.t('dom.rawJsonDev') || 'Raw JSON (для разработчиков)') + '</summary><pre>' +
+    '</dl><details><summary>' + (window.NF_I18N?.t('dom.rawJsonDev') || 'Raw JSON (for developers)') + '</summary><pre>' +
     esc(rawJson) + '</pre></details>';
 }

@@ -28,9 +28,10 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
   function searchResultItem(hit) {
     const kind = hit.source_kind || "result";
     let hint = kind, run = () => {};
-    if (kind === "scene_draft" || kind === "scene_note") { hint = (window.NF_I18N?.t("commands.scene") || "Scene") + " · " + kind; run = () => { if (hit.parent_uid) { selectHierarchyTarget("scene", hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") openDraft(hit.source_uid); } }; }
-    else if (kind === "chapter_draft") { hint = (window.NF_I18N?.t("commands.chapter") || "Chapter") + " · " + kind; run = () => { if (hit.parent_uid) { selectHierarchyTarget("chapter", hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") openDraft(hit.source_uid); } }; }
-    else if (kind === "freeform_draft") { hint = (window.NF_I18N?.t("commands.document") || "Document") + " · " + kind; run = () => { if (hit.parent_uid) { selectDocument(hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") openDraft(hit.source_uid); } }; }
+    if (kind === "scene_draft") { hint = (window.NF_I18N?.t("commands.scene") || "Scene") + " · " + kind; run = async () => { if (!hit.parent_uid) return; await selectHierarchyTarget("scene", hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") await openDraft(hit.source_uid); }; }
+    else if (kind === "scene_note") { hint = (window.NF_I18N?.t("commands.scene") || "Scene") + " · " + kind; run = () => { if (hit.parent_uid) selectHierarchyTarget("scene", hit.parent_uid); }; }
+    else if (kind === "chapter_draft") { hint = (window.NF_I18N?.t("commands.chapter") || "Chapter") + " · " + kind; run = async () => { if (!hit.parent_uid) return; await selectHierarchyTarget("chapter", hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") await openDraft(hit.source_uid); }; }
+    else if (kind === "freeform_draft") { hint = (window.NF_I18N?.t("commands.document") || "Document") + " · " + kind; run = async () => { if (!hit.parent_uid) return; await selectDocument(hit.parent_uid); if (hit.source_uid && typeof openDraft === "function") await openDraft(hit.source_uid); }; }
     else { hint = (window.NF_I18N?.t("commands.canon") || "Canon") + " · " + kind; }
     return { label: hit.title || hit.source_uid || kind, hint: hint + (hit.snippet ? " · " + hit.snippet : ""), run: run };
   }

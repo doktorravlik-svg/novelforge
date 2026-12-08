@@ -129,7 +129,7 @@ export function createAgentFeature(deps) {
       $("agentReportsHistory").innerHTML = items.length
         ? items.map(r => '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? '<span class="bad">Stale</span>' : window.NF_I18N?.t("agents.current") || "Current") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + esc(r.created_at) + ' · ' + esc(r.report_uid) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · branch v' + esc(r.branch_state_version) + (r.stale_reasons?.length ? ' · ' + esc(r.stale_reasons.join(", ")) : "") + '</p><button class="secondary" data-open-agent-report="' + esc(r.report_uid) + '">Open report</button></div>').join("")
         : '<div class="empty">' + (window.NF_I18N?.t("agents.noSavedReports") || "No saved Agent Reports in this branch.") + '</div>';
-      $$("[data-open-agent-report]").forEach(b => b.onclick = () => openAgentReport(b.dataset.openAgentReport));
+      $$("[data-open-agent-report]", $("agentReportsHistory")).forEach(b => b.onclick = () => openAgentReport(b.dataset.openAgentReport));
     } catch (e) {
       if (state.branch === branchSnapshot) $("agentReportsHistory").textContent = e.message;
     }
@@ -183,7 +183,7 @@ export function createAgentFeature(deps) {
     $("pipelineProgress").innerHTML = steps.map(x => '<div class="item pipeline-step pipeline-' + x.state + '"><div class="topline"><b>' + esc(x.label) + '</b><span class="pill">' + esc(x.state === "running" ? (window.NF_I18N?.t("agents.running") || "Running") : x.state === "done" ? (window.NF_I18N?.t("agents.completed") || "Done") : x.state === "failed" ? (window.NF_I18N?.t("agents.failed") || "Failed") : x.state === "cancelled" ? (window.NF_I18N?.t("agents.cancelled") || "Cancelled") : (window.NF_I18N?.t("agents.queued") || "Queued")) + '</span></div>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : "") + (x.output ? '<pre class="draft">' + esc(x.output) + '</pre>' : "") + '</div>').join("");
   }
 
-  async function runPipelineStep(role, prompt, source, runBranch, runType, runTarget, onProgress) {
+  async function runPipelineStep(role, prompt, source, runBranch, runType, runTarget, onProgress, runContext) {
     const uid = "pipeline-" + Date.now() + "-" + Math.random().toString(16).slice(2);
     state.activePipelineRequestUid = uid;
     await api("/api/agent-roles/run", { role_id: role, branch_uid: runBranch, prompt, target_type: runType, target_uid: runTarget || null, source_draft_uid: source || null, mode: $("mode").value, request_uid: uid, profile_override: getRuntimeProfileOverride(), include_notes: true, include_beats: false, stream: true });
@@ -194,6 +194,10 @@ export function createAgentFeature(deps) {
       if (job.state === "completed") { state.activePipelineRequestUid = null; return { request_uid: uid, agent_role: job.agent_role }; }
       if (job.state === "failed") throw new Error(job.error?.message || job.error || role + " failed");
       if (job.state === "cancelled") throw new Error(window.NF_I18N?.t("agents.pipelineCancelled") || window.NF_I18N?.t("agents.pipelineCancelled") || "Pipeline cancelled");
+      if (runContext && !isNavigationContextCurrent(state, runContext)) {
+        if (!cancelSent) { cancelSent = true; try { await api("/api/agent-roles/cancel", { request_uid: uid }); } catch (e) {} }
+        throw new Error("Pipeline context changed; step output was discarded");
+      }
       if (state.pipelineCancelRequested && !cancelSent) { cancelSent = true; await api("/api/agent-roles/cancel", { request_uid: uid }); }
       await new Promise(resolve => setTimeout(resolve, 500));
     }
@@ -228,7 +232,7 @@ export function createAgentFeature(deps) {
         const result = await runPipelineStep(step.role, prompt, candidateUid, runBranch, runType, runTarget, job => {
           if (job.phase === "generating") step.detail = window.NF_I18N?.t("agents.receivingOutput") || "Receiving provider output… (" + (job.progress_chars || 0) + " chars)";
           pipelineStepMarkup(steps);
-        });
+        }, runContext);
         if (!isNavigationContextCurrent(state, runContext) || state.pipelineCancelRequested) throw new Error("Pipeline context changed or cancellation requested; output was discarded");
         const roleResult = result.agent_role || {};
         if (step.role === "planner") plannerReport = roleResult.report || "";
