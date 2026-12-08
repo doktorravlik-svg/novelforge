@@ -2,8 +2,24 @@
 name = "novelforge"
 version = "0.1.16.0"
 description = "NovelForge Core 2.2.4 + Adapter 0.1.16.0-rc1 (Schema 0.1.15)"
+readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "requests>=2.34.0",
+    "jsonschema>=4.23.0",
+    "json-repair>=0.64.10",
+    "mistune>=3.1.0",
+]
+[project.optional-dependencies]
+docx = [
+    "python-docx>=1.1.2",
+]
+dev = [
+    "transformers>=4.46.0",
+    "sentencepiece>=0.2.0",
+    "protobuf>=5.28.0",
+    "pytest>=8.3.0",
+]
 
 [tool.ruff]
 line-length = 100
