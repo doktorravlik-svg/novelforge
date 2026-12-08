@@ -4,6 +4,11 @@
     "workspace": "NOVELFORGE WORKSPACE",
     "writingSurface": "Writing Surface",
     "editorWordCount": "{count, plural, one {# слово} few {# слова} many {# слов}} · буфер редактора (не принятая рукопись)",
+    "langSelect": {
+      "en": "English",
+      "ru": "Русский",
+      "uk": "Українська"
+    },
     "status": {
       "connecting": "Подключение…",
       "adapterReady": "Adapter готов · {provider} {status}",
@@ -168,7 +173,8 @@
     "freeformNotApplicable": "Свободный документ — структурные метаданные неприменимы",
     "addNode": "+ {type}",
     "nodeCreated": "{type} создан",
-    "targetSelected": "{type} выбран"
+    "targetSelected": "{type} выбран",
+    "unsaved": "Не сохранено"
   },
   "inspector": {
     "title": "Инспектор",
@@ -177,7 +183,8 @@
       "scene": "Сцена и Канон",
       "agents": "Агенты",
       "candidates": "Кандидаты",
-      "checks": "Проверки"
+      "checks": "Проверки",
+      "generate": "Генерация"
     },
     "scene": {
       "canonReview": {
@@ -378,6 +385,7 @@
       "bookColumn": "Колонка книги (680px)",
       "wideColumn": "Широкая колонка (860px)",
       "fullWidth": "На всю ширину",
+      "mobileReader": "Мобильный читатель (375px)",
       "reset": "Сбросить к умолчаниям"
     },
     "revisionReason": "Причина правки",
@@ -432,7 +440,13 @@
     "selectBranchAndTarget": "Сначала выберите ветку и цель письма",
     "candidateTextEmpty": "Текст кандидата пуст",
     "newCandidateSaved": "Новый неизменный кандидат сохранён",
-    "candidate": "Кандидат"
+    "candidate": "Кандидат",
+    "provenance": {
+      "ai": "AI-кандидат",
+      "human": "Человек",
+      "revision": "Ручная правка"
+    },
+    "unsaved": "Не сохранено"
   },
   "entity": {
     "popover": {

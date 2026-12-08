@@ -4,6 +4,11 @@
     "workspace": "NOVELFORGE WORKSPACE",
     "writingSurface": "Writing Surface",
     "editorWordCount": "{count, plural, one {# word} other {# words}} · current editor buffer (not accepted manuscript)",
+    "langSelect": {
+      "en": "English",
+      "ru": "Russian",
+      "uk": "Ukrainian"
+    },
     "status": {
       "connecting": "Connecting…",
       "adapterReady": "Adapter ready · {provider} {status}",
@@ -168,7 +173,8 @@
     "freeformNotApplicable": "Freeform target — structural metadata is not applicable",
     "addNode": "+ {type}",
     "nodeCreated": "{type} created",
-    "targetSelected": "{type} selected"
+    "targetSelected": "{type} selected",
+    "unsaved": "Unsaved"
   },
   "inspector": {
     "title": "Inspector",
@@ -177,7 +183,8 @@
       "scene": "Scene & Canon",
       "agents": "Agents",
       "candidates": "Candidates",
-      "checks": "Checks"
+      "checks": "Checks",
+      "generate": "Generate"
     },
     "scene": {
       "canonReview": {
@@ -378,6 +385,7 @@
       "bookColumn": "Book column (680px)",
       "wideColumn": "Wide column (860px)",
       "fullWidth": "Full width",
+      "mobileReader": "Mobile reader (375px)",
       "reset": "Reset to defaults"
     },
     "revisionReason": "Revision reason",
@@ -432,7 +440,13 @@
     "selectBranchAndTarget": "Select a branch and writing target first",
     "candidateTextEmpty": "Candidate text is empty",
     "newCandidateSaved": "New immutable Candidate saved",
-    "candidate": "Candidate"
+    "candidate": "Candidate",
+    "provenance": {
+      "ai": "AI Candidate",
+      "human": "Human",
+      "revision": "Manual Patch"
+    },
+    "unsaved": "Unsaved"
   },
   "entity": {
     "popover": {
