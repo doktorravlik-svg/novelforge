@@ -29,14 +29,14 @@ export function createI18n(deps) {
     if (!template) return String(count);
     try {
       const start = template.indexOf("{count,");
-      if (start < 0) return template.replace("{count}", count.toLocaleString(currentLang));
+      if (start < 0) return template.replace(/\{count\}/g, count.toLocaleString(currentLang));
       let depth = 0, end = -1;
       for (let i = start; i < template.length; i++) {
         const ch = template[i];
         if (ch === "{") depth++;
         else if (ch === "}") { depth--; if (depth === 0) { end = i; break; } }
       }
-      if (end < 0) return template.replace("{count}", count.toLocaleString(currentLang));
+      if (end < 0) return template.replace(/\{count\}/g, count.toLocaleString(currentLang));
       const inner = template.slice(start + 1, end);
       const pidx = inner.indexOf("plural");
       const body = inner.slice(inner.indexOf(",", pidx) + 1);
@@ -48,7 +48,7 @@ export function createI18n(deps) {
       const text = forms[category] !== undefined ? forms[category] : (forms.other !== undefined ? forms.other : "");
       return template.slice(0, start) + text.replace(/#/g, count.toLocaleString(currentLang)) + template.slice(end + 1);
     } catch (e) {
-      return template.replace("{count}", count.toLocaleString(currentLang));
+      return template.replace(/\{count\}/g, count.toLocaleString(currentLang));
     }
   }
 
@@ -66,9 +66,8 @@ export function createI18n(deps) {
     }
     if (params) {
       for (const [k, v] of Object.entries(params)) {
-        if (k !== "count") {
-          val = val.replace(new RegExp("\\{" + k + "\\}", "g"), () => String(v));
-        }
+        const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        val = val.replace(new RegExp("\\{" + escaped + "\\}", "g"), () => String(v));
       }
     }
     return val;
@@ -110,6 +109,7 @@ export function createI18n(deps) {
 
     try {
       const resp = await fetch("/api/locales", { headers: { Accept: "application/json" } });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
       const data = await resp.json();
       if (data.ok && Array.isArray(data.locales)) {
         for (const l of data.locales) {

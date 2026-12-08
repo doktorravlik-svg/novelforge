@@ -54,7 +54,7 @@ export function createPaletteFeature({ $, api, state, esc, setWritingView, setIn
     $("commandResults").innerHTML = items.length
       ? items.map((x, i) => '<button type="button" role="option" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
       : '<div class="empty">No matching command, scene or manuscript text.</div>';
-    document.querySelectorAll("[data-command-index]").forEach(b => b.onclick = () => { const item = items[Number(b.dataset.commandIndex)]; closeCommandPalette(); item?.run(); });
+    $("commandResults").querySelectorAll("[data-command-index]").forEach(b => b.onclick = () => { const item = items[Number(b.dataset.commandIndex)]; closeCommandPalette(); item?.run(); });
     return items;
   }
 
@@ -83,8 +83,9 @@ export function createPaletteFeature({ $, api, state, esc, setWritingView, setIn
       searchInput.addEventListener("keydown", e => {
         const options = [...$("commandResults").querySelectorAll("[data-command-index]")];
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!options.length) return;
-        commandIndex = (commandIndex + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; options.forEach((x, i) => x.classList.toggle("active", i === commandIndex)); }
+        commandIndex = (commandIndex + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; options.forEach((x, i) => { x.classList.toggle("active", i === commandIndex); x.setAttribute("aria-selected", String(i === commandIndex)); }); options[commandIndex]?.scrollIntoView({ block: "nearest" }); }
         else if (e.key === "Enter" && options[commandIndex]) { e.preventDefault(); options[commandIndex].click(); }
+        else if (e.key === "Escape") { e.preventDefault(); closeCommandPalette(); }
       });
     }
     const palette = $("commandPalette");

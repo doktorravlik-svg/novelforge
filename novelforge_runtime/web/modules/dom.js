@@ -60,11 +60,17 @@ export function canonRecordMarkup(record) {
   };
   const order = ["type", "id", "field", "was", "now", "ref", "cause",
     "when", "certainty", "status", "scope"];
+  let rawJson = "";
+  try { rawJson = JSON.stringify(r, null, 2); } catch (e) { rawJson = String(r); }
   return '<dl class="canon-fields">' + order
     .filter(k => r[k] !== undefined && r[k] !== null && r[k] !== "")
-    .map(k => '<div><dt>' + labels[k] + '</dt><dd>' +
-      esc(typeof r[k] === "object" ? JSON.stringify(r[k]) : r[k]) +
-      '</dd></div>').join("") +
+    .map(k => {
+      let val = r[k];
+      if (typeof val === "object" && val !== null) {
+        try { val = JSON.stringify(val); } catch (e) { val = String(val); }
+      }
+      return '<div><dt>' + esc(labels[k] || k) + '</dt><dd>' + esc(val) + '</dd></div>';
+    }).join("") +
     '</dl><details><summary>' + (window.NF_I18N?.t('dom.rawJsonDev') || 'Raw JSON (для разработчиков)') + '</summary><pre>' +
-    esc(JSON.stringify(r, null, 2)) + '</pre></details>';
+    esc(rawJson) + '</pre></details>';
 }

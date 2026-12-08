@@ -60,6 +60,8 @@ export function createEntityFeature(deps) {
   function onDocumentClick(event) {
     const editor = $("editor");
     if (!editor || !editor.contains(event.target)) return;
+    if (window.getSelection()?.toString()) return;
+    if (event.target instanceof Element && (event.target.closest("button") || event.target.closest("[contenteditable='false']"))) return;
     const entity = resolve(wordFromPoint(event.clientX, event.clientY));
     if (entity) show(entity, event.clientX, event.clientY);
     else hide();

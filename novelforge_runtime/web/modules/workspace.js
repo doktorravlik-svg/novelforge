@@ -105,6 +105,16 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
   function bind() {
     wireResize("navResize", "nav");
     wireResize("inspectorResize", "inspector");
+    window.addEventListener("resize", () => {
+      const w = $("workspace");
+      if (!w) return;
+      const total = w.getBoundingClientRect().width;
+      if (state.navWidth + state.inspectorWidth + 200 > total) {
+        state.navWidth = Math.max(200, Math.min(state.navWidth, total * 0.25));
+        state.inspectorWidth = Math.max(280, Math.min(state.inspectorWidth, total * 0.3));
+        applyPaneWidths();
+      }
+    });
     // Keyboard navigation for inspector tabs
     document.querySelectorAll("[data-inspector-tab]").forEach(tab => {
       tab.addEventListener("keydown", e => {

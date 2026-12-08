@@ -55,13 +55,20 @@ export function createEditor(deps) {
   async function draftAction(action, uid) {
     try {
       if (action === "select") {
+        if (state.editorDirty) {
+          const ok = window.confirm(window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?");
+          if (!ok) return;
+        }
         selected = uid;
         const d = drafts.find(x => x.draft_uid === uid);
         setEditorContent(d?.content || "");
         updateEditorWordCount();
         $("revision").value = uid;
         if (deps.showEditor) deps.showEditor();
-        await loadDrafts();
+        // Update selected class without full reload
+        $("drafts").querySelectorAll("[data-draft]").forEach(el => {
+          el.classList.toggle("selected", el.dataset.draft === uid);
+        });
         return;
       }
       const reason = action === "accept" ? (window.NF_I18N?.t("editor.authorAcceptedCandidate") || "Author accepted Candidate") : action === "reject" ? (window.NF_I18N?.t("editor.authorRejectedCandidate") || "Author rejected Candidate") : (window.NF_I18N?.t("editor.authorSentToReview") || "Author sent Candidate to review");
@@ -78,7 +85,7 @@ export function createEditor(deps) {
   function renderCandidateDiff(a, b) {
     if (!window.NovelForgeDiff?.diffLines) { $("diffOutput").textContent = window.NF_I18N?.t("editor.diffUnavailable") || "Diff module unavailable"; return; }
     const diff = window.NovelForgeDiff;
-    const edits = diff.diffLines(a.content, b.content);
+    const edits = diff.diffLines(String(a.content ?? ""), String(b.content ?? ""));
     if ($("diffMode").value === "side-by-side") {
       let rows = [], left = [], right = [];
       const flush = () => {

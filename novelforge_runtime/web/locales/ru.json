@@ -448,7 +448,8 @@
     },
     "unsaved": "Не сохранено",
     "needTwoVersions": "Для сравнения нужно минимум 2 версии (Candidate). Сейчас доступно: {count}.",
-    "diffUnavailable": "Модуль сравнения недоступен"
+    "diffUnavailable": "Модуль сравнения недоступен",
+    "unsavedChangesWarning": "У вас есть несохранённые изменения. Отменить их?"
   },
   "entity": {
     "popover": {

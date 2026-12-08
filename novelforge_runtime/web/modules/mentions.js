@@ -5,6 +5,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
   let mentionTarget = null;
   let mentionStart = -1;
   let mentionEnd = -1;
+  let blurTimer = null;
 
   function hideMentionMenu() {
     const menu = $("mentionMenu");
@@ -73,7 +74,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     ).join("");
     menu.hidden = false;
     menu.querySelectorAll("[data-mention-index]").forEach(b => {
-      b.onclick = () => chooseMention(matches[Number(b.dataset.mentionIndex)]);
+      b.onmousedown = (e) => { e.preventDefault(); chooseMention(matches[Number(b.dataset.mentionIndex)]); };
     });
   }
 
@@ -100,7 +101,6 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
         options[mentionActiveIndex].click();
       }
     });
-    let blurTimer = null;
     el.addEventListener("blur", () => { blurTimer = setTimeout(hideMentionMenu, 150); });
   }
 
