@@ -1,5 +1,5 @@
 // modules/palette.js — Command palette (Ctrl+K) and manuscript search.
-export function createPaletteFeature({ $, api, state, esc, setWritingView, setInspectorTab, selectHierarchyTarget, selectDocument, loadDetails, loadDrafts, loadCanonProposals, loadTimeline, loadChapterBoard, editor, openDraft }) {
+export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, setInspectorTab, selectHierarchyTarget, selectDocument, loadDetails, loadDrafts, loadCanonProposals, loadTimeline, loadChapterBoard, editor, openDraft }) {
   let commandItems = [];
   let commandIndex = 0;
   let searchResults = [];
@@ -19,7 +19,7 @@ export function createPaletteFeature({ $, api, state, esc, setWritingView, setIn
       { label: window.NF_I18N?.t("commands.openCandidatesInspector") || "Open Candidates Inspector", hint: window.NF_I18N?.t("commands.candidateVersions") || "Candidate versions", run: () => setInspectorTab("candidates") },
       { label: window.NF_I18N?.t("commands.openChecksInspector") || "Open Checks Inspector", hint: window.NF_I18N?.t("commands.auditContinuity") || "Audit and continuity", run: () => setInspectorTab("checks") },
     ];
-    document.querySelectorAll("#hierarchy [data-target]").forEach(b => {
+    $$("#hierarchy [data-target]").forEach(b => {
       const label = b.closest(".item")?.querySelector("b")?.textContent || b.dataset.id;
       commandItems.push({ label: (window.NF_I18N?.t("commands.open") || "Open") + " " + label, hint: window.NF_I18N?.t("commands.openSceneChapter") || "Scene / Chapter", run: () => selectHierarchyTarget(b.dataset.target, b.dataset.id) });
     });
@@ -54,11 +54,11 @@ export function createPaletteFeature({ $, api, state, esc, setWritingView, setIn
     $("commandResults").innerHTML = items.length
       ? items.map((x, i) => '<button type="button" role="option" class="command-result' + (i === commandIndex ? " active" : "") + '" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
       : '<div class="empty">No matching command, scene or manuscript text.</div>';
-    $("commandResults").querySelectorAll("[data-command-index]").forEach(b => {
+    $$("[data-command-index]", $("commandResults")).forEach(b => {
       b.onclick = () => { const item = items[Number(b.dataset.commandIndex)]; closeCommandPalette(); item?.run(); };
       b.onmouseenter = () => {
         commandIndex = Number(b.dataset.commandIndex);
-        $("commandResults").querySelectorAll("[data-command-index]").forEach((x, i) => {
+        $$("[data-command-index]", $("commandResults")).forEach((x, i) => {
           x.classList.toggle("active", i === commandIndex);
           x.setAttribute("aria-selected", String(i === commandIndex));
         });

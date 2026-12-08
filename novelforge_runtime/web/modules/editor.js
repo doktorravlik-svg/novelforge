@@ -1,6 +1,6 @@
 // Editor/Candidate feature module. Candidate state is private to this domain.
 export function createEditor(deps) {
-  const { api, $, esc, status, state, captureNavigationContext, isNavigationContextCurrent, updateEditorWordCount, diff, getEditorContent, setEditorContent } = deps;
+  const { api, $, $$, esc, status, state, captureNavigationContext, isNavigationContextCurrent, updateEditorWordCount, diff, getEditorContent, setEditorContent } = deps;
   let drafts = [];
   let selected = null;
 
@@ -49,7 +49,7 @@ export function createEditor(deps) {
     $("drafts").innerHTML = drafts.length
       ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span><span class="pill provenance">' + esc(provenanceBadgeLabel(x.source_type)) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(x.content) + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.') + '</div>';
-    $("drafts").querySelectorAll("[data-action]").forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id));
+    $$("[data-action]", $("drafts")).forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id));
   }
 
   async function draftAction(action, uid) {
@@ -151,7 +151,7 @@ export function createEditor(deps) {
   }
 
   function highlightSelectedDraft(uid) {
-    $("drafts").querySelectorAll("[data-draft]").forEach(el => {
+    $$("[data-draft]", $("drafts")).forEach(el => {
       el.classList.toggle("selected", el.dataset.draft === uid);
     });
   }

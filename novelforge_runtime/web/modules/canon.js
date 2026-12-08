@@ -1,7 +1,7 @@
 // modules/canon.js — Canon Proposal lifecycle (extract → review → apply).
 import { captureNavigationContext, isNavigationContextCurrent } from "./state.js";
 
-export function createCanonFeature({ $, api, state, esc, status, i18n, editor, loadBranches, canonRecordMarkup }) {
+export function createCanonFeature({ $, $$, api, state, esc, status, i18n, editor, loadBranches, canonRecordMarkup }) {
   async function loadCanonProposals() {
     if (!state.branch) {
       $("canonProposals").innerHTML = i18n.t('app.selectBranch') || "Select a branch.";
@@ -15,7 +15,7 @@ export function createCanonFeature({ $, api, state, esc, status, i18n, editor, l
     $("canonProposals").innerHTML = items.length
       ? items.map(p => '<article class="draft"><div class="topline"><b>' + esc(p.proposed_record?.id || p.proposal_uid) + '</b><span class="pill">' + esc(p.status) + '</span></div><p class="muted">' + i18n.t('common.fromCandidate') + ': ' + esc(p.source_draft_uid) + ' · ' + esc(p.target_type) + ' · ' + esc(p.target_uid) + '</p>' + canonRecordMarkup(p.proposed_record) + (p.status === "pending" ? '<div class="toolbar"><button data-canon="approved" data-id="' + esc(p.proposal_uid) + '">' + i18n.t('common.approveProposal') + '</button><button class="danger" data-canon="rejected" data-id="' + esc(p.proposal_uid) + '">' + i18n.t('common.reject') + '</button></div>' : '') + (p.status === "approved" ? '<button data-canon="apply" data-id="' + esc(p.proposal_uid) + '">' + i18n.t('common.applyInCanon') + '</button>' : '') + '</article>').join("")
       : '<div class="empty">' + i18n.t('common.noCanonProposals') + '</div>';
-    document.querySelectorAll("[data-canon]").forEach(b => b.onclick = () => canonAction(b.dataset.canon, b.dataset.id));
+    $$("[data-canon]").forEach(b => b.onclick = () => canonAction(b.dataset.canon, b.dataset.id));
     } catch (e) {
       if (isNavigationContextCurrent(state, context)) {
         $("canonProposals").innerHTML = '<div class="empty">' + (i18n.t('common.error') || "Error: ") + esc(e.message) + '</div>';

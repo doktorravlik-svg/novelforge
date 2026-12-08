@@ -5,7 +5,7 @@ export function createNavigator(deps) {
     return window.confirm(window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?");
   }
   const {
-    api, $, esc, status, state,
+    api, $, $$, esc, status, state,
     selectBranch, saveUIPrefs, clearTargetDetails, clearEditorSelection, updateEditorWordCount,
     cancelActiveRoleForNavigation, loadDrafts, loadDetails, loadTimeline, loadChapterBoard,
     advanceNavigationContext, ask, setEditorContent,
@@ -48,8 +48,8 @@ export function createNavigator(deps) {
       for (const s of h.scenes) out += node("scene", (window.NF_I18N?.t("navigator.sceneLabel") || "Scene") + " " + s.scene_number + " · " + s.title, '<button class="secondary" data-target="scene" data-id="' + esc(s.scene_uid) + '">' + (window.NF_I18N?.t("navigator.writeInScene") || "Write in scene") + '</button>', s.scene_uid);
     }
     $("hierarchy").innerHTML = out;
-    $("hierarchy").querySelectorAll("[data-add]").forEach(b => b.onclick = () => addHierarchy(b.dataset.add, b.dataset.parent));
-    $("hierarchy").querySelectorAll("[data-target]").forEach(b => b.onclick = () => selectHierarchyTarget(b.dataset.target, b.dataset.id));
+    $$("[data-add]", $("hierarchy")).forEach(b => b.onclick = () => addHierarchy(b.dataset.add, b.dataset.parent));
+    $$("[data-target]", $("hierarchy")).forEach(b => b.onclick = () => selectHierarchyTarget(b.dataset.target, b.dataset.id));
   }
 
   async function addHierarchy(type, parent) {
@@ -112,7 +112,7 @@ export function createNavigator(deps) {
     $("documents").innerHTML = d.documents.length
       ? d.documents.map(x => '<div class="item ' + (state.documentUid === x.document_uid ? "active" : "") + '" data-doc="' + esc(x.document_uid) + '"><b>' + esc(x.title || (window.NF_I18N?.t("navigator.untitledDocument") || "Untitled document")) + '</b><p class="muted">' + esc(x.document_uid) + ' · ' + esc(x.status) + '</p></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t("navigator.noFreeformDocuments") || "No Freeform documents in this branch.") + '</div>';
-    $("documents").querySelectorAll("[data-doc]").forEach(n => n.onclick = () => selectDocument(n.dataset.doc));
+    $$("[data-doc]", $("documents")).forEach(n => n.onclick = () => selectDocument(n.dataset.doc));
     if (state.documentUid && !d.documents.some(x => x.document_uid === state.documentUid)) state.documentUid = null;
     renderTarget();
     if (state.documentUid) await loadDrafts();
