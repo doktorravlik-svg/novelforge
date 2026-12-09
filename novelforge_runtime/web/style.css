@@ -413,7 +413,7 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
   flex:0 1 auto;flex-wrap:wrap;min-width:0;max-width:100%
 }
 #editor + .an-container .an-toolbar .an-select{
-  flex:0 1 auto;min-width:5.5em;max-width:min(11em,32vw)
+  flex:0 1 auto;min-width:64px;max-width:min(11em,32vw)
 }
 .revision-row{flex-wrap:wrap;align-items:end}
 .revision-row>.grow{flex:1 1 15rem;min-width:min(100%,12rem)}
