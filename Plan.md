@@ -1,10 +1,10 @@
 # NovelForge — живой план разработки
 
-> **Обновлено:** 2026-12-09 15:27 +02:00  
+> **Обновлено:** 2026-12-09 15:47 +02:00  
 > **Ветка:** `work/novelforge-output-contract-e1-e8`  
-> **HEAD:** `162657a` — fix(ci): add task/persist_state to behavioral scenarios and dump_behavioral generator, запушен в `origin`. CI на `162657a` (48303640913) — **полностью зелёный**: все шаги 1–41 success, включая шаг 28 `test_behavioral_runner_contract.py` и ранее пропускавшиеся шаги 29–41. CI-хвост закрыт (см. журнал 14:36 и 14:30).  
-> **Состояние дерева:** после фикса шага 28 CI (`162657a`, §журнал 14:36) CI-прогон `48303640913` завершился `conclusion=success`: шаги 28–41, пропускавшиеся из-за падения шага 28 на `b89bef3`, все зелёные (strict raw output contract, branch-aware validation, SillyTavern worker bridge, schema migration, Writing hierarchy/state/drafts/context/provenance, Branch Manager, полная регрессия, compatibility checker, contract smoke). Двухслойный Markdown-гейт (шаги 16–17) и legacy jsdom (шаг 19, extra) также зелёные. Шум прежний (`.kilo/`, `scripts/`, `обдумать.txt`, `проверить.txt`) — не коммитится.  
-> **Следующий шаг:** браузерная проба компактных контролов, typing-таймера, ленивого diff и Sheet style; далее ручная проверка вкладок Inspector в DE (подписи не обрезаются, Container Queries ≤340px) + визуальный пилот/Lucide/шрифты Фазы 2 за гейтами §4; далее Фаза 3 (Lore, ⌘K, вертикаль). Ручная проверка `#langSelect` Фазы 1 закрыта пробой (см. журнал).
+> **HEAD:** `2a00b93` — fix(ui): compact pane controls, transient typing, lazy diff, Sheet style via sibling selector, запушен в `origin`. CI на `162657a` (48303640913) — **полностью зелёный**: все шаги 1–41 success. CI-хвост закрыт (см. журнал 14:36 и 14:30).  
+> **Состояние дерева:** UI follow-up (компактные контролы, typing-транзиент, ленивый diff, фикс селектора Sheet style `#editor + .an-container`) запушен коммитом `2a00b93`; браузерная проба закрыта (журнал 15:47). Шум прежний (`.kilo/`, `scripts/`, `обдумать.txt`, `проверить.txt`, плюс посторонние untracked `presets*`) — не коммитится.  
+> **Следующий шаг:** ручная проверка вкладок Inspector в DE (подписи не обрезаются, Container Queries ≤340px) + визуальный пилот/Lucide/шрифты Фазы 2 за гейтами §4; далее Фаза 3 (Lore, ⌘K, вертикаль). Ручная проверка `#langSelect` Фазы 1 закрыта пробой (см. журнал).
 > **Источники сверки (2026-12-09):** `.kilo/plans/1796719398640-novelforge-ui-2-1-implementation-plan.md`, `обдумать.txt`, `проверить.txt`. Итог сверки — §2.1 и чекбоксы фаз 2, 3, 5, 6, 7, 8. Аудит ссылок §2/§2.1/фаз против кода — запись журнала 2026-12-09 10:37.  
 > **Исторический отчёт:** `REPORT_AUDIT_FIXES.md` — не переписывать, только дополнять новыми разделами при завершении аудитов.
 
