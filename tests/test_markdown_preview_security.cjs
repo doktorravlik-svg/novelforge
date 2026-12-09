@@ -61,7 +61,19 @@ const { JSDOM } = require("jsdom");
       "./chapter.md",
       "#section"
     ]);
-    assert.equal(linksAndImages.querySelectorAll("[onclick],[onerror],[onload],[style],[id],[name],[target],[src],[srcset]").length, 0);
+    assert.equal(linksAndImages.querySelectorAll("[onclick],[onerror],[onload],[style],[id],[name],[src],[srcset]").length, 0);
+    // markdown.js deliberately opens external http(s) links in a new tab
+    // (target=_blank + rel="noopener noreferrer nofollow") so a click cannot
+    // unload the editor; every other surviving link must stay target-less.
+    const external = links.filter(link => /^https?:/i.test(link.getAttribute("href") || ""));
+    assert.equal(external.length, 1, "exactly the https link is external");
+    assert.equal(external[0].getAttribute("target"), "_blank");
+    assert.equal(external[0].getAttribute("rel"), "noopener noreferrer nofollow");
+    for (const link of links) {
+      if (link !== external[0]) {
+        assert.equal(link.getAttribute("target"), null, "non-external links must not carry target");
+      }
+    }
 
     const malformed = render("<svg><math><mtext><img src=x onerror=alert(1)></mtext></math></svg><table><tr><td><script>x</script>");
     assert.equal(malformed.querySelectorAll("svg,math,img,script").length, 0);

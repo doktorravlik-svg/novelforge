@@ -118,12 +118,18 @@ class MarkdownPreviewE2ETests(unittest.TestCase):
                 html: box.innerHTML,
                 text: box.textContent,
                 tags: [...box.querySelectorAll('*')].map(e => e.tagName),
+                // [target] is excluded on purpose: markdown.js sets
+                // target=_blank on external http(s) links (see policy test).
                 dangerous: box.querySelectorAll(
                   'script,svg,math,img,iframe,object,embed,form,input,'
                   + '[onclick],[onerror],[onload],[style],[id],[name],'
-                  + '[src],[srcset],[srcdoc],[formaction],[target]').length,
+                  + '[src],[srcset],[srcdoc],[formaction]').length,
                 hrefs: [...box.querySelectorAll('a')].map(
                   a => a.getAttribute('href')),
+                targets: [...box.querySelectorAll('a')].map(
+                  a => a.getAttribute('target')),
+                rels: [...box.querySelectorAll('a')].map(
+                  a => a.getAttribute('rel')),
                 headings: [...box.querySelectorAll('h1')]
                   .map(e => e.textContent),
                 strong: [...box.querySelectorAll('strong')]
@@ -162,6 +168,19 @@ class MarkdownPreviewE2ETests(unittest.TestCase):
             [href for href in result["hrefs"] if href],
             ["https://example.com/path", "mailto:writer@example.com",
              "./chapter.md", "#section"])
+        # markdown.js deliberately opens external http(s) links in a new tab
+        # (target=_blank + rel="noopener noreferrer nofollow") so a click
+        # cannot unload the editor; every other surviving link stays
+        # target-less. "dangerous" therefore excludes [target] by design.
+        external = [target for href, target in zip(result["hrefs"], result["targets"])
+                    if href and href.startswith("https://")]
+        self.assertEqual(external, ["_blank"])
+        external_rels = [rel for href, rel in zip(result["hrefs"], result["rels"])
+                         if href and href.startswith("https://")]
+        self.assertEqual(external_rels, ["noopener noreferrer nofollow"])
+        others = [target for href, target in zip(result["hrefs"], result["targets"])
+                  if href and not href.startswith("https://")]
+        self.assertEqual(others, [None, None, None])
 
     def test_size_limit_and_fail_closed_without_sanitizer(self):
         too_large = self.page.evaluate(
