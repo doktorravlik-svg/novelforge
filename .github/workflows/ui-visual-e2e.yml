@@ -1,11 +1,15 @@
 name: NovelForge UI visual E2E
 
 on:
-  push:
-    branches: [work/novelforge-output-contract-e1-e8]
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+# A PR push already emits pull_request:synchronize. Avoid duplicate push + PR
+# runs and cancel obsolete viewport checks when a newer commit arrives.
+concurrency:
+  group: novelforge-ui-visual-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   visual-e2e:
