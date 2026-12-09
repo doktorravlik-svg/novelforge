@@ -71,7 +71,9 @@ export function createDetailsFeature(deps) {
   async function loadChapterBoard() {
     const context = captureNavigationContext(state);
     try {
-      const el = $("sceneTimeline");
+      // Central board view (#writingViewTimeline) owns #chapterBoard; the
+      // Inspector Checks panel keeps its own #sceneTimeline via loadTimeline().
+      const el = $("chapterBoard");
       if (!state.branch || !state.details || !["chapter", "scene"].includes(state.targetType)) {
         el.innerHTML = '<div class="empty">' + (window.NF_I18N?.t("app.selectChapterOrScene") || "Select a Chapter or Scene.") + "</div>";
         return;
@@ -96,7 +98,7 @@ export function createDetailsFeature(deps) {
         return '<article class="scene-card" data-board-scene="' + esc(s.scene_uid) + '"><div class="topline"><b>Scene ' + esc(s.scene_number) + " · " + esc(s.title) + '</b><span class="pill">' + esc(s.branch_status) + '</span></div><p class="muted">' + esc(s.story_time_anchor || i18n.t("common.timeNotSet")) + '</p><p>POV: ' + esc(s.pov_uid || i18n.t("common.notSpecified")) + " · Location: " + esc(s.location_uid || i18n.t("common.notSpecified")) + "</p><p>" + esc(s.beat_count) + " beats · " + esc(s.note_count) + " notes</p>" + '<p><span class="check-status ' + tone + '">' + esc(check) + '</span></p><button class="secondary" data-board-open="' + esc(s.scene_uid) + '">' + esc(i18n.t("common.openScene")) + "</button></article>";
       }).join("") + "</div>";
       $$("[data-board-open]").forEach(b => b.onclick = () => selectSceneFromBoard(b.dataset.boardOpen));
-    } catch (e) { if (isNavigationContextCurrent(state, context)) $("sceneTimeline").textContent = e.message; }
+    } catch (e) { if (isNavigationContextCurrent(state, context) && $("chapterBoard")) $("chapterBoard").textContent = e.message; }
   }
 
   // Board/timeline navigation goes through the Navigator via a callback

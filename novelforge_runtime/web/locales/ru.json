@@ -122,6 +122,7 @@
     "buildingContextPreview": "Построение предпросмотра контекста…",
     "estimatedTokens": "Оценка токенов:",
     "databaseInference": "База: локальная SQLite · Инференс:",
+    "databaseStatus": "База: локальная SQLite",
     "selectChapterOrScene": "Выберите главу или сцену.",
     "sceneHasNoParentChapter": "У выбранной сцены не указана родительская глава.",
     "selectBranch": "Выберите ветку.",

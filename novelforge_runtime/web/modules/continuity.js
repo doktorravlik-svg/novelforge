@@ -17,11 +17,17 @@ export function createContinuityFeature({ $, $$, api, state, esc, status, i18n, 
     };
   }
 
+  // UID fields get a name-based picker (datalist fed by the continuity
+  // index in mentions.js); other fields stay free text.
+  const UID_LISTS = { character_uid: "uidCharacters", location_uid: "uidLocations", event_id: "uidEvents" };
+
   function continuityRowMarkup(category, item = {}) {
     const def = getDefinitions()[category];
     if (!def) return "";
-    return '<div class="continuity-row split" data-continuity-row="' + category + '">' + def.fields.map(([field, label]) =>
-      '<div><label>' + esc(label) + '</label><input data-field="' + esc(field) + '" value="' + esc(item[field] || "") + '"></div>'
+    return '<div class="continuity-row split" data-continuity-row="' + category + '">' + def.fields.map(([field, label]) => {
+      const list = UID_LISTS[field] ? ' list="' + UID_LISTS[field] + '" autocomplete="off"' : "";
+      return '<div><label>' + esc(label) + '</label><input data-field="' + esc(field) + '"' + list + ' value="' + esc(item[field] || "") + '"></div>';
+    }
     ).join("") + '<button type="button" class="secondary danger" data-continuity-remove>Remove</button></div>';
   }
 

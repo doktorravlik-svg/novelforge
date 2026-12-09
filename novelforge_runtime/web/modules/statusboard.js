@@ -34,17 +34,18 @@ export function createStatusBoardFeature({ $, api, state, esc, status, saveUIPre
       ? (window.NF_I18N?.t("app.koboldCppVersion") || " · KoboldCpp v") + p.version_info.version
       : "";
     $("connection").textContent = (window.NF_I18N?.t("status.adapterReady") || "Adapter ready") + " · " + p.id + " " + (p.ok ? (window.NF_I18N?.t("status.connected") || "connected") : (window.NF_I18N?.t("status.offline") || "offline")) + version;
-    $("connection").className = "status " + (p.ok ? "good" : "bad");
+    // #connection is sr-only by design (visible state lives in the badge);
+    // toggle tone classes instead of replacing className, which would unhide it.
+    $("connection").classList.remove("good", "bad");
+    $("connection").classList.add("status", p.ok ? "good" : "bad");
     renderProviderBadge(!!p.ok, p.id, p.ok ? (window.NF_I18N?.t("app.status.providerOnline") || "Provider online") : (window.NF_I18N?.t("app.status.providerOffline") || "Provider offline"));
     $("diagnosticsOutput").textContent = (h.diagnostics?.events || []).slice(-100).map(x => JSON.stringify(x)).join("\n") || (window.NF_I18N?.t("status.noRuntimeRequests") || "No Runtime requests recorded yet.");
   }
 
-  function renderWorkspaceStatus(h) {
-    const p = h.provider || h.koboldcpp || { id: "unknown" };
-    const local = String(p.id).toLowerCase() === "koboldcpp"
-      ? (window.NF_I18N?.t("forms.koboldCppLocal") || "KoboldCpp local")
-      : "provider " + p.id + " (endpoint locality depends on configuration)";
-    $("workspaceStatus").textContent = (window.NF_I18N?.t("app.databaseInference") || "Database: local SQLite · Inference: ") + local;
+  function renderWorkspaceStatus() {
+    // Footer reports storage only; inference/provider state lives in the
+    // header badge (#providerBadge) + #providerTestStatus, not duplicated here.
+    $("workspaceStatus").textContent = window.NF_I18N?.t("app.databaseStatus") || "Database: local SQLite";
   }
 
   // Both indicators read the same /api/health payload — fetch it once.
@@ -55,7 +56,8 @@ export function createStatusBoardFeature({ $, api, state, esc, status, saveUIPre
       renderWorkspaceStatus(h);
     } catch (e) {
       $("connection").textContent = e.message;
-      $("connection").className = "status bad";
+      $("connection").classList.remove("good");
+      $("connection").classList.add("status", "bad");
       renderProviderBadge(false, "unknown", window.NF_I18N?.t("app.status.providerOffline") || "Provider offline");
       $("workspaceStatus").textContent = "Database: local SQLite · Runtime status unavailable";
     }

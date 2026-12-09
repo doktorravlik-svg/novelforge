@@ -27,6 +27,21 @@ export function handleWorkspaceShortcut(event, actions) {
     return true;
   }
 
+  if (key === "escape") {
+    // Close the Sheet-style popover (and any generic popover/dialog overlay)
+    // and return focus to its trigger instead of leaving focus stranded.
+    const popover = document.querySelector(".popover[open], [popover]:popover-open, dialog[open]");
+    if (popover) {
+      event.preventDefault();
+      const triggerId = popover.id === "editorStylePopover" ? "btnEditorStyle" : null;
+      if (typeof popover.hidePopover === "function" && popover.matches(".popover,[popover]")) popover.hidePopover();
+      else if (typeof popover.close === "function") popover.close();
+      const trigger = triggerId ? document.getElementById(triggerId) : document.querySelector(`[popovertarget="${popover.id}"]`);
+      trigger?.focus?.();
+      return true;
+    }
+  }
+
   if (!mod || event.altKey) return false;
 
   if (key === "k" && !event.shiftKey) {

@@ -17,7 +17,10 @@ export function status(id, msg, bad = false) {
   const el = $(id);
   if (!el) return;
   el.textContent = msg;
-  el.className = "status " + (bad ? "bad" : "good");
+  // Preserve layout classes such as sr-only (hidden #connection) — only the
+  // tone classes are owned here; a full className replace would unhide it.
+  el.classList.remove("good", "bad");
+  el.classList.add("status", bad ? "bad" : "good");
 }
 
 export async function withLock(buttonOrId, fn) {

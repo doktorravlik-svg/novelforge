@@ -260,7 +260,10 @@ main{padding:1.25rem}
    Sheet style needs the sibling selector + !important to take effect. */
 #editor + .an-container .an-editable{background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important;width:100%;max-width:var(--ed-max-w);margin-left:auto;margin-right:auto}
 #editor + .an-container .an-editable p,#editor + .an-container .an-editable div,#editor + .an-container .an-editable li{font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important}
-#editor + .an-container .an-toolbar{background:var(--ed-bar,var(--panel2))}
+#editor + .an-container .an-toolbar{background:var(--ed-bar,var(--panel2));flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:44px;scrollbar-width:none}
+#editor + .an-container .an-toolbar::-webkit-scrollbar{display:none}
+#editor + .an-container .an-toolbar button,#editor + .an-container .an-toolbar .an-btn{color:var(--text);flex:0 0 auto}
+#editor + .an-container .an-toolbar svg{color:var(--text);fill:currentColor;stroke:currentColor}
 
 main.workspace-grid{padding:.75rem}
 
@@ -361,3 +364,25 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
 @media(prefers-reduced-motion:reduce){.provider-badge,.pane-restore{transition:none}}
 @media(prefers-contrast:more){.provider-badge,.check-status{border-width:2px}}
 .autumnnote-toolbar optgroup label::before{content:none}
+
+/* 2026-12-09 audit follow-up: editor fills free height, dark fields,
+   compact candidate actions, quiet refresh buttons. */
+#writingViewEditor{display:flex;flex-direction:column}
+#writingViewEditor > .split{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#writingViewEditor .autumnnote-editor{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#writingViewEditor .an-container{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#writingViewEditor .an-editable{flex:1 1 auto;min-height:0;overflow-y:auto}
+#panelScene input,#panelScene select,#panelScene textarea,
+#panelAgents input,#panelAgents select,#panelAgents textarea,
+#panelChecks input,#panelChecks select,#panelChecks textarea,
+#panelGenerate input,#panelGenerate select,#panelGenerate textarea{background:var(--panel2);border:1px solid var(--field-line,var(--line));color:var(--text)}
+#prompt,#agentPrompt{min-height:96px;resize:vertical}
+.hierarchy-node{cursor:pointer}
+.hierarchy-node:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.draft .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.draft .actions .primary{flex:0 0 auto}
+.draft .actions .secondary{flex:1 1 auto}
+.icon-btn.quiet{opacity:.65}
+.icon-btn.quiet:hover{opacity:1}
+#refreshBoard,#loadDetails,#refreshAgentReports,#refreshTimeline{opacity:.65}
+#refreshBoard:hover,#loadDetails:hover,#refreshAgentReports:hover,#refreshTimeline:hover{opacity:1}

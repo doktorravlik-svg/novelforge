@@ -122,6 +122,7 @@
     "buildingContextPreview": "Building context preview…",
     "estimatedTokens": "Estimated tokens:",
     "databaseInference": "Database: local SQLite · Inference:",
+    "databaseStatus": "Datenbank: lokales SQLite",
     "selectChapterOrScene": "Select a Chapter or Scene.",
     "sceneHasNoParentChapter": "This scene has no parent chapter.",
     "selectBranch": "Select a branch.",

@@ -9,6 +9,23 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
   let mentionEnd = -1;
   let blurTimer = null;
 
+  // Name-based pickers for continuity UID fields: datalists fed from the
+  // already-loaded continuity index (no extra fetch on field focus).
+  function syncUidDatalists() {
+    const byKind = { characters: [], locations: [], events: [] };
+    for (const item of mentionItems) {
+      if (byKind[item.kind]) byKind[item.kind].push(item);
+    }
+    const fill = (id, items) => {
+      const list = $(id);
+      if (!list) return;
+      list.innerHTML = items.map(x => '<option value="' + esc(x.id) + '">' + esc(x.label || x.id) + '</option>').join("");
+    };
+    fill("uidCharacters", byKind.characters);
+    fill("uidLocations", byKind.locations);
+    fill("uidEvents", byKind.events);
+  }
+
   function hideMentionMenu() {
     const menu = $("mentionMenu");
     if (menu) { menu.hidden = true; menu.innerHTML = ""; }
@@ -35,10 +52,12 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
         }
       }
       entities.refresh(mentionItems);
+      syncUidDatalists();
     } catch (e) {
       if (isNavigationContextCurrent(state, context)) {
         mentionItems = [];
         entities.refresh([]);
+        syncUidDatalists();
         // Don't surface a background index-load failure in #detailsStatus unless the
         // user is actually working in the details panel (avoids a stale error
         // clobbering/being clobbered on branch switch). Log for diagnostics.
@@ -123,5 +142,5 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     });
   }
 
-  return { bind, loadContinuityIndex, hideMentionMenu, getItems: () => mentionItems, refresh: loadContinuityIndex };
+  return { bind, loadContinuityIndex, hideMentionMenu, getItems: () => mentionItems, syncUidDatalists, refresh: loadContinuityIndex };
 }

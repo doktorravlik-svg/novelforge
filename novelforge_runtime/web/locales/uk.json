@@ -122,6 +122,7 @@
     "buildingContextPreview": "Побудова прев'ю контексту…",
     "estimatedTokens": "Оцінені токени:",
     "databaseInference": "База даних: локальний SQLite · Інференс:",
+    "databaseStatus": "База даних: локальний SQLite",
     "selectChapterOrScene": "Оберіть главу або сцену.",
     "sceneHasNoParentChapter": "У вибраної сцени не вказана батьківська глава.",
     "selectBranch": "Оберіть гілку.",

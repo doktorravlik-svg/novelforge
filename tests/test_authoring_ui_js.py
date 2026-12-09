@@ -86,7 +86,7 @@ assert "uiState.activeRequestUid" in scripts[0] and "uiState.activePipelineReque
 assert all(x in scripts[4] for x in ("branch: null", "targetType: \"freeform\"", "activeRequestUid: null", "activeRoleRequestUid: null", "activePipelineRequestUid: null", "pipelineCancelRequested: false")), "Navigation and request lifecycle state must be centralized"
 assert "let branch=" not in scripts[0] and "let activePipelineRequestUid=" not in scripts[0], "Navigation and pipeline request state must not remain as local scalar declarations"
 assert 'id="themeSelect"' in html and all(x in html for x in ('value="obsidian"', 'value="paper"', 'value="sepia"')), "Three writing themes must be available"
-assert 'id="workspaceStatus"' in html and "endpoint locality depends on configuration" in html, "Status bar must distinguish local storage from provider locality"
+assert 'id="workspaceStatus"' in html and "app.databaseStatus" in scripts[18] and "endpoint locality depends on configuration" not in scripts[18], "Footer status bar must report storage only; provider locality lives in the header badge, not duplicated here"
 assert 'id="branchSelector"' in html and "async function loadBranches" in html, "Project Navigator must expose the active branch selector"
 assert 'id="editorWordCount"' in html and "updateEditorWordCount" in html, "Writing Surface must show the current editor buffer word count"
 assert "editorInstance.getMarkdown()" in scripts[0] and 'editorInstance.setMarkdown(markdown||"")' in scripts[0], "WYSIWYG editor must preserve the Adapter Markdown content contract"
@@ -174,7 +174,7 @@ assert ".draft .topline b{flex:1 1 100%;margin-right:0}" in css and "#panelScene
 assert "header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}" in css, "Header Test button must keep a filled button background in every theme"
 # Step 2 (index.html): compact refresh icons, synced language list, Checks accordions, scene-details fieldset.
 for button_id in ("refreshBoard", "refreshTimeline", "refreshCanon", "refreshAgentReports", "loadDetails"):
-    assert 'class="secondary icon-btn" id="' + button_id + '"' in html, "Refresh buttons must be 28px icon buttons: #" + button_id
+    assert 'class="secondary icon-btn' in html.split('id="' + button_id + '"')[0][-40:], "Refresh buttons must be 28px icon buttons: #" + button_id
 assert 'id="refreshBoard" aria-label="Refresh"' in html and 'data-i18n-title="app.writingViews.timeline.refresh"' in html, "Compact refresh buttons need localized accessible names instead of text"
 lang_options = html.split('<select id="langSelect"', 1)[1].split("</select>", 1)[0]
 for code, label in (("ja", "日本語 (EN)"), ("ko", "한국어 (EN)"), ("zh", "中文 (EN)"), ("de", "Deutsch (EN)"), ("fr", "Français (EN)")):
@@ -229,7 +229,7 @@ assert "#inspectorPane{container-type:inline-size}" in css and "@container (max-
 assert "button:disabled{opacity:.62;cursor:not-allowed}" in css, "Disabled buttons must stay legible at opacity .62"
 assert "overflow-wrap:break-word" in css and "hyphens:auto" in css and "word-break:keep-all" in css, "Inspector tab labels must hyphenate instead of splitting words arbitrarily"
 assert ".icon-btn{width:28px" in css and ".nav-pane .topline h2{font-size:.875rem" in css, "Navigator refresh controls must be compact 28px icons and section titles must fit one line"
-assert 'class="secondary icon-btn" id="refresh"' in html and 'data-i18n-title="navigator.branches.refresh"' in html, "Navigator refresh buttons must keep accessible localized names while rendering compact icons"
+assert 'class="secondary icon-btn quiet" id="refresh"' in html and 'data-i18n-title="navigator.branches.refresh"' in html, "Navigator refresh buttons must keep accessible localized names while rendering compact icons"
 assert 'id="toggleNavigator" aria-expanded="true"' in html and 'id="toggleInspector" aria-expanded="true"' in html and 'id="btnEditorStyle" class="secondary icon-btn"' in html, "Pane toggles and Sheet style must be compact icon buttons with accessible names"
 assert ".an-mention" in css and "--mention-underline" in css and ".zen-mode .an-mention" in css, "Entity mentions must use a dotted underline hidden in Zen/print (Phase 2)"
 assert "h1{font-size:1.25rem}" in css and "input,select,textarea,button{padding:.5625rem .625rem}" in css, "Chrome typography/spacing must use rem units (Phase 2)"
@@ -247,7 +247,7 @@ assert 'id="restoreNavigator"' in html and 'id="restoreInspector"' in html and "
 assert 'function syncPaneToggleButtons()' in scripts[0] and '$("restoreNavigator").onclick' in scripts[0] and '$("restoreInspector").onclick' in scripts[0] and 'syncPaneToggleButtons();' in scripts[0], "Restore buttons must be wired and the toggle state must re-sync after UI prefs load"
 assert "main.workspace-grid.nav-collapsed .pane-restore-left{display:flex}" in css and "main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}" in css and ".pane-restore[hidden]{display:none!important}" in css, "Restore buttons must show only for the matching collapsed pane and never while hidden"
 # Block 2: document cards with quiet copy-ID and hierarchy add-node hints.
-assert "doc-card" in scripts[5] and 'data-copy-doc="' in scripts[5] and "navigator.copyId" in scripts[5] and "navigator.copiedId" in scripts[5] and "navigator.freeformBadge" in scripts[5] and "ev.stopPropagation()" in scripts[5], "Freeform documents must render as cards with a quiet copy-ID button that does not reselect the document"
+assert "doc-card" in scripts[5] and 'data-copy-doc="' in scripts[5] and "navigator.copyId" in scripts[5] and "navigator.copiedId" in scripts[5] and "navigator.freeformBadge" not in scripts[5] and "ev.stopPropagation()" in scripts[5], "Freeform documents must render as cards with a quiet copy-ID button that does not reselect the document (no per-card Freeform badge — the section heading already says it)"
 assert "navigator.addNodeHint" in scripts[5] and "icon-btn" in scripts[5], "Hierarchy add-node controls must be quiet icon buttons with a localized hint"
 assert ".doc-card .doc-copy{" in css and ".doc-card .doc-status{" in css, "Document cards must keep the title/status on one quiet line"
 # Block 3: candidate editor revision row, clamped previews and explicit Diff states.
@@ -263,6 +263,15 @@ assert 'class="toolbar scene-save-row"' in html and ".scene-save-row{display:gri
 assert 'id="editReason" placeholder="manual author revision" data-i18n="editor.revisionReasonPlaceholder"' in html, "Revision reason placeholder must be localized (manual author revision) via data-i18n"
 # Block 3 (continued): saving must reset the field, not write a literal English reason back.
 assert '$("editReason").value = "";' in scripts[6], "After save the reason field must reset to empty so the localized placeholder shows"
+# 2026-12-09 audit follow-up: status sr-only preservation, chapter board target,
+# hierarchy node clicks, datalist UID pickers, editor fill, quiet refresh, footer.
+assert 'el.classList.remove("good", "bad")' in scripts[3], "status() must not overwrite sr-only layout class on #connection"
+assert '$("chapterBoard")' in scripts[17] and 'id="chapterBoard"' in html, "loadChapterBoard must render into the central #chapterBoard, not the Inspector #sceneTimeline"
+assert 'data-node-target="' in scripts[5] and "hierarchy-node" in scripts[5], "Hierarchy nodes must be clickable/openable as a whole, not only via the Open button"
+assert 'uidCharacters' in scripts[12] and 'uidCharacters' in scripts[16] and 'id="uidCharacters"' in html and 'id="uidLocations"' in html and 'id="uidEvents"' in html, "Continuity UID fields must offer name-based datalist pickers fed by the continuity index"
+assert "#writingViewEditor .an-editable{flex:1 1 auto" in css and "#prompt,#agentPrompt{min-height:96px" in css, "Editor must fill free height and prompt textareas must stay resizable with a minimum height"
+assert "quiet" in html and ("#refreshBoard,#loadDetails" in css), "Secondary refresh buttons must render quietly"
+assert "app.databaseStatus" in scripts[18] and '"databaseStatus"' in (ROOT / "novelforge_runtime" / "web" / "locales" / "en.json").read_text(encoding="utf-8"), "Footer workspace status must report storage only, not duplicated inference state"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)
