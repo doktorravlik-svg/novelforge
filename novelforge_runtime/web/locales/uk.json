@@ -68,7 +68,9 @@
       "collapseNavigator": "Згорнути навігатор",
       "collapseInspector": "Згорнути інспектор",
       "expandNavigator": "Показати навігатор",
-      "expandInspector": "Показати інспектор"
+      "expandInspector": "Показати інспектор",
+      "zenTitle": "Zen-режим (Esc — вихід)",
+      "searchIconTitle": "Пошук (Ctrl+K)"
     },
     "writingViews": {
       "tabs": {

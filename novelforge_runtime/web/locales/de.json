@@ -68,7 +68,9 @@
       "collapseNavigator": "Navigator einklappen",
       "collapseInspector": "Inspektor einklappen",
       "expandNavigator": "Navigator anzeigen",
-      "expandInspector": "Inspektor anzeigen"
+      "expandInspector": "Inspektor anzeigen",
+      "zenTitle": "Zen-Modus (Esc zum Verlassen)",
+      "searchIconTitle": "Suche (Ctrl+K)"
     },
     "writingViews": {
       "tabs": {

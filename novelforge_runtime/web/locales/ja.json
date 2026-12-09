@@ -68,7 +68,9 @@
       "collapseNavigator": "Navigator を折り畳む",
       "collapseInspector": "Inspector を折り畳む",
       "expandNavigator": "Navigator を表示",
-      "expandInspector": "Inspector を表示"
+      "expandInspector": "Inspector を表示",
+      "zenTitle": "Zenモード（Escで終了）",
+      "searchIconTitle": "検索（Ctrl+K）"
     },
     "writingViews": {
       "tabs": {

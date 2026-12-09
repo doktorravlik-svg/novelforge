@@ -68,7 +68,9 @@
       "collapseNavigator": "折叠导航器",
       "collapseInspector": "折叠检查器",
       "expandNavigator": "显示导航器",
-      "expandInspector": "显示检查器"
+      "expandInspector": "显示检查器",
+      "zenTitle": "Zen 模式（按 Esc 退出）",
+      "searchIconTitle": "搜索（Ctrl+K）"
     },
     "writingViews": {
       "tabs": {

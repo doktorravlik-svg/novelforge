@@ -68,7 +68,9 @@
       "collapseNavigator": "Navigator 접기",
       "collapseInspector": "Inspector 접기",
       "expandNavigator": "Navigator 표시",
-      "expandInspector": "Inspector 표시"
+      "expandInspector": "Inspector 표시",
+      "zenTitle": "Zen 모드 (Esc로 종료)",
+      "searchIconTitle": "검색 (Ctrl+K)"
     },
     "writingViews": {
       "tabs": {

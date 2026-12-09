@@ -301,6 +301,12 @@ assert "main.workspace-grid.zen-mode .pane-restore{display:none!important}" in c
 assert "#writingPane>.pane-restore{position:static" in css and "#writingPane>.pane-restore[hidden]{display:none!important}" in css, "Restore arrows must stay in-flow at the pane edges, not absolutely positioned over the breadcrumb"
 assert ".writing-toolbar{flex-wrap:nowrap" in css and ".workspace-controls{flex-wrap:nowrap" in css and ".workspace-controls .search-trigger{min-width:0" in css, "Writing toolbar controls must stay on one row beside the title"
 assert "#editor + .an-container .an-toolbar .an-select{font-size:.875rem;height:1.875rem" in css, "AutumnNote selects must match the 30px icon-button row height instead of towering over it"
+# 2026-12-10 layout follow-up 5: natural AutumnNote toolbar (vendor sizes,
+# wrap by whole groups), accent restore chips overlaying the top row when a
+# pane is collapsed, 28px icon workspace controls with mini-icon selects.
+assert "#editor + .an-container .an-toolbar .an-btn-group{flex:none;flex-wrap:nowrap" in css and "#editor + .an-container .an-toolbar .an-select{flex:none;font-size:12px;height:30px" in css, "AutumnNote toolbar must keep natural vendor sizing and wrap by group instead of shrinking controls"
+assert "main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left{position:absolute" in css and "main.workspace-grid.nav-collapsed .writing-toolbar{margin-left:30px}" in css and "color-mix(in srgb,var(--accent) 16%,var(--panel))" in css, "Collapsed-pane restore chips must overlay the top row in line with the shifted writing toolbar"
+assert ".ctrl-select{" in css and ".workspace-controls .icon-btn{width:28px" in css and 'class="ctrl-select-icon"' in html and ">⛶<" in html and "app.workspaceControls.zenTitle" in html and "app.workspaceControls.searchIconTitle" in html, "Zen/Search must be 28px icon buttons and language/theme selects carry left mini-icons"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)

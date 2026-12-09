@@ -68,7 +68,9 @@
         "shortcutMac": "⌘K",
         "title": "Search manuscript and commands ({shortcut})"
       },
-      "status": "Candidate-first authoring"
+      "status": "Candidate-first authoring",
+      "zenTitle": "Zen mode (Esc to exit)",
+      "searchIconTitle": "Search (Ctrl+K)"
     },
     "writingViews": {
       "tabs": {
@@ -308,7 +310,7 @@
           "title": "Agent Pipelines",
           "subtitle": "Sequential · explicit",
           "preset": "Pipeline preset",
-        "hint": "Sequential explicit pipeline: roles run in order and results surface in the progress list.",
+          "hint": "Sequential explicit pipeline: roles run in order and results surface in the progress list.",
           "scene": "Scene turnkey · Planner → Writer → Continuity Editor",
           "review": "Deep review · Line Editor → Reader",
           "run": "Run pipeline",

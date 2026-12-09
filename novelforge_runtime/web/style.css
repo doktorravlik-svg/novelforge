@@ -603,3 +603,34 @@ main.workspace-grid.zen-mode .pane-restore{display:none!important}
 #editor + .an-container .an-toolbar .an-select{font-size:.875rem;height:1.875rem;min-height:1.875rem;padding:2px 6px}
 #editor + .an-container .an-toolbar .an-btn-group{align-items:center}
 
+/* 2026-12-10 layout follow-up 5.
+   1) AutumnNote toolbar returns to natural vendor sizing (30px buttons /
+      12px selects) with wrap-by-group instead of the forced shrink; the
+      line-height select stays a touch narrower. The toolbar font-size reset
+      below only restores inheritance for any custom groups - vendor sizes win.
+   2) Writing-pane restore arrows become small accent-highlighted chips that
+      overlay the top row when their pane is collapsed; the writing toolbar
+      shifts 30px so the title sits in line with the arrow chip.
+   3) Top-right controls: Zen/Search are square 28px icon buttons, language /
+      theme selects get a left mini-icon and shrink to ~80px. */
+#editor + .an-container .an-toolbar{font-size:inherit}
+#editor + .an-container .an-toolbar .an-btn,
+#editor + .an-container .an-toolbar button{width:auto;height:auto;min-width:30px;min-height:30px}
+#editor + .an-container .an-toolbar .an-select{flex:none;font-size:12px;height:30px;min-height:30px;padding:0 24px 0 8px}
+#editor + .an-container .an-toolbar .an-select-narrow,#editor + .an-container .an-toolbar .an-select-style{flex:none;min-width:4em;max-width:11em}
+#editor + .an-container .an-toolbar .an-btn-group{flex:none;flex-wrap:nowrap;min-width:0;max-width:100%}
+#writingPane>.pane-restore{width:22px;height:24px;min-width:22px;min-height:24px;font-size:13px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent)}
+#writingPane>.pane-restore:hover{background:color-mix(in srgb,var(--accent) 28%,var(--panel))}
+main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left{position:absolute;left:4px;top:4px}
+main.workspace-grid.inspector-collapsed #writingPane>.pane-restore-right{position:absolute;right:4px;top:4px}
+main.workspace-grid.nav-collapsed .writing-toolbar{margin-left:30px}
+main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
+.workspace-controls .icon-btn{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;font-size:15px}
+.workspace-controls .search-trigger{min-width:28px}
+.ctrl-select{position:relative;display:inline-flex;align-items:center;min-width:0}
+.ctrl-select-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;line-height:1;pointer-events:none}
+.workspace-controls .ctrl-select select{padding-left:26px;width:5rem;max-width:5rem;min-width:0;text-overflow:ellipsis}
+@media(max-width:560px){
+  #editor + .an-container .an-toolbar .an-btn-group{flex-wrap:wrap;max-width:100%}
+}
+

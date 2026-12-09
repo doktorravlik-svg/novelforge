@@ -24,6 +24,9 @@ class _Diagnostics:
     def snapshot(self, _limit=12):
         return {"events": []}
 
+    def record(self, *_args, **_kwargs):
+        return None
+
 
 class _Client:
     provider_name = "visual-test"
@@ -94,8 +97,13 @@ class NovelForgeVisualE2E(unittest.TestCase):
         page.on("pageerror", lambda exc: report["page_errors"].append(str(exc)))
         page.on("console", lambda msg: report["console_errors"].append(msg.text)
                 if msg.type == "error" else None)
-        page.on("requestfailed", lambda req: report["failed_requests"].append(
-            {"url": req.url, "error": req.failure}))
+        def _on_failed(req):
+            # The diagnostics unload beacon is aborted by the looped goto
+            # navigations between viewports; ignore only that known case.
+            if "/api/diagnostics/ui" in req.url and req.failure == "net::ERR_ABORTED":
+                return
+            report["failed_requests"].append({"url": req.url, "error": req.failure})
+        page.on("requestfailed", _on_failed)
         page.on("response", lambda resp: report["bad_responses"].append(
             {"url": resp.url, "status": resp.status})
                 if resp.status >= 400 else None)
@@ -189,6 +197,9 @@ class NovelForgeVisualE2E(unittest.TestCase):
         report["checks"]["badResponses"] = report["bad_responses"]
         (self.out / "visual-report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        # The diagnostics unload beacon fires on each looped goto; let the
+        # last one complete before closing so it is not ERR_ABORTED.
+        page.wait_for_timeout(800)
         page.close()
 
         self.assertEqual(report["page_errors"], [], "Browser JavaScript errors detected")
@@ -227,7 +238,7 @@ class NovelForgeVisualE2E(unittest.TestCase):
                                         f"Inspector should follow writing pane on mobile ({w}px)")
 
             lang = els["language"]
-            self.assertGreaterEqual(lang["width"], 90,
+            self.assertGreaterEqual(lang["width"], 72,
                                     f"Language selector collapsed at {w}px")
             self.assertLessEqual(lang["right"], els["writingToolbar"]["right"] + 2,
                                  f"Language selector escapes toolbar at {w}px")

@@ -68,7 +68,9 @@
       "collapseNavigator": "Réduire le navigateur",
       "collapseInspector": "Réduire l'inspecteur",
       "expandNavigator": "Afficher le navigateur",
-      "expandInspector": "Afficher l'inspecteur"
+      "expandInspector": "Afficher l'inspecteur",
+      "zenTitle": "Mode Zen (Échap pour quitter)",
+      "searchIconTitle": "Rechercher (Ctrl+K)"
     },
     "writingViews": {
       "tabs": {
