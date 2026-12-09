@@ -260,6 +260,10 @@ assert 'id="reportCompareSection"' in html and "inspector.agents.reports.compare
 assert '"is-dimmed"' in scripts[7] and '$("reportCompareSection")?.classList.toggle("is-dimmed", dim)' in scripts[7] and ".report-compare-section.is-dimmed{" in css, "Report compare section must dim and disable its controls until two reports exist"
 assert 'class="check-status ' in scripts[17] and "check-warn" in scripts[17] and "check-good" in scripts[17] and "check-neutral" in scripts[17], "Chapter-board scene checks must render as status chips, not bare warning/good/neutral classes"
 assert 'class="toolbar scene-save-row"' in html and ".scene-save-row{display:grid" in css, "Scene details save row must stretch to the full panel width with the status pinned right"
+assert ".scene-save-row .field-grow{" in css and "display:flex;flex-wrap:wrap" in css, "Scene details save actions must wrap instead of overlapping the structural-metadata hint"
+assert ".revision-row{flex-wrap:wrap" in css and ".revision-row .parent-as-helper" in css and "overflow-wrap:anywhere" in css, "Revision parent label must wrap in narrow central panes"
+assert "#writingViewEditor .an-toolbar{" in css and "max-height:none" in css and "flex-wrap:wrap" in css, "AutumnNote toolbar controls must wrap instead of being squeezed into a clipped 44px row"
+assert ".writing-pane{min-width:0;overflow-x:clip}" in css and "#langSelect{flex:0 1 8.5rem}" in css, "Writing toolbar language selector must fit the central column without horizontal overflow"
 assert 'id="editReason" placeholder="manual author revision" data-i18n="editor.revisionReasonPlaceholder"' in html, "Revision reason placeholder must be localized (manual author revision) via data-i18n"
 # Block 3 (continued): saving must reset the field, not write a literal English reason back.
 assert '$("editReason").value = "";' in scripts[6], "After save the reason field must reset to empty so the localized placeholder shows"
