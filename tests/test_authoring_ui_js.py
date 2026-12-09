@@ -276,6 +276,13 @@ assert 'uidCharacters' in scripts[12] and 'uidCharacters' in scripts[16] and 'id
 assert "#writingViewEditor .an-editable{flex:1 1 auto" in css and "#prompt,#agentPrompt{min-height:96px" in css, "Editor must fill free height and prompt textareas must stay resizable with a minimum height"
 assert "quiet" in html and ("#refreshBoard,#loadDetails" in css), "Secondary refresh buttons must render quietly"
 assert "app.databaseStatus" in scripts[18] and '"databaseStatus"' in (ROOT / "novelforge_runtime" / "web" / "locales" / "en.json").read_text(encoding="utf-8"), "Footer workspace status must report storage only, not duplicated inference state"
+# 2026-12-09 layout proportion follow-up: popover diagnostics, full-height
+# editor chain, proportional clamp() panes, sticky/large pane toggles.
+assert ".header-diagnostics[open]>pre{" in css and "position:absolute" in css and "width:min(520px" in css and "max-height:46vh" in css, "Open Runtime diagnostics must render as an anchored popover inside max-height, not grow the header"
+assert ".writing-pane{display:flex;flex-direction:column}" in css and "#writingViewEditor>.panel{display:flex" in css and "#editor.autumnnote-editor{flex:1 1 auto" in css and "#editor + .an-container .an-editable{flex:1 1 auto" in css and "min-height:45vh" in css, "Editor chain must stretch: writing pane -> candidate panel -> #editor host -> sibling .an-container -> .an-editable"
+assert "clamp(250px,19vw,340px)" in css and "clamp(310px,24vw,440px)" in css, "Side panes must declare clamp() fallbacks so the grid breathes proportionally at zoom-out and wide viewports"
+assert ".nav-pane>.panel:first-child{" in css and "position:sticky" in css and css.count("position:sticky") >= 2, "Navigator collapse header and Inspector heading must stick while their panes scroll"
+assert "#toggleNavigator,#toggleInspector{" in css and "width:2rem" in css and "font-size:15px" in css and "font-weight:700" in css, "Both pane-collapse buttons must be 32px targets with a larger glyph"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)
@@ -334,6 +341,9 @@ assert.equal(defaults.runtimeProfile, "stable");
 assert.equal(normalizeUIPreferences({runtimeProfile: "creative"}).runtimeProfile, "creative");
 assert.equal(defaults.navWidth, 260);
 assert.equal(defaults.inspectorWidth, 360);
+assert.equal(defaults.widthsCustomized, false);
+assert.equal(normalizeUIPreferences({widthsCustomized: true}).widthsCustomized, true);
+assert.equal(normalizeUIPreferences({widthsCustomized: "yes"}).widthsCustomized, false);
 const bounded = normalizeUIPreferences({navWidth: 999, inspectorWidth: 1, theme: "bad", tab: "bad", writingView: "bad"});
 assert.equal(bounded.navWidth, 400);
 assert.equal(bounded.inspectorWidth, 280);

@@ -468,3 +468,58 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
   .workspace-status{flex-wrap:wrap}
 }
 
+/* 2026-12-09 layout proportion follow-up.
+   1) Open Runtime diagnostics as an anchored popover so the header height
+      never grows; 2) editor flex chain reaches the real .panel card and the
+      #editor host (AutumnNote inserts .an-container as its sibling);
+   3) side panes get viewport-proportional widths via clamp() until the
+      user drags a resize handle (then the inline px width wins);
+   4) navigator collapse stays visible on a sticky header and both collapse
+      buttons are 32px targets. */
+.header-diagnostics{position:relative}
+.header-diagnostics[open]{padding-bottom:10px}
+.header-diagnostics[open]>pre{
+  position:absolute;top:calc(100% + 8px);right:0;z-index:120;
+  width:min(520px,calc(100vw - 32px));max-height:46vh;overflow:auto;
+  margin:0;padding:10px 12px;border:1px solid var(--field-line,var(--line));
+  border-radius:8px;background:var(--panel2);color:var(--text);
+  box-shadow:0 12px 32px rgb(0 0 0 / .35);font-size:11px;
+  white-space:pre-wrap;overflow-wrap:anywhere
+}
+.header-diagnostics[open]>summary{border-bottom:0;margin-bottom:0}
+@media(pointer:coarse){
+  #toggleNavigator,#toggleInspector,.pane-restore{width:44px;min-width:44px;height:44px;min-height:44px}
+}
+@media(max-width:760px){
+  .header-diagnostics[open]>pre{right:auto;left:0}
+}
+.writing-pane{display:flex;flex-direction:column}
+.writing-pane>.writing-view-tabs{flex:none}
+#writingViewEditor{flex:1 1 auto;min-height:0}
+#writingViewEditor>.panel{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#writingViewEditor>.panel>.topline{flex:none}
+#editor.autumnnote-editor{flex:1 1 auto;min-height:45vh;display:flex;flex-direction:column}
+#editor + .an-container{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#editor + .an-container .an-editable{flex:1 1 auto;min-height:45vh;overflow-y:auto}
+#writingViewEditor .revision-row{flex:none;margin-top:auto}
+@media(min-width:1181px){
+main.workspace-grid{grid-template-columns:var(--nav-width,clamp(250px,19vw,340px)) 6px minmax(420px,1fr) 6px var(--inspector-width,clamp(310px,24vw,440px))}
+main.workspace-grid.nav-collapsed{grid-template-columns:0 0 minmax(0,1fr) 6px var(--inspector-width,clamp(310px,24vw,440px))!important}
+main.workspace-grid.inspector-collapsed{grid-template-columns:var(--nav-width,clamp(250px,19vw,340px)) 6px minmax(0,1fr) 0 0!important}
+}
+.nav-pane>.panel:first-child{
+  position:sticky;top:-12px;z-index:10;background:var(--panel);
+  padding-top:12px;margin-bottom:0;border-bottom:0;border-radius:12px 12px 0 0
+}
+.inspector-heading{
+  position:sticky;top:-12px;z-index:10;background:var(--panel);
+  padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--line)
+}
+#toggleNavigator,#toggleInspector{
+  width:2rem;min-width:2rem;height:2rem;min-height:2rem;
+  font-size:15px;font-weight:700;line-height:1
+}
+.pane-restore{width:2rem;min-width:2rem;height:2.75rem;min-height:2.75rem;font-size:15px;font-weight:700}
+
+
+

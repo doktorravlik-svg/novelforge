@@ -2,13 +2,23 @@
 export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, writeUIPreferences }) {
   function applyPaneWidths() {
     const w = $("workspace");
-    w.style.setProperty("--nav-width", state.navWidth + "px");
-    w.style.setProperty("--inspector-width", state.inspectorWidth + "px");
-    $("navResize").setAttribute("aria-valuenow", String(state.navWidth));
-    $("inspectorResize").setAttribute("aria-valuenow", String(state.inspectorWidth));
+    // Proportional layout: before the user drags a handle, side panes breathe
+    // with the viewport via clamp() in style.css. applyPaneWidths() runs on
+    // load with the persisted defaults, so clear any inline px width until
+    // resizePane() records an explicit user width.
+    if (!state.widthsCustomized) {
+      w.style.removeProperty("--nav-width");
+      w.style.removeProperty("--inspector-width");
+    } else {
+      w.style.setProperty("--nav-width", state.navWidth + "px");
+      w.style.setProperty("--inspector-width", state.inspectorWidth + "px");
+    }
+    $("navResize").setAttribute("aria-valuenow", state.widthsCustomized ? String(state.navWidth) : "auto");
+    $("inspectorResize").setAttribute("aria-valuenow", state.widthsCustomized ? String(state.inspectorWidth) : "auto");
   }
 
   function resizePane(which, value) {
+    state.widthsCustomized = true;
     if (which === "nav") state.navWidth = Math.max(200, Math.min(400, value));
     else state.inspectorWidth = Math.max(280, Math.min(480, value));
     applyPaneWidths();
@@ -44,6 +54,7 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
         tab: state.inspectorTab,
         navWidth: state.navWidth,
         inspectorWidth: state.inspectorWidth,
+        widthsCustomized: state.widthsCustomized === true,
         branchUid: state.branch || null,
         targetType: state.targetType || null,
         targetUid: state.targetUid || null,
@@ -60,6 +71,7 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
     state.runtimeProfile = p.runtimeProfile;
     state.navWidth = p.navWidth;
     state.inspectorWidth = p.inspectorWidth;
+    state.widthsCustomized = p.widthsCustomized === true;
     applyPaneWidths();
     const w = $("workspace");
     w.classList.toggle("nav-collapsed", p.nav);
