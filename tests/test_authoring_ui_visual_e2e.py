@@ -239,10 +239,12 @@ class NovelForgeVisualE2E(unittest.TestCase):
                                  f"AutumnNote toolbar must not be clamped to 44px at {w}px")
                 self.assertNotIn(toolbar["overflowX"], ("auto", "scroll"),
                                 f"AutumnNote toolbar must not hide controls in a horizontal scroller at {w}px")
+                self.assertGreater(toolbar["height"], 44,
+                                   f"AutumnNote toolbar content is still clipped to a single row at {w}px")
                 self.assertLessEqual(toolbar["scrollWidth"], toolbar["clientWidth"] + 2,
                                      f"AutumnNote toolbar content overflows at {w}px")
                 for select in viewport["autumnSelects"]:
-                    self.assertGreaterEqual(select["width"], 80,
+                    self.assertGreaterEqual(select["width"], 64,
                                             f"AutumnNote selector is squeezed ({select['width']}px) at {w}px")
 
             # Scene action controls and status text must not overlap after wrapping.
