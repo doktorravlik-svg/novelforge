@@ -72,7 +72,7 @@ export function createI18n(deps) {
       if (!Number.isFinite(value) || value <= 0) return "";
       date = new Date(value < 1e11 ? value * 1000 : value);
     }
-    if (!date && typeof value === "string" && /^\\d{10,13}$/.test(value.trim())) {
+    if (!date && typeof value === "string" && /^\d{10,13}$/.test(value.trim())) {
       const epoch = Number(value.trim());
       if (epoch <= 0) return "";
       date = new Date(epoch < 1e11 ? epoch * 1000 : epoch);
