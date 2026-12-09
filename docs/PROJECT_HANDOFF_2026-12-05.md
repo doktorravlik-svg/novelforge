@@ -464,3 +464,47 @@ Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
 - `common.error` already existed in all locales without a colon («Error»/«Ошибка»/«Помилка»), so the label values are unchanged; `modules/canon.js` now appends `": "` itself (stripping any trailing colon/whitespace first), fixing the glued «ОшибкаInvalid server response» output.
 - Key counts after the fix: en = ru = uk = 573 (exact key-set parity, verified by flattening all three JSONs).
 - Verification: `python tests/test_ui_i18n.py` — 5/5 OK; `node --check` on `modules/agents.js` and `modules/canon.js` — OK.
+
+
+---
+
+## 2026-12-09 — latest repository sync and responsive UI/date fixes
+
+### Repository state reviewed
+
+- PR #3 remains open, base `main`, not merged.
+- Reviewed current PR head before edits: `7f6ee9ad99f8095ba1d553c70ae9d59f2304c165`.
+- CI at that head: Push #2003 SUCCESS and PR #2004 SUCCESS.
+- Current source files are `novelforge_runtime/web/index.html` and `novelforge_runtime/web/style.css`; the user-facing names `index_2.html` / `style_2.css` are not the active paths in this repository.
+
+### Confirmed causes
+
+1. Writing toolbar overflow: the central writing pane and workspace controls had no sufficiently defensive width constraints at narrow pane sizes.
+2. Revision parent label: `.revision-row{flex-wrap:nowrap}` plus `white-space:nowrap` on `.parent-as-helper` prevented the helper from wrapping.
+3. AutumnNote toolbar: the app override explicitly set `flex-wrap:nowrap; max-height:44px; overflow-x:auto`, defeating upstream wrapping and squeezing its selects. The vendor CSS itself allows wrapping; do not patch vendor files for this app-level override.
+4. Scene save buttons: `.scene-save-row .field-grow` only had `min-width:0`; the three buttons were not laid out as a wrapping flex group.
+5. Freeform date: Adapter `now_ts()` returns Unix seconds (`int(time.time())`), but browser `Date(number)` expects milliseconds. Thus a valid 2025 timestamp is interpreted as a date in January 1970 (e.g. seconds as milliseconds). Legacy zero is an unset sentinel and should display no date.
+
+### Fixes committed to the working branch
+
+- `6c99358`: responsive CSS for central toolbar controls, AutumnNote wrapping and surface styling, revision parent label, and Scene & Canon save-action wrapping.
+- `c647805`: `formatDate` now accepts Unix-second numbers, millisecond numbers, and 10–13 digit epoch strings; zero/invalid numeric sentinels render empty.
+- `bf9cb3a`: added date regression cases (seconds, milliseconds, numeric string, zero).
+- `3d926fa`: added static UI regression assertions for toolbar, revision row and scene save row.
+- `72325b7`: corrected numeric timestamp-string detection to a single-digit regex.
+- `356015d`: completed all epoch-formatting assertions.
+
+### Verification status
+
+- The CI runs for the pre-fix head `7f6ee9a` are green; they do not verify the fixes above.
+- New CI for the fix commits must complete before declaring them verified.
+- Browser visual verification at narrow widths still requires a fresh local browser run and screenshots. CI/static checks cannot prove that the layout looks correct on the user's display.
+- The report `01/21/1970` is consistent with the seconds-vs-milliseconds defect; after the fix, new document cards should show the real date or no date for zero/unset values.
+
+### Follow-up
+
+1. Check Push + PR CI at latest branch HEAD and fix regressions.
+2. Run the UI in narrow central-pane widths and confirm there is no workspace horizontal scrollbar, no clipped language selector, and readable AutumnNote selects.
+3. Confirm the revision parent label wraps and all three Scene & Canon save buttons wrap without overlap.
+4. Create a Freeform document and confirm the date matches the current date; verify legacy zero renders blank.
+5. Keep PR #3 open and do not merge or alter `main` without explicit permission.
