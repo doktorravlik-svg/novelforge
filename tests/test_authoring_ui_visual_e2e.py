@@ -1,7 +1,8 @@
 """Playwright visual regression checks for the NovelForge authoring workspace.
 
-Runs against the real loopback server and production HTML/CSS/JS. Screenshots
-and a compact geometry report are written to test-results/novelforge-ui/.
+Runs the real loopback HTTP server and production UI in Chromium. It records
+screenshots, browser errors, HTTP failures and layout geometry at desktop,
+tablet and mobile widths.
 """
 from __future__ import annotations
 
@@ -19,6 +20,19 @@ except ImportError:
 from novelforge_runtime.web import create_server
 
 
+class _Diagnostics:
+    def snapshot(self, _limit=12):
+        return {"events": []}
+
+
+class _Client:
+    provider_name = "visual-test"
+    diagnostics = _Diagnostics()
+
+    def health(self):
+        return {"ok": True, "provider": "visual-test"}
+
+
 class _Adapter:
     def list_branches(self):
         return []
@@ -28,10 +42,13 @@ class _Adapter:
 
 
 class _Runtime:
-    client = None
+    client = _Client()
+    model = "visual-test"
+    profile_name = "visual-test"
+    profiles = {}
 
     def health(self):
-        return {"model": "visual-test"}
+        return {"ok": True}
 
 
 class NovelForgeVisualE2E(unittest.TestCase):
@@ -54,20 +71,42 @@ class NovelForgeVisualE2E(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=3)
-        cls.browser.close()
-        cls.pw.stop()
+        if hasattr(cls, "server"):
+            cls.server.shutdown()
+            cls.server.server_close()
+            cls.thread.join(timeout=3)
+        if hasattr(cls, "browser"):
+            cls.browser.close()
+        if hasattr(cls, "pw"):
+            cls.pw.stop()
 
     def test_responsive_layout_and_key_controls(self):
-        report = {"viewports": [], "checks": {}, "page_errors": []}
+        report = {
+            "base_url": self.base,
+            "viewports": [],
+            "checks": {},
+            "page_errors": [],
+            "console_errors": [],
+            "failed_requests": [],
+            "bad_responses": [],
+        }
         page = self.browser.new_page()
         page.on("pageerror", lambda exc: report["page_errors"].append(str(exc)))
+        page.on("console", lambda msg: report["console_errors"].append(msg.text)
+                if msg.type == "error" else None)
+        page.on("requestfailed", lambda req: report["failed_requests"].append(
+            {"url": req.url, "error": req.failure}))
+        page.on("response", lambda resp: report["bad_responses"].append(
+            {"url": resp.url, "status": resp.status})
+                if resp.status >= 400 else None)
+
         for width, height in ((1440, 900), (1024, 768), (768, 900), (390, 844)):
             page.set_viewport_size({"width": width, "height": height})
-            page.goto(self.base + "/", wait_until="networkidle")
-            page.wait_for_timeout(350)
+            response = page.goto(self.base + "/", wait_until="networkidle")
+            self.assertIsNotNone(response, "UI navigation returned no response")
+            self.assertEqual(response.status, 200, "UI document did not load")
+            page.evaluate("() => document.fonts ? document.fonts.ready : Promise.resolve()")
+            page.wait_for_timeout(150)
             data = page.evaluate("""() => {
               const rect = (selector) => {
                 const el = document.querySelector(selector);
@@ -80,10 +119,15 @@ class NovelForgeVisualE2E(unittest.TestCase):
                   scrollWidth:el.scrollWidth, clientWidth:el.clientWidth};
               };
               const selectors = {
-                workspace: '#workspace', writingPane: '.writing-pane',
-                writingToolbar: '.writing-toolbar', workspaceControls: '.workspace-controls',
-                language: '#langSelect', revisionRow: '.revision-row',
-                parentLabel: '#editParentLabel', sceneSaveRow: '.scene-save-row',
+                workspace: '#workspace',
+                writingPane: '.writing-pane',
+                writingToolbar: '.writing-toolbar',
+                workspaceControls: '.workspace-controls',
+                language: '#langSelect',
+                theme: '#themeSelect',
+                revisionRow: '.revision-row',
+                parentLabel: '#editParentLabel',
+                sceneSaveRow: '.scene-save-row',
                 sceneSaveButtons: '.scene-save-row .field-grow',
                 autumnToolbar: '#writingViewEditor .an-toolbar',
                 autumnSelect: '#writingViewEditor .an-select',
@@ -100,42 +144,78 @@ class NovelForgeVisualE2E(unittest.TestCase):
             report["viewports"].append(data)
             page.screenshot(path=str(self.out / f"workspace-{width}x{height}.png"),
                             full_page=True, animations="disabled")
-        page.goto(self.base + "/", wait_until="networkidle")
-        date_result = page.evaluate("""() => import('/modules/i18n.js').then(m => ({
-          seconds: m.formatDate(1765281600, 'en-US'),
-          milliseconds: m.formatDate(1765281600000, 'en-US'),
-          numericString: m.formatDate('1765281600', 'en-US'),
-          zero: m.formatDate(0, 'en-US')
-        }))""")
+
+        # Exercise the real exported factory rather than assuming formatDate is
+        # a top-level module export. This catches both module and API regressions.
+        date_result = page.evaluate("""async () => {
+          const module = await import('/modules/i18n.js');
+          if (typeof module.createI18n !== 'function') {
+            throw new Error('i18n.js does not export createI18n');
+          }
+          const i18n = module.createI18n({
+            $: selector => document.querySelector(selector),
+            state: {}
+          });
+          return {
+            seconds: i18n.formatDate(1765281600, 'en-US'),
+            milliseconds: i18n.formatDate(1765281600000, 'en-US'),
+            numericString: i18n.formatDate('1765281600', 'en-US'),
+            zero: i18n.formatDate(0, 'en-US'),
+            nullValue: i18n.formatDate(null, 'en-US')
+          };
+        }""")
         report["checks"]["dateFormatting"] = date_result
         report["checks"]["pageErrors"] = report["page_errors"]
+        report["checks"]["consoleErrors"] = report["console_errors"]
+        report["checks"]["failedRequests"] = report["failed_requests"]
+        report["checks"]["badResponses"] = report["bad_responses"]
         (self.out / "visual-report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         page.close()
 
         self.assertEqual(report["page_errors"], [], "Browser JavaScript errors detected")
+        self.assertEqual(report["failed_requests"], [], "Browser requests failed")
+        self.assertEqual(report["bad_responses"], [], "UI/API returned HTTP errors")
         self.assertEqual(date_result["seconds"], date_result["milliseconds"])
         self.assertEqual(date_result["seconds"], date_result["numericString"])
         self.assertEqual(date_result["zero"], "")
+        self.assertEqual(date_result["nullValue"], "")
+
         for viewport in report["viewports"]:
             w = viewport["viewport"]["width"]
             doc = viewport["document"]
+            els = viewport["elements"]
             self.assertLessEqual(doc["scrollWidth"], doc["clientWidth"] + 1,
                                  f"Horizontal page overflow at {w}px: {doc}")
-            lang = viewport["elements"]["language"]
-            if lang["found"] and lang["width"] > 0:
-                self.assertGreaterEqual(lang["width"], 90,
-                                        f"Language selector collapsed at {w}px")
-            row = viewport["elements"]["sceneSaveButtons"]
+
+            for key in ("workspace", "writingPane", "writingToolbar", "language"):
+                self.assertTrue(els[key]["found"], f"Missing {key} at {w}px")
+
+            lang = els["language"]
+            self.assertGreaterEqual(lang["width"], 90,
+                                    f"Language selector collapsed at {w}px")
+            self.assertLessEqual(lang["right"], els["writingToolbar"]["right"] + 2,
+                                 f"Language selector escapes toolbar at {w}px")
+
+            row = els["sceneSaveButtons"]
             if row["found"] and row["width"] > 0:
                 self.assertLessEqual(row["scrollWidth"], row["clientWidth"] + 2,
                                      f"Scene action row overflows at {w}px")
-        for viewport in report["viewports"]:
-            parent = viewport["elements"]["parentLabel"]
-            if parent["found"] and parent["width"] > 0:
-                self.assertLessEqual(parent["right"],
-                                     viewport["viewport"]["width"] + 2,
-                                     "Revision parent label extends past viewport")
+
+            toolbar = els["autumnToolbar"]
+            if toolbar["found"] and toolbar["width"] > 0:
+                self.assertLessEqual(toolbar["scrollWidth"], toolbar["clientWidth"] + 2,
+                                     f"AutumnNote toolbar overflows at {w}px")
+
+            parent = els["parentLabel"]
+            revision = els["revisionRow"]
+            if parent["found"] and parent["width"] > 0 and revision["found"]:
+                self.assertLessEqual(parent["right"], revision["right"] + 2,
+                                     f"Revision parent label escapes its row at {w}px")
+
+        # Browser console errors are recorded for diagnosis, but only uncaught
+        # exceptions and failed network/API responses fail this test. Third-party
+        # editor warnings may be benign and should not create false negatives.
 
 
 if __name__ == "__main__":
