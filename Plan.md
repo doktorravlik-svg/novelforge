@@ -1,10 +1,10 @@
 # NovelForge — живой план разработки
 
-> **Обновлено:** 2026-12-09 09:09 +02:00  
+> **Обновлено:** 2026-12-09 09:24 +02:00  
 > **Ветка:** `work/novelforge-output-contract-e1-e8`  
-> **HEAD:** `d956772` — fix(web,i18n): validate target_type at the HTTP boundary; TZ-safe naive timestamps; protect in-flight report saves from cache eviction  
-> **Состояние дерева:** dirty — 24 изменённых файла в `git diff --stat`, плюс неотслеживаемые `Plan.md`, `AGENTS.md`, `novelforge_runtime/web/locales/de.json`, `novelforge_runtime/web/locales/fr.json`, `novelforge_runtime/web/vendor/i18n/`, `scripts/`, `.agents/`, `.kilo/`.  
-> **Следующий шаг:** Фаза 0 из этого файла — freeze baseline и классификация грязного дерева.  
+> **HEAD:** `23cc5a7` — Add files via upload (remote SKILL.md; локальный HEAD синхронизирован с `origin/work/novelforge-output-contract-e1-e8`)  
+> **Состояние дерева:** продуктовый код чистый после коммита `128b3fa` и fast-forward на 6 удалённых коммитов; остаётся только локальный шум/диагностика: изменённый `data/runtime_diagnostics.jsonl`, неотслеживаемые `.kilo/`, `scripts/`, `обдумать.txt`, `проверить.txt`.  
+> **Следующий шаг:** Фаза 1 — leaf-level аудит локалей против `en.json`: паритет ключей, плейсхолдеры `{count}/{name}`, ICU-плюрали, пустые значения; отдельно классифицировать `de/fr`/CJK как перевод или честный stub.  
 > **Источники сверки (2026-12-09):** `.kilo/plans/1796719398640-novelforge-ui-2-1-implementation-plan.md`, `обдумать.txt`, `проверить.txt`. Итог сверки — §2.1 и чекбоксы фаз 2, 3, 5, 6, 7, 8.  
 > **Исторический отчёт:** `REPORT_AUDIT_FIXES.md` — не переписывать, только дополнять новыми разделами при завершении аудитов.
 
@@ -30,6 +30,7 @@
 
 | Дата и время | Изменение | Проверено по |
 |---|---|---|
+| 2026-12-09 09:24 +02:00 | **Фаза 0 закрыта на актуальном HEAD.** Локальная ветка синхронизирована с origin: после коммита `128b3fa` выполнен `git fetch` и fast-forward на 6 удалённых коммитов до `23cc5a7` (только `.agents/skills/*/SKILL.md`); остаток дерева классифицирован как локальный шум и не коммитится. Baseline Фазы 0 повторно зелёный на `23cc5a7`: `test_ui_i18n.py` — 9 OK; `test_authoring_ui_js.py` — exit 0; `test_standalone_web.py` — 50 OK; `test_analytics.py` — 10 OK. Падение `test_standalone_web.py` без `PYTHONPATH` было ошибкой запуска (`ModuleNotFoundError: novelforge_runtime`), а не провалом тестов. | git log/status/diff на `23cc5a7`, синхронный прогон базовых тестов с `PYTHONPATH=<root>` |
 | 2026-12-09 09:09 +02:00 | Добавлено правило интернет-сверки (§4): перед принятием/обновлением любой внешней библиотеки или зависимости проверять upstream онлайн (последняя версия, лицензия, changelog/security, SRI/хеши), а не полагаться на цифры в старых txt-документах; результат проверки фиксировать в `vendor-manifest.json`/`THIRD_PARTY_NOTICES.md` и журнале. Исправлена дата шапки (09:09, а не 09:35). | `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md` §7/§8 |
 | 2026-12-09 09:35 +02:00 | Уточнена стратегия заимствования: вместо категоричного «native-first» зафиксирован градиент «образец/стандарт → точечный vendor → запрет» (§4). Готовая библиотека как файл в `vendor/` — нормальный путь для сложных GUI-механик (DnD, пословный diff) при локальной квалификации по гейтам аудита `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md` §7; прецеденты уже есть (marked, DOMPurify, AutumnNote в `vendor-manifest.json`). Референсные писательские проекты — только архитектурные/UX-образцы, без копирования кода под другими лицензиями. | `docs/UI_LIBRARIES_AND_NOVEL_PROJECTS_AUDIT_2026-12-04.md` §2/§5/§7, `docs/LIGHTWEIGHT_UI_OPTIONS_2026-12-04.md`, `novelforge_runtime/web/vendor/vendor-manifest.json`, `THIRD_PARTY_NOTICES.md`, `pyproject.toml:7-12` |
 | 2026-12-09 09:02 +02:00 | Сверены три внешних документа (`1796719398640-novelforge-ui-2-1-implementation-plan.md`, `обдумать.txt`, `проверить.txt`) с кодом: добавлены §2.1 «что не делать повторно», чекбоксы в фазы 2/3/5/6/7, новая фаза 8 (Navigator DnD / Corkboard / Plot Grid / квитанции / Find&Replace / графы) и строки в §4/§5/§7. Уже реализованное (палитра, `diff.js`, Sheet style, Zen, guard, `export_branch_markdown`, MCP, bat) повторно не планируется. Отклонены: EbookLib (AGPL), Pico/Open Props, ninja-keys/fuse для палитры, jsdiff/diff2html как обязательные, замена Grid-сплиттера на Split.js. | `novelforge_runtime/web.py` (whitelist, список `/api/`), `web/diff.js`, `web/modules/editor.js:286-339`, `web/modules/palette.js`, `web/modules/mentions.js`, `web/app.js:10,316,399`, `web/style.css:31-33`, `novelforge_adapter/analytics.py:35,174`, `pyproject.toml`, `docs/APP_JS_MODULE_SPLIT_PLAN.md:128`, `README.md:287,357`, `run_behavioral_tests.py`, `novelforge_menu.bat` |
@@ -95,14 +96,14 @@
 
 ### Фаза 0. Freeze baseline — до любых новых правок
 
-- [ ] Зафиксировать список грязных файлов: намеренные локали/vendor/UI-правки отделить от шума (`data/runtime_diagnostics.jsonl`, `.agents/`, `.kilo/`, `обдумать.txt`, `scripts/`).
-- [ ] Проверить `git diff --stat` и решить, что входит в ближайший коммит, а что остаётся локальным.
-- [ ] Прогнать `tests/test_ui_i18n.py`.
-- [ ] Прогнать `tests/test_standalone_web.py`.
-- [ ] Прогнать `tests/test_authoring_ui_js.py`.
-- [ ] Прогнать `tests/test_analytics.py` и при необходимости `test_novelforge_complete.py`.
-- [ ] Проверить, что каждый новый файл в `web/`/`vendor/` внесён в static whitelist `novelforge_runtime/web.py` и покрыт тестом на HTTP 200.
-- [ ] Записать результаты прогонов в журнал этого файла.
+- [x] Зафиксировать список грязных файлов: намеренные локали/vendor/UI-правки отделить от шума (`data/runtime_diagnostics.jsonl`, `.agents/`, `.kilo/`, `обдумать.txt`, `scripts/`).
+- [x] Проверить `git diff --stat` и решить, что входит в ближайший коммит, а что остаётся локальным. Коммит `128b3fa` — продуктовый набор; остаток (`diagnostics`, `.kilo/`, `scripts/`, txt) оставлен локальным шумом.
+- [x] Прогнать `tests/test_ui_i18n.py`. На `23cc5a7`: Ran 9 tests — OK.
+- [x] Прогнать `tests/test_standalone_web.py`. На `23cc5a7`: Ran 50 tests — OK (запуск с `PYTHONPATH=<root>`).
+- [x] Прогнать `tests/test_authoring_ui_js.py`. На `23cc5a7`: exit 0.
+- [x] Прогнать `tests/test_analytics.py` и при необходимости `test_novelforge_complete.py`. На `23cc5a7`: Ran 10 tests — OK; полный `test_novelforge_complete.py` не требовался для baseline.
+- [x] Проверить, что каждый новый файл в `web/`/`vendor/` внесён в static whitelist `novelforge_runtime/web.py` и покрыт тестом на HTTP 200. Подтверждено зелёным `test_standalone_web.py` на актуальном HEAD.
+- [x] Записать результаты прогонов в журнал этого файла.
 
 **Гейт выхода:** тесты зелёные или все падения классифицированы; состав ближайшего коммита понятен.
 
@@ -236,13 +237,13 @@
 
 ## 6. Следующий шаг
 
-**Фаза 0:** заморозить baseline грязного дерева — классифицировать изменённые и неотслеживаемые файлы, прогнать `test_ui_i18n.py`, `test_standalone_web.py`, `test_authoring_ui_js.py`, `test_analytics.py`, проверить whitelist для `vendor/i18n/` и решение по `de.json`/`fr.json`, затем записать результат в журнал выше.
+**Фаза 1:** leaf-level аудит локалей против `en.json` — паритет ключей, плейсхолдеры `{count}/{name}`, ICU-плюрали и пустые значения по всем 8 локалям; затем отдельно решить судьбу `de.json`/`fr.json` и CJK-стабов (честный перевод или явно помеченный stub с fallback на `en`).
 
 ## 7. Блокеры и риски
 
-- Грязное дерево на 24 файла: риск смешать уже сделанные локали/vendor-перестройку с будущими UI-правками.
-- `vendor/i18n/` и удаление старых `vendor/*.umd.js` должны быть подтверждены whitelist-тестами до коммита.
-- `de/fr` и CJK-стабы могут выглядеть готовыми из-за паритета ключей, но быть смысловыми копиями английского.
+- Фаза 0 закрыта на `23cc5a7`: продуктовый коммит `128b3fa` отправлен, локальная ветка синхронизирована с origin fast-forward'ом; остаток грязного дерева — только локальный шум (`data/runtime_diagnostics.jsonl`, `.kilo/`, `scripts/`, txt), в будущие коммиты не тащить.
+- `vendor/i18n/` и удаление старых `vendor/*.umd.js` подтверждены whitelist-тестами в составе baseline Фазы 0.
+- `de/fr` и CJK-стабы могут выглядеть готовыми из-за паритета ключей, но быть смысловыми копиями английского — это первый предмет Фазы 1.
 - Вертикальное письмо может конфликтовать с внутренней вёрсткой AutumnNote; нужен браузерный смоук.
 - Cherry-pick и Canon Extract после Accept затрагивают версии веток и аудит — делать только после baseline и с тестами конфликтов.
 - Canon Extract после Accept легко превратить в неявную мутацию канона — поэтому только opt-in и только proposals; контрольный тест: Accept без флага не создаёт ни одного proposal (`README.md:357`).
