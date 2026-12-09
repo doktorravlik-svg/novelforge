@@ -116,7 +116,7 @@ export function createEditor(deps) {
       else if (drafts.length >= 2) $("compareA").value = drafts[0].draft_uid;
       if (prevB && drafts.some(x => x.draft_uid === prevB)) $("compareB").value = prevB;
       else if (drafts.length >= 2) $("compareB").value = drafts[drafts.length - 1].draft_uid;
-      compareCandidates();
+      if (state.writingView === "diff") compareCandidates();
     }
     $("drafts").innerHTML = drafts.length
       ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span>' + provenanceBadgeMarkup(x) + '</div><p class="muted"><span title="' + esc(x.draft_uid) + '">' + esc(window.NF_I18N?.t('editor.draftCard.candidateLabel', {version: x.version_no}) || ('Candidate v' + x.version_no)) + '</span> · ' + draftDateMarkup(x.created_at) + (x.parent_draft_uid ? ' · ' + esc(window.NF_I18N?.t('editor.draftCard.parentCandidate', {version: versionNoFor(x.parent_draft_uid)}) || ('parent: v' + versionNoFor(x.parent_draft_uid))) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
@@ -276,7 +276,14 @@ export function createEditor(deps) {
   function resetForBranch() { drafts = []; selected = null; syncCandidateActions(); }
   function getSelected() { return selected; }
 
-  function updateEditorWordCount() {
+  let typingTimer = null;
+  function markTypingActivity() {
+    document.body.classList.add("typing");
+    if (typingTimer) clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => document.body.classList.remove("typing"), 1500);
+  }
+
+  function updateEditorWordCount(fromInput = false) {
     const content = getEditorContent();
     const trimmed = content.trim();
     const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
@@ -300,7 +307,7 @@ export function createEditor(deps) {
     }
     state.editorDirty = content !== state.editorOriginalContent;
     syncCandidateActions(); // Save gates on non-empty text; keep it live while typing
-    document.body.classList.toggle("typing", state.editorDirty);
+    if (fromInput) markTypingActivity();
     // Optional target from writing_object_state metadata (no schema migration).
     // Compared with the current editor buffer, like the counter itself.
     let targets = {};
@@ -376,6 +383,18 @@ export function createEditor(deps) {
       root.setProperty("--ed-size", cfg.size + "px");
       root.setProperty("--ed-line", cfg.line);
       root.setProperty("--ed-max-w", cfg.width);
+      try {
+        const inst = deps.getEditorInstance?.();
+        if (inst?.updateOptions) inst.updateOptions({ themeVars: {
+          bg: p.bg,
+          text: p.fg,
+          "bg-toolbar": p.bar,
+          "statusbar-bg": p.bar,
+          "font-family": cfg.font,
+          "font-size": cfg.size + "px",
+          "line-height": cfg.line
+        } });
+      } catch { /* CSS variables above remain the fallback */ }
       try { localStorage.setItem("nf_editor_style", JSON.stringify(cfg)) } catch { }
     };
     const bind = (id, key) => {
@@ -383,6 +402,7 @@ export function createEditor(deps) {
       if (!el) return;
       el.value = cfg[key];
       el.addEventListener("input", () => { cfg[key] = el.value; apply(); });
+      el.addEventListener("change", () => { cfg[key] = el.value; apply(); });
     };
     bind("cfgEditorBg", "bg");
     bind("cfgEditorFont", "font");
@@ -396,7 +416,7 @@ export function createEditor(deps) {
     // cfg.langManual so setLang() never overwrites the user's own choice.
     const langEl = $("cfgEditorLang");
     if (langEl) langEl.value = cfg.lang;
-    if (langEl) langEl.addEventListener("input", () => {
+    if (langEl) langEl.addEventListener("change", () => {
       const requested = langEl.value;
       const applied = deps.onEditorLangChange?.(requested);
       if (applied === false) {

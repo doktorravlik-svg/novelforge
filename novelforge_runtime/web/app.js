@@ -116,7 +116,7 @@ function initEditor() {
         },
         onInsert: (item) => "@" + item.id + " ",
       },
-      onChange: () => updateEditorWordCount(),
+      onChange: () => updateEditorWordCount(true),
     });
   } catch (e) {
     editorInstance = null;
@@ -147,7 +147,7 @@ const i18n=createI18n({$,state:uiState});
 try { await i18n.init(); } catch (e) { console.warn("[i18n] init failed:", e.message); }
 window.NF_I18N=i18n;
 
-const editor=createEditor({api,$,$$,esc,status,state:uiState,captureNavigationContext,isNavigationContextCurrent,diff:window.NovelForgeDiff,getEditorContent,setEditorContent,showEditor:()=>setWritingView("editor"),loadTimeline:()=>details.loadTimeline(),toolbarLangFor,withLock,onEditorLangChange:(lang)=>{if(!editorInstance&&window.AutumnNote)initEditor();if(!editorInstance||uiState.editorDirty)return false;const m=$("editor");const c=getEditorContent();try{editorInstance.destroy?.()}catch{/*noop*/}editorInstance=null;if(m)m.innerHTML="";initEditor();setEditorContent(c);return true;}});
+const editor=createEditor({api,$,$$,esc,status,state:uiState,captureNavigationContext,isNavigationContextCurrent,diff:window.NovelForgeDiff,getEditorContent,setEditorContent,showEditor:()=>setWritingView("editor"),loadTimeline:()=>details.loadTimeline(),toolbarLangFor,getEditorInstance:()=>editorInstance,withLock,onEditorLangChange:(lang)=>{if(!editorInstance&&window.AutumnNote)initEditor();if(!editorInstance||uiState.editorDirty)return false;const m=$("editor");const c=getEditorContent();try{editorInstance.destroy?.()}catch{/*noop*/}editorInstance=null;if(m)m.innerHTML="";initEditor();editorStyleApply?.();setEditorContent(c);return true;}});
 const {loadDrafts,draftAction,renderCandidateDiff,updateEditorWordCount,initEditorStyleCustomizer}=editor;
 editorStyleApply = initEditorStyleCustomizer();
 editor.bind();
@@ -265,6 +265,7 @@ async function setLang(lang) {
         localStorage.setItem("nf_editor_style", JSON.stringify(cfg));
       } catch { /* style sync is best-effort */ }
       initEditor();
+      editorStyleApply?.();
       setEditorContent(content);
     }
   }
@@ -390,14 +391,24 @@ $("refreshTimeline").onclick=()=>details.loadTimeline();
 
 workspace.applyWritingView();
 if(uiState.writingView==="timeline")try{details.loadChapterBoard()}catch(e){}
+function syncPaneToggleButtons() {
+  const w = $("workspace");
+  const navBtn = $("toggleNavigator");
+  const insBtn = $("toggleInspector");
+  if (navBtn) navBtn.setAttribute("aria-expanded", String(!w.classList.contains("nav-collapsed")));
+  if (insBtn) insBtn.setAttribute("aria-expanded", String(!w.classList.contains("inspector-collapsed")));
+}
 $("toggleNavigator").onclick = () => {
   $("workspace").classList.toggle("nav-collapsed");
+  syncPaneToggleButtons();
   workspace.saveUIPrefs();
 };
 $("toggleInspector").onclick = () => {
   $("workspace").classList.toggle("inspector-collapsed");
+  syncPaneToggleButtons();
   workspace.saveUIPrefs();
 };
+syncPaneToggleButtons();
 $("zenToggle").onclick = () => {
   $("workspace").classList.toggle("zen-mode");
   workspace.saveUIPrefs();
