@@ -1,8 +1,15 @@
 // Editor/Candidate feature module. Candidate state is private to this domain.
 export function createEditor(deps) {
-  const { api, $, $$, esc, status, state, captureNavigationContext, isNavigationContextCurrent, diff, getEditorContent, setEditorContent } = deps;
+  const { api, $, $$, esc, status, state, captureNavigationContext, isNavigationContextCurrent, diff, getEditorContent, setEditorContent, withLock, toolbarLangFor } = deps;
   let drafts = [];
   let selected = null;
+  // Mutation guards: withLock disables the clicked button only, so programmatic
+  // re-entry (keyboard shortcut, double-click racing a re-render) still needs
+  // these in-flight flags. Without them a fast double-click could POST twice:
+  // saveRevision would create two identical child Candidates and a second
+  // accept would fail on the already-accepted draft.
+  let saveRevisionInFlight = false;
+  let draftActionInFlight = false;
 
   // Region-aware date caption; raw ISO stays in title for exact reference.
   function draftDateMarkup(value) {
@@ -12,13 +19,57 @@ export function createEditor(deps) {
     return '<span title="' + esc(raw) + '">' + esc(formatted) + "</span>";
   }
 
-  function provenanceBadgeLabel(sourceType) {
-    switch (sourceType) {
-      case "generation": return window.NF_I18N?.t("editor.provenance.ai") || "AI Candidate";
-      case "revision": return window.NF_I18N?.t("editor.provenance.revision") || "Manual Patch";
-      case "manual": return window.NF_I18N?.t("editor.provenance.human") || "Human";
-      default: return sourceType || "—";
+  // Provenance is a chain property, not just the local source_type: a
+  // "revision" Candidate authored on top of an AI generation is mixed
+  // origin, while the same revision on a human/import base stays author's.
+  // The resolver walks parent_draft_uid within the loaded list (cycle- and
+  // missing-parent-safe) and returns one contract for badges and selects:
+  // kind drives the CSS class, tag is the short [ИИ]/[Автор] label and
+  // description is the accessible tooltip text (raw source_type preserved
+  // there for unknown values instead of inventing an origin).
+  function provenanceForDraft(draft) {
+    const byUid = new Map(drafts.map(x => [x.draft_uid, x]));
+    const chain = [];
+    const seen = new Set();
+    let cur = draft || null;
+    while (cur && !seen.has(cur.draft_uid)) {
+      seen.add(cur.draft_uid);
+      chain.push(cur);
+      cur = cur.parent_draft_uid ? byUid.get(cur.parent_draft_uid) || null : null;
     }
+    const hasGeneration = chain.some(x => x.source_type === "generation");
+    const hasImport = chain.some(x => x.source_type === "import");
+    const hasAuthorEdit = chain.some(x => x.source_type === "revision" || x.source_type === "manual");
+    let kind;
+    if (hasGeneration && hasAuthorEdit) kind = "mixed";
+    else if (hasGeneration) kind = "ai";
+    else if (draft?.source_type === "import") kind = "import";
+    else if (draft?.source_type === "manual" || draft?.source_type === "revision") kind = "human";
+    else if (hasImport && !hasAuthorEdit) kind = "import";
+    else kind = "unknown";
+    const tagKey = { ai: "editor.provenance.aiTag", human: "editor.provenance.humanTag", mixed: "editor.provenance.mixedTag", import: "editor.provenance.importTag", unknown: "editor.provenance.unknownTag" }[kind];
+    const descKey = { ai: "editor.provenance.ai", human: "editor.provenance.human", mixed: "editor.provenance.mixed", import: "editor.provenance.import", unknown: "editor.provenance.unknown" }[kind];
+    const fallbackTag = { ai: "[AI]", human: "[Author]", mixed: "[AI+Author]", import: "[Import]", unknown: "[?]" }[kind];
+    const fallbackDesc = { ai: "AI Candidate", human: "Human", mixed: "AI basis + author revision", import: "Imported", unknown: "Unknown origin" }[kind];
+    const tag = window.NF_I18N?.t(tagKey) || fallbackTag;
+    const baseDesc = window.NF_I18N?.t(descKey) || fallbackDesc;
+    const rawType = String(draft?.source_type || "");
+    const title = kind === "unknown" && rawType ? baseDesc + " · source_type: " + rawType : baseDesc + " · source_type: " + (rawType || "—");
+    return { kind, tag, description: baseDesc, title };
+  }
+
+  function provenanceBadgeLabel(draft) {
+    return provenanceForDraft(draft).tag;
+  }
+
+  function provenanceBadgeMarkup(draft) {
+    const p = provenanceForDraft(draft);
+    return '<span class="pill provenance prov-' + esc(p.kind) + '" title="' + esc(p.title) + '">' + esc(p.tag) + ' ' + esc(p.description) + '</span>';
+  }
+
+  function versionNoFor(uid) {
+    const found = drafts.find(x => x.draft_uid === uid);
+    return found ? found.version_no : "?";
   }
 
   async function loadDrafts() {
@@ -38,13 +89,13 @@ export function createEditor(deps) {
     drafts = d.drafts || [];
     if (selected && !drafts.some(x => x.draft_uid === selected)) selected = null;
     $("draftCount").textContent = window.NF_I18N ? window.NF_I18N.t("inspector.candidates.count", {count: drafts.length}) : drafts.length + " versions";
-    $("agentSourceDraft").innerHTML = '<option value="">'+(window.NF_I18N?.t("inspector.agents.roles.run.selectSource")||"Select source Candidate…")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
+    $("agentSourceDraft").innerHTML = '<option value="">'+(window.NF_I18N?.t("inspector.agents.roles.run.selectSource")||"Select source Candidate…")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(provenanceBadgeLabel(x)) + '</option>').join("");
     if (selected) $("agentSourceDraft").value = selected;
-    $("revision").innerHTML = '<option value="">'+(window.NF_I18N?.t("editor.generate.newGeneration")||"New generation (no revision source)")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(x.draft_uid.slice(0, 18)) + '</option>').join("");
+    $("revision").innerHTML = '<option value="">'+(window.NF_I18N?.t("editor.generate.newGeneration")||"New generation (no revision source)")+'</option>' + drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(provenanceBadgeLabel(x)) + '</option>').join("");
     const prevA = $("compareA").value;
     const prevB = $("compareB").value;
-    $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
-    $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + '</option>').join("");
+    $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(provenanceBadgeLabel(x)) + '</option>').join("");
+    $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(provenanceBadgeLabel(x)) + '</option>').join("");
     if (drafts.length < 2) {
       $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", {count: drafts.length}) || ("At least 2 versions (Candidates) are needed for comparison. Available: " + drafts.length + ".")) + '</div>';
     } else {
@@ -55,12 +106,13 @@ export function createEditor(deps) {
       compareCandidates();
     }
     $("drafts").innerHTML = drafts.length
-      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span><span class="pill provenance">' + esc(provenanceBadgeLabel(x.source_type)) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + draftDateMarkup(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
+      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span>' + provenanceBadgeMarkup(x) + '</div><p class="muted"><span title="' + esc(x.draft_uid) + '">' + esc(window.NF_I18N?.t('editor.draftCard.candidateLabel', {version: x.version_no}) || ('Candidate v' + x.version_no)) + '</span> · ' + draftDateMarkup(x.created_at) + (x.parent_draft_uid ? ' · ' + esc(window.NF_I18N?.t('editor.draftCard.parentCandidate', {version: versionNoFor(x.parent_draft_uid)}) || ('parent: v' + versionNoFor(x.parent_draft_uid))) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.') + '</div>';
-    $$("[data-action]", $("drafts")).forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id));
+    $$("[data-action]", $("drafts")).forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id, b));
   }
 
-  async function draftAction(action, uid) {
+    const lock = deps.withLock || (async (_id, fn) => fn());
+    const runDraftAction = async (action, uid) => {
     try {
       if (action === "select") {
         if (state.editorDirty) {
@@ -87,7 +139,18 @@ export function createEditor(deps) {
     } catch (e) {
       status("genStatus", e.message, true);
     }
-  }
+    };
+
+    async function draftAction(action, uid, button) {
+      if (action === "select") return runDraftAction(action, uid);
+      if (draftActionInFlight) return;
+      draftActionInFlight = true;
+      try {
+        return await lock(button || "drafts", () => runDraftAction(action, uid));
+      } finally {
+        draftActionInFlight = false;
+      }
+    }
 
   function renderCandidateDiff(a, b) {
     if (!window.NovelForgeDiff?.diffLines) { $("diffOutput").textContent = window.NF_I18N?.t("editor.diffUnavailable") || "Diff module unavailable"; return; }
@@ -126,7 +189,7 @@ export function createEditor(deps) {
     renderCandidateDiff(a, b);
   }
 
-  async function saveRevision() {
+  const runSaveRevision = async () => {
     try {
       if (!state.branch || !state.targetUid) throw new Error(window.NF_I18N?.t("editor.selectBranchAndTarget") || "Select a branch and writing target first");
       const content = getEditorContent();
@@ -145,7 +208,17 @@ export function createEditor(deps) {
     } catch (e) {
       status("genStatus", e.message, true);
     }
-  }
+    };
+
+    async function saveRevision() {
+      if (saveRevisionInFlight) return;
+      saveRevisionInFlight = true;
+      try {
+        return await lock("saveRevision", () => runSaveRevision());
+      } finally {
+        saveRevisionInFlight = false;
+      }
+    }
 
   function bind() {
     $("compare").onclick = compareCandidates;
@@ -223,9 +296,24 @@ export function createEditor(deps) {
   function initEditorStyleCustomizer() {
     if (editorStyleCustomizerStarted) return () => {};
     editorStyleCustomizerStarted = true;
-    const defaults = { bg: "theme", font: "ui-serif, Georgia, serif", size: 16, line: "1.75", width: "100%", lang: window.NF_I18N?.getLang?.() || "en" };
+    // AutumnNote toolbars exist only for the languages offered by
+    // #cfgEditorLang (en/ru/uk/de/fr/es/id/ja/ko/vi/zh). Regional UI codes
+    // (en-GB, ...) normalize to their base; ja/ko/zh UI-region codes also
+    // resolve here now that the select offers them, so stored cfg never
+    // holds an unselectable value.
+    // Single resolver lives in app.js and arrives via deps.toolbarLangFor;
+    // the DOM-only fallback here avoids a second hardcoded language list.
+    const toolbarLangFor = deps.toolbarLangFor || ((code) => {
+      const el = $("cfgEditorLang");
+      const offered = el ? [...el.options].map(o => o.value) : [];
+      if (offered.includes(code)) return code;
+      const base = (code || "").split("-")[0].toLowerCase();
+      return offered.includes(base) ? base : "en";
+    });
+    const defaults = { bg: "theme", font: "ui-serif, Georgia, serif", size: 16, line: "1.75", width: "100%", lang: toolbarLangFor(window.NF_I18N?.getLang?.() || "en") };
     let cfg = { ...defaults };
     try { cfg = { ...defaults, ...JSON.parse(localStorage.getItem("nf_editor_style") || "{}") } } catch { }
+    cfg.lang = toolbarLangFor(cfg.lang);
     const apply = () => {
       const p = EDITOR_PRESETS[cfg.bg] || EDITOR_PRESETS.theme;
       const root = document.documentElement.style;
@@ -277,7 +365,7 @@ export function createEditor(deps) {
       // Lang is resolved against the CURRENT UI language, not the app-start
       // defaults snapshot, and a manual pick must not survive a reset
       // (otherwise setLang() would never sync the editor language again).
-      cfg = { ...defaults, lang: window.NF_I18N?.getLang?.() || defaults.lang, langManual: false };
+      cfg = { ...defaults, lang: toolbarLangFor(window.NF_I18N?.getLang?.() || defaults.lang), langManual: false };
       ["cfgEditorBg", "cfgEditorFont", "cfgEditorSize", "cfgEditorLine", "cfgEditorWidth", "cfgEditorLang"].forEach((id, i) => {
         const el = $(id);
         if (el) el.value = cfg[["bg", "font", "size", "line", "width", "lang"][i]];
@@ -285,7 +373,9 @@ export function createEditor(deps) {
       apply();
       // Reset also resets the toolbar language: recreate AutumnNote in defaults.lang
       // (deferred with the same select rollback when the editor is dirty).
-      const applied = deps.onEditorLangChange?.(cfg.lang);
+      // When the language is unchanged there is nothing to recreate, so a dirty
+      // editor must not report a spurious "language deferred" status.
+      const applied = cfg.lang !== prevLang ? deps.onEditorLangChange?.(cfg.lang) : true;
       if (applied === false) {
         cfg.lang = prevLang;
         cfg.langManual = prevLangManual;

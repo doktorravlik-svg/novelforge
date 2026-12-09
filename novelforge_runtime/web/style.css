@@ -97,9 +97,11 @@ button:not(.secondary):not(.danger):not([role="tab"]):not([class*="an-"]){color:
 
 @media(max-height:650px){main.workspace-grid{min-height:0;height:calc(100vh - 126px);height:calc(100dvh - 126px)}}
 
-/* Sheet style customizer: typography variables (colors via themeVars) */
-:root{--ed-font:ui-serif,Georgia,serif;--ed-size:16px;--ed-line:1.75;--ed-max-w:100%}
-.autumnnote-editor .an-editable{font-family:var(--ed-font);font-size:var(--ed-size);line-height:var(--ed-line);max-width:var(--ed-max-w);margin-left:auto;margin-right:auto}
+/* Sheet style customizer: typography + sheet colors (editor.js writes --ed-*) */
+:root{--ed-font:ui-serif,Georgia,serif;--ed-size:16px;--ed-line:1.75;--ed-max-w:100%;--ed-bg:var(--panel);--ed-fg:var(--text);--ed-bar:var(--panel2)}
+.autumnnote-editor{background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text))}
+.autumnnote-editor .an-toolbar{background:var(--ed-bar,var(--panel2))}
+.autumnnote-editor .an-editable{background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));font-family:var(--ed-font);font-size:var(--ed-size);line-height:var(--ed-line);max-width:var(--ed-max-w);margin-left:auto;margin-right:auto}
 /* Sheet style popover */
 .editor-style-popover{margin:0;inset:auto;width:270px;max-width:calc(100vw - 16px);padding:14px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0 / 45%)}
 .editor-style-popover::backdrop{background:transparent}
@@ -154,11 +156,18 @@ button:not(.secondary):not(.danger):not([role="tab"]):not([class*="an-"]){color:
   .search-trigger kbd { display: none; }
 }
 
-/* Provenance badges */
+/* Provenance badges: one accent base, origin distinguished by border style
+   + dash pattern (not color alone) so paper/obsidian/sepia stay legible. */
 .pill.provenance { font-size: 10px; padding: 1px 6px; background: var(--panel); border-color: var(--accent); color: var(--accent); }
+.pill.provenance.prov-ai { border-style: solid; border-width: 2px; }
+.pill.provenance.prov-human { border-style: solid; }
+.pill.provenance.prov-mixed { border-style: double; border-width: 3px; padding: 0 5px; }
+.pill.provenance.prov-import { border-style: dashed; }
+.pill.provenance.prov-unknown { border-style: dotted; color: var(--muted); border-color: var(--muted); }
 .draft .topline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .draft .topline b { margin-right: auto; }
 
 /* Unsaved marker in tree */
-.pill.unsaved { font-size: 10px; padding: 1px 5px; background: var(--danger); border-color: var(--danger); color: var(--text); animation: pulse-unsaved 1.5s ease-in-out infinite; }
+.pill.unsaved { font-size: 10px; padding: 1px 5px; background: var(--danger); border-color: var(--danger); color: var(--accent-fg); animation: pulse-unsaved 1.5s ease-in-out infinite; }
+:root[data-theme="paper"] .pill.unsaved,:root[data-theme="sepia"] .pill.unsaved{color:var(--btn-fg)}
 @keyframes pulse-unsaved { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }

@@ -417,3 +417,51 @@ Staging вынесен в `_stage()` (переиспользуется `commit` 
 - `python tests/test_authoring_ui_js.py` — **passed** (ассерт п. 14 обновлён под `readEditorStyleLang() || i18n.getLang()`)
 - `node --check` по всем изменённым JS — **OK**
 - Паритет ключей локалей flatten-сравнением — **576/576/576** (множества ключей идентичны, дублей ключей нет)
+
+## 18. Аудит логики/UX фронтенда и краевых случаев сервера (2026-12-09)
+
+Шесть замечаний ревью по `app.js`/`modules/editor.js` и `web.py`; все подтверждены по коду и исправлены:
+
+| # | Проблема | Решение | Файлы |
+|---|---|---|---|
+| 1 | `setLang()` при грязном редакторе молча пропускал пересоздание AutumnNote: пользователь не знал, что язык тулбара применится только после сохранения | Та же подсказка `editor.sheetStyle.langDeferred` в `#genStatus`, что и у ручной смены `#cfgEditorLang`, — но только когда новый UI-язык действительно меняет resolved-язык тулбара (переключение между двумя UI-локалями, нормализующимися в один toolbar-язык, остаётся безшумным); `nf_editor_style.lang` при этом не обновляется, чтобы перезагрузка восстанавливала именно живой язык редактора | `app.js` |
+| 2 | Нормализация языка тулбара была продублирована: `initEditor()` в `app.js` (без fallback-списка) и `toolbarLangFor` в `editor.js` со своим хардкод-массивом из 11 языков — 12-й язык требовал синхронизации обоих мест | Единый резолвер `toolbarLangFor` живёт в `app.js` (реестр — `<option>`s селекта `#cfgEditorLang`, fallback-массив `EDITOR_LANG_FALLBACK` — только там) и передаётся в `editor.js` через deps; локальная копия в `editor.js` удалена, остался DOM-only fallback без хардкода списка. Добавление языка = один `<option>` в `index.html` | `app.js`, `modules/editor.js` |
+| 3 | `draftAction`/`saveRevision` без `withLock`: двойной клик мог дважды POST-ить (два одинаковых дочерних Candidate; второй accept падал на уже принятом черновике) | Мутации сериализованы: `withLock` (кликом по кнопке — для `#saveRevision` по id, для карточек — по самой кнопке) + in-flight-флаги `saveRevisionInFlight`/`draftActionInFlight` против программного повторного входа (горячая клавиша, гонка с перерисовкой); `select` не блокируется | `modules/editor.js`, `app.js` |
+| 4 | `POST /api/drafts/manual` и `POST /api/drafts/<uid>/<action>` не валидировали `target_type`: `bogus` уходил в `create_draft`/`getattr(adapter, "..._draft")`, где адаптер бросал `StorageError` (422) вместо 400 | Явная проверка `target_type in ("freeform", "scene", "chapter")` → `ValueError` (400) на границе, по образцу GET `/api/drafts` и `/api/generate` | `web.py` |
+| 5 | `GET /api/context` не проверял `branch_uid` на пустоту и пробрасывал `""` в `_build_context`, в отличие от остальных GET-ручек | `if not branch_uid: raise ValueError("branch_uid is required")` в начале ручки | `web.py` |
+| 6 | `GET /api/search`: параметр `kinds` не фильтровался; адаптер `search_narrative` сам его не валидирует (подставляет в `source_kind IN (...)`), неизвестный вид молча давал пустой результат | Whitelist на границе: подмножество фактических `source_kind` триггеров `_mig_0114`/`_mig_0115` (`scene_draft`, `chapter_draft`, `freeform_draft`, `scene_note`, `ledger`), значения триммируются; неизвестный вид → 400 до вызова адаптера | `web.py` |
+
+### Тесты после исправлений
+- `python -m pytest tests/test_standalone_web.py tests/test_authoring_ui_js.py -q` — **50 passed** (новые: `test_draft_post_target_type_is_validated_at_http_boundary`, `test_context_requires_branch_uid`, `test_search_kinds_are_whitelisted_at_http_boundary`; в `test_authoring_ui_js.py` ассерт на `uiLangRaw` заменён ассертами единого резолвера, `langDeferred`-подсказки в `setLang` и блокировок мутаций)
+- `python -m pytest tests/test_ui_i18n.py -q` — **8 passed**
+- `node --check` по `app.js`/`modules/editor.js` — **OK**; `git diff --check` — чистый (кроме предсуществующего CRLF-предупреждения на `data/runtime_diagnostics.jsonl`)
+
+---
+
+## 19. Slice 2: семантика бейджей `[Автор]/[ИИ]` и теги происхождения (2026-12-09)
+
+Бэкенд-контракт не менялся: БД и адаптер по-прежнему допускают `source_type ∈ (generation, manual, revision, import)`. Проблема была в UI: локальный `provenanceBadgeLabel(sourceType)` не знал цепочку `parent_draft_uid`, поэтому авторская правка («Manual Patch») поверх ИИ-генерации выглядела чисто человеческой, а валидное значение `import` попадало в `default` и показывало сырой enum.
+
+| # | Случай | Бейдж |
+|---|---|---|
+| 1 | Чистая генерация (`generation`, без авторских правок в цепочке) | `[ИИ] AI-кандидат` / `[AI] AI Candidate` |
+| 2 | Авторский текст/правка без ИИ в цепочке (`manual`/`revision`) | `[Автор] Человек` / `[Author] Human` |
+| 3 | Авторская правка поверх ИИ-основы (`revision`/`manual` при `generation` в цепочке предков) | `[ИИ+Автор] ИИ-основа + правка автора` / `[AI+Author] AI basis + author revision` |
+| 4 | Импорт (`import` без ИИ/авторского вклада) | `[Импорт] Импортировано` / `[Import] Imported` |
+| 5 | Неизвестное/отсутствующее происхождение | `[?] Неизвестное происхождение`; сырой `source_type` не выдумывается как происхождение и остаётся только в `title` |
+
+Реализация:
+
+| Проблема | Решение | Файлы |
+|---|---|---|
+| Бейдж смотрел только на локальный `source_type` и терял происхождение родителя у `revision` | Единый резолвер `provenanceForDraft(draft)` в `editor.js` проходит по `parent_draft_uid` внутри загруженного списка `drafts` (защита от циклов и отсутствующего родителя), классифицирует цепочку в `ai/human/mixed/import/unknown` и возвращает `{kind, tag, description, title}` | `modules/editor.js` |
+| Расхождение тегов между карточкой Candidate и селектами источника/сравнения | Карточка использует `provenanceBadgeMarkup(draft)` (тег + описание + `title` с `source_type`), а `agentSourceDraft`, `revision`, `compareA`, `compareB` используют тот же `provenanceBadgeLabel(draft)`; все динамические значения проходят через `esc` | `modules/editor.js` |
+| `import` отсутствовал в UI-локалях и попадал в сырой `default` | Добавлены ключи `editor.provenance.{mixed,import,unknown,aiTag,humanTag,mixedTag,importTag,unknownTag}` во все UI-локали (`ru`/`uk` переведены, `en` — базовая, стабы `de/fr/ja/ko/zh` дополнены английскими значениями по существующей конвенции стабов) | `locales/*.json` |
+| Все бейджи выглядели одинаково (`var(--accent)`), происхождение читалось только по тексту | Добавлены классы `.pill.provenance.prov-{ai,human,mixed,import,unknown}`: происхождение различается не цветом в одиночку, а стилем/толщиной рамки (`solid`/`double`/`dashed`/`dotted`), поэтому читаемо во всех темах Paper/Obsidian/Sepia без новых hardcoded-цветов | `style.css` |
+
+### Тесты после исправлений
+- `python -m pytest tests/test_authoring_ui_js.py tests/test_ui_i18n.py -q` — **9 passed** (новые ассерты: единый `provenanceForDraft` + `prov-*` классы в CSS и `provenanceBadgeLabel(x)` минимум в 4 местах; `test_provenance_keys_present_in_all_ui_locales` проверяет все provenance-ключи во всех UI-локалях и точные RU-теги `[ИИ]/[Автор]/[ИИ+Автор]/[Импорт]/[?]`)
+- `node --check novelforge_runtime/web/modules/editor.js` — **OK**
+- `python -m json.tool` по всем UI-локалям — **OK**
+
+Остаток для ручной браузерной проверки: визуально подтвердить читаемость бейджей `[ИИ]/[Автор]/[ИИ+Автор]` во всех 3 темах и на коротком вьюпорте; автоматика headless-браузером недоступна.

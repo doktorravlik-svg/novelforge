@@ -81,10 +81,18 @@
   },
   "uk": {
     "locale": "uk",
-    "region": "UK",
+    "region": "UA",
     "wordDisplay": true,
     "characterDisplay": true,
-    "dateFormat": "DD/MM/YYYY",
-    "numberFormat": "en-GB"
+    "dateFormat": "DD.MM.YYYY",
+    "numberFormat": "uk-UA"
+  },
+  "uk-UA": {
+    "locale": "uk",
+    "region": "UA",
+    "wordDisplay": true,
+    "characterDisplay": true,
+    "dateFormat": "DD.MM.YYYY",
+    "numberFormat": "uk-UA"
   }
 }

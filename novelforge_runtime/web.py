@@ -16,7 +16,7 @@ _WEB_DIR = Path(__file__).resolve().parent / "web"
 _UI_FILE = _WEB_DIR / "index.html"
 _LOCALES_DIR = _WEB_DIR / "locales"
 _LOCALE_CODE_RE = re.compile(r"^[a-z]{2}(?:-[a-zA-Z]{2,4})?$")
-_STATIC_FILES = {"/locales/regions.json": ("locales/regions.json", "application/json; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/modules/api.js": ("modules/api.js", "text/javascript; charset=utf-8"), "/modules/dom.js": ("modules/dom.js", "text/javascript; charset=utf-8"), "/modules/state.js": ("modules/state.js", "text/javascript; charset=utf-8"), "/modules/navigator.js": ("modules/navigator.js", "text/javascript; charset=utf-8"), "/modules/editor.js": ("modules/editor.js", "text/javascript; charset=utf-8"), "/modules/agents.js": ("modules/agents.js", "text/javascript; charset=utf-8"), "/modules/entities.js": ("modules/entities.js", "text/javascript; charset=utf-8"), "/modules/mentions.js": ("modules/mentions.js", "text/javascript; charset=utf-8"), "/modules/canon.js": ("modules/canon.js", "text/javascript; charset=utf-8"), "/modules/workspace.js": ("modules/workspace.js", "text/javascript; charset=utf-8"), "/modules/palette.js": ("modules/palette.js", "text/javascript; charset=utf-8"), "/modules/continuity.js": ("modules/continuity.js", "text/javascript; charset=utf-8"), "/modules/details.js": ("modules/details.js", "text/javascript; charset=utf-8"), "/modules/statusboard.js": ("modules/statusboard.js", "text/javascript; charset=utf-8"), "/modules/i18n.js": ("modules/i18n.js", "text/javascript; charset=utf-8"), "/modules/markdown.js": ("modules/markdown.js", "text/javascript; charset=utf-8"), "/modules/diagnostics-bootstrap.js": ("modules/diagnostics-bootstrap.js", "text/javascript; charset=utf-8"), "/modules/shortcuts.js": ("modules/shortcuts.js", "text/javascript; charset=utf-8"), "/vendor/marked-18.4.0.umd.js": ("vendor/marked-18.4.0.umd.js", "text/javascript; charset=utf-8"), "/vendor/purify-3.5.1.min.js": ("vendor/purify-3.5.1.min.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.umd.js": ("vendor/autumnnote.umd.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.css": ("vendor/autumnnote.css", "text/css; charset=utf-8"), "/vendor/uk.umd.js": ("vendor/uk.umd.js", "text/javascript; charset=utf-8"), "/vendor/ru.umd.js": ("vendor/ru.umd.js", "text/javascript; charset=utf-8"), "/diff.js": ("diff.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
+_STATIC_FILES = {"/locales/regions.json": ("locales/regions.json", "application/json; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/modules/api.js": ("modules/api.js", "text/javascript; charset=utf-8"), "/modules/dom.js": ("modules/dom.js", "text/javascript; charset=utf-8"), "/modules/state.js": ("modules/state.js", "text/javascript; charset=utf-8"), "/modules/navigator.js": ("modules/navigator.js", "text/javascript; charset=utf-8"), "/modules/editor.js": ("modules/editor.js", "text/javascript; charset=utf-8"), "/modules/agents.js": ("modules/agents.js", "text/javascript; charset=utf-8"), "/modules/entities.js": ("modules/entities.js", "text/javascript; charset=utf-8"), "/modules/mentions.js": ("modules/mentions.js", "text/javascript; charset=utf-8"), "/modules/canon.js": ("modules/canon.js", "text/javascript; charset=utf-8"), "/modules/workspace.js": ("modules/workspace.js", "text/javascript; charset=utf-8"), "/modules/palette.js": ("modules/palette.js", "text/javascript; charset=utf-8"), "/modules/continuity.js": ("modules/continuity.js", "text/javascript; charset=utf-8"), "/modules/details.js": ("modules/details.js", "text/javascript; charset=utf-8"), "/modules/statusboard.js": ("modules/statusboard.js", "text/javascript; charset=utf-8"), "/modules/i18n.js": ("modules/i18n.js", "text/javascript; charset=utf-8"), "/modules/markdown.js": ("modules/markdown.js", "text/javascript; charset=utf-8"), "/modules/diagnostics-bootstrap.js": ("modules/diagnostics-bootstrap.js", "text/javascript; charset=utf-8"), "/modules/shortcuts.js": ("modules/shortcuts.js", "text/javascript; charset=utf-8"), "/vendor/marked-18.4.0.umd.js": ("vendor/marked-18.4.0.umd.js", "text/javascript; charset=utf-8"), "/vendor/purify-3.5.1.min.js": ("vendor/purify-3.5.1.min.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.umd.js": ("vendor/autumnnote.umd.js", "text/javascript; charset=utf-8"), "/vendor/autumnnote.css": ("vendor/autumnnote.css", "text/css; charset=utf-8"), "/vendor/i18n/uk.umd.js": ("vendor/i18n/uk.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/ru.umd.js": ("vendor/i18n/ru.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/de.umd.js": ("vendor/i18n/de.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/fr.umd.js": ("vendor/i18n/fr.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/es.umd.js": ("vendor/i18n/es.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/id.umd.js": ("vendor/i18n/id.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/ja.umd.js": ("vendor/i18n/ja.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/ko.umd.js": ("vendor/i18n/ko.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/vi.umd.js": ("vendor/i18n/vi.umd.js", "text/javascript; charset=utf-8"), "/vendor/i18n/zh.umd.js": ("vendor/i18n/zh.umd.js", "text/javascript; charset=utf-8"), "/diff.js": ("diff.js", "text/javascript; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8")}
 
 def _discover_locales():
     items = []
@@ -354,6 +354,8 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         branch_uid, object_type, target_uid)})
                 elif parsed.path == "/api/context":
                     branch_uid = (query.get("branch_uid") or [""])[0]
+                    if not branch_uid:
+                        raise ValueError("branch_uid is required")
                     object_type = (query.get("target_type") or [""])[0]
                     target_uid = (query.get("target_uid") or [""])[0]
                     # Empty/unknown target_type must not silently fall through to the
@@ -385,7 +387,14 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         self._send(200, {"ok": True, "results": []})
                         return
                     limit = self._query_int(query, "limit", 20, 1, 100)
-                    kinds = [k for k in (query.get("kinds") or [""])[0].split(",") if k]
+                    kinds = [k.strip() for k in (query.get("kinds") or [""])[0].split(",") if k.strip()]
+                    # Whitelist the FTS source_kind values the triggers in
+                    # schema.py (_mig_0114/_mig_0115) can produce; the adapter
+                    # itself does not validate kinds, so an unknown value must
+                    # fail fast with 400 instead of a silent empty result set.
+                    _allowed_kinds = ("scene_draft", "chapter_draft", "freeform_draft", "scene_note", "ledger")
+                    if any(k not in _allowed_kinds for k in kinds):
+                        raise ValueError("kinds must be a comma-separated subset of: " + ", ".join(_allowed_kinds))
                     pov_char = (query.get("pov_char") or [""])[0] or None
                     results = adapter.search_narrative(
                         branch_uid, needle, pov_char=pov_char, kinds=kinds or None, limit=limit)
@@ -837,6 +846,11 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     target_uid = data.get("target_uid") or data.get("document_uid")
                     target_type = data.get("target_type", "freeform")
                     content = data.get("content")
+                    # Strict: UI always sends freeform/scene/chapter; anything else
+                    # must not fall through to create_draft (adapter raises
+                    # StorageError -> 422) — fail fast with 400 at the boundary.
+                    if target_type not in ("freeform", "scene", "chapter"):
+                        raise ValueError("target_type must be freeform, scene or chapter")
                     if not all(isinstance(x, str) and x.strip() for x in (branch_uid, target_uid, content)):
                         raise ValueError("branch_uid, target_uid and non-empty content are required")
                     version = adapter.get_state_version(branch_uid)
@@ -859,6 +873,11 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     branch_uid = data.get("branch_uid")
                     target_uid = data.get("target_uid") or data.get("document_uid")
                     target_type = data.get("target_type", "freeform")
+                    # Strict: UI always sends freeform/scene/chapter; anything else
+                    # must not fall through to getattr(adapter, "..._draft") below
+                    # (adapter raises StorageError -> 422) — fail fast with 400.
+                    if target_type not in ("freeform", "scene", "chapter"):
+                        raise ValueError("target_type must be freeform, scene or chapter")
                     if not branch_uid or not target_uid:
                         raise ValueError("branch_uid and target_uid are required")
                     method = (getattr(adapter, action + "_freeform_draft") if target_type == "freeform"

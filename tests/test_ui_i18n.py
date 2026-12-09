@@ -32,6 +32,29 @@ class I18nTests(unittest.TestCase):
         if missing:
             print(f"[i18n] WARNING: {len(missing)} keys missing in en.json (follow-up E9.1b): {missing[:10]}")
 
+    def test_provenance_keys_present_in_all_ui_locales(self):
+        # Slice 2 badge contract: short [AI]/[Author] tags plus mixed/import/
+        # unknown descriptions must resolve in every shipped UI locale, not
+        # only ru (en is the i18n fallback, stubs must not silently drop them).
+        prov_keys = [
+            "editor.provenance.ai", "editor.provenance.human", "editor.provenance.revision",
+            "editor.provenance.mixed", "editor.provenance.import", "editor.provenance.unknown",
+            "editor.provenance.aiTag", "editor.provenance.humanTag", "editor.provenance.mixedTag",
+            "editor.provenance.importTag", "editor.provenance.unknownTag",
+        ]
+        for path in sorted((WEB / "locales").glob("*.json")):
+            if path.name == "regions.json":
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            missing = [k for k in prov_keys if not (leaf(data, k) or "").strip()]
+            self.assertEqual(missing, [], f"{path.name}: missing provenance keys: {missing}")
+        ru_prov = {k: leaf(self.ru, k) for k in prov_keys}
+        self.assertEqual(ru_prov["editor.provenance.aiTag"], "[ИИ]")
+        self.assertEqual(ru_prov["editor.provenance.humanTag"], "[Автор]")
+        self.assertEqual(ru_prov["editor.provenance.mixedTag"], "[ИИ+Автор]")
+        self.assertEqual(ru_prov["editor.provenance.importTag"], "[Импорт]")
+        self.assertEqual(ru_prov["editor.provenance.unknownTag"], "[?]")
+
     def test_no_wrong_key_regressions(self):
         self.assertNotIn('<option data-i18n="editor.generate.mode"', self.html)
         self.assertNotIn('data-i18n="app.workspaceControls.themeSelect.obsidian">English', self.html)

@@ -23,6 +23,21 @@ function getEditorContent(){return editorInstance?editorInstance.getMarkdown():"
 function readEditorStyleLang(){
   try{const cfg=JSON.parse(localStorage.getItem("nf_editor_style")||"{}");return typeof cfg.lang==="string"&&cfg.lang?cfg.lang:null}catch{return null}
 }
+// Single source of truth for AutumnNote toolbar-language resolution: the
+// offered codes come from #cfgEditorLang (the HTML select is the registry),
+// regional UI codes (en-GB, ...) normalize to their base, anything else
+// falls back to "en" so an unregistered code never reaches AutumnNote.create.
+// Adding a 12th toolbar language means adding one <option> in index.html —
+// app.js initEditor(), setLang() and modules/editor.js all resolve through
+// this helper (editor.js receives it via deps), never via a second copy.
+const EDITOR_LANG_FALLBACK = ["en", "ru", "uk", "de", "fr", "es", "id", "ja", "ko", "vi", "zh"];
+function toolbarLangFor(code){
+  const el = $("cfgEditorLang");
+  const offered = el ? [...el.options].map(o => o.value) : EDITOR_LANG_FALLBACK;
+  if (offered.includes(code)) return code;
+  const base = (code || "").split("-")[0].toLowerCase();
+  return offered.includes(base) ? base : "en";
+}
 window.addEventListener("beforeunload", e => {
   if (!uiState.editorDirty) return;
   e.preventDefault();
@@ -43,12 +58,46 @@ function initEditor() {
   if (editorInstance) return;
   try {
     const AutumnNote = window.AutumnNote;
-    const lang = readEditorStyleLang() || i18n.getLang();
+    // initEditor must never pass an unregistered regional code (en-GB, ...)
+    // to AutumnNote: normalize to an offered toolbar lang.
+    const rawLang = readEditorStyleLang() || i18n.getLang();
+    const lang = toolbarLangFor(rawLang);
     if (lang === "uk" && window.AutumnNoteLocale_uk) AutumnNote.registerLocale("uk", window.AutumnNoteLocale_uk);
     if (lang === "ru" && window.AutumnNoteLocale_ru) AutumnNote.registerLocale("ru", window.AutumnNoteLocale_ru);
+    if (lang === "de" && window.AutumnNoteLocale_de) AutumnNote.registerLocale("de", window.AutumnNoteLocale_de);
+    if (lang === "fr" && window.AutumnNoteLocale_fr) {
+      // Upstream fr.umd.js (4.3.1) omits five en keys; fill them from English
+      // so no raw key or empty label leaks into the toolbar/icon dialog.
+      const fr = { ...window.AutumnNoteLocale_fr };
+      fr.toolbar = { ...fr.toolbar, paragraphStylePlaceholder: fr.toolbar?.paragraphStylePlaceholder ?? "Style" };
+      fr.iconDialog = { ...fr.iconDialog, style: fr.iconDialog?.style ?? "Style", categories: { ...fr.iconDialog?.categories, interface: fr.iconDialog?.categories?.interface ?? "Interface", communication: fr.iconDialog?.categories?.communication ?? "Communication" } };
+      fr.tooltips = { ...fr.tooltips, image: { ...fr.tooltips?.image, label: fr.tooltips?.image?.label ?? "Image" } };
+      AutumnNote.registerLocale("fr", fr);
+    }
+    if (lang === "es" && window.AutumnNoteLocale_es) {
+      // Upstream es.umd.js (4.3.1) omits iconDialog.color and
+      // iconDialog.categories.popular; fill them from English (see fr above).
+      const es = { ...window.AutumnNoteLocale_es };
+      es.iconDialog = { ...es.iconDialog, color: es.iconDialog?.color ?? "Color", categories: { ...es.iconDialog?.categories, popular: es.iconDialog?.categories?.popular ?? "Popular" } };
+      AutumnNote.registerLocale("es", es);
+    }
+    if (lang === "id" && window.AutumnNoteLocale_id) {
+      // Upstream id.umd.js (4.3.1) omits iconDialog.categories.media.
+      const id = { ...window.AutumnNoteLocale_id };
+      id.iconDialog = { ...id.iconDialog, categories: { ...id.iconDialog?.categories, media: id.iconDialog?.categories?.media ?? "Media" } };
+      AutumnNote.registerLocale("id", id);
+    }
+    if (lang === "ja" && window.AutumnNoteLocale_ja) AutumnNote.registerLocale("ja", window.AutumnNoteLocale_ja);
+    if (lang === "ko" && window.AutumnNoteLocale_ko) AutumnNote.registerLocale("ko", window.AutumnNoteLocale_ko);
+    if (lang === "vi" && window.AutumnNoteLocale_vi) AutumnNote.registerLocale("vi", window.AutumnNoteLocale_vi);
+    if (lang === "zh" && window.AutumnNoteLocale_zh) AutumnNote.registerLocale("zh", window.AutumnNoteLocale_zh);
     editorInstance = AutumnNote.create("#editor", {
       placeholder: window.NF_I18N?.t("app.editorPlaceholder") || "Select a Candidate to inspect or edit its text…",
       height: 300,
+      // NovelForge renders its own localized word/char counter (#editorWordCount,
+      // region-aware via regions.json); AutumnNote's built-in statusbar would
+      // duplicate it with non-localized figures, so keep it off.
+      statusbar: false,
       bubbleToolbar: true,
       codeHighlight: false,
       useFontAwesome: false,
@@ -98,7 +147,7 @@ const i18n=createI18n({$,state:uiState});
 try { await i18n.init(); } catch (e) { console.warn("[i18n] init failed:", e.message); }
 window.NF_I18N=i18n;
 
-const editor=createEditor({api,$,$$,esc,status,state:uiState,captureNavigationContext,isNavigationContextCurrent,diff:window.NovelForgeDiff,getEditorContent,setEditorContent,showEditor:()=>setWritingView("editor"),loadTimeline:()=>details.loadTimeline(),onEditorLangChange:(lang)=>{if(!editorInstance&&window.AutumnNote)initEditor();if(!editorInstance||uiState.editorDirty)return false;const m=$("editor");const c=getEditorContent();try{editorInstance.destroy?.()}catch{/*noop*/}editorInstance=null;if(m)m.innerHTML="";initEditor();setEditorContent(c);return true;}});
+const editor=createEditor({api,$,$$,esc,status,state:uiState,captureNavigationContext,isNavigationContextCurrent,diff:window.NovelForgeDiff,getEditorContent,setEditorContent,showEditor:()=>setWritingView("editor"),loadTimeline:()=>details.loadTimeline(),toolbarLangFor,withLock,onEditorLangChange:(lang)=>{if(!editorInstance&&window.AutumnNote)initEditor();if(!editorInstance||uiState.editorDirty)return false;const m=$("editor");const c=getEditorContent();try{editorInstance.destroy?.()}catch{/*noop*/}editorInstance=null;if(m)m.innerHTML="";initEditor();setEditorContent(c);return true;}});
 const {loadDrafts,draftAction,renderCandidateDiff,updateEditorWordCount,initEditorStyleCustomizer}=editor;
 editorStyleApply = initEditorStyleCustomizer();
 editor.bind();
@@ -184,30 +233,38 @@ async function setLang(lang) {
   // A manual #cfgEditorLang choice (cfg.langManual) is the user's own setting and
   // is never overwritten by the UI language — sync only while it is not set.
   const savedStyleCfg = (() => { try { return JSON.parse(localStorage.getItem("nf_editor_style") || "{}"); } catch { return {}; } })();
-  if (editorInstance && !uiState.editorDirty && !savedStyleCfg.langManual) {
-    const content = getEditorContent();
-    const mount = $("editor"); // initEditor() mounts AutumnNote on #editor itself.
-    try { editorInstance.destroy?.(); } catch { /* recreate fallback below */ }
-    editorInstance = null;
-    if (mount) mount.innerHTML = "";
-    // Keep the sheet-style popover select in sync with the UI language — but only
-    // when the select actually offers it (AutumnNote locales are en/ru/uk only;
-    // assigning an unknown value would blank the select). Same option check as
-    // themeSelect in workspace.js. initEditor() reads nf_editor_style.lang first,
-    // so only persist + recreate when the option exists.
-    const styleLang = $("cfgEditorLang");
-    const uiLang = i18n.getLang();
-    const styleHasLang = styleLang && [...styleLang.options].some(o => o.value === uiLang);
-    if (styleHasLang) styleLang.value = uiLang;
-    if (styleHasLang) {
+  if (editorInstance && !savedStyleCfg.langManual) {
+    const uiLang = toolbarLangFor(i18n.getLang());
+    if (uiState.editorDirty) {
+      // Deferred like the manual #cfgEditorLang path in editor.js: tell the user
+      // the toolbar language follows once the unsaved text is saved/discarded —
+      // but only when the UI language would actually change the toolbar lang,
+      // so switching between two UI locales that normalize to the same toolbar
+      // language stays silent. nf_editor_style.lang is deliberately NOT updated
+      // here: the live editor still uses the old language, and a reload must
+      // restore exactly that.
+      if (toolbarLangFor(savedStyleCfg.lang || uiLang) !== uiLang) {
+        status("genStatus", window.NF_I18N?.t("editor.sheetStyle.langDeferred") || "Editor language applies after the unsaved changes are saved or discarded.");
+      }
+    } else {
+      const content = getEditorContent();
+      const mount = $("editor"); // initEditor() mounts AutumnNote on #editor itself.
+      try { editorInstance.destroy?.(); } catch { /* recreate fallback below */ }
+      editorInstance = null;
+      if (mount) mount.innerHTML = "";
+      // Keep the sheet-style popover select + stored cfg in sync with the UI
+      // language (toolbarLangFor only ever returns an offered code, so the
+      // select can never be blanked by an unknown value).
+      const styleLang = $("cfgEditorLang");
+      if (styleLang) styleLang.value = uiLang;
       try {
         const cfg = JSON.parse(localStorage.getItem("nf_editor_style") || "{}");
         cfg.lang = uiLang;
         localStorage.setItem("nf_editor_style", JSON.stringify(cfg));
       } catch { /* style sync is best-effort */ }
+      initEditor();
+      setEditorContent(content);
     }
-    initEditor();
-    setEditorContent(content);
   }
   workspace.saveUIPrefs();
 }

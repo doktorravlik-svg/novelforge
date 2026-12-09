@@ -8,7 +8,13 @@
     "langSelect": {
       "en": "English",
       "ru": "Russian",
-      "uk": "Ukrainian"
+      "uk": "Ukrainian",
+      "en-US": "American English",
+      "en-AU": "Australian English",
+      "en-GB": "British English",
+      "en-CA": "Canadian English",
+      "de": "Deutsch",
+      "fr": "Français"
     },
     "status": {
       "connecting": "Connecting…",
@@ -405,7 +411,9 @@
         "review": "Review",
         "reject": "Reject",
         "accept": "Accept"
-      }
+      },
+      "candidateLabel": "Candidate v{version}",
+      "parentCandidate": "parent: v{version}"
     },
     "diff": {
       "empty": "No Candidates yet. Write an instruction above and generate, or create a manual revision.",
@@ -448,7 +456,15 @@
     "provenance": {
       "ai": "AI Candidate",
       "human": "Human",
-      "revision": "Manual Patch"
+      "revision": "Manual Patch",
+      "mixed": "AI basis + author revision",
+      "import": "Imported",
+      "unknown": "Unknown origin",
+      "aiTag": "[AI]",
+      "humanTag": "[Author]",
+      "mixedTag": "[AI+Author]",
+      "importTag": "[Import]",
+      "unknownTag": "[?]"
     },
     "unsaved": "Unsaved",
     "needTwoVersions": "At least 2 versions (Candidates) are needed for comparison. Available: {count}.",

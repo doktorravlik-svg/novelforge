@@ -8,7 +8,13 @@
     "langSelect": {
       "en": "English",
       "ru": "Русский",
-      "uk": "Українська"
+      "uk": "Українська",
+      "en-US": "American English",
+      "en-AU": "Australian English",
+      "en-GB": "British English",
+      "en-CA": "Canadian English",
+      "de": "Deutsch",
+      "fr": "Français"
     },
     "status": {
       "connecting": "Подключение…",
@@ -405,7 +411,9 @@
         "review": "Ревью",
         "reject": "Отклонить",
         "accept": "Принять"
-      }
+      },
+      "candidateLabel": "Кандидат v{version}",
+      "parentCandidate": "родитель: v{version}"
     },
     "diff": {
       "empty": "Кандидатов пока нет. Напишите инструкцию выше и сгенерируйте, или создайте ручную правку.",
@@ -448,7 +456,15 @@
     "provenance": {
       "ai": "AI-кандидат",
       "human": "Человек",
-      "revision": "Ручная правка"
+      "revision": "Ручная правка",
+      "mixed": "ИИ-основа + правка автора",
+      "import": "Импортировано",
+      "unknown": "Неизвестное происхождение",
+      "aiTag": "[ИИ]",
+      "humanTag": "[Автор]",
+      "mixedTag": "[ИИ+Автор]",
+      "importTag": "[Импорт]",
+      "unknownTag": "[?]"
     },
     "unsaved": "Не сохранено",
     "needTwoVersions": "Для сравнения нужно минимум 2 версии (Candidate). Сейчас доступно: {count}.",

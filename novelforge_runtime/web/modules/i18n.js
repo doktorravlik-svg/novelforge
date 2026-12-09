@@ -142,8 +142,15 @@ export function createI18n(deps) {
     }
   }
 
+  // Regional English variants (en-US/en-AU/en-GB/en-CA) share the single
+  // "en" dictionary; the full code is kept for region profile + Intl.
+  function dictCodeFor(code) {
+    const lang = (code || "").toLowerCase();
+    return lang.startsWith("en") ? "en" : lang;
+  }
+
   function t(key, params) {
-    const dict = locales.get(currentLang) || locales.get("en");
+    const dict = locales.get(dictCodeFor(currentLang)) || locales.get("en");
     if (!dict) return key;
     let val = getNested(dict, key);
     if (val === undefined && locales.has("en")) val = getNested(locales.get("en"), key);
@@ -166,8 +173,8 @@ export function createI18n(deps) {
   async function setLang(lang) {
     if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(lang)) return false;
     const seq = ++langSeq;
-    if (!locales.has(lang)) {
-      const loaded = await loadLocale(lang);
+    if (!locales.has(dictCodeFor(lang))) {
+      const loaded = await loadLocale(dictCodeFor(lang));
       if (!loaded) return false;
     }
     await loadRegions();
@@ -235,13 +242,15 @@ export function createI18n(deps) {
     const codes = getAvailableCodes();
     let saved = null;
     try { saved = localStorage.getItem("nf_lang"); } catch (e) {}
-    const browserLang = (navigator.language || "").split("-")[0].toLowerCase();
+    const browserLangFull = (navigator.language || "").trim();
+    const browserLang = browserLangFull.split("-")[0].toLowerCase();
     if (saved && codes.has(saved)) currentLang = saved;
+    else if (browserLangFull && codes.has(browserLangFull)) currentLang = browserLangFull;
     else if (codes.has(browserLang)) currentLang = browserLang;
     else if (codes.has("en")) currentLang = "en";
     else currentLang = availableLocales[0]?.code || "ru";
 
-    await loadLocale(currentLang);
+    await loadLocale(dictCodeFor(currentLang));
     await loadLocale("en");
     await loadRegions();
     document.documentElement.lang = currentLang;

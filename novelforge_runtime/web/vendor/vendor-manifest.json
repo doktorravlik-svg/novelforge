@@ -29,8 +29,143 @@
       "version": "4.3.1"
     },
     {
-      "asset_file": "uk.umd.js",
-      "asset_path_in_package": "dist/i18n/uk.umd.js",
+      "asset_file": "i18n/de.umd.js",
+      "asset_path_in_package": "dist/i18n/de.umd.js",
+      "asset_sha256": "d45ed923e7b76cd436fa8476bc579e855c1cd21ef82b664da35ee2a29b190328",
+      "asset_size_bytes": 8952,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Upstream locale from autumnnote-plus 4.3.1 dist/i18n/de.umd.js; SHA-256 matches the jsDelivr SRI hash published for that file.",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/fr.umd.js",
+      "asset_path_in_package": "dist/i18n/fr.umd.js",
+      "asset_sha256": "14c692663b0d55c95f5ecf0bd2b05d3c8a4fbee2dee328eb55d237647354191c",
+      "asset_size_bytes": 9308,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Upstream locale from autumnnote-plus 4.3.1 dist/i18n/fr.umd.js; SHA-256 matches the jsDelivr SRI hash published for that file. Upstream file omits 5 en keys (toolbar.paragraphStylePlaceholder, iconDialog.style, iconDialog.categories.interface, iconDialog.categories.communication, tooltips.image.label); app.js fills them from English at registration.",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/es.umd.js",
+      "asset_path_in_package": "dist/i18n/es.umd.js",
+      "asset_sha256": "68cb12d176e20ce068740dc61e35067a0f34e161fd4204c1edeebbbc96167879",
+      "asset_size_bytes": 9179,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Upstream locale from autumnnote-plus 4.3.1 dist/i18n/es.umd.js; SHA-256 matches the jsDelivr SRI hash published for that file. Upstream file omits 2 en keys (iconDialog.color, iconDialog.categories.popular); app.js fills them from English at registration. Verified 2026-12.",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/id.umd.js",
+      "asset_path_in_package": "dist/i18n/id.umd.js",
+      "asset_sha256": "88867bf701f0c14aef512a073e88bc2592d89400e9375f434104ab5b36e1b564",
+      "asset_size_bytes": 8442,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Upstream locale from autumnnote-plus 4.3.1 dist/i18n/id.umd.js; SHA-256 matches the jsDelivr SRI hash published for that file. Upstream file omits 1 en key (iconDialog.categories.media); app.js fills it from English at registration. Verified 2026-12.",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/ja.umd.js",
+      "asset_path_in_package": "dist/i18n/ja.umd.js",
+      "asset_sha256": "65412766d027ee8158c64ba5cdce2de5c8561ebcee6322914984f9414baa49a8",
+      "asset_size_bytes": 9664,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Upstream locale from autumnnote-plus 4.3.1 dist/i18n/ja.umd.js; SHA-256 matches the jsDelivr SRI hash published for that file. Full key parity with the upstream en locale structure (15 sections) besides keys that intentionally match en and are deep-merged upstream. Verified 2026-12.",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/ko.umd.js",
+      "asset_path_in_package": "dist/i18n/ko.umd.js",
+      "asset_sha256": "ed78a5f412f15af05ff1ce613ea558c76058bba18d11969c7b660a908a1cb4fa",
+      "asset_size_bytes": 9006,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Upstream locale from autumnnote-plus 4.3.1 dist/i18n/ko.umd.js; SHA-256 matches the jsDelivr SRI hash published for that file. Full key parity with the upstream en locale structure (15 sections) besides keys that intentionally match en and are deep-merged upstream. Verified 2026-12.",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/vi.umd.js",
+      "asset_path_in_package": "dist/i18n/vi.umd.js",
+      "asset_sha256": "3ceeadde17a9b51fa3f6eac2fdbc7d9faba350a84f8437af59be6a10a667421b",
+      "asset_size_bytes": 9698,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Upstream locale from autumnnote-plus 4.3.1 dist/i18n/vi.umd.js; SHA-256 matches the jsDelivr SRI hash published for that file. Full key parity with the upstream en locale structure (15 sections) besides keys that intentionally match en and are deep-merged upstream. Verified 2026-12.",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/zh.umd.js",
+      "asset_path_in_package": "dist/i18n/zh.umd.js",
+      "asset_sha256": "07e44ed713a1201ea220473f1be152ea87aae7b7a42d0b5ec1d36a228145fe23",
+      "asset_size_bytes": 8251,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Upstream locale from autumnnote-plus 4.3.1 dist/i18n/zh.umd.js; SHA-256 matches the jsDelivr SRI hash published for that file. Full key parity with the upstream en locale structure (15 sections) besides keys that intentionally match en and are deep-merged upstream. Verified 2026-12.",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/ru.umd.js",
+      "asset_path_in_package": "",
+      "asset_sha256": "5d6a76bc4fcab66ba77e6d9dffbfc7bbcad4d14748bdf9533151d317afc397d3",
+      "asset_size_bytes": 12838,
+      "license": "MIT",
+      "license_files": [
+        "LICENSE-AutumnNote-MIT.txt"
+      ],
+      "name": "autumnnote-plus",
+      "notes": "Community Russian translation, not shipped in the upstream autumnnote-plus 4.3.1 npm package; full key parity with the built-in en locale (284 leaf keys, structure verified 2026-12).",
+      "npm_integrity": "",
+      "tarball_sha256": "",
+      "version": "4.3.1"
+    },
+    {
+      "asset_file": "i18n/uk.umd.js",
+      "asset_path_in_package": "",
       "asset_sha256": "771fac717f4676f1f7eeeac5893bc9fc3f51884fce4e363ac36ded14e73a08bd",
       "asset_size_bytes": 12797,
       "license": "MIT",
@@ -38,6 +173,7 @@
         "LICENSE-AutumnNote-MIT.txt"
       ],
       "name": "autumnnote-plus",
+      "notes": "Community Ukrainian translation, not shipped in the upstream autumnnote-plus 4.3.1 npm package (no dist/i18n/uk.umd.js exists upstream); full key parity with the built-in en locale (284 leaf keys, structure verified 2026-12).",
       "npm_integrity": "",
       "tarball_sha256": "",
       "version": "4.3.1"

@@ -420,10 +420,20 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/statusboard.js", "text/javascript", "export function createStatusBoardFeature"),
             ("/vendor/marked-18.4.0.umd.js", "text/javascript", "marked v18.4.0"),
             ("/vendor/purify-3.5.1.min.js", "text/javascript", "DOMPurify 3.5.1"),
-            ("/vendor/ru.umd.js", "text/javascript", "Locale_ru"),
-            ("/vendor/uk.umd.js", "text/javascript", "Locale_uk"),
+            ("/vendor/i18n/ru.umd.js", "text/javascript", "Locale_ru"),
+            ("/vendor/i18n/uk.umd.js", "text/javascript", "Locale_uk"),
+            ("/vendor/i18n/de.umd.js", "text/javascript", "Locale_de"),
+            ("/vendor/i18n/fr.umd.js", "text/javascript", "Locale_fr"),
+            ("/vendor/i18n/es.umd.js", "text/javascript", "Locale_es"),
+            ("/vendor/i18n/id.umd.js", "text/javascript", "Locale_id"),
+            ("/vendor/i18n/ja.umd.js", "text/javascript", "Locale_ja"),
+            ("/vendor/i18n/ko.umd.js", "text/javascript", "Locale_ko"),
+            ("/vendor/i18n/vi.umd.js", "text/javascript", "Locale_vi"),
+            ("/vendor/i18n/zh.umd.js", "text/javascript", "Locale_zh"),
             ("/diff.js", "text/javascript", "diffLines"),
             ("/locales/regions.json", "application/json", "\"en-US\":"),
+            ("/locales/de.json", "application/json", "\"label\": \"Deutsch\""),
+            ("/locales/fr.json", "application/json", "Français"),
             ("/style.css", "text/css", ":root{"),
         ):
             with urlopen(self.base + path, timeout=3) as response:
@@ -815,6 +825,49 @@ class AuthoringWebTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 400)
         body = json.loads(caught.exception.read().decode("utf-8"))
         self.assertEqual(body["error"]["message"], "target_type must be freeform, scene or chapter")
+
+    def test_draft_post_target_type_is_validated_at_http_boundary(self):
+        # POST /api/drafts/manual and /api/drafts/<uid>/<action>: an invalid
+        # target_type must fail fast with 400 instead of falling through to
+        # create_draft / getattr(adapter, "..._draft") (StorageError -> 422).
+        manual = {"branch_uid": "b1", "target_type": "bogus", "target_uid": "s1",
+                  "content": "text", "reason": "initial text"}
+        for path, payload in (("/api/drafts/manual", manual),
+                              ("/api/drafts/draft-1/accept", manual),
+                              ("/api/drafts/draft-1/review", manual)):
+            with self.assertRaises(HTTPError) as caught:
+                self.request(path, payload)
+            self.assertEqual(caught.exception.code, 400, path)
+            body = json.loads(caught.exception.read().decode("utf-8"))
+            self.assertEqual(body["error"]["message"], "target_type must be freeform, scene or chapter", path)
+
+    def test_context_requires_branch_uid(self):
+        # Every other GET endpoint requires branch_uid up front; /api/context
+        # must do the same instead of forwarding "" into _build_context.
+        for path in ("/api/context?target_type=scene&target_uid=sc1",
+                     "/api/context?branch_uid=&target_type=scene&target_uid=sc1"):
+            with self.assertRaises(HTTPError) as caught:
+                self.request(path)
+            self.assertEqual(caught.exception.code, 400, path)
+            body = json.loads(caught.exception.read().decode("utf-8"))
+            self.assertEqual(body["error"]["message"], "branch_uid is required", path)
+
+    def test_search_kinds_are_whitelisted_at_http_boundary(self):
+        # kinds must be a subset of the FTS source_kind values the schema
+        # triggers produce; unknown kinds fail fast with 400, valid subsets
+        # (and no kinds at all) reach the adapter unchanged.
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/search?branch_uid=b1&q=x&kinds=ledger,bogus_kind")
+        self.assertEqual(caught.exception.code, 400)
+        body = json.loads(caught.exception.read().decode("utf-8"))
+        self.assertIn("kinds must be a comma-separated subset of:", body["error"]["message"])
+        self.assertEqual(self.adapter.search_calls, [])
+        status, body = self.request("/api/search?branch_uid=b1&q=x&kinds=scene_draft,ledger")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.adapter.search_calls[-1]["kinds"], ["scene_draft", "ledger"])
+        status, body = self.request("/api/search?branch_uid=b1&q=x")
+        self.assertEqual(status, 200)
+        self.assertIsNone(self.adapter.search_calls[-1]["kinds"])
 
     def test_writing_details_and_audit_accept_scene_and_chapter(self):
         status, body = self.request("/api/writing/details?branch_uid=b1&target_type=scene&target_uid=s1")
