@@ -1,0 +1,90 @@
+{
+  "en-US": {
+    "locale": "en",
+    "region": "US",
+    "wordDisplay": true,
+    "characterDisplay": false,
+    "dateFormat": "MM/DD/YYYY",
+    "numberFormat": "en-US"
+  },
+  "en-AU": {
+    "locale": "en",
+    "region": "AU",
+    "wordDisplay": true,
+    "characterDisplay": true,
+    "dateFormat": "DD/MM/YYYY",
+    "numberFormat": "en-AU"
+  },
+  "en-GB": {
+    "locale": "en",
+    "region": "GB",
+    "wordDisplay": true,
+    "characterDisplay": true,
+    "dateFormat": "DD/MM/YYYY",
+    "numberFormat": "en-GB"
+  },
+  "en-CA": {
+    "locale": "en",
+    "region": "CA",
+    "wordDisplay": true,
+    "characterDisplay": false,
+    "dateFormat": "MM/DD/YYYY",
+    "numberFormat": "en-CA"
+  },
+  "ja": {
+    "locale": "ja",
+    "region": "JP",
+    "wordDisplay": false,
+    "characterDisplay": true,
+    "dateFormat": "YYYY/MM/DD",
+    "numberFormat": "ja-JP"
+  },
+  "ko": {
+    "locale": "ko",
+    "region": "KR",
+    "wordDisplay": false,
+    "characterDisplay": true,
+    "dateFormat": "YYYY/MM/DD",
+    "numberFormat": "ko-KR"
+  },
+  "zh": {
+    "locale": "zh",
+    "region": "CN",
+    "wordDisplay": false,
+    "characterDisplay": true,
+    "dateFormat": "YYYY/MM/DD",
+    "numberFormat": "zh-CN"
+  },
+  "ru": {
+    "locale": "ru",
+    "region": "RU",
+    "wordDisplay": true,
+    "characterDisplay": true,
+    "dateFormat": "DD.MM.YYYY",
+    "numberFormat": "ru-RU"
+  },
+  "de": {
+    "locale": "de",
+    "region": "DE",
+    "wordDisplay": true,
+    "characterDisplay": true,
+    "dateFormat": "DD.MM.YYYY",
+    "numberFormat": "de-DE"
+  },
+  "fr": {
+    "locale": "fr",
+    "region": "FR",
+    "wordDisplay": true,
+    "characterDisplay": true,
+    "dateFormat": "DD/MM/YYYY",
+    "numberFormat": "fr-FR"
+  },
+  "uk": {
+    "locale": "uk",
+    "region": "UK",
+    "wordDisplay": true,
+    "characterDisplay": true,
+    "dateFormat": "DD/MM/YYYY",
+    "numberFormat": "en-GB"
+  }
+}
