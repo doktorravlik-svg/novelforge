@@ -202,6 +202,7 @@ async function setLang(lang) {
   }
   updateEditorWordCount();
   renderTarget();
+  loadBranches(); // dynamic #branches label/placeholder must follow the new language
   statusboard.health();
   if (uiState.branch) {
     // Localized dynamic chrome (tree, documents, details labels) refreshes now;

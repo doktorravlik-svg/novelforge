@@ -67,6 +67,18 @@ export function createEditor(deps) {
     return '<span class="pill provenance prov-' + esc(p.kind) + '" title="' + esc(p.title) + '">' + esc(p.tag) + ' ' + esc(p.description) + '</span>';
   }
 
+  // Candidate actions must never look armed without a selected Candidate
+  // and editor text: extractCanon needs `selected`; saveRevision needs
+  // non-empty content (it also guards branch/target at call time). Synced
+  // here — the module owning `selected` — on every selection/load path,
+  // and re-synced after `withLock` releases `disabled` in its finally.
+  function syncCandidateActions() {
+    const extractBtn = $("extractCanon");
+    if (extractBtn) extractBtn.disabled = !(selected && state.branch && state.targetUid);
+    const saveBtn = $("saveRevision");
+    if (saveBtn) saveBtn.disabled = !(state.branch && state.targetUid && getEditorContent().trim());
+  }
+
   function versionNoFor(uid) {
     const found = drafts.find(x => x.draft_uid === uid);
     return found ? found.version_no : "?";
@@ -83,6 +95,7 @@ export function createEditor(deps) {
       drafts = []; selected = null;
       $("drafts").innerHTML = '<div class="empty">' + (window.NF_I18N?.t('editor.couldNotLoadCandidates') || 'Could not load Candidates.') + '</div>';
       status("genStatus", e.message, true);
+      syncCandidateActions();
       return;
     }
     if (!isNavigationContextCurrent(state, context)) return;
@@ -109,6 +122,7 @@ export function createEditor(deps) {
       ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span>' + provenanceBadgeMarkup(x) + '</div><p class="muted"><span title="' + esc(x.draft_uid) + '">' + esc(window.NF_I18N?.t('editor.draftCard.candidateLabel', {version: x.version_no}) || ('Candidate v' + x.version_no)) + '</span> · ' + draftDateMarkup(x.created_at) + (x.parent_draft_uid ? ' · ' + esc(window.NF_I18N?.t('editor.draftCard.parentCandidate', {version: versionNoFor(x.parent_draft_uid)}) || ('parent: v' + versionNoFor(x.parent_draft_uid))) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.') + '</div>';
     $$("[data-action]", $("drafts")).forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id, b));
+    syncCandidateActions();
   }
 
     const lock = deps.withLock || (async (_id, fn) => fn());
@@ -127,6 +141,7 @@ export function createEditor(deps) {
         $("revision").value = uid;
         if (deps.showEditor) deps.showEditor();
         highlightSelectedDraft(uid);
+        syncCandidateActions();
         return;
       }
       const reason = action === "accept" ? (window.NF_I18N?.t("editor.authorAcceptedCandidate") || "Author accepted Candidate") : action === "reject" ? (window.NF_I18N?.t("editor.authorRejectedCandidate") || "Author rejected Candidate") : (window.NF_I18N?.t("editor.authorSentToReview") || "Author sent Candidate to review");
@@ -217,6 +232,7 @@ export function createEditor(deps) {
         return await lock("saveRevision", () => runSaveRevision());
       } finally {
         saveRevisionInFlight = false;
+        syncCandidateActions(); // withLock re-enabled the button; restore gating
       }
     }
 
@@ -226,6 +242,7 @@ export function createEditor(deps) {
     $("compareA").onchange = compareCandidates;
     $("compareB").onchange = compareCandidates;
     $("saveRevision").onclick = saveRevision;
+    syncCandidateActions();
   }
 
   function highlightSelectedDraft(uid) {
@@ -251,11 +268,12 @@ export function createEditor(deps) {
     updateEditorWordCount();
     $("revision").value = uid;
     highlightSelectedDraft(uid);
+    syncCandidateActions();
     return draft;
   }
 
-  function clearSelection() { selected = null; }
-  function resetForBranch() { drafts = []; selected = null; }
+  function clearSelection() { selected = null; syncCandidateActions(); }
+  function resetForBranch() { drafts = []; selected = null; syncCandidateActions(); }
   function getSelected() { return selected; }
 
   function updateEditorWordCount() {
@@ -281,6 +299,7 @@ export function createEditor(deps) {
       el.textContent = parts.join(" · ") || (words + " words · editor buffer");
     }
     state.editorDirty = content !== state.editorOriginalContent;
+    syncCandidateActions(); // Save gates on non-empty text; keep it live while typing
     document.body.classList.toggle("typing", state.editorDirty);
     // Optional target from writing_object_state metadata (no schema migration).
     // Compared with the current editor buffer, like the counter itself.

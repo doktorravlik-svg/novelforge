@@ -177,9 +177,11 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
     };
     const parseTargetCount = (value) => {
       const trimmed = (value || "").trim();
-      if (!trimmed) return null;
+      // Blank OR 0 clears the target (0 is stored as null, never as a goal,
+      // so the editor progress bar's `> 0` gate stays consistent).
+      if (!trimmed || Number(trimmed) === 0) return null;
       const parsed = Number(trimmed);
-      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 1000000) throw new Error(window.NF_I18N?.t("forms.invalidTargetCount") || "Target must be a positive integer up to 1,000,000, or blank to clear.");
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 1000000) throw new Error(window.NF_I18N?.t("forms.invalidTargetCount") || "Target must be a positive integer up to 1,000,000; blank or 0 clears it.");
       return parsed;
     };
     $("saveTargetCount").onclick = () => withLock("saveTargetCount", async () => {
