@@ -27,7 +27,7 @@ jobs:
         env:
           PYTHONPATH: .
           NOVELFORGE_VISUAL_OUT: test-results/novelforge-ui
-        run: python -m unittest -v tests.test_authoring_ui_visual_e2e
+        run: python tests/test_authoring_ui_visual_e2e.py
       - name: Upload screenshots and geometry report
         if: always()
         uses: actions/upload-artifact@v4
