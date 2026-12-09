@@ -46,6 +46,40 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(missing, [], f"workflow compiles missing files: {missing}")
 
     @unittest.skipUnless(shutil.which("node"), "node not available")
+    def test_region_profile_gates_editor_counter(self):
+        harness = (
+            'import { createI18n } from ' + json.dumps((WEB / "modules" / "i18n.js").as_uri()) + ';\n'
+            'import { readFileSync } from "node:fs";\n'
+            'globalThis.document = { documentElement: {} };\n'
+            'globalThis.localStorage = { setItem(){}, getItem(){ return null; } };\n'
+            'const base = ' + json.dumps(WEB.as_uri() + "/") + ';\n'
+            'globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL("." + url, base), "utf-8")) });\n'
+            'const i18n = createI18n({ $: () => null, state: {} });\n'
+            'await i18n.loadRegions();\n'
+            'const profiles = {\n'
+            '  ru: i18n.getRegionProfile("ru"),\n'
+            '  enUS: i18n.getRegionProfile("en-US"),\n'
+            '  enAU: i18n.getRegionProfile("en-AU"),\n'
+            '  enFallback: i18n.getRegionProfile("en"),\n'
+            '  ja: i18n.getRegionProfile("ja")\n'
+            '};\n'
+            'console.log(JSON.stringify(profiles));\n'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            hp = Path(td) / "h.mjs"; hp.write_text(harness, encoding="utf-8")
+            out = subprocess.run([shutil.which("node"), str(hp)], capture_output=True, text=True, check=True)
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertTrue(got["ru"]["wordDisplay"])
+        self.assertTrue(got["ru"]["characterDisplay"])
+        self.assertTrue(got["enUS"]["wordDisplay"])
+        self.assertFalse(got["enUS"]["characterDisplay"])
+        self.assertTrue(got["enAU"]["wordDisplay"])
+        self.assertTrue(got["enAU"]["characterDisplay"])
+        self.assertFalse(got["enFallback"]["characterDisplay"])
+        self.assertFalse(got["ja"]["wordDisplay"])
+        self.assertTrue(got["ja"]["characterDisplay"])
+
+    @unittest.skipUnless(shutil.which("node"), "node not available")
     def test_pluralization_ru(self):
         harness = (
             'import { createI18n } from ' + json.dumps((WEB / "modules" / "i18n.js").as_uri()) + ';\n'

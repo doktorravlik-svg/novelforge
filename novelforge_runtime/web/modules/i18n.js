@@ -1,11 +1,52 @@
 // i18n module: loads locale JSON and provides t(key, params) + pluralization.
 // Auto-discovers available locales from /api/locales; no hard-coded list.
+// Regional display profiles (regions.json) gate word/character counters and
+// provide number formatting per locale; loaded lazily and cached.
 export function createI18n(deps) {
   const { $, state } = deps;
   const locales = new Map();
+  let regions = null; // regions.json payload, once loaded
+  let regionsPromise = null;
   let currentLang = "ru";
   let availableLocales = [];
   let langSeq = 0;
+
+  async function loadRegions() {
+    if (regions) return regions;
+    if (!regionsPromise) {
+      regionsPromise = (async () => {
+        try {
+          const resp = await fetch("/locales/regions.json", { headers: { Accept: "application/json" } });
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          regions = await resp.json();
+        } catch (e) {
+          console.warn("[i18n] failed to load regions.json: " + e.message);
+          regions = {};
+        }
+        return regions;
+      })();
+    }
+    return regionsPromise;
+  }
+
+  // Region profile for a locale code: exact key ("en-GB"), then the bare
+  // language ("ru"), then "en-US" for any "en*" code. Defaults: words shown,
+  // characters hidden, system default number format.
+  function getRegionProfile(code) {
+    const fallback = { wordDisplay: true, characterDisplay: false };
+    if (!regions) return fallback;
+    const lang = (code || currentLang || "").toLowerCase();
+    return regions[code] || regions[lang] || (lang.startsWith("en") ? regions["en-US"] : undefined) || fallback;
+  }
+
+  function formatNumber(value, code) {
+    const profile = getRegionProfile(code);
+    try {
+      return Number(value).toLocaleString(profile.numberFormat || code || currentLang);
+    } catch (e) {
+      return Number(value).toLocaleString(code || currentLang);
+    }
+  }
 
   async function loadLocale(lang) {
     if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(lang)) return null;
@@ -30,14 +71,14 @@ export function createI18n(deps) {
     if (!template) return String(count);
     try {
       const start = template.indexOf("{count,");
-      if (start < 0) return template.replace(/\{count\}/g, count.toLocaleString(currentLang));
+      if (start < 0) return template.replace(/\{count\}/g, formatNumber(count));
       let depth = 0, end = -1;
       for (let i = start; i < template.length; i++) {
         const ch = template[i];
         if (ch === "{") depth++;
         else if (ch === "}") { depth--; if (depth === 0) { end = i; break; } }
       }
-      if (end < 0) return template.replace(/\{count\}/g, count.toLocaleString(currentLang));
+      if (end < 0) return template.replace(/\{count\}/g, formatNumber(count));
       const inner = template.slice(start + 1, end);
       const pidx = inner.indexOf("plural");
       const body = inner.slice(inner.indexOf(",", pidx) + 1);
@@ -47,9 +88,9 @@ export function createI18n(deps) {
       while ((m = clauseRegex.exec(body)) !== null) forms[m[1]] = m[2];
       const category = new Intl.PluralRules(currentLang, { type: "cardinal" }).select(count);
       const text = forms[category] !== undefined ? forms[category] : (forms.other !== undefined ? forms.other : "");
-      return template.slice(0, start) + text.replace(/#/g, count.toLocaleString(currentLang)) + template.slice(end + 1);
+      return template.slice(0, start) + text.replace(/#/g, formatNumber(count)) + template.slice(end + 1);
     } catch (e) {
-      return template.replace(/\{count\}/g, count.toLocaleString(currentLang));
+      return template.replace(/\{count\}/g, formatNumber(count));
     }
   }
 
@@ -81,6 +122,7 @@ export function createI18n(deps) {
       const loaded = await loadLocale(lang);
       if (!loaded) return false;
     }
+    await loadRegions();
     if (seq !== langSeq) return false;
     currentLang = lang;
     document.documentElement.lang = lang;
@@ -153,6 +195,7 @@ export function createI18n(deps) {
 
     await loadLocale(currentLang);
     await loadLocale("en");
+    await loadRegions();
     document.documentElement.lang = currentLang;
 
     // Populate #langSelect
@@ -200,5 +243,5 @@ export function createI18n(deps) {
     applyStatic();
   }
 
-  return { init, t, setLang, getLang, loadLocale, refresh, applyStatic, getAvailableCodes };
+  return { init, t, setLang, getLang, loadLocale, loadRegions, getRegionProfile, formatNumber, refresh, applyStatic, getAvailableCodes };
 }

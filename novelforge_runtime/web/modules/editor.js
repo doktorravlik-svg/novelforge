@@ -180,9 +180,23 @@ export function createEditor(deps) {
   function updateEditorWordCount() {
     const content = getEditorContent();
     const trimmed = content.trim();
-    const count = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+    const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+    const chars = content.length;
     const el = $("editorWordCount");
-    if (el) el.textContent = count.toLocaleString() + " words · editor buffer";
+    if (el) {
+      const i18n = window.NF_I18N;
+      const profile = i18n?.getRegionProfile?.() || { wordDisplay: true, characterDisplay: false };
+      const parts = [];
+      if (profile.wordDisplay !== false) {
+        const wordText = i18n?.t("app.editorWordCount", { count: words });
+        parts.push(wordText && wordText !== "app.editorWordCount" ? wordText : words + " words · editor buffer");
+      }
+      if (profile.characterDisplay) {
+        const charText = i18n?.t("app.editorCharCount", { count: chars });
+        if (charText && charText !== "app.editorCharCount") parts.push(charText);
+      }
+      el.textContent = parts.join(" · ") || (words + " words · editor buffer");
+    }
     state.editorDirty = content !== state.editorOriginalContent;
   }
 

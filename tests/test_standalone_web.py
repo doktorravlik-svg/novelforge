@@ -423,6 +423,7 @@ class AuthoringWebTests(unittest.TestCase):
             ("/vendor/ru.umd.js", "text/javascript", "Locale_ru"),
             ("/vendor/uk.umd.js", "text/javascript", "Locale_uk"),
             ("/diff.js", "text/javascript", "diffLines"),
+            ("/locales/regions.json", "application/json", "\"en-US\":"),
             ("/style.css", "text/css", ":root{"),
         ):
             with urlopen(self.base + path, timeout=3) as response:

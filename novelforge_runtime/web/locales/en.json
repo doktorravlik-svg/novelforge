@@ -4,6 +4,7 @@
     "workspace": "NOVELFORGE WORKSPACE",
     "writingSurface": "Writing Surface",
     "editorWordCount": "{count, plural, one {# word} other {# words}} · current editor buffer (not accepted manuscript)",
+    "editorCharCount": "{count, plural, one {# character} other {# characters}} · current editor buffer (not accepted manuscript)",
     "langSelect": {
       "en": "English",
       "ru": "Russian",

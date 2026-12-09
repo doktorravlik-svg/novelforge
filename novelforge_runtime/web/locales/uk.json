@@ -4,6 +4,7 @@
     "workspace": "NOVELFORGE WORKSPACE",
     "writingSurface": "Площа написання",
     "editorWordCount": "{count, plural, one {# слово} few {# слова} many {# слів}} · буфер редактора (неприйнятий рукопис)",
+    "editorCharCount": "{count, plural, one {# символ} few {# символи} many {# символів}} · буфер редактора (неприйнятий рукопис)",
     "langSelect": {
       "en": "English",
       "ru": "Русский",
