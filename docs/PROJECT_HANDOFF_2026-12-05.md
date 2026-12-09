@@ -518,3 +518,14 @@ Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
 - Push run #2014: https://github.com/doktorravlik-svg/novelforge/actions/runs/48394927772
 - PR run #2015: https://github.com/doktorravlik-svg/novelforge/actions/runs/48394940405
 - Both latest runs were still in progress at the time of this handoff update; check them before marking the full fix set CI-green.
+
+
+## 2026-12-09 Playwright UI visual regression follow-up
+
+- Added a dedicated Chromium/Playwright E2E workflow for the real loopback UI server, capturing screenshots and geometry at 1440x900, 1024x768, 768x900 and 390x844.
+- The first successful run at commit 33195d4 proved page-level overflow and runtime/date checks, but manual artifact inspection exposed a false negative: the AutumnNote toolbar still had nowrap + 44px max-height and horizontal scrolling. Do not treat that earlier pass as closure of the AutumnNote issue.
+- Corrected the CSS selector specificity using the existing `#editor + .an-container .an-toolbar` anchor; the toolbar now wraps, expands vertically and allows its control groups to wrap. The artifact at the intermediate CSS commit showed toolbar heights of 111px (1440), 111px (1024), 145px (768) and 245px (390), with no page horizontal overflow and no browser/network errors.
+- Strengthened `tests/test_authoring_ui_visual_e2e.py` to assert toolbar wrapping, no 44px clamp, no horizontal scroller, usable selector widths, scene action non-overlap and the expected calendar date for Unix seconds. Added a PR-only workflow trigger plus concurrency cancellation to avoid duplicate push/PR runs.
+- Latest test commit at handoff update: `24f221ee662bf141912791c2072fb889ba30cfa2`. The PR-triggered run #17 is the verification gate for this stricter test; until it completes successfully, mark the Playwright regression as pending, not passed.
+- GitHub Actions artifacts retain screenshots and `visual-report.json` for 14 days. Earlier artifact run #9 is useful for baseline comparison, but its test assertions were not strict enough to catch the AutumnNote toolbar defect.
+- PR #3 remains open against `main`; do not merge or modify `main` without explicit user approval.
