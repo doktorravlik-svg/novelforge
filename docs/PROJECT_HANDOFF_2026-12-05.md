@@ -508,3 +508,13 @@ Reviewed `data/local_test_runs/local-test-20261205-194250/report.json`:
 3. Confirm the revision parent label wraps and all three Scene & Canon save buttons wrap without overlap.
 4. Create a Freeform document and confirm the date matches the current date; verify legacy zero renders blank.
 5. Keep PR #3 open and do not merge or alter `main` without explicit permission.
+
+
+### CI triage for the 2026-12-09 UI fixes
+
+- The first PR run on `3d926fa` exposed one regression-test failure: the numeric-string epoch regex was over-escaped, so `"1765281600"` remained a literal string. The seconds-as-number path and all CSS assertions passed.
+- Corrected the regex in `72325b7` and completed seconds/milliseconds/string/zero assertions in `356015d`.
+- Latest docs-only HEAD: `b87d87fc3685dd32c971ca6e4b71a76a2a1fede0`.
+- Push run #2014: https://github.com/doktorravlik-svg/novelforge/actions/runs/48394927772
+- PR run #2015: https://github.com/doktorravlik-svg/novelforge/actions/runs/48394940405
+- Both latest runs were still in progress at the time of this handoff update; check them before marking the full fix set CI-green.
