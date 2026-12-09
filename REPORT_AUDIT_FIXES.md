@@ -465,3 +465,29 @@ Staging вынесен в `_stage()` (переиспользуется `commit` 
 - `python -m json.tool` по всем UI-локалям — **OK**
 
 Остаток для ручной браузерной проверки: визуально подтвердить читаемость бейджей `[ИИ]/[Автор]/[ИИ+Автор]` во всех 3 темах и на коротком вьюпорте; автоматика headless-браузером недоступна.
+
+---
+
+## 20. UI compaction Blocks 1–4, toolbar stabilization, matryoshka frames (2026-12-10)
+
+Append-only раздел по AGENTS.md §6.5. Бэкенд-контракт, схема БД и Adapter не менялись; правки только в `novelforge_runtime/web/` (`index.html`, `style.css`, `app.js`, `modules/editor.js`, локали) и тестах.
+
+| Блок | Что сделано | Файлы |
+|---|---|---|
+| 1. Компактная шапка | `<header class="header-compact">`, provider badge (dot + `#providerBadgeLabel`, классы `online`/`offline`/`unchecked`), скрытый `#connection.sr-only`, диагностика под `<details class="header-diagnostics">`, кнопка Test model | `index.html`, `style.css`, `app.js` |
+| 2. Тумблеры панелей | `#toggleNavigator`/`#toggleInspector` + скрытые edge-restore-чипы `#restoreNavigator`/`#restoreInspector`; `syncPaneToggleButtons()` синхронизирует `aria-expanded`, локализованные `aria-label`/`title` через `NF_I18N.t`, глиф `«`/`»` и `restore.hidden` | `app.js`, `style.css` |
+| 3. Карточки Freeform | `.doc-card` (дата/хвост UID), тихая кнопка `data-copy-doc` (Clipboard API + fallback), статус `navigator.copiedId` | `app.js`, `style.css`, локали |
+| 4. Ревизия и Diff | Компактная `#editParentLabel` через `syncEditParentLabel()`; `revisionReason()` с fallback на `editor.revisionReasonPlaceholder`, сброс в `""` после сохранения; честные Diff-состояния `editor.diffIdentical`/`editor.needTwoVersionsInitial`; clamped-превью `.preview-clamped` | `modules/editor.js`, `index.html`, `style.css` |
+| Inspector | Hover-help через `data-i18n-title`, `#reportCompareSection.is-dimmed` при <2 отчётах, `.scene-save-row`, чипы `.check-status.check-good/bad/warn/neutral` | `index.html`, `style.css` |
+| Toolbar stabilization | Вендорная тема от Sheet style (`theme` рядом с `themeVars`: `slate`/`oled` или `data-theme="obsidian"` → `dark`), `toolbarOverflow: "wrap"`, 9 пунктов `bubbleToolbarItems`; удалены мёртвые `.autumnnote-editor .an-*` правила, легаси `nowrap`/`44px`-скроллер, `1.875em`/`42vw` | `modules/editor.js`, `app.js`, `style.css` |
+| Matryoshka frames | `#panelCandidates>.panel` без рамки/паддинга; карточки `.draft` `8px 10px`; прозовое превью `14px/1.6 var(--ed-font,ui-serif,Georgia,serif)`, прозрачный фон, `max-height:min(420px,55vh)`; повышающее правило `.preview-clamped` сохраняет 4-строчный clamp; контролы боковых панелей `0.8125rem`/`0.375rem 0.625rem`/`min-height:30px` с исключениями `:not(.icon-btn):not(.pane-restore):not([role="tab"])` | `style.css` |
+
+Локали: 33 новых ключа отзеркалены во все 8 UI-словарей (паритет 0 missing/extra, проверяется `tests/test_ui_i18n.py`). CSP не ослаблена; inline event-handler attributes и неэкранированных `innerHTML`-стоков для пользовательских данных не добавлено.
+
+### Тесты после исправлений
+- `python tests/test_authoring_ui_js.py` — PASS (включая ассерты на отсутствие мёртвых слоёв тулбара и на matryoshka/compact-controls правила)
+- `python -m pytest tests/test_ui_i18n.py tests/test_standalone_web.py tests/test_analytics.py -q` — 72 passed
+- `python test_novelforge_complete.py` — PASS (exit 0)
+- Markdown nh3-слой — 8 OK (журнал 01:04); Chromium-пробы по loopback подтверждают геометрию тулбара, restore-чипов и превью кандидатов без page errors
+
+Остаток для ручной браузерной проверки: вкладки Inspector в DE (подписи не обрезаются, Container Queries ≤340px), клик/клавиатура по узлам иерархии, Esc возвращает фокус; детали — `Plan.md` «Следующий шаг».

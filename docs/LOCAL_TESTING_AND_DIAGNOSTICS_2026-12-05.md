@@ -148,6 +148,10 @@ Run these after automated checks. Use a disposable branch/document for anything 
 - [ ] Switch Obsidian/Paper/Sepia themes.
 - [ ] Reload the page; verify theme, pane sizes and selected session restore correctly.
 - [ ] Switch branch and target during an active request; stale output must not overwrite the newly selected target.
+- [ ] (2026-12-10 addendum) Compact header: provider badge dot/label states, `#connection.sr-only` present, diagnostics under `<details class="header-diagnostics">`.
+- [ ] (2026-12-10 addendum) Pane toggles `#toggleNavigator`/`#toggleInspector` sync `aria-expanded`, localized labels and restore-chip visibility; collapsed restore chips sit at the writing-pane edge without pushing the title.
+- [ ] (2026-12-10 addendum) Candidates tab: frameless wrapper, draft cards `8px 10px`, list preview clamped to 4 lines, single preview in serif `14px/1.6` with transparent background; side-pane controls compact (13px/30px) while Inspector tabs stay 11px/28px.
+- [ ] (2026-12-10 addendum) Editor toolbar wraps by groups with natural vendor sizes (no 44px clamp, no horizontal scroller) at 390px width; dark sheet presets (`slate`/`oled`) and Obsidian app theme make vendor menus/dialogs dark.
 
 ### C. Writing and Candidate integrity
 

@@ -21,7 +21,7 @@ Status: approved implementation contract; first phase is a presentation-layer re
 
 ## 2. Workspace layout
 
-Desktop: CSS Grid with three resizable columns. Initial target widths: left 260px, center minmax(420px, 1fr), right 340px. Clamp widths to usable minimums; collapse the Inspector and Navigation to drawers on narrow screens. Do not force horizontal scrolling on mobile.
+Desktop: CSS Grid with three resizable columns. Initial target widths: left `clamp(250px,19vw,340px)`, center `minmax(420px, 1fr)`, right `clamp(310px,24vw,440px)`. Clamp widths to usable minimums; collapse the Inspector and Navigation to drawers on narrow screens. Do not force horizontal scrolling on mobile.
 
 ### Left — Project Navigator
 - Active branch selector and branch actions.
@@ -55,7 +55,7 @@ Existing API:
 Use tabs with stable selection and independent scroll:
 1. Scene & Canon — target metadata, outline, notes, beats, structured continuity declarations, Canon Proposals. Advanced sections (Knowledge, Character Presence, Events, Advanced JSON) are collapsible `<details>` with count badges.
 2. Agents — Agent Roles, progress/cancel, ephemeral result, explicit Save Report, saved report history and report comparison.
-3. Candidates — Candidate list with provenance badges (AI Candidate / Human / Manual Patch), statuses, compare, accepted pointer; distinguish Candidate acceptance from Canon validity. Unsaved draft guard (`beforeunload`) preserves author text.
+3. Candidates — Candidate list with provenance tags `[AI]`/`[Author]`/`[AI+Author]`/`[Import]`/`[?]` resolved from the `parent_draft_uid` chain (`provenanceForDraft` in `modules/editor.js`; semantics in `REPORT_AUDIT_FIXES.md` §19), statuses, compare, accepted pointer; distinguish Candidate acceptance from Canon validity. Unsaved draft guard (`beforeunload`) preserves author text.
 4. Checks — Integrity Audit, Editorial Review, declared continuity, Character Location Timeline, Event Links, Impact/Stale, Context Pack Inspector.
 5. Generate — Generation instruction (prompt), writing mode (Novel/Co-writer/Universal), revision source Candidate, runtime profile selector, generate/cancel controls. Reads active branch/target from UI state and calls `/api/drafts` generation endpoint.
 
@@ -210,3 +210,14 @@ Accessibility, performance, responsive behavior, Windows launcher workflow, Kobo
 - Ctrl/Cmd+K opens a searchable command palette with navigation to loaded scenes/chapters, writing views, Inspector tabs, Continuity/Audit, Canon proposal extraction, Zen and themes.
 - Ctrl/Cmd+S invokes the existing Save as new Candidate action; Ctrl/Cmd+Enter invokes Generate Candidate. These shortcuts do not accept a Candidate or modify Canon.
 - The palette is local UI state and does not persist manuscript text or prompt contents.
+
+
+## 12. Compaction and toolbar stabilization (2026-12-10)
+
+- **Compact header:** `<header class="header-compact">` with a provider badge (dot + `#providerBadgeLabel`, classes `online`/`offline`/`unchecked`), hidden `#connection.sr-only` storage, diagnostics under `<details class="header-diagnostics">`, and a quiet Test model button.
+- **Pane toggles:** `#toggleNavigator`/`#toggleInspector` plus hidden edge-restore chips `#restoreNavigator`/`#restoreInspector`; `syncPaneToggleButtons()` (`app.js`) keeps `aria-expanded`, localized collapse/expand labels (`NF_I18N.t`), the `«`/`»` glyph and `restore.hidden` in sync.
+- **Freeform document cards:** `.doc-card` with date/UID tail and a quiet copy-UID button (`data-copy-doc`, Clipboard API + fallback, status `navigator.copiedId`).
+- **Revision row:** compact `#editParentLabel` via `syncEditParentLabel()`; `revisionReason()` falls back to `editor.revisionReasonPlaceholder` when empty, the field resets to `""` after save, `#editInfo.sr-only` stays hidden.
+- **Inspector:** hover-help via `data-i18n-title`, `#reportCompareSection.is-dimmed` below 2 saved reports, `.scene-save-row`, check chips `.check-status.check-good/bad/warn/neutral`.
+- **Candidate previews:** list previews use `.preview-clamped` (4-line cap); `#panelCandidates>.panel` is frameless; draft cards use `8px 10px` padding with prose previews (`14px/1.6 var(--ed-font,ui-serif,Georgia,serif)`, transparent background, `max-height:min(420px,55vh)`); side-pane controls are compact (`0.8125rem`, `0.375rem 0.625rem`, `min-height:30px`) sparing tabs (`role="tab"`), `.icon-btn` and restore chips.
+- **AutumnNote toolbar:** natural vendor sizing, `toolbarOverflow: "wrap"`, 9-item `bubbleToolbarItems`, vendor `theme` driven by Sheet style (`slate`/`oled` or `data-theme="obsidian"` → `dark`) alongside `themeVars`; legacy `nowrap`/`44px` scroller and fixed-em button sizing removed.
