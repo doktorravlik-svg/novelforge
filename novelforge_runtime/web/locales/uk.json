@@ -2,7 +2,7 @@
   "app": {
     "title": "NovelForge — Authoring Desk",
     "workspace": "NOVELFORGE WORKSPACE",
-    "writingSurface": "Площа написання",
+    "writingSurface": "Робоча поверхня",
     "editorWordCount": "{count, plural, one {# слово} few {# слова} many {# слів}} · буфер редактора (неприйнятий рукопис)",
     "editorCharCount": "{count, plural, one {# символ} few {# символи} many {# символів}} · буфер редактора (неприйнятий рукопис)",
     "langSelect": {
@@ -117,7 +117,7 @@
     "editorUnavailable": "Редактор недоступний: ",
     "koboldCppVersion": " · KoboldCpp v",
     "sendingTestRequest": "Надсилання мінімального тестового запиту…",
-    "emptyResponse": "порожна відповідь",
+    "emptyResponse": "порожня відповідь",
     "mentionIndexUnavailable": "Індекс згадок недоступний: ",
     "noProfileLoaded": "Профіль не завантажений; використовується стандартний Runtime.",
     "profilesUnavailable": "Профілі недоступні: "
@@ -143,7 +143,7 @@
       "empty": "Оберіть гілку, щоб завантажити її дерево рукопису.",
       "hint": "Оберіть главу або сцену для написання. Додавайте вузли за допомогою керувальних елементів біля кожного батька.",
       "actions": {
-        "addProject": "+ Проект",
+        "addProject": "+ Проєкт",
         "addSeries": "+ Серія",
         "addBook": "+ Книга",
         "addArc": "+ Арка",
@@ -154,10 +154,10 @@
       }
     },
     "documents": {
-      "title": "Документи безструктурного формату",
+      "title": "Документи вільного формату",
       "refresh": "Оновити",
       "empty": "Оберіть гілку",
-      "noDocs": "Немає документів безструктурного формату в цій гілці.",
+      "noDocs": "Немає документів вільного формату в цій гілці.",
       "newTitle": "Новий заголовок документа",
       "newPlaceholder": "Чернетка глави / Робочі нотатки",
       "createButton": "Створити документ",
@@ -177,9 +177,9 @@
     "createProject": "Створити проєкт",
     "writeInChapter": "Писати в главі",
     "writeInScene": "Писати в сцені",
-    "noFreeformDocuments": "Немає документів безструктурного формату в цій гілці.",
+    "noFreeformDocuments": "Немає документів вільного формату в цій гілці.",
     "selectDocument": "Оберіть документ.",
-    "freeformNotApplicable": "Ціль безструктурного формату — структурні метадані не застосовуються",
+    "freeformNotApplicable": "Ціль вільного формату — структурні метадані не застосовуються",
     "addNode": "+ {type}",
     "nodeCreated": "{type} створено",
     "targetSelected": "{type} обрано",
@@ -200,7 +200,7 @@
         "title": "Перегляд канону",
         "refresh": "Оновити",
         "subtitle": "Перегляд окремий від Канону. Застосування — явна дія підтвердження.",
-        "extractProposals": "Створити пропозиції зі обраного кандидата",
+        "extractProposals": "Створити пропозиції з обраного кандидата",
         "empty": "Оберіть гілку.",
         "fromCandidate": "З кандидата: {draftUid} · {targetType} · {targetUid}",
         "approve": "✓ Схвалити пропозицію",
@@ -473,7 +473,7 @@
   },
   "entity": {
     "popover": {
-      "references": "{count, plural, one {# посилання на заяву} few {# посилання на заяви} many {# посилання на заяви}}"
+      "references": "{count, plural, one {# посилання} few {# посилання} many {# посилань} other {# посилання}}"
     }
   },
   "common": {
@@ -520,7 +520,7 @@
     "timeNotSet": "час не встановлено",
     "openScene": "Відкрити сцену",
     "notSpecified": "не вказано",
-    "directDependency": "Пряме залеження",
+    "directDependency": "Пряма залежність",
     "contextReference": "Посилання на контекст",
     "dependentMaterial": "Залежний матеріал",
     "branchScopeUnknown": "Область гілки невідома",
@@ -542,7 +542,7 @@
     "checkPassed": "Перевірка пройшла",
     "noFindings": "Немає знахідок",
     "criticalFinding": "Критична знахідка",
-    "warning": "Повідомлення",
+    "warning": "Попередження",
     "info": "Інформація",
     "recommendation": "Рекомендація",
     "evidenceAndRefs": "Докази та посилання",
@@ -557,7 +557,7 @@
     "storyTime": "Час історії",
     "certainty": "Впевненість",
     "status": "Статус",
-    "rawJsonDev": "Сирі JSON (для розробників)",
+    "rawJsonDev": "Необроблений JSON (для розробників)",
     "finding": "Знахідка"
   },
   "agents": {
@@ -587,7 +587,7 @@
     "reportEphemeral": "Звіт тимчасовий до явного збереження автором",
     "enterInstruction": "Введіть інструкцію для цієї ролі",
     "selectSourceCandidate": "Оберіть джерельного кандидата для цієї ролі рецензування",
-    "queueing": "У чергуванні",
+    "queueing": "У черзі",
     "preparing": "Підготовка",
     "completed": "Завершено",
     "cancelled": "Скасовано",
@@ -615,7 +615,7 @@
     "clipboardUnavailable": "Доступ до буфера обміну недоступний; використовуйте Експорт Markdown",
     "selectBranch": "Оберіть гілку.",
     "selectReport": "Оберіть звіт…",
-    "noSavedReports": "Немає збережених звітів агентів в цій гілці.",
+    "noSavedReports": "Немає збережених звітів агентів у цій гілці.",
     "openInEditor": "Відкрити в редакторі",
     "technicalDetails": "Технічні деталі",
     "ephemeralReport": "Тимчасовий звіт",
@@ -624,7 +624,7 @@
     "preparingContext": "Підготовка контексту та очікування провайдера…",
     "pipelineCompleted": "Конвеєр завершено — огляньте кандидата та звіти перед прийняттям змін",
     "pipelineAlreadyRunning": "Конвеєр вже виконується; дочекайтеся завершення або скасуйте його",
-    "selectFreeformFirst": "Спершу оберіть документ безструктурного формату, главу або сцену",
+    "selectFreeformFirst": "Спочатку оберіть документ вільного формату, главу або сцену",
     "receivingOutput": "Отримання виводу провайдера… (",
     "openReport": "Відкрити звіт",
     "readOnlyComparison": "Порівняння лише для читання · без виклику моделі · без змін стану проєкту",
@@ -651,13 +651,13 @@
     "fromSelectedCandidate": "З обраного кандидата",
     "switchTheme": "Перемикати тему",
     "toggleZen": "Переключити Zen режим",
-    "writingSurface": "Площа написання",
+    "writingSurface": "Робоча поверхня",
     "openAgentsInspector": "Відкрити інспектор агентів",
     "agentRolesPipelines": "Ролі та конвеєри агентів",
     "openCandidatesInspector": "Відкрити інспектор кандидатів",
     "candidateVersions": "Версії кандидатів",
     "openChecksInspector": "Відкрити інспектор перевірок",
-    "auditContinuity": "Аудит і сполучність",
+    "auditContinuity": "Аудит і неперервність",
     "openSceneChapter": "Відкрити сцену / главу",
     "scene": "Сцена",
     "chapter": "Глава",
@@ -720,7 +720,7 @@
     "authorOnlyContinuityNote": "Примітка сполучності тільки для автора",
     "chapterDraftWorkingNotes": "Чернетка глави / Робочі нотатки",
     "commandPalette": "Палітра команд",
-    "continuityReferences": "Посилання на сполучність",
+    "continuityReferences": "Посилання на неперервність",
     "entityQuickLook": "Швидкий огляд сутності",
     "interfaceLanguage": "Мова інтерфейсу",
     "resizeInspector": "Змінити розмір інспектора",

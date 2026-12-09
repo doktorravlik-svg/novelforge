@@ -12,12 +12,23 @@ def leaf(d, key):
         cur = cur[part]
     return cur if isinstance(cur, str) else None
 
+def flat(d, prefix=""):
+    out = {}
+    for k, v in d.items():
+        path = f"{prefix}.{k}" if prefix else k
+        if isinstance(v, dict):
+            out.update(flat(v, path))
+        else:
+            out[path] = v
+    return out
+
 class I18nTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.ru = json.loads((WEB / "locales" / "ru.json").read_text(encoding="utf-8"))
         cls.en = json.loads((WEB / "locales" / "en.json").read_text(encoding="utf-8"))
         cls.html = (WEB / "index.html").read_text(encoding="utf-8")
+        cls.locales = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((WEB / "locales").glob("*.json")) if p.name != "regions.json"}
         cls.js = "\n".join(p.read_text(encoding="utf-8") for p in [WEB / "app.js"] + sorted((WEB / "modules").glob("*.js")))
         html_keys = set(re.findall(r'data-i18n(?:-title)?="([^"]+)"', cls.html))
         js_keys = set(re.findall(r'\bt\(\s*"([A-Za-z0-9_.]+)"', cls.js))
@@ -31,6 +42,17 @@ class I18nTests(unittest.TestCase):
         missing = sorted(k for k in self.keys if leaf(self.en, k) is None)
         if missing:
             print(f"[i18n] WARNING: {len(missing)} keys missing in en.json (follow-up E9.1b): {missing[:10]}")
+
+    def test_locale_key_parity_and_placeholders_vs_en(self):
+        en_flat = flat(self.en)
+        for code, data in self.locales.items():
+            loc_flat = flat(data)
+            self.assertEqual(set(loc_flat), set(en_flat), f"{code}: key parity vs en")
+            self.assertEqual([k for k, v in loc_flat.items() if not str(v).strip()], [], f"{code}: empty values")
+            bad = [k for k in en_flat if set(re.findall(r"\{(\w+)", str(en_flat[k]))) != set(re.findall(r"\{(\w+)", str(loc_flat.get(k, ""))))]
+            # icu plural templates may legitimately differ in clause keywords; only simple placeholders must match
+            simple_bad = [k for k in bad if not re.search(r"\{\w+,\s*plural\b", str(en_flat[k]))]
+            self.assertEqual(simple_bad, [], f"{code}: placeholder mismatch: {simple_bad[:5]}")
 
     def test_provenance_keys_present_in_all_ui_locales(self):
         # Slice 2 badge contract: short [AI]/[Author] tags plus mixed/import/
@@ -207,6 +229,130 @@ class I18nTests(unittest.TestCase):
         got = json.loads(out.stdout.strip().splitlines()[-1])
         self.assertEqual(got, ["1 версия", "2 версии", "5 версий", "21 версия",
                                "3 слова · буфер редактора (не принятая рукопись)"])
+
+    @unittest.skipUnless(shutil.which("node"), "node not available")
+    def test_plural_fractional_fallback_ru(self):
+        # Intl.PluralRules("ru").select(1.5) == "other"; ru templates define
+        # one/few/many only, so formatPlural must fall back other -> many.
+        harness = (
+            'import { createI18n } from ' + json.dumps((WEB / "modules" / "i18n.js").as_uri()) + ';\n'
+            'globalThis.document = { documentElement: {} };\n'
+            'globalThis.localStorage = { setItem(){}, getItem(){ return null; } };\n'
+            'const base = ' + json.dumps(WEB.as_uri() + "/") + ';\n'
+            'globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse((await import("node:fs")).readFileSync(new URL("." + url, base), "utf-8")) });\n'
+            'const i18n = createI18n({ $: () => null, state: {} });\n'
+            'await i18n.setLang("ru");\n'
+            'console.log(JSON.stringify(i18n.t("inspector.candidates.count", {count: 1.5})));\n'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            hp = Path(td) / "h.mjs"; hp.write_text(harness, encoding="utf-8")
+            out = subprocess.run([shutil.which("node"), str(hp)], capture_output=True, text=True, check=True)
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertEqual(got, "1,5 версий")
+
+    def test_prompt_language_isolation_from_ui_lang(self):
+        # Phase 1 §4 invariant: nf_lang lives only in the browser
+        # (localStorage in i18n.js). The backend must have no channel that
+        # lets ui_lang reach build_core_prompt() or the Agent Role
+        # instructions; if a future phase adds prompt_lang/output_lang it
+        # must do so deliberately and update this test + Plan.md §4.
+        import inspect
+        import os
+        import sys as _sys
+        if str(ROOT) not in _sys.path:
+            _sys.path.insert(0, str(ROOT))
+        from novelforge_runtime.core_prompt import build_core_prompt
+        from novelforge_runtime.runtime import NovelForgeRuntime
+        from novelforge_runtime.agent_roles import AgentRoleRunner, ROLE_DEFINITIONS
+
+        lang_params = {"ui_lang", "prompt_lang", "output_lang", "nf_lang", "lang", "locale"}
+        sig = inspect.signature(build_core_prompt)
+        self.assertEqual(set(sig.parameters), {"core_source", "mode"})
+        self.assertFalse(lang_params & set(inspect.signature(NovelForgeRuntime.generate).parameters))
+        self.assertFalse(lang_params & set(inspect.signature(AgentRoleRunner.run).parameters))
+
+        # build_core_prompt is deterministic and env-independent for every mode.
+        core = {"prompts": [
+            {"identifier": "base", "enabled": True, "content": "BASE"},
+            {"identifier": "mode_universal_hybrid", "enabled": True, "content": "UNIVERSAL"},
+            {"identifier": "mode_novel_pure", "enabled": True, "content": "NOVEL"},
+            {"identifier": "mode_roleplay_strict", "enabled": True, "content": "RP"},
+            {"identifier": "mode_cowriter", "enabled": True, "content": "COWRITER"},
+            {"identifier": "mode_director", "enabled": True, "content": "DIRECTOR"},
+        ], "prompt_order": [
+            {"identifier": "base", "enabled": True},
+            {"identifier": "mode_universal_hybrid", "enabled": True},
+            {"identifier": "mode_novel_pure", "enabled": True},
+            {"identifier": "mode_roleplay_strict", "enabled": True},
+            {"identifier": "mode_cowriter", "enabled": True},
+            {"identifier": "mode_director", "enabled": True},
+        ]}
+        expected = {
+            None: "BASE\n\nUNIVERSAL\n\nNOVEL\n\nRP\n\nCOWRITER\n\nDIRECTOR",
+            "Universal": "BASE\n\nUNIVERSAL",
+            "Novel": "BASE\n\nNOVEL",
+            "RP": "BASE\n\nRP",
+            "Co-writer": "BASE\n\nCOWRITER",
+            "Director": "BASE\n\nDIRECTOR",
+        }
+        saved_env = {k: os.environ.get(k) for k in ("NF_LANG", "NOVELFORGE_LANG", "UI_LANG")}
+        try:
+            for trap in (None, "ru", "uk", "en"):
+                for key in saved_env:
+                    if trap is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = trap
+                for mode, want in expected.items():
+                    self.assertEqual(build_core_prompt(core, mode), want,
+                                     f"mode={mode!r} NF_LANG={trap!r}")
+        finally:
+            for key, value in saved_env.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+        # A language kwarg must be rejected, not silently ignored.
+        with self.assertRaises(TypeError):
+            build_core_prompt(core, "Universal", lang="ru")
+
+        # Role instructions stay English literals in the definitions.
+        for role_id, spec in ROLE_DEFINITIONS.items():
+            self.assertTrue(spec["instruction"].startswith(("You ", "Write ", "Review ", "Respond ")),
+                            f"{role_id}: instruction must stay an English literal")
+
+        # No backend source may reference the browser language keys.
+        backend = ROOT / "novelforge_runtime"
+        for name in ("core_prompt.py", "runtime.py", "agent_roles.py", "web.py"):
+            src = (backend / name).read_text(encoding="utf-8")
+            for token in ("nf_lang", "ui_lang", "prompt_lang", "output_lang", "localStorage"):
+                self.assertNotIn(token, src, f"{name} must not reference {token}")
+
+        # Live path: a review role's system message is assembled from the
+        # English prefix + label + instruction, under any env trap.
+        import importlib.util
+        _spec = importlib.util.spec_from_file_location(
+            "test_agent_roles_iso", ROOT / "tests" / "test_agent_roles.py")
+        _mod = importlib.util.module_from_spec(_spec)
+        _spec.loader.exec_module(_mod)
+        FakeRuntime = _mod.FakeRuntime
+        for trap in ("ru", "uk"):
+            os.environ["NF_LANG"] = trap
+            try:
+                runtime = FakeRuntime()
+                runner = AgentRoleRunner(runtime)
+                runner.run("continuity_editor", "branch-1", "Check continuity.",
+                           target_type="freeform", target_uid="doc-1",
+                           source_draft_uid="draft-1")
+            finally:
+                os.environ.pop("NF_LANG", None)
+            messages = runtime.client.calls[-1][0]
+            self.assertEqual(messages[0]["role"], "system")
+            self.assertTrue(messages[0]["content"].startswith(
+                "You are one explicitly invoked NovelForge review/planning role."))
+            self.assertIn("ROLE: Continuity Editor\n" + ROLE_DEFINITIONS["continuity_editor"]["instruction"],
+                          messages[0]["content"])
 
 if __name__ == "__main__":
     unittest.main()

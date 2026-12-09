@@ -135,7 +135,11 @@ export function createI18n(deps) {
       let m;
       while ((m = clauseRegex.exec(body)) !== null) forms[m[1]] = m[2];
       const category = new Intl.PluralRules(currentLang, { type: "cardinal" }).select(count);
-      const text = forms[category] !== undefined ? forms[category] : (forms.other !== undefined ? forms.other : "");
+      // ru/uk templates ship one/few/many without `other`; fractional counts
+      // (e.g. 1.5) select `other`, so fall back other -> many before empty.
+      const text = forms[category] !== undefined ? forms[category]
+        : (forms.other !== undefined ? forms.other
+        : (forms.many !== undefined ? forms.many : ""));
       return template.slice(0, start) + text.replace(/#/g, formatNumber(count)) + template.slice(end + 1);
     } catch (e) {
       return template.replace(/\{count\}/g, formatNumber(count));
@@ -258,10 +262,11 @@ export function createI18n(deps) {
     // Populate #langSelect
     const select = $("langSelect");
     if (select) {
+      const STUB_LOCALES = new Set(["de", "fr", "ja", "ko", "zh"]);
       select.innerHTML = availableLocales.map(l => {
         const opt = document.createElement("option");
         opt.value = l.code;
-        opt.textContent = l.label;
+        opt.textContent = STUB_LOCALES.has(l.code) ? l.label + " (EN)" : l.label;
         if (l.code === currentLang) opt.selected = true;
         return opt.outerHTML;
       }).join("");

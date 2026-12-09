@@ -2,7 +2,7 @@
   "app": {
     "title": "NovelForge — Authoring Desk",
     "workspace": "NOVELFORGE WORKSPACE",
-    "writingSurface": "Writing Surface",
+    "writingSurface": "Рабочая поверхность",
     "editorWordCount": "{count, plural, one {# слово} few {# слова} many {# слов}} · буфер редактора (не принятая рукопись)",
     "editorCharCount": "{count, plural, one {# символ} few {# символа} many {# символов}} · буфер редактора (не принятая рукопись)",
     "langSelect": {
@@ -18,7 +18,7 @@
     },
     "status": {
       "connecting": "Подключение…",
-      "adapterReady": "Adapter готов · {provider} {status}",
+      "adapterReady": "Адаптер готов · {provider} {status}",
       "offline": "офлайн",
       "connected": "подключен",
       "providerTestStatus": {
@@ -57,7 +57,7 @@
     "writingViews": {
       "tabs": {
         "editor": "Редактор",
-        "diff": "Diff",
+        "diff": "Сравнение",
         "timeline": "Глава / Timeline"
       },
       "candidateEditor": "Редактор кандидата",
@@ -75,11 +75,11 @@
       "generate": "Сгенерировать кандидата",
       "cancelGenerate": "Отменить генерацию",
       "diff": {
-        "title": "Diff кандидатов",
+        "title": "Сравнение кандидатов",
         "subtitle": "Только чтение · неизменные версии",
         "versionA": "Версия А",
         "versionB": "Версия Б",
-        "diffMode": "Режим diff",
+        "diffMode": "Режим сравнения",
         "inline": "Встроенный",
         "sideBySide": "В две колонки",
         "compare": "Сравнить версии",
@@ -404,7 +404,7 @@
     "draftCard": {
       "version": "Версия {version}",
       "status": "{status}",
-      "meta": "{draftUid} · {sourceType} · {createdAt} · parent: {parentUid}",
+      "meta": "{draftUid} · {sourceType} · {createdAt} · родитель: {parentUid}",
       "rootCandidate": "корневой кандидат",
       "actions": {
         "select": "Правка / инспекция",
@@ -467,7 +467,7 @@
       "unknownTag": "[?]"
     },
     "unsaved": "Не сохранено",
-    "needTwoVersions": "Для сравнения нужно минимум 2 версии (Candidate). Сейчас доступно: {count}.",
+    "needTwoVersions": "Для сравнения нужно минимум две версии кандидата. Сейчас доступно: {count}.",
     "diffUnavailable": "Модуль сравнения недоступен",
     "unsavedChangesWarning": "У вас есть несохранённые изменения. Отменить их?"
   },
@@ -509,11 +509,11 @@
     "continuityCheck": "Проверка непрерывности",
     "findings": "замечаний",
     "noDeclarationViolations": "Нарушений по декларациям не обнаружено.",
-    "fromCandidate": "Из Candidate",
+    "fromCandidate": "Из кандидата",
     "approveProposal": "Одобрить предложение",
     "reject": "Отклонить",
-    "applyInCanon": "Применить в Canon",
-    "noCanonProposals": "Нет предложений Canon.",
+    "applyInCanon": "Применить в канон",
+    "noCanonProposals": "Нет предложений канона.",
     "hasRemarks": "Есть замечания",
     "declarationsVerified": "Декларации проверены",
     "noDeclarations": "Нет деклараций",
@@ -632,7 +632,7 @@
     "noStateChanged": "Рукопись изменена: нет · Кандидат изменён: нет · Канон изменён: нет"
   },
   "status": {
-    "adapterReady": "Adapter готов",
+    "adapterReady": "Адаптер готов",
     "connected": "подключён",
     "offline": "офлайн",
     "modelResponded": "Модель ответила",
@@ -641,7 +641,7 @@
     "noRuntimeRequests": "Записей Runtime пока нет"
   },
   "commands": {
-    "openDiff": "Открыть Diff",
+    "openDiff": "Открыть сравнение",
     "compareCandidates": "Сравнить кандидатов",
     "openTimeline": "Открыть Timeline главы",
     "sceneBoard": "Доска сцен",
