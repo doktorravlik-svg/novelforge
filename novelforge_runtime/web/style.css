@@ -401,12 +401,18 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
   background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));
   border:1px solid var(--line);border-radius:10px
 }
-#writingViewEditor .an-toolbar{
+/* Match the specificity of the original #editor sibling toolbar rule.
+   The lower-specificity #writingViewEditor selector did not override its
+   nowrap/44px/overflow-x:auto declarations in Chromium. */
+#editor + .an-container .an-toolbar{
   flex-wrap:wrap;max-height:none;overflow-x:visible;overflow-y:visible;
+  height:auto;min-height:44px;align-content:flex-start;
   background:var(--ed-bar,var(--panel2))
 }
-#writingViewEditor .an-toolbar .an-btn-group{flex-wrap:wrap;min-width:0}
-#writingViewEditor .an-toolbar .an-select{
+#editor + .an-container .an-toolbar .an-btn-group{
+  flex:0 1 auto;flex-wrap:wrap;min-width:0;max-width:100%
+}
+#editor + .an-container .an-toolbar .an-select{
   flex:0 1 auto;min-width:5.5em;max-width:min(11em,32vw)
 }
 .revision-row{flex-wrap:wrap;align-items:end}
