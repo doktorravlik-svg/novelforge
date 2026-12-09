@@ -64,7 +64,19 @@ export function createI18n(deps) {
   // matches how such strings are produced (no zone information to honor).
   function formatDate(value, code) {
     if (value === null || value === undefined || value === "") return "";
+    // Adapter timestamps (now_ts / SQLite audit columns) are Unix seconds;
+    // JavaScript Date expects milliseconds. Also accept millisecond epochs and
+    // numeric strings from older API serializers. Zero is an unset sentinel.
     let date = value instanceof Date ? value : null;
+    if (!date && typeof value === "number") {
+      if (!Number.isFinite(value) || value <= 0) return "";
+      date = new Date(value < 1e11 ? value * 1000 : value);
+    }
+    if (!date && typeof value === "string" && /^\\d{10,13}$/.test(value.trim())) {
+      const epoch = Number(value.trim());
+      if (epoch <= 0) return "";
+      date = new Date(epoch < 1e11 ? epoch * 1000 : epoch);
+    }
     if (!date && typeof value === "string") {
       const text = value.trim();
       const m = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
