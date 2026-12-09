@@ -172,6 +172,12 @@ assert ".target-progress{display:block" in css and "width:min(220px,100%)" in cs
 assert "prefers-reduced-motion" in css and "prefers-contrast: more" in css and "body.typing" in css, "Quiet status bar must respect reduced-motion and high-contrast preferences"
 assert "min-height:28px" in css and ":focus-visible" in css, "Interactive targets must be at least 28px with a visible focus indicator"
 assert "--muted:#55637a" in css and "--muted:#625444" in css, "Paper and Sepia muted text must meet the Phase 2 contrast targets"
+assert "--panel:#fff;" not in css and "--panel:#fdfcf9" in css, "Paper panel must not be pure #FFFFFF (Phase 2 visual pass)"
+assert "--bg:#111318" in css, "Obsidian background must stay off pure black (Phase 2 visual pass)"
+assert "@media (prefers-contrast: more)" in css and "body.typing .workspace-status .status-divider,body.typing .workspace-status:hover .status-divider,body.typing .workspace-status:focus-within .status-divider{opacity:1}" in css, "prefers-contrast: more must outrank the typing fade (specificity fix)"
+assert "#inspectorPane{container-type:inline-size}" in css and "@container (max-width:340px)" in css, "Inspector tabs must compact by pane width via container queries (Phase 2)"
+assert ".an-mention" in css and "--mention-underline" in css and ".zen-mode .an-mention" in css, "Entity mentions must use a dotted underline hidden in Zen/print (Phase 2)"
+assert "h1{font-size:1.25rem}" in css and "input,select,textarea,button{padding:.5625rem .625rem}" in css, "Chrome typography/spacing must use rem units (Phase 2)"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)
