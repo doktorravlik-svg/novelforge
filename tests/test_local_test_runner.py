@@ -55,6 +55,8 @@ class LocalTestRunnerTests(unittest.TestCase):
         attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
         self.assertIn("/novelforge_runtime/web/vendor/autumnnote.umd.js text eol=lf", attributes)
         self.assertIn("/novelforge_runtime/web/vendor/autumnnote.css text eol=lf", attributes)
+        self.assertIn("/novelforge_runtime/web/vendor/marked-18.4.0.umd.js text eol=lf", attributes)
+        self.assertIn("/novelforge_runtime/web/vendor/purify-3.5.1.min.js text eol=lf", attributes)
 
     def test_vendor_manifest_hashes_are_verified(self):
         result = local_test_runner.verify_vendor_assets()

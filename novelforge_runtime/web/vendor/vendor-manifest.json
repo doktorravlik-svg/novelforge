@@ -151,8 +151,8 @@
     {
       "asset_file": "i18n/ru.umd.js",
       "asset_path_in_package": "",
-      "asset_sha256": "5d6a76bc4fcab66ba77e6d9dffbfc7bbcad4d14748bdf9533151d317afc397d3",
-      "asset_size_bytes": 12838,
+      "asset_sha256": "a9cce15e0870b705797d2b4a1920800066e5a4f2beaf4f06add0887609044dad",
+      "asset_size_bytes": 12837,
       "license": "MIT",
       "license_files": [
         "LICENSE-AutumnNote-MIT.txt"
