@@ -148,7 +148,11 @@ class I18nTests(unittest.TestCase):
             '  dateOnlySlash: i18n.formatDate("2026/12/09", "en-US"),\n'
             '  dateOnlyJa: i18n.formatDate("2026-12-09", "ja"),\n'
             '  spaceRu: i18n.formatDate("2026-12-09 07:06:00", "ru"),\n'
-            '  spaceEn: i18n.formatDate("2026-12-09 07:06:00", "en-US")\n'
+            '  spaceEn: i18n.formatDate("2026-12-09 07:06:00", "en-US"),\n'
+            '  epochSeconds: i18n.formatDate(1765281600, "en-US"),\n'
+            '  epochMilliseconds: i18n.formatDate(1765281600000, "en-US"),\n'
+            '  epochString: i18n.formatDate("1765281600", "en-US"),\n'
+            '  zeroEpoch: i18n.formatDate(0, "en-US")\n'
             '};\n'
             'console.log(JSON.stringify(out));\n'
         )
@@ -173,6 +177,10 @@ class I18nTests(unittest.TestCase):
         # "YYYY-MM-DD HH:mm:ss" outright (older Safari -> Invalid Date).
         self.assertEqual(got["spaceRu"], "09.12.2026")
         self.assertEqual(got["spaceEn"], "12/09/2026")
+        self.assertEqual(got["epochSeconds"], "12/09/2025")
+        self.assertEqual(got["epochMilliseconds"], "12/09/2025")
+        self.assertEqual(got["epochString"], "12/09/2025")
+        self.assertEqual(got["zeroEpoch"], "")
 
     @unittest.skipUnless(shutil.which("node"), "node not available")
     def test_cjk_stub_locales_load_and_count_characters(self):
