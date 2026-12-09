@@ -315,6 +315,15 @@ assert ".autumnnote-editor .an-toolbar" not in css and ".autumnnote-editor .an-e
 assert "max-height:44px" not in css and "42vw" not in css and "width:1.875em" not in css, "Legacy 44px scroller, 42vw select cap and fixed-em button sizing must stay removed"
 assert "theme: vendorTheme, themeVars:" in scripts[6] and 'cfg.bg === "slate"' in scripts[6] and 'cfg.bg === "oled"' in scripts[6] and 'document.documentElement.dataset.theme === "obsidian"' in scripts[6], "Sheet style must drive the vendor theme class (dark presets / obsidian app theme) alongside themeVars"
 assert 'toolbarOverflow: "wrap"' in scripts[0] and 'bubbleToolbarItems: ["bold", "italic", "underline", "strikethrough", "link", "foreColor", "hiliteColor", "inlineCode", "removeFormat"]' in scripts[0] and 'theme: document.documentElement.dataset.theme === "obsidian" ? "dark" : "light"' in scripts[0], "AutumnNote.create must pin toolbarOverflow/bubbleToolbarItems and seed the vendor theme from data-theme"
+# 2026-12-09 matryoshka follow-up: frameless candidates wrapper, compact
+# draft cards with prose previews (clamp preserved), compact side-pane
+# controls that spare tabs/icon-buttons/toggles, compare-section gap.
+assert "#panelCandidates>.panel{background:transparent;border:0;padding:0}" in css, "Candidates wrapper must drop its border/padding so cards sit on the Inspector background"
+assert ".inspector-panel .draft{padding:8px 10px}" in css and ".inspector-panel .draft pre{font:14px/1.6 var(--ed-font,ui-serif,Georgia,serif)" in css and "max-height:min(420px,55vh)" in css, "Inspector draft cards must be compact with a prose-font, transparent preview box"
+assert ".inspector-panel .draft pre.preview-clamped{" in css, "Clamped candidate previews must keep their 4-line cap after the prose preview rule"
+assert 'button:not(.icon-btn):not(.pane-restore):not([role="tab"])' in css and "font-size:0.8125rem" in css and "padding:0.375rem 0.625rem" in css and "min-height:30px" in css, "Side-pane controls must shrink to 13px/30px while sparing tabs, icon buttons and restore chips"
+assert "#toggleNavigator,#toggleInspector{padding:0}" in css and ".nav-pane .panel,.inspector-pane .panel{padding:0.625rem 0.75rem}" in css, "Pane toggles keep zero padding and side panels lose the 1rem card inset"
+assert "#panelAgents #reportCompareSection{display:grid;gap:8px}" in css, "Compare saved reports must space its button from the dashed empty state"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)

@@ -629,3 +629,35 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
   #editor + .an-container .an-toolbar .an-btn-group{flex-wrap:wrap;max-width:100%}
 }
 
+/* 2026-12-09 follow-up (matryoshka frames + compact side controls):
+   candidates lost width to inspector padding -> panel border/padding ->
+   draft border/padding -> boxed mono preview; side controls were full-size.
+   Card borders come from the round-3 --field-line rule above (this block
+   only removes the wrapper, it does not redraw borders).
+   - #panelCandidates .panel becomes a frameless carrier: cards sit straight
+     on the inspector background (its transparent bg already matches, so
+     dropping the border is enough).
+   - Draft previews read as prose: the Sheet-style serif (var(--ed-font),
+     defined at :root with a Georgia fallback that always resolves), a
+     transparent background (no grey box) and a taller cap. The clamp
+     preview (.preview-clamped, editor.js renderDrafts) keeps its line-clamp but
+     inherits font/transparent bg from here; .candidate-result-preview keeps
+     its tighter 7.5em cap for the same reason (inline-card density).
+   - Side-pane controls shrink to 13px/30px minimum; tabs, icon buttons,
+     pane toggles/restores are explicitly preserved (their 28px hit targets
+     and sticky-header glyphs are asserted in test_authoring_ui_js.py).
+     The global input,select,textarea,button padding/background stays:
+     .workspace-controls/.dn-select/.an-* all outrank this block by
+     specificity, which is exactly the protection the narrow rules need.
+   - Compare saved reports: section becomes a grid with an 8px gap so the
+     button no longer sticks to the dashed .empty state below it. */
+#panelCandidates>.panel{background:transparent;border:0;padding:0}
+.inspector-panel .draft{padding:8px 10px}
+.inspector-panel .draft pre{font:14px/1.6 var(--ed-font,ui-serif,Georgia,serif);background:transparent;padding:2px 0;margin:8px 0 0;max-height:min(420px,55vh)}
+.nav-pane .panel,.inspector-pane .panel{padding:0.625rem 0.75rem}
+.nav-pane input,.nav-pane select,.nav-pane textarea,.nav-pane button:not(.icon-btn):not(.pane-restore):not([role="tab"]),
+.inspector-pane input,.inspector-pane select,.inspector-pane textarea,.inspector-pane button:not(.icon-btn):not(.pane-restore):not([role="tab"]){font-size:0.8125rem;padding:0.375rem 0.625rem;min-height:30px}
+#toggleNavigator,#toggleInspector{padding:0}
+.inspector-panel .draft pre.preview-clamped{max-height:calc(1.5em * 4 + 20px);overflow:hidden}
+#panelAgents #reportCompareSection{display:grid;gap:8px}
+
