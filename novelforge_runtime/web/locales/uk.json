@@ -5,6 +5,8 @@
     "writingSurface": "Робоча поверхня",
     "editorWordCount": "{count, plural, one {# слово} few {# слова} many {# слів}} · буфер редактора (неприйнятий рукопис)",
     "editorCharCount": "{count, plural, one {# символ} few {# символи} many {# символів}} · буфер редактора (неприйнятий рукопис)",
+    "editorWordTarget": "{count} / {target} слів",
+    "editorCharTarget": "{count} / {target} символів",
     "langSelect": {
       "en": "English",
       "ru": "Русский",
@@ -214,7 +216,10 @@
           "title": "Назва",
           "pov": "POV персонаж (UID)",
           "location": "Локація (UID сцени)",
-          "storyTime": "Час історії (якір сцени / початок глави)"
+          "storyTime": "Час історії (якір сцени / початок глави)",
+          "targetWords": "Ціль за словами (порожньо = немає цілі)",
+          "targetChars": "Ціль за символами (порожньо = немає цілі)",
+          "targetHint": "Порівнюється з поточним буфером редактора, а не з прийнятим рукописом."
         },
         "outline": {
           "label": "План / авторський намір для цієї цілі",
@@ -222,7 +227,8 @@
         },
         "actions": {
           "saveDetails": "Зберегти деталі",
-          "saveOutline": "Зберегти план"
+          "saveOutline": "Зберегти план",
+          "saveTargetCount": "Зберегти ціль"
         },
         "notes": {
           "add": "Додати примітку",
@@ -671,6 +677,8 @@
   "continuity": {},
   "forms": {
     "branchNoLongerExists": "Гілка більше не існує",
+    "invalidTargetCount": "Введіть ціле число від 1 до 1 000 000 або залиште порожнім для відсутності цілі",
+    "targetCountSaved": "Ціль збережено",
     "requiresKnowledge": "Потребує знань",
     "characterUid": "UID персонажа",
     "factKnowledgeId": "ID факту / знання",
@@ -718,6 +726,7 @@
   },
   "accessibility": {
     "authorOnlyContinuityNote": "Примітка сполучності тільки для автора",
+    "targetProgress": "Прогрес цілі",
     "chapterDraftWorkingNotes": "Чернетка глави / Робочі нотатки",
     "commandPalette": "Палітра команд",
     "continuityReferences": "Посилання на неперервність",

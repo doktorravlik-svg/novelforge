@@ -3,7 +3,7 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
 
   function clearTargetDetails() {
     state.details = null;
-    ["metaTitle", "metaPov", "metaLocation", "metaTime", "outline", "continuityJson", "noteContent", "beatContent"].forEach(id => { if ($(id)) $(id).value = ""; });
+    ["metaTitle", "metaPov", "metaLocation", "metaTime", "metaTargetWords", "metaTargetChars", "outline", "continuityJson", "noteContent", "beatContent"].forEach(id => { if ($(id)) $(id).value = ""; });
     ["notesList", "beatsList", "continuity-requires", "continuity-establishes", "continuity-requires_presence", "continuity-establishes_presence", "continuity-arrivals", "continuity-departures", "continuity-requires_events", "continuity-establishes_events", "continuity-event_links"].forEach(id => { if ($(id)) $(id).innerHTML = ""; });
     ["detailsStatus", "sceneTimeline", "locationTimelineOutput", "eventLinksOutput", "impactOutput", "contextOutput", "editorialOutput", "auditOutput"].forEach(id => { if ($(id)) $(id).textContent = ""; });
   }
@@ -22,9 +22,12 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
       $("metaLocation").value = o.location_uid || "";
       $("metaTime").value = state.targetType === "scene" ? (o.story_time_anchor || "") : (o.story_time_start || "");
       $("outline").value = st.outline_text || "";
-      const continuityValue = (() => {
-        try { const meta = typeof st.metadata === "string" ? JSON.parse(st.metadata || "{}") : (st.metadata || {}); return (meta && typeof meta === "object" ? meta.continuity_review : null) || {}; } catch { return {} }
+      const meta = (() => {
+        try { const parsed = typeof st.metadata === "string" ? JSON.parse(st.metadata || "{}") : (st.metadata || {}); return (parsed && typeof parsed === "object") ? parsed : {}; } catch { return {} }
       })();
+      $("metaTargetWords").value = meta.target_word_count != null ? String(meta.target_word_count) : "";
+      $("metaTargetChars").value = meta.target_char_count != null ? String(meta.target_char_count) : "";
+      const continuityValue = meta.continuity_review || {};
       continuity.renderContinuityForm(continuityValue);
       $("continuityJson").value = JSON.stringify(continuityValue, null, 2);
       $("continuityEditor").classList.toggle("hidden", state.targetType !== "scene");
@@ -34,6 +37,7 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
       $$("[data-archive-note]", $("notesList")).forEach(b => b.onclick = () => saveWriting("archive_note", { item_uid: b.dataset.archiveNote }));
       $$("[data-archive-beat]", $("beatsList")).forEach(b => b.onclick = () => saveWriting("archive_beat", { item_uid: b.dataset.archiveBeat }));
       status("detailsStatus", window.NF_I18N?.t("forms.detailsLoaded") || "Details loaded");
+      refreshTargetProgress();
       await loadTimeline();
     } catch (e) {
       if (!context || isNavigationContextCurrent(state, context)) status("detailsStatus", e.message, true);
@@ -95,6 +99,10 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
   /** @type {(sceneUid: string) => void} */
   let selectSceneFromBoard = () => {};
 
+  // Target progress lives in the Editor counter, which is created before
+  // details in app.js; app.js injects the refresh callback after both exist.
+  let refreshTargetProgress = () => {};
+
   async function loadTimeline() {
     let context = null;
     try {
@@ -119,6 +127,10 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
 
   function bindBoardNavigation(selectHierarchyTarget) {
     selectSceneFromBoard = (sceneUid) => selectHierarchyTarget("scene", sceneUid);
+  }
+
+  function bindTargetProgressRefresh(updateEditorWordCount) {
+    if (typeof updateEditorWordCount === "function") refreshTargetProgress = updateEditorWordCount;
   }
 
   function bind() {
@@ -163,6 +175,20 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
         status("detailsStatus", window.NF_I18N?.t("forms.outlineSaved") || "Outline saved");
       } catch (e) { status("detailsStatus", e.message, true); }
     };
+    const parseTargetCount = (value) => {
+      const trimmed = (value || "").trim();
+      if (!trimmed) return null;
+      const parsed = Number(trimmed);
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 1000000) throw new Error(window.NF_I18N?.t("forms.invalidTargetCount") || "Target must be a positive integer up to 1,000,000, or blank to clear.");
+      return parsed;
+    };
+    $("saveTargetCount").onclick = () => withLock("saveTargetCount", async () => {
+      try {
+        const target_counts = { target_word_count: parseTargetCount($("metaTargetWords").value), target_char_count: parseTargetCount($("metaTargetChars").value) };
+        await saveWriting("target_count", { target_counts });
+        status("detailsStatus", window.NF_I18N?.t("forms.targetCountSaved") || "Target saved");
+      } catch (e) { status("detailsStatus", e.message, true); }
+    });
     $("addNote").onclick = () => withLock("addNote", async () => {
       try {
         await saveWriting("note", { note_type: $("noteType").value, content: $("noteContent").value });
@@ -210,5 +236,5 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
     };
   }
 
-  return { bind, loadDetails, saveWriting, clearTargetDetails, loadChapterBoard, loadTimeline, bindBoardNavigation, refresh: loadDetails };
+  return { bind, loadDetails, saveWriting, clearTargetDetails, loadChapterBoard, loadTimeline, bindBoardNavigation, bindTargetProgressRefresh, refresh: loadDetails };
 }

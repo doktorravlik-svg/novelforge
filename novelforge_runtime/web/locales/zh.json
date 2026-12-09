@@ -5,6 +5,8 @@
     "writingSurface": "Writing Surface",
     "editorWordCount": "{count, plural, other {# 词}} · 当前编辑器缓冲区（非已定稿）",
     "editorCharCount": "{count, plural, other {# 字}} · 当前编辑器缓冲区（非已定稿）",
+    "editorWordTarget": "{count} / {target} words",
+    "editorCharTarget": "{count} / {target} characters",
     "langSelect": {
       "en": "English",
       "ru": "Russian",
@@ -214,7 +216,10 @@
           "title": "Title",
           "pov": "POV character UID",
           "location": "Location UID (Scene)",
-          "storyTime": "Story time (Scene anchor / Chapter start)"
+          "storyTime": "Story time (Scene anchor / Chapter start)",
+          "targetWords": "Target words (blank = none)",
+          "targetChars": "Target characters (blank = none)",
+          "targetHint": "Compared with the current editor buffer, not the accepted manuscript."
         },
         "outline": {
           "label": "Outline / author intent for this target",
@@ -222,7 +227,8 @@
         },
         "actions": {
           "saveDetails": "Save details",
-          "saveOutline": "Save outline"
+          "saveOutline": "Save outline",
+          "saveTargetCount": "Save target"
         },
         "notes": {
           "add": "Add note",
@@ -671,6 +677,8 @@
   "continuity": {},
   "forms": {
     "branchNoLongerExists": "Branch no longer exists",
+    "invalidTargetCount": "Enter a whole number from 1 to 1,000,000, or leave blank for no target",
+    "targetCountSaved": "Target saved",
     "requiresKnowledge": "Requires knowledge",
     "characterUid": "Character UID",
     "factKnowledgeId": "Fact / knowledge ID",
@@ -718,6 +726,7 @@
   },
   "accessibility": {
     "authorOnlyContinuityNote": "Author-only continuity note",
+    "targetProgress": "Target progress",
     "chapterDraftWorkingNotes": "Chapter draft / Working notes",
     "commandPalette": "Command palette",
     "continuityReferences": "Continuity references",

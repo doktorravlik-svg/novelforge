@@ -247,6 +247,64 @@ class WritingMixin:
             self.db.rollback()
             raise
 
+    def save_writing_target_count(self, branch_uid, object_type, object_uid, targets, expected_version):
+        """Persist optional word/character targets in existing object-state metadata.
+
+        Values live in ``writing_object_state.metadata`` (no schema migration),
+        so branch forks copy them with the rest of the row. ``None`` clears a
+        target; keys outside the allowlist are rejected.
+        """
+        allowed = {"target_word_count", "target_char_count"}
+        if object_type not in ("chapter", "scene") or not isinstance(targets, dict) \
+                or not targets or set(targets) - allowed:
+            raise StorageError("valid chapter/scene and target counts are required")
+        for key, value in targets.items():
+            if value is None:
+                continue
+            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 1000000:
+                raise StorageError(key + " must be a positive integer or null")
+        if not self._writing_object_belongs(branch_uid, object_type, object_uid):
+            raise StorageError("writing object does not belong to branch story")
+        self.db.begin()
+        try:
+            if self.get_state_version(branch_uid) != expected_version:
+                raise VersionConflict("branch state changed")
+            rows = self.db.query(
+                "SELECT metadata FROM writing_object_state WHERE branch_uid=? AND object_type=? "
+                "AND object_uid=? AND lifecycle_state='active'",
+                (branch_uid, object_type, object_uid))
+            metadata = {}
+            if rows:
+                try:
+                    metadata = json.loads(rows[0]["metadata"] or "{}")
+                except (TypeError, ValueError):
+                    metadata = {}
+            if not isinstance(metadata, dict):
+                metadata = {}
+            for key, value in targets.items():
+                if value is None:
+                    metadata.pop(key, None)
+                else:
+                    metadata[key] = value
+            self.db.exec(
+                "INSERT INTO writing_object_state "
+                "(branch_uid,object_type,object_uid,status,outline_text,metadata,updated_at) "
+                "VALUES (?,?,?,'drafting','',?,?) "
+                "ON CONFLICT(branch_uid,object_type,object_uid) DO UPDATE SET "
+                "metadata=excluded.metadata,updated_at=excluded.updated_at",
+                (branch_uid, object_type, object_uid, json.dumps(metadata, ensure_ascii=False), now_ts()))
+            self.db.exec("UPDATE branches SET state_version=state_version+1 "
+                         "WHERE branch_uid=? AND state_version=?",
+                         (branch_uid, expected_version))
+            if self.get_state_version(branch_uid) != expected_version + 1:
+                raise VersionConflict("branch state changed while saving target count")
+            result = self.get_writing_target(branch_uid, object_type, object_uid)
+            self.db.commit()
+            return result
+        except Exception:
+            self.db.rollback()
+            raise
+
     def update_writing_metadata(self, branch_uid, object_type, object_uid, fields, expected_version):
         allowed = ({"title", "pov_uid", "story_time_start", "story_time_end"}
                    if object_type == "chapter" else

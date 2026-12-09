@@ -125,10 +125,103 @@ def test_017_to_019_migration_and_idempotency():
             try: os.unlink(f.name+suffix)
             except OSError: pass
 
+def test_save_writing_target_count_persists_and_clears():
+    from novelforge_adapter.common import VersionConflict
+    a,p=make_adapter()
+    try:
+        seed_structure(a)
+        # Chapter ch1 already has an active state row ('{}' metadata): UPDATE path.
+        v0=a.get_state_version("parent")
+        a.save_writing_target_count("parent","chapter","ch1",{"target_word_count":500,"target_char_count":3000},v0)
+        assert a.get_state_version("parent")==v0+1, "existing-row save must advance version by exactly 1"
+        stored=json.loads(a.get_writing_target("parent","chapter","ch1")["state"]["metadata"])
+        assert stored["target_word_count"]==500 and stored["target_char_count"]==3000
+        # Scene sc2 has NO state row: INSERT path must also advance by exactly 1.
+        v1=a.get_state_version("parent")
+        a.save_writing_target_count("parent","scene","sc2",{"target_word_count":700},v1)
+        assert a.get_state_version("parent")==v1+1, "insert-row save must advance version by exactly 1"
+        stored2=json.loads(a.get_writing_target("parent","scene","sc2")["state"]["metadata"])
+        assert stored2=={"target_word_count":700}
+        # None clears only its own key; the sibling key survives.
+        v2=a.get_state_version("parent")
+        a.save_writing_target_count("parent","chapter","ch1",{"target_word_count":None},v2)
+        assert a.get_state_version("parent")==v2+1
+        stored3=json.loads(a.get_writing_target("parent","chapter","ch1")["state"]["metadata"])
+        assert "target_word_count" not in stored3 and stored3["target_char_count"]==3000
+        # Re-saving the same value still advances by exactly 1 (no double increment, no no-op).
+        v3=a.get_state_version("parent")
+        a.save_writing_target_count("parent","chapter","ch1",{"target_char_count":3000},v3)
+        assert a.get_state_version("parent")==v3+1
+        # Stale expected_version conflicts without touching stored metadata.
+        failed=False
+        try:
+            a.save_writing_target_count("parent","chapter","ch1",{"target_char_count":999},v3)
+        except VersionConflict:
+            failed=True
+        assert failed, "stale expected_version must raise VersionConflict"
+        stored4=json.loads(a.get_writing_target("parent","chapter","ch1")["state"]["metadata"])
+        assert stored4["target_char_count"]==3000
+        # Invalid payloads are rejected with StorageError before any version check.
+        for bad in ({"target_word_count":0},{"target_word_count":-1},{"target_word_count":1000001},
+                    {"target_word_count":True},{"target_word_count":1.5},{"target_word_count":"500"},
+                    {"unknown_key":1},{},[],"500"):
+            failed=False
+            try:
+                a.save_writing_target_count("parent","chapter","ch1",bad,a.get_state_version("parent"))
+            except (Exception,):
+                failed=True
+            assert failed, repr(bad)+" must be rejected"
+        for bad_type in ("project","freeform",""):
+            failed=False
+            try:
+                a.save_writing_target_count("parent",bad_type,"ch1",{"target_word_count":5},a.get_state_version("parent"))
+            except (Exception,):
+                failed=True
+            assert failed, "object_type "+repr(bad_type)+" must be rejected"
+        # Cross-branch object is rejected (branch isolation).
+        a.ensure_branch("other","story-2","chat-other")
+        failed=False
+        try:
+            a.save_writing_target_count("other","chapter","ch1",{"target_word_count":5},a.get_state_version("other"))
+        except (Exception,):
+            failed=True
+        assert failed, "chapter of another story must be rejected"
+    finally: cleanup(a,p)
+
+def test_save_writing_target_count_preserves_metadata_and_fork():
+    a,p=make_adapter()
+    try:
+        seed_structure(a)
+        # Seed continuity metadata on the scene, then save a target: keys coexist.
+        v0=a.get_state_version("parent")
+        a.save_continuity_metadata("parent","sc1",{"requires":[{"character_uid":"c1","fact_id":"f1"}]},v0)
+        v1=a.get_state_version("parent")
+        a.save_writing_target_count("parent","scene","sc1",{"target_word_count":900},v1)
+        stored=json.loads(a.get_writing_target("parent","scene","sc1")["state"]["metadata"])
+        assert stored["target_word_count"]==900
+        assert stored["continuity_review"]["requires"][0]["fact_id"]=="f1"
+        # Outline on the same row survives a target save.
+        assert a.get_writing_target("parent","scene","sc1")["state"]["outline_text"]=="Scene outline"
+        # Fork copies the whole state row, targets included.
+        a.ensure_branch("child","story-1","chat-child",parent="parent")
+        child=json.loads(a.get_writing_target("child","scene","sc1")["state"]["metadata"])
+        assert child["target_word_count"]==900
+        assert child["continuity_review"]["requires"][0]["fact_id"]=="f1"
+        # Child edits its own target without touching the parent.
+        cv=a.get_state_version("child")
+        a.save_writing_target_count("child","scene","sc1",{"target_word_count":None},cv)
+        parent_stored=json.loads(a.get_writing_target("parent","scene","sc1")["state"]["metadata"])
+        assert parent_stored["target_word_count"]==900
+        child2=json.loads(a.get_writing_target("child","scene","sc1")["state"]["metadata"])
+        assert "target_word_count" not in child2
+    finally: cleanup(a,p)
+
 if __name__=="__main__":
     test_fork_copies_independent_writing_state()
     test_branch_story_ownership_and_optional_beats()
     test_017_to_019_migration_and_idempotency()
+    test_save_writing_target_count_persists_and_clears()
+    test_save_writing_target_count_preserves_metadata_and_fork()
     print("All Adapter 0.1.15 writing state regression tests passed.")
 
 load_tests = __import__("helpers").make_load_tests()

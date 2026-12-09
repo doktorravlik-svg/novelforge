@@ -167,6 +167,7 @@ const canon=createCanonFeature({$,$$,api,state:uiState,esc,status,i18n,editor,lo
 const navigator=createNavigator({api,$,$$,esc,status,state:uiState,selectBranch,saveUIPrefs:()=>workspace.saveUIPrefs(),clearTargetDetails,clearEditorSelection,updateEditorWordCount,cancelActiveRoleForNavigation,loadDrafts,loadDetails,loadCanonProposals:()=>canon.loadCanonProposals(),loadTimeline:()=>details.loadTimeline(),loadChapterBoard:()=>details.loadChapterBoard(),advanceNavigationContext,ask:message=>window.prompt(message),setEditorContent});
 const {loadBranches,loadHierarchy,addHierarchy,selectHierarchyTarget,loadDocuments,selectDocument,renderTarget}=navigator;
 details.bindBoardNavigation(selectHierarchyTarget);
+details.bindTargetProgressRefresh(updateEditorWordCount);
 const agents=createAgentFeature({api,$,$$,esc,status,state:uiState,captureNavigationContext,isNavigationContextCurrent,loadDrafts,loadDetails,loadCanonProposals:()=>canon.loadCanonProposals(),openDraft:editor.openDraft,showEditor:()=>setWritingView("editor"),getRuntimeProfileOverride});
 const {loadAgentReports}=agents;
 agents.bind();
@@ -210,7 +211,7 @@ async function setLang(lang) {
     if (uiState.targetType === "chapter" || uiState.targetType === "scene") {
       // loadDetails() rewrites the form from server state — preserve unsaved
       // metadata/outline text across the language switch.
-      const formIds = ["metaTitle", "metaPov", "metaLocation", "metaTime", "outline"];
+      const formIds = ["metaTitle", "metaPov", "metaLocation", "metaTime", "metaTargetWords", "metaTargetChars", "outline"];
       const savedForm = Object.fromEntries(formIds.map(id => [id, $(id)?.value ?? ""]));
       const langContext = captureNavigationContext(uiState);
       loadDetails().finally(() => {

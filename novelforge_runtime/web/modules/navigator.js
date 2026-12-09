@@ -167,6 +167,7 @@ export function createNavigator(deps) {
     $("loadDetails").disabled = !structural;
     $("saveMetadata").disabled = !structural;
     $("saveOutline").disabled = !structural;
+    $("saveTargetCount").disabled = !structural;
     $("sceneExtras").classList.toggle("hidden", state.targetType !== "scene");
   }
 

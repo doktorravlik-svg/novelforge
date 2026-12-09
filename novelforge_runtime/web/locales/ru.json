@@ -5,6 +5,8 @@
     "writingSurface": "Рабочая поверхность",
     "editorWordCount": "{count, plural, one {# слово} few {# слова} many {# слов}} · буфер редактора (не принятая рукопись)",
     "editorCharCount": "{count, plural, one {# символ} few {# символа} many {# символов}} · буфер редактора (не принятая рукопись)",
+    "editorWordTarget": "{count} / {target} слов",
+    "editorCharTarget": "{count} / {target} символов",
     "langSelect": {
       "en": "English",
       "ru": "Русский",
@@ -214,7 +216,10 @@
           "title": "Название",
           "pov": "UID POV-персонажа",
           "location": "UID локации (Сцена)",
-          "storyTime": "Стори-тайм (якорь Сцены / начало Главы)"
+          "storyTime": "Стори-тайм (якорь Сцены / начало Главы)",
+          "targetWords": "Цель по словам (пусто = нет цели)",
+          "targetChars": "Цель по символам (пусто = нет цели)",
+          "targetHint": "Сравнивается с текущим буфером редактора, а не с принятой рукописью."
         },
         "outline": {
           "label": "План / намерение автора для этой цели",
@@ -222,7 +227,8 @@
         },
         "actions": {
           "saveDetails": "Сохранить детали",
-          "saveOutline": "Сохранить план"
+          "saveOutline": "Сохранить план",
+          "saveTargetCount": "Сохранить цель"
         },
         "notes": {
           "add": "Добавить заметку",
@@ -671,6 +677,8 @@
   "continuity": {},
   "forms": {
     "branchNoLongerExists": "Ветка больше не существует",
+    "invalidTargetCount": "Введите целое число от 1 до 1 000 000 или оставьте пустым для отсутствия цели",
+    "targetCountSaved": "Цель сохранена",
     "requiresKnowledge": "Требуемое знание",
     "characterUid": "UID персонажа",
     "factKnowledgeId": "ID факта / знания",
@@ -718,6 +726,7 @@
   },
   "accessibility": {
     "authorOnlyContinuityNote": "Заметка автора о непрерывности",
+    "targetProgress": "Прогресс цели",
     "chapterDraftWorkingNotes": "Черновик главы / Рабочие заметки",
     "commandPalette": "Палитра команд",
     "continuityReferences": "Ссылки непрерывности",

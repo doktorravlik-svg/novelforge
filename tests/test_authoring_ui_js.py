@@ -159,6 +159,19 @@ assert '$("loadLocationTimeline").onclick' in scripts[16] and '$("loadEventLinks
 assert 'addEventListener("click", () => setInspectorTab(el.dataset.inspectorTab))' in scripts[14], "Inspector tabs must switch on mouse click as well as keyboard navigation"
 assert "continuity.renderContinuityForm(continuity.collectContinuityForm())" in scripts[0], "Language switch must re-render continuity declarations from the live form, not stale saved metadata"
 assert "renderConnectionStatus" in scripts[18] and "renderWorkspaceStatus" in scripts[18] and "profilesRequestSeq" in scripts[18], "Status board must share one health fetch and ignore stale profile responses"
+assert 'id="editorTargetProgress"' in html and 'id="editorTargetHint"' in html and 'role="progressbar"' in html, "Editor toolbar must expose the target progress bar with its hint"
+assert 'id="metaTargetWords"' in html and 'id="metaTargetChars"' in html and 'id="saveTargetCount"' in html, "Details form must expose target word/char inputs and their save button"
+assert "target_word_count" in scripts[17] and "target_char_count" in scripts[17] and "parseTargetCount" in scripts[17], "Details module must serialize targets into the existing metadata keys"
+assert 'withLock("saveTargetCount"' in scripts[17], "Target save must be serialized against double-submit like other details actions"
+assert 'document.body.classList.toggle("typing"' in scripts[6] and "editorTargetProgress" in scripts[6] and "target-progress" in scripts[6].lower() or "--target-progress" in scripts[6], "Editor counter must toggle the quiet-status typing class and drive the target progress"
+assert "bindTargetProgressRefresh" in scripts[17] and "bindTargetProgressRefresh(updateEditorWordCount)" in scripts[0], "Details load must refresh editor target progress through the injected callback"
+assert '"metaTargetWords", "metaTargetChars"' in scripts[0], "Language switch must preserve unsaved target counts in the details form snapshot"
+assert '$("saveTargetCount").disabled' in scripts[5], "Navigator renderTarget must disable the target save button for non-structural targets"
+assert "font-variant-numeric:tabular-nums" in css, "Counters and numeric lists must use tabular numbers (Phase 2)"
+assert ".target-progress{display:block" in css and "width:min(220px,100%)" in css, "Target progress must render as a visible-width block bar, not a zero-width inline span"
+assert "prefers-reduced-motion" in css and "prefers-contrast: more" in css and "body.typing" in css, "Quiet status bar must respect reduced-motion and high-contrast preferences"
+assert "min-height:28px" in css and ":focus-visible" in css, "Interactive targets must be at least 28px with a visible focus indicator"
+assert "--muted:#55637a" in css and "--muted:#625444" in css, "Paper and Sepia muted text must meet the Phase 2 contrast targets"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)

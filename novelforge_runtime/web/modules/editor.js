@@ -264,9 +264,9 @@ export function createEditor(deps) {
     const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
     const chars = content.length;
     const el = $("editorWordCount");
+    const profile = window.NF_I18N?.getRegionProfile?.() || { wordDisplay: true, characterDisplay: false };
     if (el) {
       const i18n = window.NF_I18N;
-      const profile = i18n?.getRegionProfile?.() || { wordDisplay: true, characterDisplay: false };
       const parts = [];
       if (profile.wordDisplay !== false) {
         const wordText = i18n?.t("app.editorWordCount", { count: words });
@@ -281,6 +281,39 @@ export function createEditor(deps) {
       el.textContent = parts.join(" · ") || (words + " words · editor buffer");
     }
     state.editorDirty = content !== state.editorOriginalContent;
+    document.body.classList.toggle("typing", state.editorDirty);
+    // Optional target from writing_object_state metadata (no schema migration).
+    // Compared with the current editor buffer, like the counter itself.
+    let targets = {};
+    try {
+      const raw = state.details?.state?.metadata;
+      const parsed = typeof raw === "string" ? JSON.parse(raw || "{}") : (raw || {});
+      if (parsed && typeof parsed === "object") targets = parsed;
+    } catch { targets = {}; }
+    const useChars = !!profile.characterDisplay;
+    const target = useChars ? targets.target_char_count : targets.target_word_count;
+    const current = useChars ? chars : words;
+    const progress = $("editorTargetProgress");
+    const hint = $("editorTargetHint");
+    const validTarget = Number.isInteger(target) && target > 0;
+    if (progress) {
+      progress.hidden = !validTarget;
+      if (validTarget) {
+        const pct = Math.min(100, Math.round(current * 100 / target));
+        progress.setAttribute("aria-valuenow", String(pct));
+        progress.setAttribute("aria-valuetext", current + " / " + target);
+        progress.style.setProperty("--target-progress", pct + "%");
+      }
+    }
+    if (hint) {
+      hint.hidden = !validTarget;
+      if (validTarget) {
+        const i18n = window.NF_I18N;
+        const text = i18n?.t(useChars ? "app.editorCharTarget" : "app.editorWordTarget", { count: current, target });
+        hint.textContent = text && text !== (useChars ? "app.editorCharTarget" : "app.editorWordTarget")
+          ? text : current + " / " + target + (useChars ? " characters" : " words");
+      }
+    }
   }
 
   const EDITOR_PRESETS = {

@@ -516,6 +516,12 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     elif action == "metadata":
                         result = adapter.update_writing_metadata(branch_uid, target_type, target_uid,
                             data.get("fields", {}), expected)
+                    elif action == "target_count" and target_type in ("chapter", "scene"):
+                        target_counts = data.get("target_counts")
+                        if not isinstance(target_counts, dict):
+                            raise ValueError("target_counts must be an object")
+                        result = adapter.save_writing_target_count(branch_uid, target_type, target_uid,
+                            target_counts, expected)
                     elif action == "continuity" and target_type == "scene":
                         result = adapter.save_continuity_metadata(branch_uid, target_uid,
                             data.get("continuity", {}), expected)

@@ -123,7 +123,10 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
         const key = /** @type {KeyboardEvent} */ (e).key;
         const tabs = [...document.querySelectorAll("[data-inspector-tab]")];
         const idx = tabs.indexOf(tab);
-        if (key === "ArrowRight" || key === "ArrowLeft") {
+        if (key === "Home" || key === "End") {
+          e.preventDefault();
+          setInspectorTab(tabs[key === "Home" ? 0 : tabs.length - 1].dataset.inspectorTab, true);
+        } else if (key === "ArrowRight" || key === "ArrowLeft") {
           e.preventDefault();
           const next = key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
           setInspectorTab(/** @type {HTMLElement} */ (tabs[next]).dataset.inspectorTab, true);
