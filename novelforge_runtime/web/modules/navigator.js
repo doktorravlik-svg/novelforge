@@ -34,7 +34,7 @@ export function createNavigator(deps) {
     if (state.branch !== branchSnapshot) return;
     const h = d.hierarchy;
     state.hierarchyCache = h;
-    const add = (type, id) => '<button class="secondary" data-add="' + type + '" data-parent="' + esc(id) + '">' + (window.NF_I18N?.t('navigator.addNode', {type: type}) || ('+ ' + type)) + '</button>';
+    const add = (type, id) => '<button class="secondary icon-btn" data-add="' + type + '" data-parent="' + esc(id) + '" title="' + esc(window.NF_I18N?.t('navigator.addNodeHint', {type: type}) || ('Add a ' + type + ' under this parent')) + '" aria-label="' + esc(window.NF_I18N?.t('navigator.addNodeHint', {type: type}) || ('Add a ' + type + ' under this parent')) + '"><span aria-hidden="true">+</span></button>';
     const unsavedMarker = (type, uid) => (state.targetType === type && state.targetUid === uid && state.editorDirty) ? '<span class="pill unsaved" title="Unsaved changes">●</span>' : '';
     const node = (type, title, actions, uid) => '<div class="item' + (state.targetType === type && state.targetUid === uid ? " active" : "") + '"><div class="topline"><b>' + esc(title) + '</b><span class="pill">' + type + '</span>' + unsavedMarker(type, uid) + '</div><div class="toolbar">' + actions + '</div></div>';
     let out = "";
@@ -110,9 +110,23 @@ export function createNavigator(deps) {
     const d = await api("/api/documents?branch_uid=" + encodeURIComponent(branchSnapshot));
     if (state.branch !== branchSnapshot) return;
     $("documents").innerHTML = d.documents.length
-      ? d.documents.map(x => '<div class="item ' + (state.documentUid === x.document_uid ? "active" : "") + '" data-doc="' + esc(x.document_uid) + '"><b>' + esc(x.title || (window.NF_I18N?.t("navigator.untitledDocument") || "Untitled document")) + '</b><p class="muted">' + esc(x.status) + '</p></div>').join("")
+      ? d.documents.map(x => '<div class="item doc-card' + (state.documentUid === x.document_uid ? " active" : "") + '" data-doc="' + esc(x.document_uid) + '" title="' + esc(x.document_uid) + '"><div class="topline"><b title="' + esc(x.document_uid) + '">' + esc(x.title || (window.NF_I18N?.t("app.untitledManuscript") || "Untitled manuscript")) + '</b><span class="pill">' + esc(window.NF_I18N?.t("navigator.freeformBadge") || "Freeform") + '</span></div><p class="muted doc-status">' + esc((x.status || "").trim()) + '</p><button class="secondary doc-copy" type="button" data-copy-doc="' + esc(x.document_uid) + '">' + esc(window.NF_I18N?.t("navigator.copyId") || "Copy ID") + '</button></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t("navigator.noFreeformDocuments") || "No Freeform documents in this branch.") + '</div>';
     $$("[data-doc]", $("documents")).forEach(n => n.onclick = () => selectDocument(n.dataset.doc));
+    $$("[data-copy-doc]", $("documents")).forEach(n => n.onclick = async (ev) => {
+      ev.stopPropagation();
+      const uid = n.dataset.copyDoc;
+      try {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(uid);
+        else {
+          const area = document.createElement("textarea");
+          area.value = uid; area.style.position = "fixed"; area.style.opacity = "0";
+          document.body.appendChild(area); area.select();
+          document.execCommand("copy"); area.remove();
+        }
+        status("genStatus", (window.NF_I18N?.t("navigator.copiedId") || "ID copied") + ": " + uid);
+      } catch (e) { status("genStatus", e.message, true); }
+    });
     if (state.documentUid && !d.documents.some(x => x.document_uid === state.documentUid)) { state.documentUid = null; state.targetUid = null; clearEditorSelection(); setEditorContent(""); }
     renderTarget();
     if (state.documentUid) await loadDrafts();

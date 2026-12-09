@@ -35,7 +35,14 @@
       "agentRoleStatus": {
         "cleared": "Agent output cleared for the new writing context"
       },
-      "testModel": "Test model response"
+      "testModel": "Test model",
+      "providerStatus": "Provider status",
+      "providerHint": "Local SQLite database. Inference may use a local or remote provider. Candidate acceptance is explicit.",
+      "providerOnline": "Provider online",
+      "providerOffline": "Provider offline",
+      "providerUnchecked": "Provider not checked yet",
+      "providerBadgeTitle": "Inference provider: {label}. Database: local SQLite. Runs Diagnostics and provider status.",
+      "runtimeDiagnostics": "Runtime diagnostics"
     },
     "diagnostics": {
       "summary": "Runtime diagnostics",
@@ -45,6 +52,10 @@
       "navigator": "Navigator",
       "inspector": "Inspector",
       "zen": "Zen",
+      "collapseNavigator": "Collapse Navigator",
+      "collapseInspector": "Collapse Inspector",
+      "expandNavigator": "Show Navigator",
+      "expandInspector": "Show Inspector",
       "themeSelect": {
         "label": "Theme",
         "obsidian": "Obsidian",
@@ -187,6 +198,12 @@
     "selectDocument": "Select a document.",
     "freeformNotApplicable": "Freeform target — structural metadata is not applicable",
     "addNode": "+ {type}",
+    "showAdvanced": "Show advanced fields",
+    "copyId": "Copy ID",
+    "copiedId": "ID copied",
+    "addNodeHint": "Add a {type} under this parent",
+    "documentTypeShort": "Document",
+    "freeformBadge": "Freeform",
     "nodeCreated": "{type} created",
     "targetSelected": "{type} selected",
     "unsaved": "Unsaved",
@@ -290,6 +307,7 @@
           "title": "Agent Pipelines",
           "subtitle": "Sequential · explicit",
           "preset": "Pipeline preset",
+        "hint": "Sequential explicit pipeline: roles run in order and results surface in the progress list.",
           "scene": "Scene turnkey · Planner → Writer → Continuity Editor",
           "review": "Deep review · Line Editor → Reader",
           "run": "Run pipeline",
@@ -325,7 +343,9 @@
           "reportA": "Report A",
           "reportB": "Report B",
           "compareButton": "Compare side by side",
-          "empty": "Choose two saved reports."
+          "empty": "Choose two saved reports.",
+          "needsTwo": "Save a second report to compare. The comparison appears once two reports are saved.",
+          "hint": "Compares two saved Agent Reports side by side. Read-only; no model call."
         }
       },
       "errors": {
@@ -416,6 +436,8 @@
       "reset": "Reset to defaults"
     },
     "revisionReason": "Revision reason",
+    "revisionReasonPlaceholder": "manual author revision",
+    "newRoot": "new root",
     "saveRevision": "Save as new Candidate",
     "saveInfo": "Saving creates a child Candidate linked to the selected version. It does not change the accepted manuscript.",
     "draftCard": {
@@ -454,8 +476,11 @@
       "cancel": "Cancel generation",
       "modes": {
         "novel": "Novel",
+        "novelHint": "Novel mode: full narrative contract with tracker updates and scene context.",
         "coWriter": "Co-writer",
-        "universal": "Universal"
+        "coWriterHint": "Co-writer mode: lighter collaborative drafting; the author keeps control of structure.",
+        "universal": "Universal",
+        "universalHint": "Universal mode: freeform-friendly drafting without the full novel contract."
       }
     },
     "couldNotLoadCandidates": "Could not load Candidates",
@@ -485,6 +510,13 @@
     },
     "unsaved": "Unsaved",
     "needTwoVersions": "Create a second version or edit to compare changes. Available: {count}.",
+    "diffIdentical": "Versions are identical — no differences to show.",
+    "editInfoHint": "Edits create a new immutable version linked to the parent Candidate. The accepted manuscript is not changed.",
+    "sheetStyleHint": "Sheet background, font, size, column width, and editor toolbar language.",
+    "generateHint": "Generate creates a new immutable Candidate from the selected target; it never modifies the accepted manuscript.",
+    "diffHint": "Read-only comparison of two immutable versions. Inline (track-changes style) or side-by-side.",
+    "parentAsHelper": "Parent: {label}",
+    "needTwoVersionsInitial": "Select two versions to compare.",
     "diffUnavailable": "Diff module unavailable",
     "unsavedChangesWarning": "You have unsaved changes. Discard them?",
     "noCandidatesYetFreeform": "Draft is empty — start writing or generate the first version."
@@ -655,6 +687,7 @@
     "offline": "offline",
     "modelResponded": "Model responded",
     "modelDidNotReturn": "Model did not return text",
+    "unchecked": "unchecked",
     "providerTestFailed": "Provider test failed",
     "noRuntimeRequests": "No Runtime requests recorded yet"
   },

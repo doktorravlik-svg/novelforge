@@ -146,6 +146,9 @@ export function createAgentFeature(deps) {
         ? items.map(r => '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? '<span class="bad">Stale</span>' : window.NF_I18N?.t("agents.current") || "Current") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + ' · ' + esc(r.report_uid) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · branch v' + esc(r.branch_state_version) + (r.stale_reasons?.length ? ' · ' + esc(r.stale_reasons.join(", ")) : "") + '</p><button class="secondary" data-open-agent-report="' + esc(r.report_uid) + '">' + (window.NF_I18N?.t("agents.openReport") || "Open report") + '</button></div>').join("")
         : '<div class="empty">' + (window.NF_I18N?.t("agents.noSavedReports") || "No saved Agent Reports in this branch.") + '</div>';
       $$("[data-open-agent-report]", $("agentReportsHistory")).forEach(b => b.onclick = () => openAgentReport(b.dataset.openAgentReport));
+      const dim = items.length < 2;
+      $("reportCompareSection")?.classList.toggle("is-dimmed", dim);
+      ["agentReportCompareA", "agentReportCompareB", "compareAgentReports"].forEach(id => { const el = $(id); if (el) el.disabled = dim; });
     } catch (e) {
       if (state.branch === branchSnapshot) $("agentReportsHistory").textContent = e.message;
     }

@@ -35,7 +35,14 @@
       "agentRoleStatus": {
         "cleared": "Agent output cleared for the new writing context"
       },
-      "testModel": "Test model response"
+      "testModel": "Test model response",
+      "providerStatus": "공급자 상태",
+      "providerHint": "로컬 SQLite 데이터베이스. 추론은 로컬 또는 원격 공급자를 사용할 수 있습니다. 후보 수락은 명시적입니다.",
+      "providerOnline": "공급자 온라인",
+      "providerOffline": "공급자 오프라인",
+      "providerUnchecked": "공급자 아직 확인 안 됨",
+      "providerBadgeTitle": "추론 공급자: {label}. 데이터베이스: 로컬 SQLite. Diagnostics 및 공급자 상태를 실행합니다.",
+      "runtimeDiagnostics": "런타임 진단"
     },
     "diagnostics": {
       "summary": "Runtime diagnostics",
@@ -57,7 +64,11 @@
         "shortcutMac": "⌘K",
         "title": "Search manuscript and commands ({shortcut})"
       },
-      "status": "Candidate-first authoring"
+      "status": "Candidate-first authoring",
+      "collapseNavigator": "Navigator 접기",
+      "collapseInspector": "Inspector 접기",
+      "expandNavigator": "Navigator 표시",
+      "expandInspector": "Inspector 표시"
     },
     "writingViews": {
       "tabs": {
@@ -194,7 +205,13 @@
     "branchLabel": "브랜치",
     "noProject": "아직 프로젝트가 없습니다",
     "noBranch": "선택된 브랜치가 없습니다",
-    "noTarget": "선택된 대상이 없습니다"
+    "noTarget": "선택된 대상이 없습니다",
+    "showAdvanced": "고급 필드 표시",
+    "copyId": "ID 복사",
+    "copiedId": "ID 복사됨",
+    "addNodeHint": "이 상위 항목 아래에 {type} 추가",
+    "documentTypeShort": "문서",
+    "freeformBadge": "Freeform"
   },
   "inspector": {
     "title": "Inspector",
@@ -294,7 +311,8 @@
           "review": "Deep review · Line Editor → Reader",
           "run": "Run pipeline",
           "cancel": "Cancel pipeline",
-          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running."
+          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running.",
+          "hint": "순차 명시적 파이프라인: 역할이 순서대로 실행되고 결과가 진행 목록에 표시됩니다."
         },
         "run": {
           "role": "Role",
@@ -325,7 +343,9 @@
           "reportA": "Report A",
           "reportB": "Report B",
           "compareButton": "Compare side by side",
-          "empty": "Choose two saved reports."
+          "empty": "Choose two saved reports.",
+          "needsTwo": "비교하려면 두 번째 보고서를 저장하세요. 보고서 두 개가 저장되면 비교가 나타납니다.",
+          "hint": "저장된 Agent Report 두 개를 나란히 비교합니다. 읽기 전용. 모델 호출 없음."
         }
       },
       "errors": {
@@ -455,7 +475,10 @@
       "modes": {
         "novel": "Novel",
         "coWriter": "Co-writer",
-        "universal": "Universal"
+        "universal": "Universal",
+        "novelHint": "소설 모드: 트래커 업데이트와 장면 컨텍스트를 포함한 전체 서사 계약.",
+        "coWriterHint": "공동 저자 모드: 더 가벼운 공동 초안 작성. 구조는 저자가 통제합니다.",
+        "universalHint": "범용 모드: 전체 소설 계약 없이 자유 형식에 맞는 초안 작성."
       }
     },
     "couldNotLoadCandidates": "Could not load Candidates",
@@ -487,7 +510,16 @@
     "needTwoVersions": "변경을 비교하려면 두 번째 버전이나 수정을 만드세요. 사용 가능: {count}.",
     "diffUnavailable": "Diff module unavailable",
     "unsavedChangesWarning": "You have unsaved changes. Discard them?",
-    "noCandidatesYetFreeform": "초안이 비어 있습니다 — 쓰기를 시작하거나 첫 버전을 생성하세요."
+    "noCandidatesYetFreeform": "초안이 비어 있습니다 — 쓰기를 시작하거나 첫 버전을 생성하세요.",
+    "revisionReasonPlaceholder": "수동 작성자 수정",
+    "newRoot": "새 루트",
+    "diffIdentical": "버전이 동일합니다 — 표시할 차이 없음.",
+    "editInfoHint": "편집하면 부모 후보에 연결된 새 변경 불가 버전이 생성됩니다. 승인된 원고는 변경되지 않습니다.",
+    "sheetStyleHint": "시트 배경, 글꼴, 크기, 열 너비, 편집기 도구 모음 언어.",
+    "generateHint": "생성은 선택한 대상에서 새 변경 불가 후보를 만듭니다. 승인된 원고를 변경하지 않습니다.",
+    "diffHint": "변경할 수 없는 두 버전의 읽기 전용 비교. 인라인(변경 추적) 또는 나란히 보기.",
+    "parentAsHelper": "상위: {label}",
+    "needTwoVersionsInitial": "비교할 두 버전을 선택하세요."
   },
   "entity": {
     "popover": {
@@ -656,7 +688,8 @@
     "modelResponded": "Model responded",
     "modelDidNotReturn": "Model did not return text",
     "providerTestFailed": "Provider test failed",
-    "noRuntimeRequests": "No Runtime requests recorded yet"
+    "noRuntimeRequests": "No Runtime requests recorded yet",
+    "unchecked": "확인 안 됨"
   },
   "commands": {
     "openDiff": "Open Diff",

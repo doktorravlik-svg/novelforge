@@ -394,10 +394,26 @@ workspace.applyWritingView();
 if(uiState.writingView==="timeline")try{details.loadChapterBoard()}catch(e){}
 function syncPaneToggleButtons() {
   const w = $("workspace");
-  const navBtn = $("toggleNavigator");
-  const insBtn = $("toggleInspector");
-  if (navBtn) navBtn.setAttribute("aria-expanded", String(!w.classList.contains("nav-collapsed")));
-  if (insBtn) insBtn.setAttribute("aria-expanded", String(!w.classList.contains("inspector-collapsed")));
+  const navCollapsed = w.classList.contains("nav-collapsed");
+  const insCollapsed = w.classList.contains("inspector-collapsed");
+  const syncOne = (toggleId, restoreId, collapsed, shift) => {
+    const toggle = $(toggleId);
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      const key = collapsed ? (toggleId === "toggleNavigator" ? "app.workspaceControls.expandNavigator" : "app.workspaceControls.expandInspector") : (toggleId === "toggleNavigator" ? "app.workspaceControls.collapseNavigator" : "app.workspaceControls.collapseInspector");
+      const label = window.NF_I18N?.t(key);
+      if (label && label !== key) { toggle.setAttribute("aria-label", label); toggle.title = label; }
+      const glyph = toggle.querySelector("span");
+      if (glyph) glyph.textContent = collapsed ? (shift > 0 ? "»" : "«") : (shift > 0 ? "«" : "»");
+    }
+    const restore = $(restoreId);
+    if (restore) {
+      restore.hidden = !collapsed;
+      restore.setAttribute("aria-expanded", String(!collapsed));
+    }
+  };
+  syncOne("toggleNavigator", "restoreNavigator", navCollapsed, 1);
+  syncOne("toggleInspector", "restoreInspector", insCollapsed, -1);
 }
 $("toggleNavigator").onclick = () => {
   $("workspace").classList.toggle("nav-collapsed");
@@ -409,7 +425,16 @@ $("toggleInspector").onclick = () => {
   syncPaneToggleButtons();
   workspace.saveUIPrefs();
 };
-syncPaneToggleButtons();
+$("restoreNavigator").onclick = () => {
+  $("workspace").classList.remove("nav-collapsed");
+  syncPaneToggleButtons();
+  workspace.saveUIPrefs();
+};
+$("restoreInspector").onclick = () => {
+  $("workspace").classList.remove("inspector-collapsed");
+  syncPaneToggleButtons();
+  workspace.saveUIPrefs();
+};
 $("zenToggle").onclick = () => {
   $("workspace").classList.toggle("zen-mode");
   workspace.saveUIPrefs();
@@ -421,6 +446,7 @@ $("themeSelect").onchange = () => {
 };
 $("langSelect").onchange = async () => { await setLang($("langSelect").value); };
 workspace.loadUIPrefs();
+syncPaneToggleButtons();
 (function positionEditorStylePopover() {
   const stylePop = $("editorStylePopover");
   const styleBtn = /** @type {HTMLElement | null} */ (document.querySelector('[popovertarget="editorStylePopover"]'));

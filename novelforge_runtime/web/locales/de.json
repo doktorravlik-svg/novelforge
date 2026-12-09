@@ -35,7 +35,14 @@
       "agentRoleStatus": {
         "cleared": "Agent output cleared for the new writing context"
       },
-      "testModel": "Test model response"
+      "testModel": "Test model response",
+      "providerStatus": "Anbieterstatus",
+      "providerHint": "Lokale SQLite-Datenbank. Inferenz kann einen lokalen oder entfernten Anbieter nutzen. Kandidaten-Annahme ist immer explizit.",
+      "providerOnline": "Anbieter online",
+      "providerOffline": "Anbieter offline",
+      "providerUnchecked": "Anbieter noch nicht geprüft",
+      "providerBadgeTitle": "Inference-Anbieter: {label}. Datenbank: lokales SQLite. Führen Sie Diagnose und Anbieterstatus aus.",
+      "runtimeDiagnostics": "Laufzeitdiagnose"
     },
     "diagnostics": {
       "summary": "Runtime diagnostics",
@@ -57,7 +64,11 @@
         "shortcutMac": "⌘K",
         "title": "Search manuscript and commands ({shortcut})"
       },
-      "status": "Candidate-first authoring"
+      "status": "Candidate-first authoring",
+      "collapseNavigator": "Navigator einklappen",
+      "collapseInspector": "Inspektor einklappen",
+      "expandNavigator": "Navigator anzeigen",
+      "expandInspector": "Inspektor anzeigen"
     },
     "writingViews": {
       "tabs": {
@@ -194,7 +205,13 @@
     "branchLabel": "Zweig",
     "noProject": "Noch kein Projekt",
     "noBranch": "Kein Zweig ausgewählt",
-    "noTarget": "Kein Ziel ausgewählt"
+    "noTarget": "Kein Ziel ausgewählt",
+    "showAdvanced": "Erweiterte Felder anzeigen",
+    "copyId": "ID kopieren",
+    "copiedId": "ID kopiert",
+    "addNodeHint": "{type} unter diesem übergeordneten Element hinzufügen",
+    "documentTypeShort": "Dokument",
+    "freeformBadge": "Freeform"
   },
   "inspector": {
     "title": "Inspector",
@@ -294,7 +311,8 @@
           "review": "Deep review · Line Editor → Reader",
           "run": "Run pipeline",
           "cancel": "Cancel pipeline",
-          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running."
+          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running.",
+          "hint": "Sequenzielle explizite Pipeline: Rollen laufen nacheinander, Ergebnisse erscheinen in der Fortschrittsliste."
         },
         "run": {
           "role": "Role",
@@ -325,7 +343,9 @@
           "reportA": "Report A",
           "reportB": "Report B",
           "compareButton": "Compare side by side",
-          "empty": "Choose two saved reports."
+          "empty": "Choose two saved reports.",
+          "needsTwo": "Speichern Sie einen zweiten Bericht zum Vergleichen. Der Vergleich erscheint, sobald zwei Berichte gespeichert sind.",
+          "hint": "Vergleicht zwei gespeicherte Agentenberichte nebeneinander. Nur Lesen; kein Modellaufruf."
         }
       },
       "errors": {
@@ -455,7 +475,10 @@
       "modes": {
         "novel": "Novel",
         "coWriter": "Co-writer",
-        "universal": "Universal"
+        "universal": "Universal",
+        "novelHint": "Roman-Modus: voller narrativer Vertrag mit Tracker-Updates und Szenenkontext.",
+        "coWriterHint": "Co-Autor-Modus: leichteres gemeinsames Entwerfen; der Autor behält die Kontrolle über die Struktur.",
+        "universalHint": "Universeller Modus: freiformfreundliches Entwerfen ohne vollständigen Romanvertrag."
       }
     },
     "couldNotLoadCandidates": "Could not load Candidates",
@@ -487,7 +510,16 @@
     "needTwoVersions": "Erstellen Sie eine zweite Version oder eine Überarbeitung, um Änderungen zu vergleichen. Verfügbar: {count}.",
     "diffUnavailable": "Diff module unavailable",
     "unsavedChangesWarning": "You have unsaved changes. Discard them?",
-    "noCandidatesYetFreeform": "Entwurf ist leer — beginnen Sie zu schreiben oder generieren Sie die erste Version."
+    "noCandidatesYetFreeform": "Entwurf ist leer — beginnen Sie zu schreiben oder generieren Sie die erste Version.",
+    "revisionReasonPlaceholder": "manuelle Autorenrevision",
+    "newRoot": "neue Wurzel",
+    "diffIdentical": "Versionen sind identisch — keine Unterschiede.",
+    "editInfoHint": "Bearbeitungen erstellen eine neue unveränderliche Version, verknüpft mit dem übergeordneten Kandidaten. Das angenommene Manuskript bleibt unverändert.",
+    "sheetStyleHint": "Blatthintergrund, Schriftart, Größe, Spaltenbreite und Sprache der Editor-Symbolleiste.",
+    "generateHint": "Generieren erstellt einen neuen unveränderlichen Kandidaten aus dem ausgewählten Ziel; das angenommene Manuskript wird nie geändert.",
+    "diffHint": "Nur-Lese-Vergleich zweier unveränderlicher Versionen. Inline (Änderungen) oder nebeneinander.",
+    "parentAsHelper": "Übergeordnet: {label}",
+    "needTwoVersionsInitial": "Wählen Sie zwei Versionen zum Vergleichen."
   },
   "entity": {
     "popover": {
@@ -656,7 +688,8 @@
     "modelResponded": "Model responded",
     "modelDidNotReturn": "Model did not return text",
     "providerTestFailed": "Provider test failed",
-    "noRuntimeRequests": "No Runtime requests recorded yet"
+    "noRuntimeRequests": "No Runtime requests recorded yet",
+    "unchecked": "nicht geprüft"
   },
   "commands": {
     "openDiff": "Open Diff",

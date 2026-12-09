@@ -35,7 +35,14 @@
       "agentRoleStatus": {
         "cleared": "Agent output cleared for the new writing context"
       },
-      "testModel": "Test model response"
+      "testModel": "Test model response",
+      "providerStatus": "提供商状态",
+      "providerHint": "本地 SQLite 数据库。推理可使用本地或远程提供商。候选接受始终是显式的。",
+      "providerOnline": "提供商在线",
+      "providerOffline": "提供商离线",
+      "providerUnchecked": "提供商尚未检查",
+      "providerBadgeTitle": "推理提供商: {label}。数据库: 本地 SQLite。运行诊断和提供商状态。",
+      "runtimeDiagnostics": "运行时诊断"
     },
     "diagnostics": {
       "summary": "Runtime diagnostics",
@@ -57,7 +64,11 @@
         "shortcutMac": "⌘K",
         "title": "Search manuscript and commands ({shortcut})"
       },
-      "status": "Candidate-first authoring"
+      "status": "Candidate-first authoring",
+      "collapseNavigator": "折叠导航器",
+      "collapseInspector": "折叠检查器",
+      "expandNavigator": "显示导航器",
+      "expandInspector": "显示检查器"
     },
     "writingViews": {
       "tabs": {
@@ -194,7 +205,13 @@
     "branchLabel": "分支",
     "noProject": "尚无项目",
     "noBranch": "未选择分支",
-    "noTarget": "未选择目标"
+    "noTarget": "未选择目标",
+    "showAdvanced": "显示高级字段",
+    "copyId": "复制 ID",
+    "copiedId": "ID 已复制",
+    "addNodeHint": "在此父项下添加 {type}",
+    "documentTypeShort": "文档",
+    "freeformBadge": "Freeform"
   },
   "inspector": {
     "title": "Inspector",
@@ -294,7 +311,8 @@
           "review": "Deep review · Line Editor → Reader",
           "run": "Run pipeline",
           "cancel": "Cancel pipeline",
-          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running."
+          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running.",
+          "hint": "顺序显式管道: 角色按顺序运行,结果显示在进度列表中。"
         },
         "run": {
           "role": "Role",
@@ -325,7 +343,9 @@
           "reportA": "Report A",
           "reportB": "Report B",
           "compareButton": "Compare side by side",
-          "empty": "Choose two saved reports."
+          "empty": "Choose two saved reports.",
+          "needsTwo": "保存第二份报告即可比较。保存两份报告后将显示比较。",
+          "hint": "并排比较两份已保存的 Agent Report。只读;不调用模型。"
         }
       },
       "errors": {
@@ -455,7 +475,10 @@
       "modes": {
         "novel": "Novel",
         "coWriter": "Co-writer",
-        "universal": "Universal"
+        "universal": "Universal",
+        "novelHint": "小说模式: 完整叙事契约,含跟踪器更新和场景上下文。",
+        "coWriterHint": "合著模式: 更轻松的协作草稿;作者掌控结构。",
+        "universalHint": "通用模式: 无需完整小说契约的自由形式草稿。"
       }
     },
     "couldNotLoadCandidates": "Could not load Candidates",
@@ -487,7 +510,16 @@
     "needTwoVersions": "创建第二个版本或编辑以比较更改。可用：{count}。",
     "diffUnavailable": "Diff module unavailable",
     "unsavedChangesWarning": "You have unsaved changes. Discard them?",
-    "noCandidatesYetFreeform": "草稿为空 —— 开始写作或生成第一个版本。"
+    "noCandidatesYetFreeform": "草稿为空 —— 开始写作或生成第一个版本。",
+    "revisionReasonPlaceholder": "手动作者修订",
+    "newRoot": "新根",
+    "diffIdentical": "版本相同 — 无差异可显示。",
+    "editInfoHint": "编辑会创建一个链接到父候选的新不可变版本。已接受的稿件不会被改变。",
+    "sheetStyleHint": "纸张背景、字体、大小、栏宽和编辑器工具栏语言。",
+    "generateHint": "生成会从所选目标创建一个新的不可变候选;它从不修改已接受的稿件。",
+    "diffHint": "两个不可变版本的只读比较。内联（修订样式）或并排。",
+    "parentAsHelper": "父项: {label}",
+    "needTwoVersionsInitial": "请选择两个版本进行比较。"
   },
   "entity": {
     "popover": {
@@ -656,7 +688,8 @@
     "modelResponded": "Model responded",
     "modelDidNotReturn": "Model did not return text",
     "providerTestFailed": "Provider test failed",
-    "noRuntimeRequests": "No Runtime requests recorded yet"
+    "noRuntimeRequests": "No Runtime requests recorded yet",
+    "unchecked": "未检查"
   },
   "commands": {
     "openDiff": "Open Diff",

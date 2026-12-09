@@ -35,7 +35,14 @@
       "agentRoleStatus": {
         "cleared": "Agent output cleared for the new writing context"
       },
-      "testModel": "Test model response"
+      "testModel": "Test model response",
+      "providerStatus": "Statut du fournisseur",
+      "providerHint": "Base SQLite locale. L'inférence peut utiliser un fournisseur local ou distant. L'acceptation d'un candidat est explicite.",
+      "providerOnline": "Fournisseur en ligne",
+      "providerOffline": "Fournisseur hors ligne",
+      "providerUnchecked": "Fournisseur pas encore vérifié",
+      "providerBadgeTitle": "Fournisseur d'inférence : {label}. Base de données : SQLite local. Lancez Diagnostics et le statut du fournisseur.",
+      "runtimeDiagnostics": "Diagnostics d'exécution"
     },
     "diagnostics": {
       "summary": "Runtime diagnostics",
@@ -57,7 +64,11 @@
         "shortcutMac": "⌘K",
         "title": "Search manuscript and commands ({shortcut})"
       },
-      "status": "Candidate-first authoring"
+      "status": "Candidate-first authoring",
+      "collapseNavigator": "Réduire le navigateur",
+      "collapseInspector": "Réduire l'inspecteur",
+      "expandNavigator": "Afficher le navigateur",
+      "expandInspector": "Afficher l'inspecteur"
     },
     "writingViews": {
       "tabs": {
@@ -194,7 +205,13 @@
     "branchLabel": "Branche",
     "noProject": "Aucun projet pour le moment",
     "noBranch": "Aucune branche sélectionnée",
-    "noTarget": "Aucune cible sélectionnée"
+    "noTarget": "Aucune cible sélectionnée",
+    "showAdvanced": "Afficher les champs avancés",
+    "copyId": "Copier l'ID",
+    "copiedId": "ID copié",
+    "addNodeHint": "Ajouter un {type} sous ce parent",
+    "documentTypeShort": "Document",
+    "freeformBadge": "Freeform"
   },
   "inspector": {
     "title": "Inspector",
@@ -294,7 +311,8 @@
           "review": "Deep review · Line Editor → Reader",
           "run": "Run pipeline",
           "cancel": "Cancel pipeline",
-          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running."
+          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running.",
+          "hint": "Pipeline séquentiel explicite : les rôles s'exécutent dans l'ordre, les résultats apparaissent dans la liste de progression."
         },
         "run": {
           "role": "Role",
@@ -325,7 +343,9 @@
           "reportA": "Report A",
           "reportB": "Report B",
           "compareButton": "Compare side by side",
-          "empty": "Choose two saved reports."
+          "empty": "Choose two saved reports.",
+          "needsTwo": "Enregistrez un deuxième rapport pour comparer. La comparaison apparaît une fois deux rapports enregistrés.",
+          "hint": "Compare deux rapports d'agent enregistrés côte à côte. Lecture seule ; aucun appel au modèle."
         }
       },
       "errors": {
@@ -455,7 +475,10 @@
       "modes": {
         "novel": "Novel",
         "coWriter": "Co-writer",
-        "universal": "Universal"
+        "universal": "Universal",
+        "novelHint": "Mode roman : contrat narratif complet avec mises à jour du suivi et contexte de scène.",
+        "coWriterHint": "Mode co-auteur : rédaction collaborative plus légère ; l'auteur garde le contrôle de la structure.",
+        "universalHint": "Mode universel : rédaction libre sans le contrat complet du roman."
       }
     },
     "couldNotLoadCandidates": "Could not load Candidates",
@@ -487,7 +510,16 @@
     "needTwoVersions": "Créez une deuxième version ou une modification pour comparer les changements. Disponible : {count}.",
     "diffUnavailable": "Diff module unavailable",
     "unsavedChangesWarning": "You have unsaved changes. Discard them?",
-    "noCandidatesYetFreeform": "Le brouillon est vide — commencez à écrire ou générez la première version."
+    "noCandidatesYetFreeform": "Le brouillon est vide — commencez à écrire ou générez la première version.",
+    "revisionReasonPlaceholder": "révision manuelle de l'auteur",
+    "newRoot": "nouvelle racine",
+    "diffIdentical": "Les versions sont identiques — aucune différence.",
+    "editInfoHint": "Les modifications créent une nouvelle version immuable liée au candidat parent. Le manuscrit accepté n'est pas modifié.",
+    "sheetStyleHint": "Fond de feuille, police, taille, largeur de colonne et langue de la barre d'outils de l'éditeur.",
+    "generateHint": "Générer crée un nouveau candidat immuable depuis la cible sélectionnée ; il ne modifie jamais le manuscrit accepté.",
+    "diffHint": "Comparaison en lecture seule de deux versions immuables. En ligne (suivi des modifications) ou côte à côte.",
+    "parentAsHelper": "Parent : {label}",
+    "needTwoVersionsInitial": "Sélectionnez deux versions à comparer."
   },
   "entity": {
     "popover": {
@@ -656,7 +688,8 @@
     "modelResponded": "Model responded",
     "modelDidNotReturn": "Model did not return text",
     "providerTestFailed": "Provider test failed",
-    "noRuntimeRequests": "No Runtime requests recorded yet"
+    "noRuntimeRequests": "No Runtime requests recorded yet",
+    "unchecked": "non vérifié"
   },
   "commands": {
     "openDiff": "Open Diff",

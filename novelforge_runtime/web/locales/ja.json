@@ -35,7 +35,14 @@
       "agentRoleStatus": {
         "cleared": "Agent output cleared for the new writing context"
       },
-      "testModel": "Test model response"
+      "testModel": "Test model response",
+      "providerStatus": "プロバイダー状態",
+      "providerHint": "ローカル SQLite データベース。推論はローカルまたはリモートのプロバイダーを使用できます。候補の承認は明示的です。",
+      "providerOnline": "プロバイダー オンライン",
+      "providerOffline": "プロバイダー オフライン",
+      "providerUnchecked": "プロバイダー未確認",
+      "providerBadgeTitle": "推論プロバイダー: {label}。データベース: ローカル SQLite。診断とプロバイダー状態を実行します。",
+      "runtimeDiagnostics": "ランタイム診断"
     },
     "diagnostics": {
       "summary": "Runtime diagnostics",
@@ -57,7 +64,11 @@
         "shortcutMac": "⌘K",
         "title": "Search manuscript and commands ({shortcut})"
       },
-      "status": "Candidate-first authoring"
+      "status": "Candidate-first authoring",
+      "collapseNavigator": "Navigator を折り畳む",
+      "collapseInspector": "Inspector を折り畳む",
+      "expandNavigator": "Navigator を表示",
+      "expandInspector": "Inspector を表示"
     },
     "writingViews": {
       "tabs": {
@@ -194,7 +205,13 @@
     "branchLabel": "ブランチ",
     "noProject": "プロジェクトはまだありません",
     "noBranch": "ブランチが選択されていません",
-    "noTarget": "対象が選択されていません"
+    "noTarget": "対象が選択されていません",
+    "showAdvanced": "詳細フィールドを表示",
+    "copyId": "ID をコピー",
+    "copiedId": "ID をコピーしました",
+    "addNodeHint": "この親の下に {type} を追加",
+    "documentTypeShort": "ドキュメント",
+    "freeformBadge": "Freeform"
   },
   "inspector": {
     "title": "Inspector",
@@ -294,7 +311,8 @@
           "review": "Deep review · Line Editor → Reader",
           "run": "Run pipeline",
           "cancel": "Cancel pipeline",
-          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running."
+          "empty": "Pipeline does not start automatically. Check selected scene, Candidate and instruction before running.",
+          "hint": "順序付きの明示的パイプライン: ロールは順番に実行され、結果は進行リストに表示されます。"
         },
         "run": {
           "role": "Role",
@@ -325,7 +343,9 @@
           "reportA": "Report A",
           "reportB": "Report B",
           "compareButton": "Compare side by side",
-          "empty": "Choose two saved reports."
+          "empty": "Choose two saved reports.",
+          "needsTwo": "比較するには 2 件目のレポートを保存してください。2 件保存されると比較が表示されます。",
+          "hint": "保存済みの Agent Report を 2 件並べて比較します。読み取り専用。モデル呼び出しなし。"
         }
       },
       "errors": {
@@ -455,7 +475,10 @@
       "modes": {
         "novel": "Novel",
         "coWriter": "Co-writer",
-        "universal": "Universal"
+        "universal": "Universal",
+        "novelHint": "小説モード: トラッカー更新とシーン context を含む完全な物語契約。",
+        "coWriterHint": "共同執筆モード: より軽い共同下書き。構成は作者が管理します。",
+        "universalHint": "ユニバーサル モード: 小説の完全な契約なしの自由形式の下書きに適しています。"
       }
     },
     "couldNotLoadCandidates": "Could not load Candidates",
@@ -487,7 +510,16 @@
     "needTwoVersions": "変更を比較するには2つ目のバージョンまたは編集を作成してください。利用可能: {count}。",
     "diffUnavailable": "Diff module unavailable",
     "unsavedChangesWarning": "You have unsaved changes. Discard them?",
-    "noCandidatesYetFreeform": "下書きは空です — 執筆を開始するか、最初のバージョンを生成してください。"
+    "noCandidatesYetFreeform": "下書きは空です — 執筆を開始するか、最初のバージョンを生成してください。",
+    "revisionReasonPlaceholder": "手動の作成者による改訂",
+    "newRoot": "新しいルート",
+    "diffIdentical": "バージョンは同一です — 差分はありません。",
+    "editInfoHint": "編集により、親候補にリンクされた新しい不変バージョンが作成されます。受理された原稿は変更されません。",
+    "sheetStyleHint": "シートの背景、フォント、サイズ、列幅、エディター ツールバーの言語。",
+    "generateHint": "生成により、選択したターゲットから新しい不変候補が作成されます。受理された原稿を変更することはありません。",
+    "diffHint": "2 つの不変バージョンの読み取り専用比較。インライン (変更追跡) または並べて表示。",
+    "parentAsHelper": "親: {label}",
+    "needTwoVersionsInitial": "比較するバージョンを 2 つ選択してください。"
   },
   "entity": {
     "popover": {
@@ -656,7 +688,8 @@
     "modelResponded": "Model responded",
     "modelDidNotReturn": "Model did not return text",
     "providerTestFailed": "Provider test failed",
-    "noRuntimeRequests": "No Runtime requests recorded yet"
+    "noRuntimeRequests": "No Runtime requests recorded yet",
+    "unchecked": "未確認"
   },
   "commands": {
     "openDiff": "Open Diff",

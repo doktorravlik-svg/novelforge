@@ -80,6 +80,23 @@ export function createEditor(deps) {
     if (extractBtn) extractBtn.disabled = !(selected && state.branch && state.targetUid);
     const saveBtn = $("saveRevision");
     if (saveBtn) saveBtn.disabled = !(state.branch && state.targetUid && getEditorContent().trim());
+    syncEditParentLabel();
+  }
+
+  function syncEditParentLabel() {
+    const el = $("editParentLabel");
+    if (!el) return;
+    const parent = selected ? drafts.find(x => x.draft_uid === selected) : null;
+    const label = parent
+      ? "v" + parent.version_no
+      : (window.NF_I18N?.t("editor.newRoot") || "new root");
+    el.textContent = window.NF_I18N?.t("editor.parentAsHelper", { label }) || ("Parent: " + label);
+  }
+
+  function revisionReason() {
+    const value = $("editReason")?.value?.trim() || "";
+    if (value) return value;
+    return window.NF_I18N?.t("editor.revisionReasonPlaceholder") || "manual author revision";
   }
 
   function versionNoFor(uid) {
@@ -124,7 +141,7 @@ export function createEditor(deps) {
       if (state.writingView === "diff") compareCandidates();
     }
     $("drafts").innerHTML = drafts.length
-      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span>' + provenanceBadgeMarkup(x) + '</div><p class="muted"><span title="' + esc(x.draft_uid) + '">' + esc(window.NF_I18N?.t('editor.draftCard.candidateLabel', {version: x.version_no}) || ('Candidate v' + x.version_no)) + '</span> · ' + draftDateMarkup(x.created_at) + (x.parent_draft_uid ? ' · ' + esc(window.NF_I18N?.t('editor.draftCard.parentCandidate', {version: versionNoFor(x.parent_draft_uid)}) || ('parent: v' + versionNoFor(x.parent_draft_uid))) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
+      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span>' + provenanceBadgeMarkup(x) + '</div><p class="muted"><span title="' + esc(x.draft_uid) + '">' + esc(window.NF_I18N?.t('editor.draftCard.candidateLabel', {version: x.version_no}) || ('Candidate v' + x.version_no)) + '</span> · ' + draftDateMarkup(x.created_at) + (x.parent_draft_uid ? ' · ' + esc(window.NF_I18N?.t('editor.draftCard.parentCandidate', {version: versionNoFor(x.parent_draft_uid)}) || ('parent: v' + versionNoFor(x.parent_draft_uid))) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre class="preview-clamped">' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
       : '<div class="empty">' + (state.targetType === "freeform"
         ? (window.NF_I18N?.t('editor.noCandidatesYetFreeform') || 'Draft is empty — start writing or generate the first version.')
         : (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.')) + '</div>';
@@ -178,6 +195,11 @@ export function createEditor(deps) {
     if (!window.NovelForgeDiff?.diffLines) { $("diffOutput").textContent = window.NF_I18N?.t("editor.diffUnavailable") || "Diff module unavailable"; return; }
     const diff = window.NovelForgeDiff;
     const edits = diff.diffLines(String(a.content ?? ""), String(b.content ?? ""));
+    const onlyEqual = edits.every(e => e.type === "equal");
+    if (onlyEqual) {
+      $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.diffIdentical") || "Versions are identical — no differences to show.") + '</div>';
+      return;
+    }
     if ($("diffMode").value === "side-by-side") {
       let rows = [], left = [], right = [];
       const flush = () => {
@@ -213,8 +235,19 @@ export function createEditor(deps) {
   function compareCandidates() {
     const a = drafts.find(x => x.draft_uid === $("compareA").value);
     const b = drafts.find(x => x.draft_uid === $("compareB").value);
-    if (!a || !b) { $("diffOutput").textContent = window.NF_I18N?.t("editor.selectTwoVersions") || "Select two versions"; return; }
-    if (a.draft_uid === b.draft_uid) { $("diffOutput").textContent = window.NF_I18N?.t("editor.selectTwoVersions") || "Select two versions"; return; }
+    const empty = (text) => { $("diffOutput").innerHTML = '<div class="empty">' + esc(text) + '</div>'; };
+    if (drafts.length < 2) {
+      empty(window.NF_I18N?.t("editor.needTwoVersionsInitial") || "Select two versions to compare.");
+      return;
+    }
+    if (!a || !b) {
+      empty(window.NF_I18N?.t("editor.selectTwoVersions") || "Select two versions");
+      return;
+    }
+    if (a.draft_uid === b.draft_uid) {
+      empty(window.NF_I18N?.t("editor.diffIdentical") || "Versions are identical — no differences to show.");
+      return;
+    }
     renderCandidateDiff(a, b);
   }
 
@@ -224,12 +257,12 @@ export function createEditor(deps) {
       const content = getEditorContent();
       if (!content.trim()) throw new Error(window.NF_I18N?.t("editor.candidateTextEmpty") || "Candidate text is empty");
       const context = captureNavigationContext(state);
-      const d = await api("/api/drafts/manual", { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, content, parent_draft_uid: selected, reason: $("editReason").value.trim() || "manual author revision" });
+      const d = await api("/api/drafts/manual", { branch_uid: context.branch, target_type: context.targetType, target_uid: context.targetUid, content, parent_draft_uid: selected, reason: revisionReason() });
       if (!isNavigationContextCurrent(state, context)) return;
       selected = d.draft.draft_uid;
       status("genStatus", window.NF_I18N?.t("editor.newCandidateSaved") || "New immutable Candidate saved");
       state.editorDirty = false; // baseline normalized by setEditorContent below
-      $("editReason").value = "manual author revision";
+      $("editReason").value = "";
       await loadDrafts();
       const created = drafts.find(x => x.draft_uid === selected);
       setEditorContent(created?.content || content);

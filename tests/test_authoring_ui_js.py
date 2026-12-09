@@ -233,6 +233,36 @@ assert 'class="secondary icon-btn" id="refresh"' in html and 'data-i18n-title="n
 assert 'id="toggleNavigator" aria-expanded="true"' in html and 'id="toggleInspector" aria-expanded="true"' in html and 'id="btnEditorStyle" class="secondary icon-btn"' in html, "Pane toggles and Sheet style must be compact icon buttons with accessible names"
 assert ".an-mention" in css and "--mention-underline" in css and ".zen-mode .an-mention" in css, "Entity mentions must use a dotted underline hidden in Zen/print (Phase 2)"
 assert "h1{font-size:1.25rem}" in css and "input,select,textarea,button{padding:.5625rem .625rem}" in css, "Chrome typography/spacing must use rem units (Phase 2)"
+# --- 2026-12-09 UI compaction blocks 1-4 (header/provider badge, pane restore,
+#     document cards + copy-ID, candidate editor/Diff states, inspector dimming) ---
+# Block 1: compact header + provider badge (hidden #connection/#providerTestStatus kept).
+assert 'class="header-compact"' in html and 'id="providerBadge"' in html and 'class="provider-badge provider-unchecked"' in html and 'id="providerBadgeLabel"' in html, "Header must render the compact provider badge starting unchecked"
+assert 'id="connection" class="sr-only"' in html and 'id="providerTestStatus"' in html and 'id="diagnosticsOutput"' in html and 'class="header-diagnostics"' in html, "Compact header must keep the hidden connection status, the provider test status and collapsed diagnostics"
+assert "function renderProviderBadge(" in scripts[18] and 'window.NF_I18N?.t("app.status.providerBadgeTitle", { label })' in scripts[18] and "provider-unchecked" in scripts[18] and "provider-online" in scripts[18] and "provider-offline" in scripts[18], "Status board must render the provider badge (online/offline/unchecked) with a localized title"
+assert scripts[18].count("renderProviderBadge(") >= 4, "Provider badge must sync from health(), health-error and the provider probe, not only from a successful probe"
+assert 'id="testProvider" data-i18n="app.status.testModel"' in html and ">Test model</button>" in html, "Header test button must use the short Test model label"
+# Block 1: pane toggles + edge restore buttons (syncPaneToggleButtons owns glyph/label/hidden).
+assert 'id="toggleInspector"' in html and 'id="toggleInspector" aria-expanded="true"' in html, "Inspector pane needs a collapse toggle mirroring the Navigator one"
+assert 'id="restoreNavigator"' in html and 'id="restoreInspector"' in html and "hidden" in html.split('id="restoreInspector"', 1)[1].split("</button>", 1)[0], "Collapsed panes must offer hidden restore buttons at the writing-pane edges"
+assert 'function syncPaneToggleButtons()' in scripts[0] and '$("restoreNavigator").onclick' in scripts[0] and '$("restoreInspector").onclick' in scripts[0] and 'syncPaneToggleButtons();' in scripts[0], "Restore buttons must be wired and the toggle state must re-sync after UI prefs load"
+assert "main.workspace-grid.nav-collapsed .pane-restore-left{display:flex}" in css and "main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}" in css and ".pane-restore[hidden]{display:none!important}" in css, "Restore buttons must show only for the matching collapsed pane and never while hidden"
+# Block 2: document cards with quiet copy-ID and hierarchy add-node hints.
+assert "doc-card" in scripts[5] and 'data-copy-doc="' in scripts[5] and "navigator.copyId" in scripts[5] and "navigator.copiedId" in scripts[5] and "navigator.freeformBadge" in scripts[5] and "ev.stopPropagation()" in scripts[5], "Freeform documents must render as cards with a quiet copy-ID button that does not reselect the document"
+assert "navigator.addNodeHint" in scripts[5] and "icon-btn" in scripts[5], "Hierarchy add-node controls must be quiet icon buttons with a localized hint"
+assert ".doc-card .doc-copy{" in css and ".doc-card .doc-status{" in css, "Document cards must keep the title/status on one quiet line"
+# Block 3: candidate editor revision row, clamped previews and explicit Diff states.
+assert "function syncEditParentLabel()" in scripts[6] and "function revisionReason()" in scripts[6] and 'id="editParentLabel"' in html and "editor.parentAsHelper" in scripts[6] and "editor.newRoot" in scripts[6], "Revision row must show the parent Candidate (or new root) as a quiet helper label"
+assert "editor.revisionReasonPlaceholder" in scripts[6] and 'id="editReason"' in html and 'data-i18n-attr="placeholder"' in html.split('id="editReason"', 1)[1].split(">", 1)[0], "Empty revision reason must fall back to the localized placeholder text instead of a literal English string"
+assert '<pre class="preview-clamped">' in scripts[6] and ".draft pre.preview-clamped{" in css, "Candidate previews must clamp to four lines instead of growing the list"
+assert "editor.diffIdentical" in scripts[6] and scripts[6].count("editor.diffIdentical") >= 2 and "editor.needTwoVersionsInitial" in scripts[6] and 'id="diffOutput"' in html and "editor.needTwoVersionsInitial" in html, "Diff must show explicit identical/<2-version states instead of a blank panel"
+# Block 4: inspector hover-help wiring, dimmed report compare, scene save row, check chips.
+assert 'id="reportCompareSection"' in html and "inspector.agents.reports.compare.hint" in html and "inspector.agents.reports.compare.needsTwo" in html, "Report comparison needs an honest empty state and hint in the Inspector"
+assert '"is-dimmed"' in scripts[7] and '$("reportCompareSection")?.classList.toggle("is-dimmed", dim)' in scripts[7] and ".report-compare-section.is-dimmed{" in css, "Report compare section must dim and disable its controls until two reports exist"
+assert 'class="check-status ' in scripts[17] and "check-warn" in scripts[17] and "check-good" in scripts[17] and "check-neutral" in scripts[17], "Chapter-board scene checks must render as status chips, not bare warning/good/neutral classes"
+assert 'class="toolbar scene-save-row"' in html and ".scene-save-row{display:grid" in css, "Scene details save row must stretch to the full panel width with the status pinned right"
+assert 'id="editReason" placeholder="manual author revision" data-i18n="editor.revisionReasonPlaceholder"' in html, "Revision reason placeholder must be localized (manual author revision) via data-i18n"
+# Block 3 (continued): saving must reset the field, not write a literal English reason back.
+assert '$("editReason").value = "";' in scripts[6], "After save the reason field must reset to empty so the localized placeholder shows"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)
