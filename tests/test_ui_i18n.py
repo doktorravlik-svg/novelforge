@@ -101,7 +101,9 @@ class I18nTests(unittest.TestCase):
             '  invalid: i18n.formatDate("not-a-date", "ru"),\n'
             '  dateOnlyRu: i18n.formatDate("2026-12-09", "ru"),\n'
             '  dateOnlySlash: i18n.formatDate("2026/12/09", "en-US"),\n'
-            '  dateOnlyJa: i18n.formatDate("2026-12-09", "ja")\n'
+            '  dateOnlyJa: i18n.formatDate("2026-12-09", "ja"),\n'
+            '  spaceRu: i18n.formatDate("2026-12-09 07:06:00", "ru"),\n'
+            '  spaceEn: i18n.formatDate("2026-12-09 07:06:00", "en-US")\n'
             '};\n'
             'console.log(JSON.stringify(out));\n'
         )
@@ -121,6 +123,11 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(got["dateOnlyRu"], "09.12.2026")
         self.assertEqual(got["dateOnlySlash"], "12/09/2026")
         self.assertEqual(got["dateOnlyJa"], "2026/12/09")
+        # Naive space-separated timestamps (SQLite CURRENT_TIMESTAMP shape)
+        # must parse as local time everywhere, incl. engines that reject
+        # "YYYY-MM-DD HH:mm:ss" outright (older Safari -> Invalid Date).
+        self.assertEqual(got["spaceRu"], "09.12.2026")
+        self.assertEqual(got["spaceEn"], "12/09/2026")
 
     @unittest.skipUnless(shutil.which("node"), "node not available")
     def test_cjk_stub_locales_load_and_count_characters(self):

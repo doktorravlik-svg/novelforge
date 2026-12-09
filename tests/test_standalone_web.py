@@ -787,6 +787,43 @@ class AuthoringWebTests(unittest.TestCase):
             body = json.loads(caught.exception.read().decode("utf-8"))
             self.assertEqual(body["error"]["message"], needle, payload)
 
+    def test_target_type_is_validated_at_http_boundary(self):
+        # details/audit: legacy UI always sends scene/chapter; anything else
+        # must fail fast with 400 instead of reaching the adapter (which
+        # would raise StorageError -> 422).
+        for path in ("/api/writing/details?branch_uid=b1&target_type=bogus&target_uid=s1",
+                     "/api/audit?branch_uid=b1&target_type=bogus&target_uid=s1",
+                     "/api/writing/details?branch_uid=b1&target_uid=s1"):
+            with self.assertRaises(HTTPError) as caught:
+                self.request(path)
+            self.assertEqual(caught.exception.code, 400, path)
+            body = json.loads(caught.exception.read().decode("utf-8"))
+            self.assertIn("target_type (scene/chapter)", body["error"]["message"], path)
+        # context: an unknown non-empty type must not silently fall through
+        # to the RP context, but "" alone is the documented RP preview.
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/context?branch_uid=b1&target_type=bogus")
+        self.assertEqual(caught.exception.code, 400)
+        body = json.loads(caught.exception.read().decode("utf-8"))
+        self.assertEqual(body["error"]["message"], "target_type must be freeform, scene or chapter")
+        status, body = self.request("/api/context?branch_uid=b1&target_type=")
+        self.assertEqual(status, 200)
+        self.assertIn("context", body)
+        # drafts: strict trio, anything else is rejected before the adapter.
+        with self.assertRaises(HTTPError) as caught:
+            self.request("/api/drafts?branch_uid=b1&target_type=bogus&target_uid=s1")
+        self.assertEqual(caught.exception.code, 400)
+        body = json.loads(caught.exception.read().decode("utf-8"))
+        self.assertEqual(body["error"]["message"], "target_type must be freeform, scene or chapter")
+
+    def test_writing_details_and_audit_accept_scene_and_chapter(self):
+        status, body = self.request("/api/writing/details?branch_uid=b1&target_type=scene&target_uid=s1")
+        self.assertEqual(status, 200)
+        self.assertIn("details", body)
+        status, body = self.request("/api/audit?branch_uid=b1&target_type=chapter&target_uid=c1")
+        self.assertEqual(status, 200)
+        self.assertIn("audit", body)
+
     def test_writing_save_validates_item_uid_and_content(self):
         base = {"branch_uid": "b1", "target_type": "scene", "target_uid": "sc1",
                 "expected_version": 1}

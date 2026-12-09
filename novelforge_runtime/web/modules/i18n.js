@@ -57,12 +57,26 @@ export function createI18n(deps) {
   // components directly: `new Date("2026-12-09")` is UTC midnight, so local
   // getters would shift west-of-Greenwich users to the previous day.
   // Full timestamps keep the standard Date parse (their zone is explicit).
+  // Naive space-separated timestamps ("2026-12-09 07:06:00", the SQLite
+  // CURRENT_TIMESTAMP shape) are NOT portable: Chrome reads them as local
+  // time, older Safari returns Invalid Date. Normalize the space to "T" and
+  // parse from components as local time; an absent zone stays local, which
+  // matches how such strings are produced (no zone information to honor).
   function formatDate(value, code) {
     if (value === null || value === undefined || value === "") return "";
     let date = value instanceof Date ? value : null;
     if (!date && typeof value === "string") {
-      const m = value.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-      if (m) date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      const text = value.trim();
+      const m = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      if (m) {
+        date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      } else {
+        const t = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?\s*$/);
+        if (t) {
+          date = new Date(Number(t[1]), Number(t[2]) - 1, Number(t[3]),
+            Number(t[4]), Number(t[5]), Number(t[6] || 0), Number(t[7] || 0));
+        }
+      }
     }
     if (!date) date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);

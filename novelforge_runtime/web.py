@@ -38,6 +38,8 @@ def _discover_locales():
 
 MAX_AGENT_ROLE_JOBS = 100
 MAX_CONCURRENT_AGENT_ROLE_JOBS = 8
+# Bounded FIFO for generated-but-unsaved Agent Role reports (30 min TTL on use).
+MAX_AGENT_REPORT_CACHE = 100
 
 
 def _json_default(value):
@@ -256,6 +258,11 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     target_type = (query.get("target_type") or ["freeform"])[0]
                     target_uid = (query.get("target_uid") or query.get("document_uid") or [""])[0]
+                    # Strict: UI always sends freeform/scene/chapter; anything else
+                    # must not fall through to list_drafts (adapter raises StorageError,
+                    # which _error maps to 422) — fail fast with 400 at the boundary.
+                    if target_type not in ("freeform", "scene", "chapter"):
+                        raise ValueError("target_type must be freeform, scene or chapter")
                     if not branch_uid or not target_uid:
                         raise ValueError("branch_uid and target_uid are required")
                     drafts = (adapter.list_freeform_drafts(branch_uid, target_uid) if target_type == "freeform"
@@ -313,6 +320,11 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     object_type = (query.get("target_type") or [""])[0]
                     target_uid = (query.get("target_uid") or [""])[0]
+                    # Mirror /api/impact and /api/editorial-review: fail fast with
+                    # 400 here instead of letting the adapter raise StorageError
+                    # (which _error maps to 422).
+                    if not branch_uid or not target_uid or object_type not in ("scene", "chapter"):
+                        raise ValueError("branch_uid, target_type (scene/chapter) and target_uid are required")
                     self._send(200, {"ok": True, "details": adapter.get_writing_target(
                         branch_uid, object_type, target_uid)})
                 elif parsed.path == "/api/canon-proposals":
@@ -336,12 +348,19 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     object_type = (query.get("target_type") or [""])[0]
                     target_uid = (query.get("target_uid") or [""])[0]
+                    if not branch_uid or not target_uid or object_type not in ("scene", "chapter"):
+                        raise ValueError("branch_uid, target_type (scene/chapter) and target_uid are required")
                     self._send(200, {"ok": True, "audit": adapter.audit_writing_target(
                         branch_uid, object_type, target_uid)})
                 elif parsed.path == "/api/context":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     object_type = (query.get("target_type") or [""])[0]
                     target_uid = (query.get("target_uid") or [""])[0]
+                    # Empty/unknown target_type must not silently fall through to the
+                    # RP (L1-L5) context inside _build_context; "" alone is the
+                    # documented RP preview (no target selected).
+                    if object_type and object_type not in ("freeform", "scene", "chapter"):
+                        raise ValueError("target_type must be freeform, scene or chapter")
                     mode = (query.get("mode") or ["Universal"])[0]
                     budget = self._query_int(query, "budget", 6000, 1, 100000)
                     include_notes = (query.get("include_notes") or ["1"])[0] == "1"
@@ -708,8 +727,15 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                                 if result.get("kind") == "report":
                                     with agent_report_cache_lock:
                                         agent_report_cache[request_uid] = (time.monotonic(), result)
-                                        while len(agent_report_cache) > 100:
-                                            agent_report_cache.pop(next(iter(agent_report_cache)))
+                                        # FIFO eviction, but never evict an entry whose
+                                        # save is currently claimed (in-flight): its
+                                        # handler must still be able to finish the save
+                                        # or reset the claim for a retry.
+                                        while len(agent_report_cache) > MAX_AGENT_REPORT_CACHE:
+                                            oldest = next(iter(agent_report_cache))
+                                            if len(agent_report_cache[oldest]) > 2 and agent_report_cache[oldest][2]:
+                                                break
+                                            agent_report_cache.pop(oldest)
                                 current["state"] = "completed"
                                 current["phase"] = "completed"
                                 current["result"] = result
