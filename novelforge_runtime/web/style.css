@@ -555,6 +555,31 @@ body>.workspace-status{flex:none}
   display:inline-flex;align-items:center;justify-content:center;
   font-size:1em;line-height:1
 }
+
+/* 2026-12-09 layout follow-up 3.
+   1) AutumnNote isolation (.an-container + .an-portal): neutralise the app's
+      global input/select/button rules inside the editor, scale via the
+      vendor token --an-font-size. 2) Zen / both-panes-collapsed: the bare
+      .zen-mode/.nav-collapsed rules lose the cascade to later !important
+      rules, so state it with full specificity at the end of the file.
+   3) Restore buttons: hidden in Zen, and in-flow aligned with the title. */
+.an-container select,.an-portal select{width:auto;min-width:0;display:inline-block;padding:2px 6px}
+.an-container button,.an-portal button{background:transparent;border-color:transparent;color:inherit;padding:4px;min-width:0}
+.an-container input,.an-portal input{width:auto;padding:4px 8px}
+.an-container,.an-portal{--an-font-size:0.875rem}
+.an-container .an-toolbar svg,.an-portal svg{width:1em;height:1em}
+main.workspace-grid.zen-mode,
+main.workspace-grid.nav-collapsed.inspector-collapsed{
+  width:100%;grid-template-columns:minmax(0,1fr)!important
+}
+main.workspace-grid.zen-mode #writingPane,
+main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane{grid-column:1;width:100%;min-width:0}
+main.workspace-grid.zen-mode .pane-restore{display:none!important}
+.pane-restore-left,.pane-restore-right{align-self:flex-start}
+#writingPane>.pane-restore{position:absolute}
+.writing-pane{align-items:stretch}
+#restoreNavigator,#restoreInspector{z-index:6}
+
 #editor + .an-container .an-toolbar svg{width:1.125em;height:1.125em;flex:none}
 #editor + .an-container .an-toolbar .an-select{font-size:1em;min-height:1.875em}
 

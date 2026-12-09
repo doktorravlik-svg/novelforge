@@ -291,6 +291,11 @@ assert 'class="nav-heading"' in html and html.index('class="nav-heading"') < htm
 assert ".nav-heading{" in css and "position:sticky" in css and ".nav-pane>.panel:first-child{position:static" in css, "Only .nav-heading sticks in the navigator; the Story branches card scrolls normally"
 assert "body{display:flex;flex-direction:column;height:100dvh" in css and "body>main.workspace-grid{flex:1 1 auto;min-height:0;height:auto}" in css, "Body must own the 100dvh column so the workspace-status footer is never clipped"
 assert "#editor + .an-container .an-toolbar svg{width:1.125em" in css and "width:1.875em" in css, "AutumnNote toolbar buttons and SVG icons must scale with em instead of fixed vendor pixels"
+# 2026-12-09 layout follow-up 3: AutumnNote isolation block, Zen/both-
+# collapsed full-width cascade fix, restore buttons hidden in Zen.
+assert ".an-portal select" in css and ".an-portal button" in css and "--an-font-size:0.875rem" in css, "AutumnNote portal dialogs must be isolated from app-global form rules and scale via --an-font-size"
+assert "main.workspace-grid.zen-mode," in css and "width:100%;grid-template-columns:minmax(0,1fr)!important" in css and "main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane{grid-column:1" in css, "Zen and both-collapsed states must stretch the writing pane to the full grid width with full-specificity cascade rules"
+assert "main.workspace-grid.zen-mode .pane-restore{display:none!important}" in css, "Pane-restore arrows must stay hidden in Zen mode (exit via Zen button or Esc)"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)
