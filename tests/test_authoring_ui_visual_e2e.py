@@ -120,6 +120,10 @@ class NovelForgeVisualE2E(unittest.TestCase):
               };
               const selectors = {
                 workspace: '#workspace',
+                navigatorPane: '#navigatorPane',
+                inspectorPane: '#inspectorPane',
+                navResize: '#navResize',
+                inspectorResize: '#inspectorResize',
                 writingPane: '.writing-pane',
                 writingToolbar: '.writing-toolbar',
                 workspaceControls: '.workspace-controls',
@@ -188,8 +192,23 @@ class NovelForgeVisualE2E(unittest.TestCase):
             self.assertLessEqual(doc["scrollWidth"], doc["clientWidth"] + 1,
                                  f"Horizontal page overflow at {w}px: {doc}")
 
-            for key in ("workspace", "writingPane", "writingToolbar", "language"):
+            for key in ("workspace", "navigatorPane", "inspectorPane", "writingPane", "writingToolbar", "language"):
                 self.assertTrue(els[key]["found"], f"Missing {key} at {w}px")
+
+            if w <= 760:
+                nav = els["navigatorPane"]
+                writing = els["writingPane"]
+                inspector = els["inspectorPane"]
+                self.assertEqual(els["navResize"]["display"], "none",
+                                 f"Navigator resize handle should be hidden on mobile ({w}px)")
+                self.assertEqual(els["inspectorResize"]["display"], "none",
+                                 f"Inspector resize handle should be hidden on mobile ({w}px)")
+                self.assertLessEqual(abs(nav["x"] - writing["x"]), 2,
+                                     f"Navigator and writing pane should share mobile column ({w}px)")
+                self.assertGreaterEqual(writing["y"], nav["bottom"] - 1,
+                                        f"Writing pane should follow navigator on mobile ({w}px)")
+                self.assertGreaterEqual(inspector["y"], writing["bottom"] - 1,
+                                        f"Inspector should follow writing pane on mobile ({w}px)")
 
             lang = els["language"]
             self.assertGreaterEqual(lang["width"], 90,
