@@ -749,6 +749,57 @@ class AuthoringWebTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as failure:
             self.request("/api/branches")
         self.assertEqual(failure.exception.code, 500)
+        # 500 bodies must not leak internal exception details to the client.
+        body = json.loads(failure.exception.read().decode("utf-8"))
+        self.assertEqual(body["error"]["message"], "internal server error")
+        self.assertNotIn("unexpected", json.dumps(body))
+
+    def test_non_integer_limit_and_budget_return_stable_400(self):
+        for path, needle in (("/api/agent-reports?branch_uid=b1&limit=abc", "limit must be an integer"),
+                             ("/api/search?branch_uid=b1&q=x&limit=abc", "limit must be an integer"),
+                             ("/api/context?branch_uid=b1&budget=abc", "budget must be an integer")):
+            with self.assertRaises(HTTPError) as caught:
+                self.request(path)
+            self.assertEqual(caught.exception.code, 400, path)
+            body = json.loads(caught.exception.read().decode("utf-8"))
+            self.assertEqual(body["error"]["message"], needle, path)
+            self.assertNotIn("invalid literal", json.dumps(body), path)
+
+    def test_post_requires_json_content_type(self):
+        request = Request(self.base + "/api/branches",
+                          data=json.dumps({"branch_uid": "b", "story_uid": "s", "chat_uid": "c"}).encode("utf-8"),
+                          headers={"Content-Type": "text/plain"})
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 415)
+
+    def test_canon_review_validates_decision_and_uids(self):
+        base = {"branch_uid": "b1", "action": "review", "expected_version": 1,
+                "proposal_uid": "prop-1", "reason": "ok"}
+        for payload, needle in (
+                ({**base, "decision": "maybe"}, "decision must be approved or rejected"),
+                ({**base, "decision": 42}, "decision must be approved or rejected"),
+                ({**base, "decision": "approved", "proposal_uid": ""}, "proposal_uid is required"),
+                ({**base, "decision": "approved", "reason": 7}, "reason must be text")):
+            with self.assertRaises(HTTPError) as caught:
+                self.request("/api/canon-proposals", payload)
+            self.assertEqual(caught.exception.code, 400, payload)
+            body = json.loads(caught.exception.read().decode("utf-8"))
+            self.assertEqual(body["error"]["message"], needle, payload)
+
+    def test_writing_save_validates_item_uid_and_content(self):
+        base = {"branch_uid": "b1", "target_type": "scene", "target_uid": "sc1",
+                "expected_version": 1}
+        for payload, needle in (
+                ({**base, "action": "archive_note", "item_uid": ""}, "item_uid is required"),
+                ({**base, "action": "archive_beat", "item_uid": 9}, "item_uid is required"),
+                ({**base, "action": "note", "note_type": "general", "content": "  "}, "content is required"),
+                ({**base, "action": "beat", "beat_type": 3, "content": "x"}, "beat_type must be text")):
+            with self.assertRaises(HTTPError) as caught:
+                self.request("/api/writing/save", payload)
+            self.assertEqual(caught.exception.code, 400, payload)
+            body = json.loads(caught.exception.read().decode("utf-8"))
+            self.assertEqual(body["error"]["message"], needle, payload)
 
     def test_agent_role_cancel_wins_race_after_provider_returns(self):
         from threading import Event

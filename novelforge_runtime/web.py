@@ -136,7 +136,22 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
             if diagnostics is not None:
                 diagnostics.record("api_request_failed", stage="web_api", route=urlparse(self.path).path,
                                    error_type=name, http_status=status)
-            self._send(status, {"ok": False, "error": {"type": name, "message": str(exc)}})
+            # 500s are unexpected server faults: never leak internal paths,
+            # SQL or trace details to the client. The exception type and
+            # route still go to diagnostics. Client-correctable errors
+            # (4xx) keep their specific messages.
+            message = "internal server error" if status == 500 else str(exc)
+            self._send(status, {"ok": False, "error": {"type": name, "message": message}})
+
+        @staticmethod
+        def _query_int(query, name, default, minimum, maximum):
+            """Parse a bounded integer query parameter with a stable 400 message."""
+            raw = (query.get(name) or [str(default)])[0]
+            try:
+                value = int(raw)
+            except (TypeError, ValueError):
+                raise ValueError(name + " must be an integer") from None
+            return max(minimum, min(value, maximum))
 
         def do_GET(self):
             if not self._check_local_host():
@@ -212,7 +227,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                 elif parsed.path == "/api/agent-reports":
                     branch_uid = (query.get("branch_uid") or [""])[0]
                     role_id = (query.get("role_id") or [None])[0]
-                    limit = max(1, min(int((query.get("limit") or ["50"])[0]), 500))
+                    limit = self._query_int(query, "limit", 50, 1, 500)
                     if not branch_uid:
                         raise ValueError("branch_uid is required")
                     self._send(200, {"ok": True, "reports": adapter.list_agent_reports(
@@ -328,7 +343,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     object_type = (query.get("target_type") or [""])[0]
                     target_uid = (query.get("target_uid") or [""])[0]
                     mode = (query.get("mode") or ["Universal"])[0]
-                    budget = max(1, min(int((query.get("budget") or ["6000"])[0]), 100000))
+                    budget = self._query_int(query, "budget", 6000, 1, 100000)
                     include_notes = (query.get("include_notes") or ["1"])[0] == "1"
                     include_beats = (query.get("include_beats") or ["0"])[0] == "1"
                     context = runtime._build_context(branch_uid, mode, "context_preview",
@@ -350,10 +365,7 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     if not needle:
                         self._send(200, {"ok": True, "results": []})
                         return
-                    try:
-                        limit = max(1, min(int((query.get("limit") or ["20"])[0]), 100))
-                    except (TypeError, ValueError):
-                        raise ValueError("limit must be an integer")
+                    limit = self._query_int(query, "limit", 20, 1, 100)
                     kinds = [k for k in (query.get("kinds") or [""])[0].split(",") if k]
                     pov_char = (query.get("pov_char") or [""])[0] or None
                     results = adapter.search_narrative(
@@ -369,6 +381,12 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
 
         def do_POST(self):
             if not self._check_local_host():
+                return
+            # Defense in depth on top of Host/Origin checks: every POST is a
+            # JSON API call, so reject form-encoded/plain-text probes early.
+            content_type = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                self._send(415, {"ok": False, "error": "Content-Type application/json required"})
                 return
             try:
                 data = self._read_json()
@@ -406,18 +424,32 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         raise ValueError("branch_uid is required")
                     if isinstance(expected, bool) or not isinstance(expected, int):
                         raise ValueError("expected_version must be an integer")
+                    proposal_uid = data.get("proposal_uid")
+                    reason = data.get("reason", "")
+                    if not isinstance(reason, str):
+                        raise ValueError("reason must be text")
                     if action == "extract":
+                        for key in ("target_type", "target_uid", "draft_uid"):
+                            if not isinstance(data.get(key), str) or not data[key].strip():
+                                raise ValueError(key + " is required")
                         result = adapter.create_canon_proposals_from_candidate(
-                            branch_uid, data.get("target_type"), data.get("target_uid"),
-                            data.get("draft_uid"), expected, actor="standalone_ui")
+                            branch_uid, data["target_type"], data["target_uid"],
+                            data["draft_uid"], expected, actor="standalone_ui")
                     elif action == "review":
+                        if not isinstance(proposal_uid, str) or not proposal_uid.strip():
+                            raise ValueError("proposal_uid is required")
+                        decision = data.get("decision")
+                        if decision not in ("approved", "rejected"):
+                            raise ValueError("decision must be approved or rejected")
                         result = adapter.review_canon_proposal(
-                            branch_uid, data.get("proposal_uid"), data.get("decision"), expected,
-                            reason=data.get("reason", ""), actor="standalone_ui")
+                            branch_uid, proposal_uid, decision, expected,
+                            reason=reason, actor="standalone_ui")
                     elif action == "apply":
+                        if not isinstance(proposal_uid, str) or not proposal_uid.strip():
+                            raise ValueError("proposal_uid is required")
                         result = adapter.apply_canon_proposal(
-                            branch_uid, data.get("proposal_uid"), expected,
-                            reason=data.get("reason", ""), actor="standalone_ui")
+                            branch_uid, proposal_uid, expected,
+                            reason=reason, actor="standalone_ui")
                     else:
                         raise ValueError("action must be extract, review or apply")
                     self._send(200, {"ok": True, "result": result})
@@ -460,14 +492,30 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         result = adapter.save_continuity_metadata(branch_uid, target_uid,
                             data.get("continuity", {}), expected)
                     elif action == "note" and target_type == "scene":
-                        result = adapter.add_scene_note(branch_uid, target_uid, data.get("note_type", "general"),
-                            data.get("content", ""), expected)
+                        note_type, content = data.get("note_type", "general"), data.get("content", "")
+                        if not isinstance(note_type, str):
+                            raise ValueError("note_type must be text")
+                        if not isinstance(content, str) or not content.strip():
+                            raise ValueError("content is required")
+                        result = adapter.add_scene_note(branch_uid, target_uid, note_type,
+                            content, expected)
                     elif action == "beat" and target_type == "scene":
-                        result = adapter.add_scene_beat(branch_uid, target_uid, data.get("beat_type", "custom"),
-                            data.get("content", ""), expected, data.get("is_optional", True))
+                        beat_type, content = data.get("beat_type", "custom"), data.get("content", "")
+                        is_optional = data.get("is_optional", True)
+                        if not isinstance(beat_type, str):
+                            raise ValueError("beat_type must be text")
+                        if not isinstance(content, str) or not content.strip():
+                            raise ValueError("content is required")
+                        if not isinstance(is_optional, bool):
+                            raise ValueError("is_optional must be a boolean")
+                        result = adapter.add_scene_beat(branch_uid, target_uid, beat_type,
+                            content, expected, is_optional)
                     elif action in ("archive_note", "archive_beat") and target_type == "scene":
+                        item_uid = data.get("item_uid", "")
+                        if not isinstance(item_uid, str) or not item_uid.strip():
+                            raise ValueError("item_uid is required")
                         result = adapter.archive_scene_item(branch_uid, target_uid,
-                            "note" if action == "archive_note" else "beat", data.get("item_uid", ""), expected)
+                            "note" if action == "archive_note" else "beat", item_uid, expected)
                     else:
                         raise ValueError("unsupported writing save action")
                     self._send(200, {"ok": True, "result": result, "state_version": adapter.get_state_version(branch_uid)})
@@ -477,14 +525,33 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                     if not isinstance(request_uid, str) or not request_uid.strip():
                         raise ValueError("request_uid is required")
                     with agent_report_cache_lock:
-                        cached = agent_report_cache.pop(request_uid, None)
+                        cached = agent_report_cache.get(request_uid)
                         if cached is not None and time.monotonic() - cached[0] > 1800:
+                            agent_report_cache.pop(request_uid, None)
                             cached = None
-                    if cached is None:
-                        raise ValueError("no unexpired server-generated report for request_uid")
-                    if cached[1].get("persisted"):
-                        raise ValueError("report already saved")
-                    saved = adapter.save_agent_report(cached[1])
+                        if cached is None:
+                            raise ValueError("no unexpired server-generated report for request_uid")
+                        if cached[1].get("persisted"):
+                            raise ValueError("report already saved")
+                        if len(cached) > 2 and cached[2]:
+                            raise ValueError("report save already in progress")
+                        # Claim the save under the lock so a double-click or a
+                        # concurrent retry cannot persist twice. The entry is
+                        # only evicted after a successful adapter save below:
+                        # a transient DB failure keeps the generated report
+                        # cached and retryable instead of losing it.
+                        agent_report_cache[request_uid] = (cached[0], cached[1], True)
+                        report_to_save = cached[1]
+                    try:
+                        saved = adapter.save_agent_report(report_to_save)
+                    except Exception:
+                        with agent_report_cache_lock:
+                            current = agent_report_cache.get(request_uid)
+                            if current is not None and len(current) > 2 and current[2]:
+                                agent_report_cache[request_uid] = (current[0], current[1], False)
+                        raise
+                    with agent_report_cache_lock:
+                        agent_report_cache.pop(request_uid, None)
                     self._send(201, {"ok": True, "report": saved})
                 elif self.path == "/api/agent-roles/cancel":
                     request_uid = data.get("request_uid")
@@ -570,9 +637,15 @@ def create_server(adapter, runtime, host="127.0.0.1", port=8765):
                         "cancel_event": threading.Event(), "result": None, "error": None,
                     }
                     with agent_role_jobs_lock:
+                        # Prune terminal jobs (oldest first) until there is room
+                        # for the new one. The previous loop removed at most one
+                        # entry per run, so up to MAX-1 finished jobs — each
+                        # holding a full generated result — lingered in memory.
                         for old_uid in list(agent_role_jobs):
+                            if len(agent_role_jobs) < MAX_AGENT_ROLE_JOBS:
+                                break
                             old_job = agent_role_jobs[old_uid]
-                            if old_job.get("state") in ("completed", "failed", "cancelled") and len(agent_role_jobs) >= MAX_AGENT_ROLE_JOBS:
+                            if old_job.get("state") in ("completed", "failed", "cancelled"):
                                 agent_role_jobs.pop(old_uid, None)
                         active_count = sum(1 for item in agent_role_jobs.values()
                                            if item.get("state") not in ("completed", "failed", "cancelled"))
