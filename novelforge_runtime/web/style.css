@@ -523,3 +523,39 @@ main.workspace-grid.inspector-collapsed{grid-template-columns:var(--nav-width,cl
 
 
 
+/* 2026-12-09 layout follow-up 2.
+   1) Editor must not paint over the Revision reason label: the flex column
+      clips at its own slot, only .an-editable scrolls; the label keeps a
+      clear top gap. 2) Navigator collapse lives in its own sticky heading
+      (.nav-heading), the Story branches card is a normal scrolling card.
+   3) body is a 100dvh flex column so header + status bar are never clipped.
+   4) AutumnNote toolbar icons scale with em/rem (vendor file untouched). */
+body{display:flex;flex-direction:column;height:100dvh;height:100vh;overflow:hidden}
+body>header{flex:none}
+body>main.workspace-grid{flex:1 1 auto;min-height:0;height:auto}
+body>.workspace-status{flex:none}
+@media(max-width:760px){
+  body{height:auto;overflow:visible}
+  body>main.workspace-grid{flex:none;height:auto}
+}
+#editor + .an-container{min-height:0;overflow:hidden}
+#editor + .an-container .an-editable{min-height:0;overflow-y:auto}
+#writingViewEditor .revision-row label[for="editReason"]{margin-top:8px}
+.nav-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  position:sticky;top:-12px;z-index:15;background:var(--panel);
+  padding:8px 0;border-bottom:1px solid var(--line)
+}
+.nav-heading h2{margin:0;font-size:.875rem}
+.nav-pane>.panel:first-child{position:static;background:transparent;padding-top:16px}
+#editor + .an-container .an-toolbar{font-size:1rem}
+#editor + .an-container .an-toolbar .an-btn,
+#editor + .an-container .an-toolbar button{
+  width:1.875em;height:1.875em;min-width:1.875em;min-height:1.875em;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:1em;line-height:1
+}
+#editor + .an-container .an-toolbar svg{width:1.125em;height:1.125em;flex:none}
+#editor + .an-container .an-toolbar .an-select{font-size:1em;min-height:1.875em}
+
+

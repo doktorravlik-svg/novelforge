@@ -230,7 +230,7 @@ assert "button:disabled{opacity:.62;cursor:not-allowed}" in css, "Disabled butto
 assert "overflow-wrap:break-word" in css and "hyphens:auto" in css and "word-break:keep-all" in css, "Inspector tab labels must hyphenate instead of splitting words arbitrarily"
 assert ".icon-btn{width:28px" in css and ".nav-pane .topline h2{font-size:.875rem" in css, "Navigator refresh controls must be compact 28px icons and section titles must fit one line"
 assert 'class="secondary icon-btn quiet" id="refresh"' in html and 'data-i18n-title="navigator.branches.refresh"' in html, "Navigator refresh buttons must keep accessible localized names while rendering compact icons"
-assert 'id="toggleNavigator" aria-expanded="true"' in html and 'id="toggleInspector" aria-expanded="true"' in html and 'id="btnEditorStyle" class="secondary icon-btn"' in html, "Pane toggles and Sheet style must be compact icon buttons with accessible names"
+assert 'id="toggleNavigator" type="button" aria-expanded="true"' in html and 'id="toggleInspector" aria-expanded="true"' in html and 'id="btnEditorStyle" class="secondary icon-btn"' in html, "Pane toggles and Sheet style must be compact icon buttons with accessible names"
 assert ".an-mention" in css and "--mention-underline" in css and ".zen-mode .an-mention" in css, "Entity mentions must use a dotted underline hidden in Zen/print (Phase 2)"
 assert "h1{font-size:1.25rem}" in css and "input,select,textarea,button{padding:.5625rem .625rem}" in css, "Chrome typography/spacing must use rem units (Phase 2)"
 # --- 2026-12-09 UI compaction blocks 1-4 (header/provider badge, pane restore,
@@ -283,6 +283,14 @@ assert ".writing-pane{display:flex;flex-direction:column}" in css and "#writingV
 assert "clamp(250px,19vw,340px)" in css and "clamp(310px,24vw,440px)" in css, "Side panes must declare clamp() fallbacks so the grid breathes proportionally at zoom-out and wide viewports"
 assert ".nav-pane>.panel:first-child{" in css and "position:sticky" in css and css.count("position:sticky") >= 2, "Navigator collapse header and Inspector heading must stick while their panes scroll"
 assert "#toggleNavigator,#toggleInspector{" in css and "width:2rem" in css and "font-size:15px" in css and "font-weight:700" in css, "Both pane-collapse buttons must be 32px targets with a larger glyph"
+# 2026-12-09 layout follow-up 2: editor must not paint over the revision
+# label, navigator collapse gets its own sticky heading, body owns the
+# viewport height, and AutumnNote toolbar icons scale with em.
+assert "#editor + .an-container{min-height:0;overflow:hidden}" in css and "#editor + .an-container .an-editable{min-height:0;overflow-y:auto}" in css and '.revision-row label[for="editReason"]{margin-top:8px}' in css, "Editor container must clip to its flex slot and scroll only inside .an-editable so it never overlaps the Revision reason label"
+assert 'class="nav-heading"' in html and html.index('class="nav-heading"') < html.index(">Story branches<"), "Navigator collapse button must live in its own .nav-heading above the Story branches card"
+assert ".nav-heading{" in css and "position:sticky" in css and ".nav-pane>.panel:first-child{position:static" in css, "Only .nav-heading sticks in the navigator; the Story branches card scrolls normally"
+assert "body{display:flex;flex-direction:column;height:100dvh" in css and "body>main.workspace-grid{flex:1 1 auto;min-height:0;height:auto}" in css, "Body must own the 100dvh column so the workspace-status footer is never clipped"
+assert "#editor + .an-container .an-toolbar svg{width:1.125em" in css and "width:1.875em" in css, "AutumnNote toolbar buttons and SVG icons must scale with em instead of fixed vendor pixels"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)
