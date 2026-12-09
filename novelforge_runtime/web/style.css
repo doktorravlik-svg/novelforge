@@ -386,3 +386,45 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
 .icon-btn.quiet:hover{opacity:1}
 #refreshBoard,#loadDetails,#refreshAgentReports,#refreshTimeline{opacity:.65}
 #refreshBoard:hover,#loadDetails:hover,#refreshAgentReports:hover,#refreshTimeline:hover{opacity:1}
+
+
+/* 2026-12-09 responsive editor and metadata-row fixes. */
+.writing-pane{min-width:0;overflow-x:clip}
+.writing-toolbar{min-width:0}
+.writing-toolbar>div:first-child{min-width:0;flex:1 1 16rem}
+.workspace-controls{min-width:0;max-width:100%;flex:0 1 auto}
+.workspace-controls select{min-width:0;max-width:min(9rem,32vw)}
+#langSelect{flex:0 1 8.5rem}
+#themeSelect{flex:0 1 7.5rem}
+#writingViewEditor .an-container{
+  min-width:0;max-width:100%;overflow:visible;
+  background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));
+  border:1px solid var(--line);border-radius:10px
+}
+#writingViewEditor .an-toolbar{
+  flex-wrap:wrap;max-height:none;overflow-x:visible;overflow-y:visible;
+  background:var(--ed-bar,var(--panel2))
+}
+#writingViewEditor .an-toolbar .an-btn-group{flex-wrap:wrap;min-width:0}
+#writingViewEditor .an-toolbar .an-select{
+  flex:0 1 auto;min-width:5.5em;max-width:min(11em,32vw)
+}
+.revision-row{flex-wrap:wrap;align-items:end}
+.revision-row>.grow{flex:1 1 15rem;min-width:min(100%,12rem)}
+.revision-row .parent-as-helper{
+  flex:0 1 auto;min-width:0;max-width:100%;
+  white-space:normal;overflow-wrap:anywhere
+}
+.revision-row #saveRevision{flex:0 0 auto;max-width:100%}
+.scene-save-row .field-grow{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0
+}
+.scene-save-row .field-grow button{flex:0 1 auto;max-width:100%}
+.scene-save-row #detailsStatus,.scene-save-row .status{
+  min-width:0;overflow-wrap:anywhere
+}
+@media(max-width:980px){
+  .writing-toolbar{align-items:flex-start}
+  .workspace-controls{flex:1 1 100%;justify-content:flex-start}
+  #writingViewEditor .an-toolbar .an-select{max-width:min(10em,42vw)}
+}
