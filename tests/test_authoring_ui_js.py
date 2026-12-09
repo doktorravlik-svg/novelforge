@@ -37,7 +37,7 @@ assert 'id="cfgEditorLang"' in html and '<option value="de">Deutsch</option>' in
 assert 'registerLocale("es", es)' in scripts[0] and 'iconDialog?.color ?? "Color"' in scripts[0] and 'iconDialog?.categories?.popular ?? "Popular"' in scripts[0] and 'registerLocale("id", id)' in scripts[0] and 'iconDialog?.categories?.media ?? "Media"' in scripts[0], "Spanish/Indonesian AutumnNote locales must fill their omitted upstream keys from English at registration"
 assert "statusbar: false" in scripts[0], "AutumnNote built-in statusbar must stay off: NovelForge renders its own localized #editorWordCount counter"
 assert '--ed-bg' in scripts[6] and '--ed-fg' in scripts[6] and '--ed-bar' in scripts[6], "Editor style presets must write bg/fg/bar CSS variables"
-assert '--ed-bg' in css and '--ed-fg' in css and '--ed-bar' in css and '.autumnnote-editor .an-toolbar' in css and '.autumnnote-editor .an-editable' in css, "Sheet-style colors must be consumed by the editor container, toolbar and editable area"
+assert '--ed-bg' in css and '--ed-fg' in css and '--ed-bar' in css and '#editor + .an-container .an-toolbar{background:var(--ed-bar' in css and '#editor + .an-container .an-editable{' in css, "Sheet-style colors must be consumed by the sibling .an-container toolbar and editable area (vendor mounts it after #editor, never inside .autumnnote-editor)"
 assert '.pill.unsaved' in css and 'color: var(--accent-fg)' in css, "Unsaved pill needs readable foreground on danger background across themes"
 assert 'cfg.lang !== prevLang ? deps.onEditorLangChange?.(cfg.lang) : true' in scripts[6], "Reset must not recreate/report a deferred language switch when the language is unchanged"
 assert 'function toolbarLangFor(code)' in scripts[0] and 'toolbarLangFor(rawLang)' in scripts[0] and 'toolbarLangFor(i18n.getLang())' in scripts[0] and 'toolbarLangFor,' in scripts[0] and 'deps.toolbarLangFor' in scripts[6] and 'const offered = el ? [...el.options].map(o => o.value) : EDITOR_LANG_FALLBACK' in scripts[0], "Editor toolbar language must normalize regional en-* UI codes to an offered AutumnNote locale via the single app.js resolver (passed to editor.js through deps)"
@@ -206,7 +206,7 @@ assert 'withLock("saveTargetCount"' in scripts[17], "Target save must be seriali
 assert 'document.body.classList.toggle("typing", state.editorDirty)' not in scripts[6] and "markTypingActivity()" in scripts[6] and "setTimeout(() => document.body.classList.remove(\"typing\"), 1500)" in scripts[6] and "editorTargetProgress" in scripts[6], "Quiet-status typing must be activity-based with a 1500ms reset, not tied to dirty state"
 assert 'if (state.writingView === "diff") compareCandidates();' in scripts[6], "Candidate diff must be lazy: loadDrafts may compare only on the Diff view"
 assert "#editor + .an-container .an-editable" in css and "font-family:var(--ed-font)!important" in css and "font-size:var(--ed-size)!important" in css, "Sheet style must target the sibling .an-container AutumnNote mounts after #editor and override its inline font defaults"
-assert 'deps.getEditorInstance?.()' in scripts[6] and "updateOptions({ themeVars:" in scripts[6] and 'el.addEventListener("change"' in scripts[6] and 'langEl.addEventListener("change"' in scripts[6], "Sheet style must apply through AutumnNote themeVars and react to select change events"
+assert 'deps.getEditorInstance?.()' in scripts[6] and "updateOptions({ theme: vendorTheme, themeVars:" in scripts[6] and 'el.addEventListener("change"' in scripts[6] and 'langEl.addEventListener("change"' in scripts[6], "Sheet style must apply through AutumnNote themeVars (with vendor theme) and react to select change events"
 assert "getEditorInstance:()=>editorInstance" in scripts[0] and "onChange: () => updateEditorWordCount(true)" in scripts[0] and scripts[0].count("editorStyleApply?.()") >= 2, "App must expose the live editor to Sheet style, mark real input, and reapply style after editor recreation"
 assert "bindTargetProgressRefresh" in scripts[17] and "bindTargetProgressRefresh(updateEditorWordCount)" in scripts[0], "Details load must refresh editor target progress through the injected callback"
 assert '"metaTargetWords", "metaTargetChars"' in scripts[0], "Language switch must preserve unsaved target counts in the details form snapshot"
@@ -290,7 +290,7 @@ assert "#editor + .an-container{min-height:0;overflow:hidden}" in css and "#edit
 assert 'class="nav-heading"' in html and html.index('class="nav-heading"') < html.index(">Story branches<"), "Navigator collapse button must live in its own .nav-heading above the Story branches card"
 assert ".nav-heading{" in css and "position:sticky" in css and ".nav-pane>.panel:first-child{position:static" in css, "Only .nav-heading sticks in the navigator; the Story branches card scrolls normally"
 assert "body{display:flex;flex-direction:column;height:100dvh" in css and "body>main.workspace-grid{flex:1 1 auto;min-height:0;height:auto}" in css, "Body must own the 100dvh column so the workspace-status footer is never clipped"
-assert "#editor + .an-container .an-toolbar svg{width:1.125em" in css and "width:1.875em" in css, "AutumnNote toolbar buttons and SVG icons must scale with em instead of fixed vendor pixels"
+assert "#editor + .an-container .an-toolbar svg{width:1.125em" in css and "width:1.875em" not in css, "AutumnNote toolbar SVG icons scale with em; the removed fixed-em button sizing must not return (vendor sizes win)"
 # 2026-12-09 layout follow-up 3: AutumnNote isolation block, Zen/both-
 # collapsed full-width cascade fix, restore buttons hidden in Zen.
 assert ".an-portal select" in css and ".an-portal button" in css and "--an-font-size:0.875rem" in css, "AutumnNote portal dialogs must be isolated from app-global form rules and scale via --an-font-size"
@@ -300,13 +300,21 @@ assert "main.workspace-grid.zen-mode .pane-restore{display:none!important}" in c
 # toolbar (single row), toolbar selects aligned to the 30px button row.
 assert "#writingPane>.pane-restore{position:static" in css and "#writingPane>.pane-restore[hidden]{display:none!important}" in css, "Restore arrows must stay in-flow at the pane edges, not absolutely positioned over the breadcrumb"
 assert ".writing-toolbar{flex-wrap:nowrap" in css and ".workspace-controls{flex-wrap:nowrap" in css and ".workspace-controls .search-trigger{min-width:0" in css, "Writing toolbar controls must stay on one row beside the title"
-assert "#editor + .an-container .an-toolbar .an-select{font-size:.875rem;height:1.875rem" in css, "AutumnNote selects must match the 30px icon-button row height instead of towering over it"
+assert "#editor + .an-container .an-toolbar .an-select{flex:none}" in css and "#editor + .an-container .an-toolbar .an-select{font-size:.875rem" not in css, "AutumnNote selects keep natural vendor sizing (12px font / 30px height from the final block)"
 # 2026-12-10 layout follow-up 5: natural AutumnNote toolbar (vendor sizes,
 # wrap by whole groups), accent restore chips overlaying the top row when a
 # pane is collapsed, 28px icon workspace controls with mini-icon selects.
 assert "#editor + .an-container .an-toolbar .an-btn-group{flex:none;flex-wrap:nowrap" in css and "#editor + .an-container .an-toolbar .an-select{flex:none;font-size:12px;height:30px" in css, "AutumnNote toolbar must keep natural vendor sizing and wrap by group instead of shrinking controls"
 assert "main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left{position:absolute" in css and "main.workspace-grid.nav-collapsed .writing-toolbar{margin-left:30px}" in css and "color-mix(in srgb,var(--accent) 16%,var(--panel))" in css, "Collapsed-pane restore chips must overlay the top row in line with the shifted writing toolbar"
 assert ".ctrl-select{" in css and ".workspace-controls .icon-btn{width:28px" in css and 'class="ctrl-select-icon"' in html and ">⛶<" in html and "app.workspaceControls.zenTitle" in html and "app.workspaceControls.searchIconTitle" in html, "Zen/Search must be 28px icon buttons and language/theme selects carry left mini-icons"
+# 2026-12-10 toolbar cascade cleanup: dead layers removed (never-matching
+# .autumnnote-editor descendants, legacy nowrap/44px scroller, fixed-em
+# button/select sizing, 42vw select cap); vendor theme class now driven
+# explicitly (sheet preset + data-theme) and overflow/bubble options pinned.
+assert ".autumnnote-editor .an-toolbar" not in css and ".autumnnote-editor .an-editable" not in css, "Dead .autumnnote-editor descendant rules must stay removed (vendor mounts .an-container as a sibling)"
+assert "max-height:44px" not in css and "42vw" not in css and "width:1.875em" not in css, "Legacy 44px scroller, 42vw select cap and fixed-em button sizing must stay removed"
+assert "theme: vendorTheme, themeVars:" in scripts[6] and 'cfg.bg === "slate"' in scripts[6] and 'cfg.bg === "oled"' in scripts[6] and 'document.documentElement.dataset.theme === "obsidian"' in scripts[6], "Sheet style must drive the vendor theme class (dark presets / obsidian app theme) alongside themeVars"
+assert 'toolbarOverflow: "wrap"' in scripts[0] and 'bubbleToolbarItems: ["bold", "italic", "underline", "strikethrough", "link", "foreColor", "hiliteColor", "inlineCode", "removeFormat"]' in scripts[0] and 'theme: document.documentElement.dataset.theme === "obsidian" ? "dark" : "light"' in scripts[0], "AutumnNote.create must pin toolbarOverflow/bubbleToolbarItems and seed the vendor theme from data-theme"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)

@@ -98,6 +98,14 @@ function initEditor() {
       // region-aware via regions.json); AutumnNote's built-in statusbar would
       // duplicate it with non-localized figures, so keep it off.
       statusbar: false,
+      // Explicit vendor options (bundle defaults are already wrap + this
+      // centered bubble set; stating them pins the UX against bundle changes).
+      // Vendor theme class is re-derived from the sheet preset in editor.js
+      // apply(); here we only seed the initial value from data-theme so the
+      // first paint matches before apply() runs.
+      theme: document.documentElement.dataset.theme === "obsidian" ? "dark" : "light",
+      toolbarOverflow: "wrap",
+      bubbleToolbarItems: ["bold", "italic", "underline", "strikethrough", "link", "foreColor", "hiliteColor", "inlineCode", "removeFormat"],
       bubbleToolbar: true,
       codeHighlight: false,
       useFontAwesome: false,
