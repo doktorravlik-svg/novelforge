@@ -190,6 +190,8 @@ class NovelForgeVisualE2E(unittest.TestCase):
         self.assertEqual(report["bad_responses"], [], "UI/API returned HTTP errors")
         self.assertEqual(date_result["seconds"], date_result["milliseconds"])
         self.assertEqual(date_result["seconds"], date_result["numericString"])
+        self.assertEqual(date_result["seconds"], "12/9/2025",
+                         "Unix seconds must format to the expected calendar date, not 1970")
         self.assertEqual(date_result["zero"], "")
         self.assertEqual(date_result["nullValue"], "")
 
