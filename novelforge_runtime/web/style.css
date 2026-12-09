@@ -584,3 +584,22 @@ main.workspace-grid.zen-mode .pane-restore{display:none!important}
 #editor + .an-container .an-toolbar .an-select{font-size:1em;min-height:1.875em}
 
 
+
+/* 2026-12-09 layout follow-up 4.
+   1) Restore arrows ride in-flow at the edge of the writing pane (they are
+      flex children of the column now, so position:absolute/top:96px from the
+      legacy block must not win). 2) Compact writing toolbar: no 150px search
+      trigger, no wrap of theme/language into a second row. 3) Toolbar
+      selects share the 30px row height with icon buttons. */
+#writingPane>.pane-restore{position:static;flex:none;align-self:flex-start}
+.pane-restore-left{margin-right:auto}
+.pane-restore-right{margin-left:auto}
+#writingPane>.pane-restore[hidden]{display:none!important}
+.writing-toolbar{flex-wrap:nowrap;gap:8px;padding:0 4px}
+.writing-toolbar>div:first-child{flex:1 1 auto}
+.workspace-controls{flex-wrap:nowrap;flex:none}
+.workspace-controls .search-trigger{min-width:0;gap:6px}
+.workspace-controls select{max-width:9rem}
+#editor + .an-container .an-toolbar .an-select{font-size:.875rem;height:1.875rem;min-height:1.875rem;padding:2px 6px}
+#editor + .an-container .an-toolbar .an-btn-group{align-items:center}
+

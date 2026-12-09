@@ -296,6 +296,11 @@ assert "#editor + .an-container .an-toolbar svg{width:1.125em" in css and "width
 assert ".an-portal select" in css and ".an-portal button" in css and "--an-font-size:0.875rem" in css, "AutumnNote portal dialogs must be isolated from app-global form rules and scale via --an-font-size"
 assert "main.workspace-grid.zen-mode," in css and "width:100%;grid-template-columns:minmax(0,1fr)!important" in css and "main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane{grid-column:1" in css, "Zen and both-collapsed states must stretch the writing pane to the full grid width with full-specificity cascade rules"
 assert "main.workspace-grid.zen-mode .pane-restore{display:none!important}" in css, "Pane-restore arrows must stay hidden in Zen mode (exit via Zen button or Esc)"
+# 2026-12-09 layout follow-up 4: restore arrows in-flow, compact writing
+# toolbar (single row), toolbar selects aligned to the 30px button row.
+assert "#writingPane>.pane-restore{position:static" in css and "#writingPane>.pane-restore[hidden]{display:none!important}" in css, "Restore arrows must stay in-flow at the pane edges, not absolutely positioned over the breadcrumb"
+assert ".writing-toolbar{flex-wrap:nowrap" in css and ".workspace-controls{flex-wrap:nowrap" in css and ".workspace-controls .search-trigger{min-width:0" in css, "Writing toolbar controls must stay on one row beside the title"
+assert "#editor + .an-container .an-toolbar .an-select{font-size:.875rem;height:1.875rem" in css, "AutumnNote selects must match the 30px icon-button row height instead of towering over it"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)
