@@ -269,7 +269,14 @@ export function createAgentFeature(deps) {
         if (roleResult.kind === "report") { state.currentAgentRequestUid = result.request_uid; $("saveAgentReport").hidden = false; $("saveAgentReport").disabled = false; }
       }
       if (!isNavigationContextCurrent(state, runContext)) throw new Error("Pipeline context changed; final output was discarded");
-      await loadDrafts(); await loadDetails(); await loadCanonProposals();
+      // Re-check the navigation context after EVERY await: the user may switch
+      // scenes while a reload is in flight, and the remaining reloads must not
+      // run against the new scene under the old pipeline's banner.
+      await loadDrafts();
+      if (!isNavigationContextCurrent(state, runContext)) throw new Error("Pipeline context changed; final output was discarded");
+      await loadDetails();
+      if (!isNavigationContextCurrent(state, runContext)) throw new Error("Pipeline context changed; final output was discarded");
+      await loadCanonProposals();
       status("pipelineStatus", window.NF_I18N?.t("agents.pipelineCompleted") || "Pipeline completed — review the Candidate and reports before accepting anything");
     } catch (e) {
       if (isNavigationContextCurrent(state, runContext)) {

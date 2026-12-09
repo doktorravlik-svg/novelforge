@@ -201,7 +201,9 @@ export function createEditor(deps) {
       }
       if (profile.characterDisplay) {
         const charText = i18n?.t("app.editorCharCount", { count: chars });
-        if (charText && charText !== "app.editorCharCount") parts.push(charText);
+        // Same fallback pattern as words: a character-gated profile (ja/ko/zh)
+        // whose locale lacks the key must not render an empty counter.
+        parts.push(charText && charText !== "app.editorCharCount" ? charText : chars + " characters · editor buffer");
       }
       el.textContent = parts.join(" · ") || (words + " words · editor buffer");
     }
@@ -272,7 +274,10 @@ export function createEditor(deps) {
     if (reset) reset.onclick = () => {
       const prevLang = cfg.lang;
       const prevLangManual = cfg.langManual;
-      cfg = { ...defaults };
+      // Lang is resolved against the CURRENT UI language, not the app-start
+      // defaults snapshot, and a manual pick must not survive a reset
+      // (otherwise setLang() would never sync the editor language again).
+      cfg = { ...defaults, lang: window.NF_I18N?.getLang?.() || defaults.lang, langManual: false };
       ["cfgEditorBg", "cfgEditorFont", "cfgEditorSize", "cfgEditorLine", "cfgEditorWidth", "cfgEditorLang"].forEach((id, i) => {
         const el = $(id);
         if (el) el.value = cfg[["bg", "font", "size", "line", "width", "lang"][i]];

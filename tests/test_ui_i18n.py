@@ -98,7 +98,10 @@ class I18nTests(unittest.TestCase):
             '  ja: i18n.formatDate(stamp, "ja"),\n'
             '  empty: i18n.formatDate("", "ru"),\n'
             '  missing: i18n.formatDate(null, "ru"),\n'
-            '  invalid: i18n.formatDate("not-a-date", "ru")\n'
+            '  invalid: i18n.formatDate("not-a-date", "ru"),\n'
+            '  dateOnlyRu: i18n.formatDate("2026-12-09", "ru"),\n'
+            '  dateOnlySlash: i18n.formatDate("2026/12/09", "en-US"),\n'
+            '  dateOnlyJa: i18n.formatDate("2026-12-09", "ja")\n'
             '};\n'
             'console.log(JSON.stringify(out));\n'
         )
@@ -113,6 +116,47 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(got["empty"], "")
         self.assertEqual(got["missing"], "")
         self.assertEqual(got["invalid"], "not-a-date")
+        # Date-only strings must not shift a day under western timezones
+        # (new Date("2026-12-09") is UTC midnight -> 08.12 in UTC-5).
+        self.assertEqual(got["dateOnlyRu"], "09.12.2026")
+        self.assertEqual(got["dateOnlySlash"], "12/09/2026")
+        self.assertEqual(got["dateOnlyJa"], "2026/12/09")
+
+    @unittest.skipUnless(shutil.which("node"), "node not available")
+    def test_cjk_stub_locales_load_and_count_characters(self):
+        # ja/ko/zh ship as en.json copies with localized counter strings;
+        # their region profiles are character-only, so the editor counter
+        # must render editorCharCount (not the words fallback).
+        harness = (
+            'import { createI18n } from ' + json.dumps((WEB / "modules" / "i18n.js").as_uri()) + ';\n'
+            'import { readFileSync } from "node:fs";\n'
+            'globalThis.document = { documentElement: {} };\n'
+            'globalThis.localStorage = { setItem(){}, getItem(){ return null; } };\n'
+            'const base = ' + json.dumps(WEB.as_uri() + "/") + ';\n'
+            'globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL("." + url, base), "utf-8")) });\n'
+            'const i18n = createI18n({ $: () => null, state: {} });\n'
+            'await i18n.loadRegions();\n'
+            'const out = {};\n'
+            'for (const code of ["ja", "ko", "zh"]) {\n'
+            '  const ok = await i18n.setLang(code);\n'
+            '  const profile = i18n.getRegionProfile(code);\n'
+            '  out[code] = { loaded: ok, wordDisplay: profile.wordDisplay, characterDisplay: profile.characterDisplay,\n'
+            '    chars: i18n.t("app.editorCharCount", { count: 42 }),\n'
+            '    words: i18n.t("app.editorWordCount", { count: 3 }) };\n'
+            '}\n'
+            'console.log(JSON.stringify(out));\n'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            hp = Path(td) / "h.mjs"; hp.write_text(harness, encoding="utf-8")
+            out = subprocess.run([shutil.which("node"), str(hp)], capture_output=True, text=True, check=True)
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        for code, char_word in [("ja", "文字"), ("ko", "문자"), ("zh", "字")]:
+            self.assertTrue(got[code]["loaded"], f"{code} stub locale failed to load")
+            self.assertFalse(got[code]["wordDisplay"], f"{code} profile must hide the word counter")
+            self.assertTrue(got[code]["characterDisplay"], f"{code} profile must show the character counter")
+            self.assertIn("42", got[code]["chars"])
+            self.assertIn(char_word, got[code]["chars"])
+            self.assertIn("3", got[code]["words"])
 
     @unittest.skipUnless(shutil.which("node"), "node not available")
     def test_pluralization_ru(self):

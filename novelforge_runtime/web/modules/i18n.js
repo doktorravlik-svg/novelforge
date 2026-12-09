@@ -52,9 +52,19 @@ export function createI18n(deps) {
   // (e.g. "DD.MM.YYYY", "MM/DD/YYYY", "YYYY/MM/DD"). Accepts ISO strings,
   // epoch numbers and Date objects. Empty input yields ""; unparseable input
   // is returned unchanged so raw identifiers/timestamps never look broken.
+  //
+  // Date-only strings ("2026-12-09", "2026/12/09") are parsed from their
+  // components directly: `new Date("2026-12-09")` is UTC midnight, so local
+  // getters would shift west-of-Greenwich users to the previous day.
+  // Full timestamps keep the standard Date parse (their zone is explicit).
   function formatDate(value, code) {
     if (value === null || value === undefined || value === "") return "";
-    const date = value instanceof Date ? value : new Date(value);
+    let date = value instanceof Date ? value : null;
+    if (!date && typeof value === "string") {
+      const m = value.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      if (m) date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+    if (!date) date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
     const profile = getRegionProfile(code);
     const template = profile.dateFormat;
