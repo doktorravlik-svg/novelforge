@@ -134,7 +134,7 @@ assert ">Editor</button>" in html and ">Chapter Timeline</button>" in html, "Wri
 assert "async function openDraft(uid)" in scripts[6] and "return { loadDrafts" in scripts[6], "Editor must expose safe Candidate selection to feature modules"
 assert "const candidate = draftUid ? await openDraft(draftUid) : null" in scripts[7], "Writer must open the created Candidate"
 assert "Technical details" in scripts[7] and "candidate-result-preview" in scripts[7], "Writer output must default to a compact Candidate card"
-assert '</section></section><div id="inspectorResize"' in html, "Writing Surface views must close the writing pane before Inspector"
+assert '</section><div id="inspectorResize"' in html, "Writing Surface views must close the writing pane before Inspector"
 assert "function openCommandPalette" in html and "commandSearch" in html, "Command palette must be searchable and keyboard-accessible"
 assert "/api/search?branch_uid=" in scripts[15] and "searchResultItem" in scripts[15], "Command palette must search manuscript content via /api/search"
 assert "export function createEntityFeature" in scripts[11] and "caretPositionFromPoint" in scripts[11] and "createEntityFeature" in scripts[0], "Entity quick-look must resolve entities under the caret without mutating the editor"
@@ -164,6 +164,39 @@ assert '<button id="saveRevision" data-i18n="editor.saveRevision" disabled>' in 
 assert "Number(trimmed) === 0" in scripts[17], "Target count 0 must clear the target like a blank field, not error"
 assert "renderConnectionStatus" in scripts[18] and "renderWorkspaceStatus" in scripts[18] and "profilesRequestSeq" in scripts[18], "Status board must share one health fetch and ignore stale profile responses"
 assert 'id="editorTargetProgress"' in html and 'id="editorTargetHint"' in html and 'role="progressbar"' in html, "Editor toolbar must expose the target progress bar with its hint"
+# --- 2026-12-09 UX follow-up 2 (step-based audit list) ---
+# Step 1 (style.css): editor width, Zen highlight, Checks accordions, inactive tabs, narrow inspector, header test button.
+assert "width:100%;max-width:var(--ed-max-w)" in css, "Editor sheet must size to the full column instead of collapsing to one letter"
+assert ".zen-mode #zenToggle{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}" in css, "Active Zen mode must highlight the toggle button"
+assert "#panelChecks details{" in css and "#panelChecks details > summary{" in css and "#panelChecks details[open] > summary{" in css, "Secondary Checks panels must reuse the continuity accordion styling"
+assert '.inspector-tabs button:not([aria-selected="true"]){background:var(--panel2);color:var(--text);border-color:var(--line)}' in css, "Inactive Inspector tabs must keep an explicit border so they do not read as disabled"
+assert ".draft .topline b{flex:1 1 100%;margin-right:0}" in css and "#panelScene .toolbar button{flex:1 1 30%}" in css, "Narrow Inspector must let long Candidate headers wrap onto their own row and share Save buttons evenly"
+assert "header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}" in css, "Header Test button must keep a filled button background in every theme"
+# Step 2 (index.html): compact refresh icons, synced language list, Checks accordions, scene-details fieldset.
+for button_id in ("refreshBoard", "refreshTimeline", "refreshCanon", "refreshAgentReports", "loadDetails"):
+    assert 'class="secondary icon-btn" id="' + button_id + '"' in html, "Refresh buttons must be 28px icon buttons: #" + button_id
+assert 'id="refreshBoard" aria-label="Refresh"' in html and 'data-i18n-title="app.writingViews.timeline.refresh"' in html, "Compact refresh buttons need localized accessible names instead of text"
+lang_options = html.split('<select id="langSelect"', 1)[1].split("</select>", 1)[0]
+for code, label in (("ja", "日本語 (EN)"), ("ko", "한국어 (EN)"), ("zh", "中文 (EN)"), ("de", "Deutsch (EN)"), ("fr", "Français (EN)")):
+    assert '<option value="' + code + '" data-i18n="app.langSelect.' + code + '">' + label + "</option>" in lang_options, "Static language list must pre-sync with regions.json and mark EN stubs: " + code
+checks_panel = html.split('id="panelChecks"', 1)[1].split('id="panelGenerate"', 1)[0]
+assert checks_panel.count("<details>") == 4 and "Editorial Review" in checks_panel and "Continuity / integrity check" in checks_panel, "Only secondary Checks tools must collapse; primary reviews stay open"
+fieldset_body = html.split('id="sceneDetailsFieldset"', 1)[1].split("</fieldset>", 1)[0]
+assert '<fieldset id="sceneDetailsFieldset" class="stack" disabled>' in html and 'id="metaTime"' in fieldset_body and 'id="saveContinuity"' in fieldset_body, "Scene details must live in one fieldset that can be disabled as an empty state"
+# Step 3 (JS logic): sheet-style clamp + popover focus, compare gating, fieldset/board gating, double-click guard.
+assert "const safeSize = Math.max(12, Math.min(32, Number(cfg.size) || 16));" in scripts[6] and 'root.setProperty("--ed-size", safeSize + "px")' in scripts[6], "Sheet style font size must be clamped so blank or out-of-range input cannot break the editor CSS"
+assert 'stylePopover.addEventListener("keydown"' in scripts[6] and 'event.key === "Escape"' in scripts[6] and "styleBtn.focus()" in scripts[6], "Escape in the Sheet style popover must return focus to the Aa button"
+assert "function syncCompareControls()" in scripts[6] and '["compare", "compareA", "compareB"]' in scripts[6] and "syncCompareControls();" in scripts[6], "Diff controls must stay disabled until at least two Candidates exist"
+assert 'const fieldset = $("sceneDetailsFieldset");' in scripts[5] and "fieldset.disabled = !structural" in scripts[5] and "board.disabled = !structural" in scripts[5] and "timeline.disabled = !structural" in scripts[5], "Empty target state must disable the details fieldset and board/timeline refresh through renderTarget"
+assert "export async function withButtonBusy" in scripts[3] and 'btn.setAttribute("aria-busy", "true")' in scripts[3] and "withButtonBusy," in scripts[0], "Checks runs need a shared busy guard (disabled + aria-busy) against double clicks"
+for call in ('withButtonBusy("runImpactAnalysis"', 'withButtonBusy("previewContext"', 'withButtonBusy("runEditorialReview"', 'withButtonBusy("runAudit"'):
+    assert call in scripts[16] or call in scripts[17], "Every Checks request must run behind the busy guard: " + call
+for locale_code, native_label in (("ja", "日本語"), ("ko", "한국어"), ("zh", "中文")):
+    locale_text = (ROOT / "novelforge_runtime" / "web" / "locales" / (locale_code + ".json")).read_text(encoding="utf-8")
+    assert '"label": "' + native_label + '"' in locale_text, "Locale discovery must label CJK stubs by their native name, not English: " + locale_code
+assert 'id="refreshBoard" aria-label="Refresh"' in html and 'data-i18n-attr="aria-label" disabled' in html, "Board/timeline/details refresh must start disabled until a structural target is selected"
+assert '</section></div><section id="writingViewDiff"' in html and '</section><div id="inspectorResize"' in html, "Diff and Timeline panels must be siblings of #writingViewEditor, not children hidden inside it"
+
 assert 'id="metaTargetWords"' in html and 'id="metaTargetChars"' in html and 'id="saveTargetCount"' in html, "Details form must expose target word/char inputs and their save button"
 assert "target_word_count" in scripts[17] and "target_char_count" in scripts[17] and "parseTargetCount" in scripts[17], "Details module must serialize targets into the existing metadata keys"
 assert 'withLock("saveTargetCount"' in scripts[17], "Target save must be serialized against double-submit like other details actions"

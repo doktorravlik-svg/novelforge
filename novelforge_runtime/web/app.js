@@ -13,7 +13,7 @@ import { createDetailsFeature } from "./modules/details.js";
 import { createStatusBoardFeature } from "./modules/statusboard.js";
 import { createI18n } from "./modules/i18n.js";
 import { handleWorkspaceShortcut } from "./modules/shortcuts.js";
-import { $, $$, esc, status, findingTone, findingCards, canonRecordMarkup, withLock } from "./modules/dom.js";
+import { $, $$, esc, status, findingTone, findingCards, canonRecordMarkup, withLock, withButtonBusy } from "./modules/dom.js";
 import "./diff.js";
 
 /** @type {any} */
@@ -156,9 +156,9 @@ function clearEditorSelection(){editor.clearSelection()}
 const uiKey=UI_STORAGE_KEY;
 const workspace=createWorkspaceFeature({$,state:uiState,uiKey,readUIPreferences,writeUIPreferences});
 let continuityDefinitions = {};
-const continuity=createContinuityFeature({$,$$,api,state:uiState,esc,status,i18n,getDefinitions:()=>continuityDefinitions,setDefinitions:(d)=>{continuityDefinitions=d;},withLock,findingCards,captureNavigationContext,isNavigationContextCurrent});
+const continuity=createContinuityFeature({$,$$,api,state:uiState,esc,status,i18n,getDefinitions:()=>continuityDefinitions,setDefinitions:(d)=>{continuityDefinitions=d;},withLock,withButtonBusy,findingCards,captureNavigationContext,isNavigationContextCurrent});
 continuityDefinitions = continuity.buildContinuityDefinitions();
-const details=createDetailsFeature({$,$$,api,state:uiState,esc,status,i18n,withLock,continuity,loadBranches:()=>loadBranches(),captureNavigationContext,isNavigationContextCurrent,findingCards});
+const details=createDetailsFeature({$,$$,api,state:uiState,esc,status,i18n,withLock,withButtonBusy,continuity,loadBranches:()=>loadBranches(),captureNavigationContext,isNavigationContextCurrent,findingCards});
 const {bind:detailsBind,loadDetails,saveWriting,clearTargetDetails}=details;
 const statusboard=createStatusBoardFeature({$,api,state:uiState,esc,status,saveUIPrefs:()=>workspace.saveUIPrefs()});
 const {getRuntimeProfileOverride}=statusboard;

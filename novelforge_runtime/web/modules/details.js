@@ -1,5 +1,5 @@
 // modules/details.js — Chapter/Scene metadata, notes, beats, continuity, audit, context preview.
-export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, withLock, continuity, loadBranches, captureNavigationContext, isNavigationContextCurrent, findingCards }) {
+export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, withLock, withButtonBusy, continuity, loadBranches, captureNavigationContext, isNavigationContextCurrent, findingCards }) {
 
   function clearTargetDetails() {
     state.details = null;
@@ -206,6 +206,7 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
       } catch (e) { status("detailsStatus", e.message, true); }
     });
     $("runEditorialReview").onclick = async () => {
+    await withButtonBusy("runEditorialReview", async () => {
       const context = captureNavigationContext(state);
       try {
         if (!state.branch || !state.targetUid || !["chapter", "scene"].includes(state.targetType)) throw new Error(window.NF_I18N?.t("forms.selectChapterOrScene") || "Select a Chapter or Scene first");
@@ -213,8 +214,10 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
         if (!isNavigationContextCurrent(state, context)) return;
         $("editorialOutput").innerHTML = '<div class="item"><b>' + esc(r.finding_count) + ' finding(s)</b><p class="muted">Reviewed ' + esc(r.targets_reviewed.length) + ' target(s) · model called: no · manuscript / Candidates / Canon changed: no</p></div>' + (typeof findingCards === "function" ? findingCards(r.findings, "No deterministic editorial findings.") : "");
       } catch (e) { if (isNavigationContextCurrent(state, context)) $("editorialOutput").textContent = e.message; }
+    });
     };
     $("runAudit").onclick = async () => {
+    await withButtonBusy("runAudit", async () => {
       const context = captureNavigationContext(state);
       try {
         if (!state.branch || !state.targetUid || !["chapter", "scene"].includes(state.targetType)) throw new Error(window.NF_I18N?.t("forms.selectChapterOrScene") || "Select a Chapter or Scene first");
@@ -222,8 +225,10 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
         if (!isNavigationContextCurrent(state, context)) return;
         $("auditOutput").innerHTML = '<div class="item"><b>' + esc(a.finding_count) + ' finding(s)</b><p class="muted">Scope: ' + esc(a.scope) + ' · Semantic continuity checked: no</p></div>' + (typeof findingCards === "function" ? findingCards(a.findings, "No structural findings.") : "");
       } catch (e) { if (isNavigationContextCurrent(state, context)) $("auditOutput").textContent = e.message; }
+    });
     };
     $("previewContext").onclick = async () => {
+    await withButtonBusy("previewContext", async () => {
       const context = captureNavigationContext(state);
       try {
         if (!state.branch || !state.targetUid) throw new Error(i18n.t("app.selectBranchAndTarget"));
@@ -235,6 +240,7 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
         $("contextOutput").innerHTML = '<div class="item"><b>' + (window.NF_I18N?.t("app.estimatedTokens") || "Estimated tokens:") + ' ' + esc(c.estimated_tokens) + ' / ' + esc(c.budget) + '</b><p class="muted">' + esc(c.blocks.length) + ' context blocks · ' + esc(c.dropped.length) + ' dropped records</p></div>' + c.blocks.map(b => '<details class="item"><summary>' + esc(b.rec_type) + ' · ' + esc(b.field_path) + '</summary><pre>' + esc(b.now_value) + '</pre></details>').join("") + (c.dropped.length ? '<details class="item"><summary>Dropped sources</summary><pre>' + esc(JSON.stringify(c.dropped, null, 2)) + '</pre></details>' : '');
         status("contextStatus", "Context preview ready; no model call made");
       } catch (e) { if (isNavigationContextCurrent(state, context)) status("contextStatus", e.message, true); }
+    });
     };
   }
 

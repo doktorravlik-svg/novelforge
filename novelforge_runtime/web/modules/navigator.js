@@ -168,6 +168,12 @@ export function createNavigator(deps) {
     $("saveMetadata").disabled = !structural;
     $("saveOutline").disabled = !structural;
     $("saveTargetCount").disabled = !structural;
+    const fieldset = $("sceneDetailsFieldset");
+    if (fieldset) fieldset.disabled = !structural;
+    const board = $("refreshBoard");
+    if (board) board.disabled = !structural;
+    const timeline = $("refreshTimeline");
+    if (timeline) timeline.disabled = !structural;
     $("sceneExtras").classList.toggle("hidden", state.targetType !== "scene");
   }
 

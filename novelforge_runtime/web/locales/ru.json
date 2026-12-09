@@ -15,8 +15,11 @@
       "en-AU": "Australian English",
       "en-GB": "British English",
       "en-CA": "Canadian English",
-      "de": "Deutsch",
-      "fr": "Français"
+      "de": "Deutsch (EN)",
+      "fr": "Français (EN)",
+      "ja": "日本語 (EN)",
+      "ko": "한국어 (EN)",
+      "zh": "中文 (EN)"
     },
     "status": {
       "connecting": "Подключение…",

@@ -95,6 +95,7 @@ export function createEditor(deps) {
       drafts = []; selected = null;
       $("drafts").innerHTML = '<div class="empty">' + (window.NF_I18N?.t('editor.couldNotLoadCandidates') || 'Could not load Candidates.') + '</div>';
       status("genStatus", e.message, true);
+      syncCompareControls();
       syncCandidateActions();
       return;
     }
@@ -109,6 +110,7 @@ export function createEditor(deps) {
     const prevB = $("compareB").value;
     $("compareA").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(provenanceBadgeLabel(x)) + '</option>').join("");
     $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(provenanceBadgeLabel(x)) + '</option>').join("");
+    syncCompareControls();
     if (drafts.length < 2) {
       $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", {count: drafts.length}) || ("At least 2 versions (Candidates) are needed for comparison. Available: " + drafts.length + ".")) + '</div>';
     } else {
@@ -196,6 +198,11 @@ export function createEditor(deps) {
     }
   }
 
+  function syncCompareControls() {
+    const enough = drafts.length >= 2;
+    ["compare", "compareA", "compareB"].forEach(id => { const el = $(id); if (el) el.disabled = !enough; });
+  }
+
   function compareCandidates() {
     const a = drafts.find(x => x.draft_uid === $("compareA").value);
     const b = drafts.find(x => x.draft_uid === $("compareB").value);
@@ -273,7 +280,7 @@ export function createEditor(deps) {
   }
 
   function clearSelection() { selected = null; syncCandidateActions(); }
-  function resetForBranch() { drafts = []; selected = null; syncCandidateActions(); }
+  function resetForBranch() { drafts = []; selected = null; syncCompareControls(); syncCandidateActions(); }
   function getSelected() { return selected; }
 
   let typingTimer = null;
@@ -375,12 +382,13 @@ export function createEditor(deps) {
     cfg.lang = toolbarLangFor(cfg.lang);
     const apply = () => {
       const p = EDITOR_PRESETS[cfg.bg] || EDITOR_PRESETS.theme;
+      const safeSize = Math.max(12, Math.min(32, Number(cfg.size) || 16));
       const root = document.documentElement.style;
       root.setProperty("--ed-bg", p.bg);
       root.setProperty("--ed-fg", p.fg);
       root.setProperty("--ed-bar", p.bar);
       root.setProperty("--ed-font", cfg.font);
-      root.setProperty("--ed-size", cfg.size + "px");
+      root.setProperty("--ed-size", safeSize + "px");
       root.setProperty("--ed-line", cfg.line);
       root.setProperty("--ed-max-w", cfg.width);
       try {
@@ -391,7 +399,7 @@ export function createEditor(deps) {
           "bg-toolbar": p.bar,
           "statusbar-bg": p.bar,
           "font-family": cfg.font,
-          "font-size": cfg.size + "px",
+          "font-size": safeSize + "px",
           "line-height": cfg.line
         } });
       } catch { /* CSS variables above remain the fallback */ }
@@ -409,6 +417,14 @@ export function createEditor(deps) {
     bind("cfgEditorSize", "size");
     bind("cfgEditorLine", "line");
     bind("cfgEditorWidth", "width");
+    // Accessibility: Escape inside the Aa popover returns focus to its trigger.
+    const stylePopover = $("editorStylePopover");
+    const styleBtn = $("btnEditorStyle");
+    if (stylePopover && styleBtn) {
+      stylePopover.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") { stylePopover.hidePopover?.(); styleBtn.focus(); }
+      });
+    }
     // Single owner of #cfgEditorLang: no bind("cfgEditorLang") — a second generic
     // listener would re-apply the reverted value after a deferred switch.
     // cfgEditorLang drives the AutumnNote instance (no live setLang: app.js

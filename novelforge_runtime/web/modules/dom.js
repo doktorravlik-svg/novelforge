@@ -31,6 +31,26 @@ export async function withLock(buttonOrId, fn) {
   }
 }
 
+/**
+ * Double-click guard for read-only Checks runs: marks the button busy
+ * (disabled + aria-busy) for the duration of fn, then restores it.
+ * Unlike withLock this keeps working when the button is re-enabled by
+ * another render during the request (renderTarget does not touch Checks
+ * buttons), and the aria-busy state is observable by AT during the run.
+ */
+export async function withButtonBusy(buttonOrId, fn) {
+  const btn = typeof buttonOrId === "string" ? $(buttonOrId) : buttonOrId;
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  btn.setAttribute("aria-busy", "true");
+  try {
+    return await fn();
+  } finally {
+    btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+  }
+}
+
 export function findingTone(f) {
   const s = String(f?.severity || "").toLowerCase();
   return s === "critical" || s === "error" || s === "fatal" ? "critical"

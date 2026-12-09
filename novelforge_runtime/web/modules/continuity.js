@@ -1,5 +1,5 @@
 // modules/continuity.js — Continuity declarations, validation, timelines, impact.
-export function createContinuityFeature({ $, $$, api, state, esc, status, i18n, getDefinitions, setDefinitions, withLock, findingCards, captureNavigationContext, isNavigationContextCurrent }) {
+export function createContinuityFeature({ $, $$, api, state, esc, status, i18n, getDefinitions, setDefinitions, withLock, withButtonBusy, findingCards, captureNavigationContext, isNavigationContextCurrent }) {
   // getDefinitions() returns current continuityDefinitions object
   // setDefinitions(defs) updates it (called on language change)
 
@@ -83,16 +83,22 @@ export function createContinuityFeature({ $, $$, api, state, esc, status, i18n, 
     // Continuity row add/remove delegation lives in details.bind()
     // ("#continuityEditor" click handler); this bind wires the Checks buttons.
     $("loadLocationTimeline").onclick = async () => {
-      try { await loadLocationTimeline(); }
-      catch (e) { $("locationTimelineOutput").textContent = e.message; }
+      await withButtonBusy("loadLocationTimeline", async () => {
+        try { await loadLocationTimeline(); }
+        catch (e) { $("locationTimelineOutput").textContent = e.message; }
+      });
     };
     $("loadEventLinks").onclick = async () => {
-      try { await loadEventLinks(); }
-      catch (e) { $("eventLinksOutput").textContent = e.message; }
+      await withButtonBusy("loadEventLinks", async () => {
+        try { await loadEventLinks(); }
+        catch (e) { $("eventLinksOutput").textContent = e.message; }
+      });
     };
     $("runImpactAnalysis").onclick = async () => {
-      try { await runImpactAnalysis(); }
-      catch (e) { $("impactOutput").textContent = e.message; }
+      await withButtonBusy("runImpactAnalysis", async () => {
+        try { await runImpactAnalysis(); }
+        catch (e) { $("impactOutput").textContent = e.message; }
+      });
     };
   }
 

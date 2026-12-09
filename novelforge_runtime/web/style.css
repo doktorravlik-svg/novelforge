@@ -258,8 +258,37 @@ main{padding:1.25rem}
 /* AutumnNote mounts .an-container as the next sibling of #editor (not inside
    it) and stamps inline font-family/font-size defaults on .an-editable, so
    Sheet style needs the sibling selector + !important to take effect. */
-#editor + .an-container .an-editable{background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important;max-width:var(--ed-max-w);margin-left:auto;margin-right:auto}
+#editor + .an-container .an-editable{background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important;width:100%;max-width:var(--ed-max-w);margin-left:auto;margin-right:auto}
 #editor + .an-container .an-editable p,#editor + .an-container .an-editable div,#editor + .an-container .an-editable li{font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important}
 #editor + .an-container .an-toolbar{background:var(--ed-bar,var(--panel2))}
 
 main.workspace-grid{padding:.75rem}
+
+/* 2026-12-09 UX follow-up 2: Zen active highlight, inactive-tab borders,
+   secondary Checks accordions, narrow-Inspector breathing room, header test button.
+   zen-mode is toggled on the GRID (#workspace), which is an ANCESTOR of #zenToggle,
+   so the plain descendant selector matches. */
+.zen-mode #zenToggle{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.inspector-tabs button:not([aria-selected="true"]){background:var(--panel2);color:var(--text);border-color:var(--line)}
+.writing-view-tabs button:not([aria-selected="true"]){border-color:var(--line)}
+#panelChecks details{margin:8px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel2);overflow:hidden}
+#panelChecks details > summary{cursor:pointer;padding:10px 12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;user-select:none}
+#panelChecks details > summary .pill{font-size:11px;padding:2px 6px;background:var(--bg);border-color:var(--line)}
+#panelChecks details[open] > summary{border-bottom:1px solid var(--line)}
+#panelChecks details > summary::-webkit-details-marker{display:none}
+#panelChecks details > summary::before{content:"▶";font-size:10px;color:var(--muted);transition:transform 120ms ease-out}
+#panelChecks details[open] > summary::before{transform:rotate(90deg)}
+#panelChecks details > div{padding:10px 12px;display:grid;gap:8px}
+#panelChecks details > p{margin:10px 12px 0}
+#panelChecks details > .toolbar{display:flex;flex-wrap:wrap;padding:10px 12px 0}
+@container (max-width:340px){
+  .inspector-panel select,.inspector-panel input,.inspector-panel textarea{font-size:.8125rem}
+  .draft .topline b{flex:1 1 100%;margin-right:0}
+  #panelScene .toolbar{gap:.5rem}
+  #panelScene .toolbar button{flex:1 1 30%}
+  #pipelineProgress .empty{margin-top:.5rem}
+}
+header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}
+header #testProvider:hover{border-color:var(--accent)}
+#sceneDetailsFieldset{border:0;margin:0;padding:0;display:grid;gap:var(--stack-gap,12px);min-width:0}
+#sceneDetailsFieldset:disabled{opacity:.62}
