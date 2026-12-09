@@ -1,5 +1,10 @@
 # NovelForge — Agent Architecture & UI Rules
 
+## Session Start & End Protocol (Mandatory)
+1. **Start:** Read `Plan.md`, then run `git fetch origin && git status -sb`. If the branch is behind `origin`, run `git pull --ff-only`. If the tree is dirty or diverged, stop and report — do not stash, reset, or merge automatically.
+2. **End (after every completed phase or task):** Run the relevant tests (`PYTHONPATH=.`), update `Plan.md` (date, changelog, checkboxes, Next Step), stage changed files explicitly by path, commit, and run `git push origin work/novelforge-output-contract-e1-e8`. Never leave finished work uncommitted or unpushed.
+3. **Phase gate:** `Plan.md` ends every phase with an unchecked `Git Sync & Commit` item. The agent must not move `Plan.md`'s "Next Step" to a new phase until that item is checked — and it is checked only in a commit that is actually pushed. Local `.git/hooks/` (`pre-commit` noise guard, `post-commit` push reminder) are the mechanical backstop; the full rules are in §5.
+
 ## Living Plan
 - Единственный живой план разработки находится в `Plan.md` в корне репозитория. Читать его перед началом работы, после компакции контекста и перед коммитом; обновлять дату/время, журнал, чекбоксы и «Следующий шаг» по ходу работы.
 - После компакции контекста порядок чтения исходный: сначала `Plan.md`, затем этот файл, затем проверка `git status`.
@@ -38,6 +43,7 @@
 - **Explicit Staging:** Stage files by explicit path. Never `git add .`, never `git add -A`. Before staging, run `git status --short` and classify every remaining change as intended or noise.
 - **Never Commit Noise:** Local diagnostics (`data/runtime_diagnostics.jsonl*`, `data/local_test_runs/`), DB/WAL/SHM files (`data/novelforge.db*`), backups, `.kilo/`, scratch `scripts/`, and personal notes (`обдумать.txt`, `проверить.txt`) stay out of git. If such a file is already tracked, remove it from the index with `git rm --cached -- <path>` (file stays on disk) in its own commit and verify `.gitignore` covers it.
 - **Before Commit:** Inspect `git diff -- Plan.md AGENTS.md` (and the full staged diff) so the living plan and these rules are never mixed with working-tree noise.
+- **After Commit:** Push the phase/task branch (`git push origin work/novelforge-output-contract-e1-e8`) as part of closing a phase or task; local commits left ahead of `origin` are an unfinished session, not a sync. The local `.git/hooks/` backstop (not tracked): `pre-commit` blocks staged noise paths, `post-commit` reminds about the push. If `sh` is unavailable on the machine, hooks are inert — the Session Protocol above still applies.
 
 ## 6. Verification Before Finishing UI Changes
 1. Confirm zero inline JS handlers (`on*=`) in `novelforge_runtime/web/` and zero unescaped `innerHTML` sinks for user/LLM data.
