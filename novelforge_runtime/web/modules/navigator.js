@@ -13,7 +13,7 @@ export function createNavigator(deps) {
   async function loadBranches() {
     const d = await api("/api/branches");
     $("branches").innerHTML = d.branches.length
-      ? '<label for="branchSelector">' + (window.NF_I18N?.t("navigator.activeBranch") || "Active branch") + '</label><select id="branchSelector"><option value="">' + (window.NF_I18N?.t("navigator.chooseBranch") || "Choose a branch…") + '</option>' + d.branches.map(b => '<option value="' + esc(b.branch_uid) + '">' + esc(b.branch_uid) + ' · ' + esc(b.story_uid) + ' · v' + esc(b.state_version) + '</option>').join("") + '</select>'
+      ? '<label for="branchSelector">' + (window.NF_I18N?.t("navigator.activeBranch") || "Active branch") + '</label><select id="branchSelector"><option value="">' + (window.NF_I18N?.t("navigator.chooseBranch") || "Choose a branch…") + '</option>' + d.branches.map(b => '<option value="' + esc(b.branch_uid) + '">' + esc(b.branch_uid) + ' · ' + 'v' + esc(b.state_version) + '</option>').join("") + '</select>'
       : '<div class="empty">' + (window.NF_I18N?.t("navigator.noBranchesYet") || "No branches yet. Create one to begin.") + '</div>';
     if ($("branchSelector")) $("branchSelector").value = state.branch || "";
     if ($("branchSelector")) $("branchSelector").onchange = () => {
@@ -33,6 +33,7 @@ export function createNavigator(deps) {
     const d = await api("/api/hierarchy?branch_uid=" + encodeURIComponent(branchSnapshot));
     if (state.branch !== branchSnapshot) return;
     const h = d.hierarchy;
+    state.hierarchyCache = h;
     const add = (type, id) => '<button class="secondary" data-add="' + type + '" data-parent="' + esc(id) + '">' + (window.NF_I18N?.t('navigator.addNode', {type: type}) || ('+ ' + type)) + '</button>';
     const unsavedMarker = (type, uid) => (state.targetType === type && state.targetUid === uid && state.editorDirty) ? '<span class="pill unsaved" title="Unsaved changes">●</span>' : '';
     const node = (type, title, actions, uid) => '<div class="item' + (state.targetType === type && state.targetUid === uid ? " active" : "") + '"><div class="topline"><b>' + esc(title) + '</b><span class="pill">' + type + '</span>' + unsavedMarker(type, uid) + '</div><div class="toolbar">' + actions + '</div></div>';
@@ -48,6 +49,7 @@ export function createNavigator(deps) {
       for (const s of h.scenes) out += node("scene", (window.NF_I18N?.t("navigator.sceneLabel") || "Scene") + " " + s.scene_number + " · " + s.title, '<button class="secondary" data-target="scene" data-id="' + esc(s.scene_uid) + '">' + (window.NF_I18N?.t("navigator.writeInScene") || "Write in scene") + '</button>', s.scene_uid);
     }
     $("hierarchy").innerHTML = out;
+    renderBreadcrumb();
     $$("[data-add]", $("hierarchy")).forEach(b => b.onclick = () => addHierarchy(b.dataset.add, b.dataset.parent));
     $$("[data-target]", $("hierarchy")).forEach(b => b.onclick = () => selectHierarchyTarget(b.dataset.target, b.dataset.id));
   }
@@ -108,7 +110,7 @@ export function createNavigator(deps) {
     const d = await api("/api/documents?branch_uid=" + encodeURIComponent(branchSnapshot));
     if (state.branch !== branchSnapshot) return;
     $("documents").innerHTML = d.documents.length
-      ? d.documents.map(x => '<div class="item ' + (state.documentUid === x.document_uid ? "active" : "") + '" data-doc="' + esc(x.document_uid) + '"><b>' + esc(x.title || (window.NF_I18N?.t("navigator.untitledDocument") || "Untitled document")) + '</b><p class="muted">' + esc(x.document_uid) + ' · ' + esc(x.status) + '</p></div>').join("")
+      ? d.documents.map(x => '<div class="item ' + (state.documentUid === x.document_uid ? "active" : "") + '" data-doc="' + esc(x.document_uid) + '"><b>' + esc(x.title || (window.NF_I18N?.t("navigator.untitledDocument") || "Untitled document")) + '</b><p class="muted">' + esc(x.status) + '</p></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t("navigator.noFreeformDocuments") || "No Freeform documents in this branch.") + '</div>';
     $$("[data-doc]", $("documents")).forEach(n => n.onclick = () => selectDocument(n.dataset.doc));
     if (state.documentUid && !d.documents.some(x => x.document_uid === state.documentUid)) { state.documentUid = null; state.targetUid = null; clearEditorSelection(); setEditorContent(""); }
@@ -175,7 +177,40 @@ export function createNavigator(deps) {
     const timeline = $("refreshTimeline");
     if (timeline) timeline.disabled = !structural;
     $("sceneExtras").classList.toggle("hidden", state.targetType !== "scene");
+    renderBreadcrumb();
   }
 
-  return { loadBranches, loadHierarchy, addHierarchy, selectHierarchyTarget, loadDocuments, selectDocument, renderTarget };
+  // Breadcrumb: Project → Branch → Target. Project title comes from the
+  // hierarchy cache populated by loadHierarchy(); document title is read
+  // from the documents list DOM.
+  function cachedProjectTitle() {
+    return (state.hierarchyCache?.project?.title || "").trim();
+  }
+
+  function renderBreadcrumb() {
+    const bc = $("breadcrumb");
+    if (!bc) return;
+    const t = (k, fb) => window.NF_I18N?.t(k) || fb;
+    const parts = [];
+    const project = cachedProjectTitle() || t("navigator.noProject", "No project yet");
+    parts.push(t("navigator.projectLabel", "Project") + ": " + project);
+    const branchText = (() => { const s = $("branchSelector"); const o = s?.selectedOptions?.[0]; return o ? o.textContent.split("·")[0].trim() : ""; })();
+    parts.push(t("navigator.branchLabel", "Branch") + ": " + (state.branch ? (branchText || state.branch) : t("navigator.noBranch", "No branch selected")));
+    let target = t("navigator.noTarget", "No target selected");
+    if (state.targetUid) {
+      if (state.targetType === "freeform") {
+        const el = $("documents")?.querySelector('[data-doc="' + CSS.escape(state.targetUid) + '"] b');
+        target = el ? el.textContent.trim() : state.targetUid;
+      } else {
+        const h = state.hierarchyCache || {};
+        const pool = state.targetType === "scene" ? [...(h.scenes || [])] : [...(h.chapters || [])];
+        const found = pool.find(x => (x.scene_uid || x.chapter_uid) === state.targetUid);
+        target = found ? (found.title || state.targetUid) : state.targetUid;
+      }
+    }
+    bc.textContent = parts.join("  ›  ") + (state.targetUid ? "  ›  " + target : "");
+    bc.title = bc.textContent;
+  }
+
+  return { loadBranches, loadHierarchy, addHierarchy, selectHierarchyTarget, loadDocuments, selectDocument, renderTarget, renderBreadcrumb };
 }

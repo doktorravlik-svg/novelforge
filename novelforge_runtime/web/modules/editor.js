@@ -12,9 +12,12 @@ export function createEditor(deps) {
   let draftActionInFlight = false;
 
   // Region-aware date caption; raw ISO stays in title for exact reference.
+  // Epoch/NaN timestamps are unusable data (backend 0/default), never display them.
   function draftDateMarkup(value) {
     const raw = String(value ?? "");
     if (!raw) return "";
+    const t = new Date(raw).getTime();
+    if (!Number.isFinite(t) || t <= 0) return "";
     const formatted = window.NF_I18N?.formatDate?.(value) || raw;
     return '<span title="' + esc(raw) + '">' + esc(formatted) + "</span>";
   }
@@ -122,7 +125,9 @@ export function createEditor(deps) {
     }
     $("drafts").innerHTML = drafts.length
       ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span>' + provenanceBadgeMarkup(x) + '</div><p class="muted"><span title="' + esc(x.draft_uid) + '">' + esc(window.NF_I18N?.t('editor.draftCard.candidateLabel', {version: x.version_no}) || ('Candidate v' + x.version_no)) + '</span> · ' + draftDateMarkup(x.created_at) + (x.parent_draft_uid ? ' · ' + esc(window.NF_I18N?.t('editor.draftCard.parentCandidate', {version: versionNoFor(x.parent_draft_uid)}) || ('parent: v' + versionNoFor(x.parent_draft_uid))) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
-      : '<div class="empty">' + (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.') + '</div>';
+      : '<div class="empty">' + (state.targetType === "freeform"
+        ? (window.NF_I18N?.t('editor.noCandidatesYetFreeform') || 'Draft is empty — start writing or generate the first version.')
+        : (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.')) + '</div>';
     $$("[data-action]", $("drafts")).forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id, b));
     syncCandidateActions();
   }
@@ -201,6 +206,8 @@ export function createEditor(deps) {
   function syncCompareControls() {
     const enough = drafts.length >= 2;
     ["compare", "compareA", "compareB"].forEach(id => { const el = $(id); if (el) el.disabled = !enough; });
+    const hint = $("compareHint");
+    if (hint) hint.textContent = enough ? "" : (window.NF_I18N?.t("editor.needTwoVersions", { count: drafts.length }) || ("Create a second version or edit to compare changes. Available: " + drafts.length + "."));
   }
 
   function compareCandidates() {
@@ -250,6 +257,7 @@ export function createEditor(deps) {
     $("compareB").onchange = compareCandidates;
     $("saveRevision").onclick = saveRevision;
     syncCandidateActions();
+    syncCompareControls();
   }
 
   function highlightSelectedDraft(uid) {
@@ -280,6 +288,7 @@ export function createEditor(deps) {
   }
 
   function clearSelection() { selected = null; syncCandidateActions(); }
+  function refreshCompareHint() { syncCompareControls(); }
   function resetForBranch() { drafts = []; selected = null; syncCompareControls(); syncCandidateActions(); }
   function getSelected() { return selected; }
 
@@ -476,5 +485,5 @@ export function createEditor(deps) {
     return apply;
   }
 
-  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected, openDraft, saveRevision, updateEditorWordCount, initEditorStyleCustomizer };
+  return { loadDrafts, draftAction, renderCandidateDiff, bind, clearSelection, resetForBranch, getSelected, openDraft, saveRevision, updateEditorWordCount, initEditorStyleCustomizer, refreshCompareHint };
 }

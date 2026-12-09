@@ -160,7 +160,7 @@ assert 'addEventListener("click", () => setInspectorTab(el.dataset.inspectorTab)
 assert "continuity.renderContinuityForm(continuity.collectContinuityForm())" in scripts[0], "Language switch must re-render continuity declarations from the live form, not stale saved metadata"
 assert "loadBranches(); // dynamic #branches" in scripts[0], "setLang must re-render the dynamic #branches label/placeholder (no mixed-language branch label after a switch)"
 assert "function syncCandidateActions()" in scripts[6] and scripts[6].count("syncCandidateActions()") >= 6, "Editor must gate extractCanon/saveRevision on selected Candidate + non-empty text on every selection/load path"
-assert '<button id="saveRevision" data-i18n="editor.saveRevision" disabled>' in html and '<button id="extractCanon" class="secondary" data-i18n="inspector.scene.canonReview.extractProposals" disabled>' in html, "Candidate actions must start disabled until a Candidate/text exists"
+assert '<button id="saveRevision" class="primary" data-i18n="editor.saveRevision" disabled>' in html and '<button id="extractCanon" class="secondary" data-i18n="inspector.scene.canonReview.extractProposals" disabled>' in html, "Candidate actions must start disabled until a Candidate/text exists"
 assert "Number(trimmed) === 0" in scripts[17], "Target count 0 must clear the target like a blank field, not error"
 assert "renderConnectionStatus" in scripts[18] and "renderWorkspaceStatus" in scripts[18] and "profilesRequestSeq" in scripts[18], "Status board must share one health fetch and ignore stale profile responses"
 assert 'id="editorTargetProgress"' in html and 'id="editorTargetHint"' in html and 'role="progressbar"' in html, "Editor toolbar must expose the target progress bar with its hint"

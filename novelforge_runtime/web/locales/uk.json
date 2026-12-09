@@ -125,7 +125,8 @@
     "emptyResponse": "порожня відповідь",
     "mentionIndexUnavailable": "Індекс згадок недоступний: ",
     "noProfileLoaded": "Профіль не завантажений; використовується стандартний Runtime.",
-    "profilesUnavailable": "Профілі недоступні: "
+    "profilesUnavailable": "Профілі недоступні: ",
+    "advancedParameters": "Параметри моделі (розширено)"
   },
   "navigator": {
     "branches": {
@@ -188,7 +189,12 @@
     "addNode": "+ {type}",
     "nodeCreated": "{type} створено",
     "targetSelected": "{type} обрано",
-    "unsaved": "Незбережено"
+    "unsaved": "Незбережено",
+    "projectLabel": "Проєкт",
+    "branchLabel": "Гілка",
+    "noProject": "Проєкт ще не створено",
+    "noBranch": "Гілку не вибрано",
+    "noTarget": "Ціль не вибрано"
   },
   "inspector": {
     "title": "Інспектор",
@@ -217,12 +223,14 @@
         "load": "Завантаження деталей",
         "fields": {
           "title": "Назва",
-          "pov": "POV персонаж (UID)",
-          "location": "Локація (UID сцени)",
+          "pov": "POV-персонаж",
+          "location": "Локація (сцена)",
           "storyTime": "Час історії (якір сцени / початок глави)",
           "targetWords": "Ціль за словами (порожньо = немає цілі)",
           "targetChars": "Ціль за символами (порожньо = немає цілі)",
-          "targetHint": "Порівнюється з поточним буфером редактора, а не з прийнятим рукописом."
+          "targetHint": "Порівнюється з поточним буфером редактора, а не з прийнятим рукописом.",
+          "povHint": "{name} · UID: {uid}",
+          "locationHint": "{name} · UID: {uid}"
         },
         "outline": {
           "label": "План / авторський намір для цієї цілі",
@@ -476,9 +484,10 @@
       "unknownTag": "[?]"
     },
     "unsaved": "Не збережено",
-    "needTwoVersions": "Для порівняння потрібно щонайменше 2 версії (кандидати). Доступно: {count}.",
+    "needTwoVersions": "Створіть другу версію або правку, щоб порівняти зміни. Доступно: {count}.",
     "diffUnavailable": "Модуль порівняння недоступний",
-    "unsavedChangesWarning": "У вас є незбережені зміни. Скасувати їх?"
+    "unsavedChangesWarning": "У вас є незбережені зміни. Скасувати їх?",
+    "noCandidatesYetFreeform": "Чернетка порожня — почніть писати або згенеруйте перший варіант."
   },
   "entity": {
     "popover": {

@@ -158,14 +158,14 @@ const workspace=createWorkspaceFeature({$,state:uiState,uiKey,readUIPreferences,
 let continuityDefinitions = {};
 const continuity=createContinuityFeature({$,$$,api,state:uiState,esc,status,i18n,getDefinitions:()=>continuityDefinitions,setDefinitions:(d)=>{continuityDefinitions=d;},withLock,withButtonBusy,findingCards,captureNavigationContext,isNavigationContextCurrent});
 continuityDefinitions = continuity.buildContinuityDefinitions();
-const details=createDetailsFeature({$,$$,api,state:uiState,esc,status,i18n,withLock,withButtonBusy,continuity,loadBranches:()=>loadBranches(),captureNavigationContext,isNavigationContextCurrent,findingCards});
+const details=createDetailsFeature({$,$$,api,state:uiState,esc,status,i18n,withLock,withButtonBusy,continuity,loadBranches:()=>loadBranches(),captureNavigationContext,isNavigationContextCurrent,findingCards,mentionItems:()=>mentions?.getItems?.()||[]});
 const {bind:detailsBind,loadDetails,saveWriting,clearTargetDetails}=details;
 const statusboard=createStatusBoardFeature({$,api,state:uiState,esc,status,saveUIPrefs:()=>workspace.saveUIPrefs()});
 const {getRuntimeProfileOverride}=statusboard;
 const palette=createPaletteFeature({$,$$,api,state:uiState,esc,setWritingView,setInspectorTab:workspace.setInspectorTab,selectHierarchyTarget:(t,u)=>selectHierarchyTarget(t,u),selectDocument:(u)=>selectDocument(u),loadDetails,loadDrafts,loadCanonProposals:()=>canon.loadCanonProposals(),loadTimeline:()=>details.loadTimeline(),loadChapterBoard:()=>details.loadChapterBoard(),editor,openDraft:editor.openDraft});
 const canon=createCanonFeature({$,$$,api,state:uiState,esc,status,i18n,editor,loadBranches:()=>loadBranches(),canonRecordMarkup});
 const navigator=createNavigator({api,$,$$,esc,status,state:uiState,selectBranch,saveUIPrefs:()=>workspace.saveUIPrefs(),clearTargetDetails,clearEditorSelection,updateEditorWordCount,cancelActiveRoleForNavigation,loadDrafts,loadDetails,loadCanonProposals:()=>canon.loadCanonProposals(),loadTimeline:()=>details.loadTimeline(),loadChapterBoard:()=>details.loadChapterBoard(),advanceNavigationContext,ask:message=>window.prompt(message),setEditorContent});
-const {loadBranches,loadHierarchy,addHierarchy,selectHierarchyTarget,loadDocuments,selectDocument,renderTarget}=navigator;
+const {loadBranches,loadHierarchy,addHierarchy,selectHierarchyTarget,loadDocuments,selectDocument,renderTarget,renderBreadcrumb}=navigator;
 details.bindBoardNavigation(selectHierarchyTarget);
 details.bindTargetProgressRefresh(updateEditorWordCount);
 const agents=createAgentFeature({api,$,$$,esc,status,state:uiState,captureNavigationContext,isNavigationContextCurrent,loadDrafts,loadDetails,loadCanonProposals:()=>canon.loadCanonProposals(),openDraft:editor.openDraft,showEditor:()=>setWritingView("editor"),getRuntimeProfileOverride});
@@ -201,6 +201,7 @@ async function setLang(lang) {
     continuity.renderContinuityForm(continuity.collectContinuityForm());
   }
   updateEditorWordCount();
+  editor.refreshCompareHint();
   renderTarget();
   loadBranches(); // dynamic #branches label/placeholder must follow the new language
   statusboard.health();
@@ -434,6 +435,7 @@ workspace.loadUIPrefs();
   });
 })();
 (async () => {
+  renderBreadcrumb();
   initEditor();
   await statusboard.health();
   await statusboard.loadRuntimeProfiles();

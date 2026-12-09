@@ -292,3 +292,23 @@ header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);col
 header #testProvider:hover{border-color:var(--accent)}
 #sceneDetailsFieldset{border:0;margin:0;padding:0;display:grid;gap:var(--stack-gap,12px);min-width:0}
 #sceneDetailsFieldset:disabled{opacity:.62}
+
+/* UX round 3: field borders, quieter secondary text, advanced disclosure,
+   breadcrumb, primary buttons. --line stays for decorative hairlines;
+   --field-line is the (stronger) border of form controls/cards. */
+:root{--field-line:#3d4a63}
+:root[data-theme="paper"]{--field-line:#9fb0c9;--muted:#4c5a73}
+:root[data-theme="sepia"]{--field-line:#9a7f5c;--muted:#5a4a38}
+input,select,textarea{border-color:var(--field-line)}
+.panel,.item,.draft,.scene-card,.timeline-item{border-color:var(--field-line)}
+button.primary{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg);font-weight:600}
+button.primary:hover:not(:disabled){border-color:var(--accent)}
+.advanced-details{border:1px solid var(--field-line);border-radius:8px;background:var(--panel2);padding:0 10px}
+.advanced-details>summary{cursor:pointer;padding:8px 2px;font-size:12px;font-weight:600;color:var(--muted);list-style:none}
+.advanced-details>summary::-webkit-details-marker{display:none}
+.advanced-details[open]{padding-bottom:10px}
+.advanced-details[open]>summary{border-bottom:1px solid var(--field-line);margin-bottom:8px}
+.breadcrumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;color:var(--muted);margin-top:2px}
+.breadcrumb .crumb-sep{opacity:.7}
+.uid-hint{font-size:11px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.uid-faint{font-size:11px;color:var(--muted);overflow-wrap:anywhere}

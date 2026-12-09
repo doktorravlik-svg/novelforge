@@ -125,7 +125,8 @@
     "emptyResponse": "пустой ответ",
     "mentionIndexUnavailable": "Индекс упоминаний недоступен: ",
     "noProfileLoaded": "Профиль не загружен; используется значение по умолчанию.",
-    "profilesUnavailable": "Профили недоступны: "
+    "profilesUnavailable": "Профили недоступны: ",
+    "advancedParameters": "Параметры модели (расширенно)"
   },
   "navigator": {
     "branches": {
@@ -188,7 +189,12 @@
     "addNode": "+ {type}",
     "nodeCreated": "{type} создан",
     "targetSelected": "{type} выбран",
-    "unsaved": "Не сохранено"
+    "unsaved": "Не сохранено",
+    "projectLabel": "Проект",
+    "branchLabel": "Ветка",
+    "noProject": "Проект ещё не создан",
+    "noBranch": "Ветка не выбрана",
+    "noTarget": "Цель не выбрана"
   },
   "inspector": {
     "title": "Инспектор",
@@ -217,12 +223,14 @@
         "load": "Загрузить детали",
         "fields": {
           "title": "Название",
-          "pov": "UID POV-персонажа",
-          "location": "UID локации (Сцена)",
+          "pov": "POV-персонаж",
+          "location": "Локация (сцена)",
           "storyTime": "Стори-тайм (якорь Сцены / начало Главы)",
           "targetWords": "Цель по словам (пусто = нет цели)",
           "targetChars": "Цель по символам (пусто = нет цели)",
-          "targetHint": "Сравнивается с текущим буфером редактора, а не с принятой рукописью."
+          "targetHint": "Сравнивается с текущим буфером редактора, а не с принятой рукописью.",
+          "povHint": "{name} · UID: {uid}",
+          "locationHint": "{name} · UID: {uid}"
         },
         "outline": {
           "label": "План / намерение автора для этой цели",
@@ -476,9 +484,10 @@
       "unknownTag": "[?]"
     },
     "unsaved": "Не сохранено",
-    "needTwoVersions": "Для сравнения нужно минимум две версии кандидата. Сейчас доступно: {count}.",
+    "needTwoVersions": "Создайте вторую версию или правку, чтобы сравнить изменения. Сейчас доступно: {count}.",
     "diffUnavailable": "Модуль сравнения недоступен",
-    "unsavedChangesWarning": "У вас есть несохранённые изменения. Отменить их?"
+    "unsavedChangesWarning": "У вас есть несохранённые изменения. Отменить их?",
+    "noCandidatesYetFreeform": "Черновик пуст — начните писать или сгенерируйте первый вариант."
   },
   "entity": {
     "popover": {

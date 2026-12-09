@@ -1,5 +1,6 @@
 // modules/details.js — Chapter/Scene metadata, notes, beats, continuity, audit, context preview.
-export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, withLock, withButtonBusy, continuity, loadBranches, captureNavigationContext, isNavigationContextCurrent, findingCards }) {
+export function createDetailsFeature(deps) {
+  const { $, $$, api, state, esc, status, i18n, withLock, withButtonBusy, continuity, loadBranches, captureNavigationContext, isNavigationContextCurrent, findingCards } = deps;
 
   function clearTargetDetails() {
     state.details = null;
@@ -20,6 +21,10 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
       $("metaTitle").value = o.title || "";
       $("metaPov").value = o.pov_uid || "";
       $("metaLocation").value = o.location_uid || "";
+      const povHint = $("metaPovHint"), locHint = $("metaLocationHint");
+      const resolveName = (uid, kind) => { if (!uid) return ""; const items = deps.mentionItems?.() || []; const f = items.find(x => x.id === uid && x.kind === kind); return f ? (f.label || uid) : uid; };
+      if (povHint) povHint.textContent = o.pov_uid ? ((window.NF_I18N?.t("inspector.scene.details.fields.povHint", { name: resolveName(o.pov_uid, "characters"), uid: o.pov_uid }) || (resolveName(o.pov_uid, "characters") + " · UID: " + o.pov_uid))) : "";
+      if (locHint) locHint.textContent = o.location_uid ? ((window.NF_I18N?.t("inspector.scene.details.fields.locationHint", { name: resolveName(o.location_uid, "locations"), uid: o.location_uid }) || (resolveName(o.location_uid, "locations") + " · UID: " + o.location_uid))) : "";
       $("metaTime").value = state.targetType === "scene" ? (o.story_time_anchor || "") : (o.story_time_start || "");
       $("outline").value = st.outline_text || "";
       const meta = (() => {
@@ -120,7 +125,7 @@ export function createDetailsFeature({ $, $$, api, state, esc, status, i18n, wit
       const d = await api("/api/writing/timeline?branch_uid=" + encodeURIComponent(context.branch) + "&chapter_uid=" + encodeURIComponent(chapterUid));
       if (!isNavigationContextCurrent(state, context)) return;
       const items = d.timeline.scenes || [];
-      el.innerHTML = items.length ? items.map(s => '<div class="item ' + (state.targetType === "scene" && state.targetUid === s.scene_uid ? "active" : "") + '"><div class="topline"><b>Scene ' + esc(s.scene_number) + " · " + esc(s.title) + '</b><span class="pill">' + esc(s.branch_status) + '</span></div><p class="muted">' + esc(s.scene_uid) + " · " + esc(s.story_time_anchor || "time not set") + '</p><p class="muted">' + esc(s.note_count) + " notes · " + esc(s.beat_count) + " Beats · " + esc(s.draft_count) + " Candidates" + (s.accepted_draft_uid ? " · accepted: " + esc(s.accepted_draft_uid) : "") + '</p><button class="secondary" data-timeline-scene="' + esc(s.scene_uid) + '">Open scene</button></div>').join("") : '<div class="empty">No scenes in this chapter yet.</div>';
+      el.innerHTML = items.length ? items.map(s => '<div class="item ' + (state.targetType === "scene" && state.targetUid === s.scene_uid ? "active" : "") + '"><div class="topline"><b>Scene ' + esc(s.scene_number) + " · " + esc(s.title) + '</b><span class="pill">' + esc(s.branch_status) + '</span></div><p class="muted">' + esc(s.story_time_anchor || "time not set") + '</p><p class="muted">' + esc(s.note_count) + " notes · " + esc(s.beat_count) + " Beats · " + esc(s.draft_count) + " Candidates" + (s.accepted_draft_uid ? " · accepted: " + esc(s.accepted_draft_uid) : "") + '</p><button class="secondary" data-timeline-scene="' + esc(s.scene_uid) + '">Open scene</button></div>').join("") : '<div class="empty">No scenes in this chapter yet.</div>';
       $$("[data-timeline-scene]").forEach(b => b.onclick = () => selectSceneFromBoard(b.dataset.timelineScene));
     } catch (e) { if (!context || isNavigationContextCurrent(state, context)) $("sceneTimeline").textContent = e.message; }
   }

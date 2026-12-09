@@ -125,7 +125,8 @@
     "emptyResponse": "empty response",
     "mentionIndexUnavailable": "Mention index unavailable: ",
     "noProfileLoaded": "No profile loaded; using the Runtime default.",
-    "profilesUnavailable": "Profiles unavailable: "
+    "profilesUnavailable": "Profiles unavailable: ",
+    "advancedParameters": "模型参数（高级）"
   },
   "navigator": {
     "branches": {
@@ -188,7 +189,12 @@
     "addNode": "+ {type}",
     "nodeCreated": "{type} created",
     "targetSelected": "{type} selected",
-    "unsaved": "Unsaved"
+    "unsaved": "Unsaved",
+    "projectLabel": "项目",
+    "branchLabel": "分支",
+    "noProject": "尚无项目",
+    "noBranch": "未选择分支",
+    "noTarget": "未选择目标"
   },
   "inspector": {
     "title": "Inspector",
@@ -217,12 +223,14 @@
         "load": "Load details",
         "fields": {
           "title": "Title",
-          "pov": "POV character UID",
-          "location": "Location UID (Scene)",
+          "pov": "POV 角色",
+          "location": "地点（场景）",
           "storyTime": "Story time (Scene anchor / Chapter start)",
           "targetWords": "Target words (blank = none)",
           "targetChars": "Target characters (blank = none)",
-          "targetHint": "Compared with the current editor buffer, not the accepted manuscript."
+          "targetHint": "Compared with the current editor buffer, not the accepted manuscript.",
+          "povHint": "{name} · UID: {uid}",
+          "locationHint": "{name} · UID: {uid}"
         },
         "outline": {
           "label": "Outline / author intent for this target",
@@ -476,9 +484,10 @@
       "unknownTag": "[?]"
     },
     "unsaved": "Unsaved",
-    "needTwoVersions": "At least 2 versions (Candidates) are needed for comparison. Available: {count}.",
+    "needTwoVersions": "创建第二个版本或编辑以比较更改。可用：{count}。",
     "diffUnavailable": "Diff module unavailable",
-    "unsavedChangesWarning": "You have unsaved changes. Discard them?"
+    "unsavedChangesWarning": "You have unsaved changes. Discard them?",
+    "noCandidatesYetFreeform": "草稿为空 —— 开始写作或生成第一个版本。"
   },
   "entity": {
     "popover": {

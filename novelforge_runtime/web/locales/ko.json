@@ -125,7 +125,8 @@
     "emptyResponse": "empty response",
     "mentionIndexUnavailable": "Mention index unavailable: ",
     "noProfileLoaded": "No profile loaded; using the Runtime default.",
-    "profilesUnavailable": "Profiles unavailable: "
+    "profilesUnavailable": "Profiles unavailable: ",
+    "advancedParameters": "모델 매개변수 (고급)"
   },
   "navigator": {
     "branches": {
@@ -188,7 +189,12 @@
     "addNode": "+ {type}",
     "nodeCreated": "{type} created",
     "targetSelected": "{type} selected",
-    "unsaved": "Unsaved"
+    "unsaved": "Unsaved",
+    "projectLabel": "프로젝트",
+    "branchLabel": "브랜치",
+    "noProject": "아직 프로젝트가 없습니다",
+    "noBranch": "선택된 브랜치가 없습니다",
+    "noTarget": "선택된 대상이 없습니다"
   },
   "inspector": {
     "title": "Inspector",
@@ -217,12 +223,14 @@
         "load": "Load details",
         "fields": {
           "title": "Title",
-          "pov": "POV character UID",
-          "location": "Location UID (Scene)",
+          "pov": "POV 캐릭터",
+          "location": "장소 (장면)",
           "storyTime": "Story time (Scene anchor / Chapter start)",
           "targetWords": "Target words (blank = none)",
           "targetChars": "Target characters (blank = none)",
-          "targetHint": "Compared with the current editor buffer, not the accepted manuscript."
+          "targetHint": "Compared with the current editor buffer, not the accepted manuscript.",
+          "povHint": "{name} · UID: {uid}",
+          "locationHint": "{name} · UID: {uid}"
         },
         "outline": {
           "label": "Outline / author intent for this target",
@@ -476,9 +484,10 @@
       "unknownTag": "[?]"
     },
     "unsaved": "Unsaved",
-    "needTwoVersions": "At least 2 versions (Candidates) are needed for comparison. Available: {count}.",
+    "needTwoVersions": "변경을 비교하려면 두 번째 버전이나 수정을 만드세요. 사용 가능: {count}.",
     "diffUnavailable": "Diff module unavailable",
-    "unsavedChangesWarning": "You have unsaved changes. Discard them?"
+    "unsavedChangesWarning": "You have unsaved changes. Discard them?",
+    "noCandidatesYetFreeform": "초안이 비어 있습니다 — 쓰기를 시작하거나 첫 버전을 생성하세요."
   },
   "entity": {
     "popover": {
