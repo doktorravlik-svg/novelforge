@@ -2,8 +2,8 @@
 
 > **Обновлено:** 2026-12-09 11:52 +02:00  
 > **Ветка:** `work/novelforge-output-contract-e1-e8`  
-> **HEAD:** `99765c5` — docs(plan): close Phase 0 baseline on 23cc5a7 (локальный HEAD синхронизирован с `origin/work/novelforge-output-contract-e1-e8`); срез Фазы 1 готовится к коммиту этим раундом.  
-> **Состояние дерева:** незакоммичены правки Фазы 1: `Plan.md`, `novelforge_runtime/web/locales/ru.json`, `uk.json`, `novelforge_runtime/web/modules/i18n.js`, `tests/test_ui_i18n.py`; остальной шум прежний (`data/runtime_diagnostics.jsonl`, `.kilo/`, `scripts/`, `обдумать.txt`, `проверить.txt`) — в коммит не входит.  
+> **HEAD:** `232caae` — feat(i18n): close Phase 1 - RU/UK proofread, plural fallback, stub (EN) marks, prompt-lang isolation test (локальный HEAD на 1 коммит впереди `origin/work/novelforge-output-contract-e1-e8`).  
+> **Состояние дерева:** чистый срез Фазы 1 закоммичен (`232caae`: `Plan.md`, `ru.json`, `uk.json`, `i18n.js`, `tests/test_ui_i18n.py`); остальной шум прежний (`data/runtime_diagnostics.jsonl`, `.kilo/`, `scripts/`, `обдумать.txt`, `проверить.txt`) — не коммитится.  
 > **Следующий шаг:** ручная браузерная проверка `#langSelect` и счётчика при `1.5` в RU/UK (единственный открытый чекбокс Фазы 1), затем Фаза 2 (CSS/контраст).  
 > **Источники сверки (2026-12-09):** `.kilo/plans/1796719398640-novelforge-ui-2-1-implementation-plan.md`, `обдумать.txt`, `проверить.txt`. Итог сверки — §2.1 и чекбоксы фаз 2, 3, 5, 6, 7, 8. Аудит ссылок §2/§2.1/фаз против кода — запись журнала 2026-12-09 10:37.  
 > **Исторический отчёт:** `REPORT_AUDIT_FIXES.md` — не переписывать, только дополнять новыми разделами при завершении аудитов.
