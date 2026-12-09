@@ -115,7 +115,7 @@ class NovelForgeVisualE2E(unittest.TestCase):
                 const s = getComputedStyle(el);
                 return {found:true, x:r.x, y:r.y, width:r.width, height:r.height,
                   right:r.right, bottom:r.bottom, display:s.display,
-                  overflowX:s.overflowX, flexWrap:s.flexWrap,
+                  overflowX:s.overflowX, flexWrap:s.flexWrap, maxHeight:s.maxHeight,
                   scrollWidth:el.scrollWidth, clientWidth:el.clientWidth};
               };
               const selectors = {
