@@ -139,6 +139,12 @@ class NovelForgeVisualE2E(unittest.TestCase):
               };
               const elements = Object.fromEntries(Object.entries(selectors)
                 .map(([k,v]) => [k, rect(v)]));
+              // Stress the same status slot that can contain Freeform target
+              // feedback; long text must wrap below/alongside actions, not
+              // collide with Save details / outline / target buttons.
+              const detailsStatus = document.querySelector('.scene-save-row > #detailsStatus');
+              if (detailsStatus) detailsStatus.textContent =
+                'Freeform target: 5,000 words · current draft is below target · saved locally';
               const doc = document.documentElement;
               return {viewport:{width:innerWidth,height:innerHeight},
                 document:{scrollWidth:doc.scrollWidth,clientWidth:doc.clientWidth,
@@ -147,7 +153,7 @@ class NovelForgeVisualE2E(unittest.TestCase):
                 autumnSelects: [...document.querySelectorAll('#writingViewEditor .an-toolbar .an-select')]
                   .map(el => { const r=el.getBoundingClientRect(); return {width:r.width,right:r.right}; }),
                 sceneActionItems: [...document.querySelectorAll(
-                  '.scene-save-row .field-grow button, .scene-save-row .field-grow .status, .scene-save-row .field-grow #detailsStatus'
+                  '.scene-save-row .field-grow button, .scene-save-row > #detailsStatus'
                 )].map(el => { const r=el.getBoundingClientRect(); return {
                   tag:el.tagName, text:(el.textContent||'').trim().slice(0,60),
                   x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height
@@ -249,6 +255,12 @@ class NovelForgeVisualE2E(unittest.TestCase):
 
             # Scene action controls and status text must not overlap after wrapping.
             actions = viewport["sceneActionItems"]
+            scene_row = els["sceneSaveRow"]
+            for action in actions:
+                self.assertGreaterEqual(action["x"], scene_row["x"] - 1,
+                                        f"Scene action/status begins outside its row at {w}px: {action}")
+                self.assertLessEqual(action["right"], scene_row["right"] + 2,
+                                     f"Scene action/status escapes its row at {w}px: {action}")
             for i, first in enumerate(actions):
                 for second in actions[i + 1:]:
                     overlap_x = min(first["right"], second["right"]) - max(first["x"], second["x"])
