@@ -4,6 +4,14 @@ export function createEditor(deps) {
   let drafts = [];
   let selected = null;
 
+  // Region-aware date caption; raw ISO stays in title for exact reference.
+  function draftDateMarkup(value) {
+    const raw = String(value ?? "");
+    if (!raw) return "";
+    const formatted = window.NF_I18N?.formatDate?.(value) || raw;
+    return '<span title="' + esc(raw) + '">' + esc(formatted) + "</span>";
+  }
+
   function provenanceBadgeLabel(sourceType) {
     switch (sourceType) {
       case "generation": return window.NF_I18N?.t("editor.provenance.ai") || "AI Candidate";
@@ -47,7 +55,7 @@ export function createEditor(deps) {
       compareCandidates();
     }
     $("drafts").innerHTML = drafts.length
-      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span><span class="pill provenance">' + esc(provenanceBadgeLabel(x.source_type)) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + esc(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
+      ? drafts.slice().reverse().map(x => '<div class="draft ' + (selected === x.draft_uid ? "selected" : "") + '" data-draft="' + esc(x.draft_uid) + '"><div class="topline"><b>Version ' + esc(x.version_no) + '</b><span class="pill">' + esc(x.status) + '</span><span class="pill provenance">' + esc(provenanceBadgeLabel(x.source_type)) + '</span></div><p class="muted">' + esc(x.draft_uid) + ' · ' + draftDateMarkup(x.created_at) + (x.parent_draft_uid ? ' · parent: ' + esc(x.parent_draft_uid) : ' · ' + (window.NF_I18N?.t('editor.draftCard.rootCandidate') || 'root Candidate')) + '</p><pre>' + esc(String(x.content || "").slice(0, 600)) + (String(x.content || "").length > 600 ? "\n…" : "") + '</pre><div class="toolbar"><button class="secondary" data-action="select" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.select") || "Edit / inspect") + '</button>' + (x.status === "candidate" ? '<button class="secondary" data-action="review" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.review") || "Review") + '</button>' : "") + (["candidate", "review"].includes(x.status) ? '<button class="secondary danger" data-action="reject" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.reject") || "Reject") + '</button><button data-action="accept" data-id="' + esc(x.draft_uid) + '">' + (window.NF_I18N?.t("editor.draftCard.actions.accept") || "Accept") + '</button>' : "") + '</div></div>').join("")
       : '<div class="empty">' + (window.NF_I18N?.t('editor.noCandidatesYet') || 'No Candidates yet. Write an instruction above and generate, or create a manual revision.') + '</div>';
     $$("[data-action]", $("drafts")).forEach(b => b.onclick = () => draftAction(b.dataset.action, b.dataset.id));
   }

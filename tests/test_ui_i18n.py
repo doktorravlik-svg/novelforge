@@ -80,6 +80,41 @@ class I18nTests(unittest.TestCase):
         self.assertTrue(got["ja"]["characterDisplay"])
 
     @unittest.skipUnless(shutil.which("node"), "node not available")
+    def test_format_date_uses_region_profile(self):
+        harness = (
+            'import { createI18n } from ' + json.dumps((WEB / "modules" / "i18n.js").as_uri()) + ';\n'
+            'import { readFileSync } from "node:fs";\n'
+            'globalThis.document = { documentElement: {} };\n'
+            'globalThis.localStorage = { setItem(){}, getItem(){ return null; } };\n'
+            'const base = ' + json.dumps(WEB.as_uri() + "/") + ';\n'
+            'globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(readFileSync(new URL("." + url, base), "utf-8")) });\n'
+            'const i18n = createI18n({ $: () => null, state: {} });\n'
+            'await i18n.loadRegions();\n'
+            'const stamp = "2024-03-05T12:00:00";\n'
+            'const out = {\n'
+            '  ru: i18n.formatDate(stamp, "ru"),\n'
+            '  enUS: i18n.formatDate(stamp, "en-US"),\n'
+            '  enAU: i18n.formatDate(stamp, "en-AU"),\n'
+            '  ja: i18n.formatDate(stamp, "ja"),\n'
+            '  empty: i18n.formatDate("", "ru"),\n'
+            '  missing: i18n.formatDate(null, "ru"),\n'
+            '  invalid: i18n.formatDate("not-a-date", "ru")\n'
+            '};\n'
+            'console.log(JSON.stringify(out));\n'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            hp = Path(td) / "h.mjs"; hp.write_text(harness, encoding="utf-8")
+            out = subprocess.run([shutil.which("node"), str(hp)], capture_output=True, text=True, check=True)
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertEqual(got["ru"], "05.03.2024")
+        self.assertEqual(got["enUS"], "03/05/2024")
+        self.assertEqual(got["enAU"], "05/03/2024")
+        self.assertEqual(got["ja"], "2024/03/05")
+        self.assertEqual(got["empty"], "")
+        self.assertEqual(got["missing"], "")
+        self.assertEqual(got["invalid"], "not-a-date")
+
+    @unittest.skipUnless(shutil.which("node"), "node not available")
     def test_pluralization_ru(self):
         harness = (
             'import { createI18n } from ' + json.dumps((WEB / "modules" / "i18n.js").as_uri()) + ';\n'

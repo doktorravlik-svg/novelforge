@@ -7,6 +7,20 @@ export function createAgentFeature(deps) {
     loadDrafts, loadDetails, loadCanonProposals, openDraft, showEditor, getRuntimeProfileOverride,
   } = deps;
 
+  // Region-aware date caption; raw ISO stays in title for exact reference.
+  function reportDateMarkup(value) {
+    const raw = String(value ?? "");
+    if (!raw) return "";
+    const formatted = window.NF_I18N?.formatDate?.(value) || raw;
+    return '<span title="' + esc(raw) + '">' + esc(formatted) + "</span>";
+  }
+
+  function reportDateText(value) {
+    const raw = String(value ?? "");
+    if (!raw) return "";
+    return window.NF_I18N?.formatDate?.(value) || raw;
+  }
+
   function agentReportActionsMarkup() {
     return '<div class="toolbar"><button class="secondary" id="copyAgentReport">' + (window.NF_I18N?.t("agents.copyReport") || "Copy report") + '</button><button class="secondary" id="exportAgentReport">' + (window.NF_I18N?.t("agents.exportMarkdown") || "Export Markdown") + '</button></div>';
   }
@@ -122,14 +136,14 @@ export function createAgentFeature(deps) {
       const d = await api("/api/agent-reports?branch_uid=" + encodeURIComponent(branchSnapshot));
       if (state.branch !== branchSnapshot || state.navigationEpoch !== navigationEpoch) return;
       const items = d.reports || [];
-      const option = r => '<option value="' + esc(r.report_uid) + '">' + esc(r.role_id) + ' · ' + esc(r.created_at) + ' · ' + esc(r.report_uid) + (r.stale ? " · stale" : "") + '</option>';
+      const option = r => '<option value="' + esc(r.report_uid) + '">' + esc(r.role_id) + ' · ' + esc(reportDateText(r.created_at)) + ' · ' + esc(r.report_uid) + (r.stale ? " · stale" : "") + '</option>';
       for (const id of ["agentReportCompareA", "agentReportCompareB"]) {
         const select = $(id), previous = select.value;
         select.innerHTML = '<option value="">' + (window.NF_I18N?.t("agents.selectReport") || "Select report…") + '</option>' + items.map(option).join("");
         if (items.some(r => r.report_uid === previous)) select.value = previous;
       }
       $("agentReportsHistory").innerHTML = items.length
-        ? items.map(r => '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? '<span class="bad">Stale</span>' : window.NF_I18N?.t("agents.current") || "Current") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + esc(r.created_at) + ' · ' + esc(r.report_uid) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · branch v' + esc(r.branch_state_version) + (r.stale_reasons?.length ? ' · ' + esc(r.stale_reasons.join(", ")) : "") + '</p><button class="secondary" data-open-agent-report="' + esc(r.report_uid) + '">' + (window.NF_I18N?.t("agents.openReport") || "Open report") + '</button></div>').join("")
+        ? items.map(r => '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? '<span class="bad">Stale</span>' : window.NF_I18N?.t("agents.current") || "Current") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + ' · ' + esc(r.report_uid) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · branch v' + esc(r.branch_state_version) + (r.stale_reasons?.length ? ' · ' + esc(r.stale_reasons.join(", ")) : "") + '</p><button class="secondary" data-open-agent-report="' + esc(r.report_uid) + '">' + (window.NF_I18N?.t("agents.openReport") || "Open report") + '</button></div>').join("")
         : '<div class="empty">' + (window.NF_I18N?.t("agents.noSavedReports") || "No saved Agent Reports in this branch.") + '</div>';
       $$("[data-open-agent-report]", $("agentReportsHistory")).forEach(b => b.onclick = () => openAgentReport(b.dataset.openAgentReport));
     } catch (e) {
@@ -146,7 +160,7 @@ export function createAgentFeature(deps) {
       const r = d.report;
       state.currentAgentRequestUid = null;
       $("saveAgentReport").hidden = true;
-      $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? window.NF_I18N?.t("agents.staleSource") || "Stale source" : window.NF_I18N?.t("agents.savedReport") || "Saved report") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + esc(r.created_at) + '</p><p class="muted">Source Candidate: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.none") || "None") + ' · branch version: ' + esc(r.branch_state_version) + '</p><p class="muted">Stale reasons: ' + esc((r.stale_reasons || []).join(", ") || "none") + '</p><details><summary>Original instruction</summary><pre>' + esc(r.prompt_text) + '</pre></details>' + agentReportBodyMarkup(r.report_text) + '<p class="muted">Report hash: ' + esc(r.report_hash) + '</p>' + agentReportActionsMarkup() + '</div>';
+      $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? window.NF_I18N?.t("agents.staleSource") || "Stale source" : window.NF_I18N?.t("agents.savedReport") || "Saved report") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + '</p><p class="muted">Source Candidate: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.none") || "None") + ' · branch version: ' + esc(r.branch_state_version) + '</p><p class="muted">Stale reasons: ' + esc((r.stale_reasons || []).join(", ") || "none") + '</p><details><summary>Original instruction</summary><pre>' + esc(r.prompt_text) + '</pre></details>' + agentReportBodyMarkup(r.report_text) + '<p class="muted">Report hash: ' + esc(r.report_hash) + '</p>' + agentReportActionsMarkup() + '</div>';
       bindAgentReportPreview(r.report_text);
       bindAgentReportActions(r);
     } catch (e) {
@@ -167,7 +181,7 @@ export function createAgentFeature(deps) {
         api("/api/agent-reports/" + encodeURIComponent(b) + "?branch_uid=" + encodeURIComponent(branchSnapshot)),
       ]);
       if (state.branch !== branchSnapshot || state.navigationEpoch !== navigationEpoch) return;
-      const render = r => '<div class="item"><b>' + esc(r.role_id) + '</b><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + esc(r.created_at) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.none") || "None") + ' · branch v' + esc(r.branch_state_version) + ' · ' + (r.stale ? "Stale: " + esc((r.stale_reasons || []).join(", ")) : window.NF_I18N?.t("agents.current") || "Current") + '</p><pre>' + esc(r.report_text) + '</pre></div>';
+      const render = r => '<div class="item"><b>' + esc(r.role_id) + '</b><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.none") || "None") + ' · branch v' + esc(r.branch_state_version) + ' · ' + (r.stale ? "Stale: " + esc((r.stale_reasons || []).join(", ")) : window.NF_I18N?.t("agents.current") || "Current") + '</p><pre>' + esc(r.report_text) + '</pre></div>';
       $("agentReportComparison").innerHTML = '<div class="split">' + render(left.report) + render(right.report) + '</div><p class="muted">' + (window.NF_I18N?.t("agents.readOnlyComparison") || "Read-only comparison · no model call · no project state changes") + '</p>';
     } catch (e) {
       if (state.branch === branchSnapshot) $("agentReportComparison").textContent = e.message;

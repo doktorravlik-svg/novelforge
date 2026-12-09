@@ -48,6 +48,30 @@ export function createI18n(deps) {
     }
   }
 
+  // Format a date/timestamp per the region profile's dateFormat template
+  // (e.g. "DD.MM.YYYY", "MM/DD/YYYY", "YYYY/MM/DD"). Accepts ISO strings,
+  // epoch numbers and Date objects. Empty input yields ""; unparseable input
+  // is returned unchanged so raw identifiers/timestamps never look broken.
+  function formatDate(value, code) {
+    if (value === null || value === undefined || value === "") return "";
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    const profile = getRegionProfile(code);
+    const template = profile.dateFormat;
+    if (!template) {
+      try {
+        return date.toLocaleDateString(profile.numberFormat || code || currentLang);
+      } catch (e) {
+        return date.toLocaleDateString(code || currentLang);
+      }
+    }
+    const pad = n => String(n).padStart(2, "0");
+    return template
+      .replace(/YYYY/g, String(date.getFullYear()))
+      .replace(/MM/g, pad(date.getMonth() + 1))
+      .replace(/DD/g, pad(date.getDate()));
+  }
+
   async function loadLocale(lang) {
     if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(lang)) return null;
     if (locales.has(lang)) return locales.get(lang);
@@ -243,5 +267,5 @@ export function createI18n(deps) {
     applyStatic();
   }
 
-  return { init, t, setLang, getLang, loadLocale, loadRegions, getRegionProfile, formatNumber, refresh, applyStatic, getAvailableCodes };
+  return { init, t, setLang, getLang, loadLocale, loadRegions, getRegionProfile, formatNumber, formatDate, refresh, applyStatic, getAvailableCodes };
 }
