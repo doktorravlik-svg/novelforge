@@ -94,7 +94,7 @@ Useful optional flags:
 - `--interactive-manual` — run and record the 31-case guided manual validation matrix. Each case is stored as `not_run`, `passed`, `failed` or `skipped`; a manual failure makes the overall result fail.
 - `--output-dir <folder>` — choose where reports are written.
 
-No dependencies are installed by the runner. The DOM-based Markdown security test runs locally only if `jsdom` is already available; CI installs it into a temporary runner directory. This is reported as **SKIPPED**, not silently treated as passed.
+No dependencies are installed by the runner. The Markdown security gate is two-layer and dev/test-only: `tests/test_markdown_html_safe.py` (fast `nh3` layer; auto-extracts the DOMPurify allowlist from `modules/markdown.js`) plus `tests/test_markdown_preview_e2e.py` (Playwright/Chromium real-browser layer under the production CSP via the loopback server). Both are in the `full` suite and report **SKIPPED** (not silently passed) when `nh3`/Chromium is unavailable. CI installs `nh3`+Playwright and Chromium explicitly. The legacy jsdom test (`tests/test_markdown_preview_security.cjs`) remains a CI-only extra, never a local gate.
 
 ## Before testing on Windows
 
@@ -239,6 +239,6 @@ The runner does not include the story DB, provider configuration, API keys, prom
 - **PASSED** — all executed automated checks passed.
 - **PASSED WITH WARNINGS** — no hard failures, but some optional checks were skipped or the UI/provider was unavailable.
 - **FAILED** — at least one automated check failed or timed out. Open the matching `step_*.log` and correlate the request UID with the sanitized JSONL events.
-- **SKIPPED** — a check could not run in this environment (for example jsdom is not installed locally, or the UI server was not started). A skipped check is not a pass.
+- **SKIPPED** — a check could not run in this environment (for example `nh3`/Playwright Chromium is not installed locally, or the UI server was not started). A skipped check is not a pass.
 
 Do not treat the runner's overall PASS as a substitute for the manual checklist sections C–F.

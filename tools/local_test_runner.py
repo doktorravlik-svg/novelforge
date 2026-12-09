@@ -484,6 +484,8 @@ def main() -> int:
             python_step("Analytics", "tests/test_analytics.py"),
             python_step("MCP stdio adapter", "tests/test_mcp_server.py"),
             python_step("Complete regression suite", "test_novelforge_complete.py", timeout=900),
+            python_step("Markdown HTML safety (nh3, dev-only)", "tests/test_markdown_html_safe.py"),
+            python_step("Markdown preview E2E (Playwright, dev-only)", "tests/test_markdown_preview_e2e.py"),
             python_step("Compatibility checker", "compat_check.py"),
             python_step("Contract smoke check", "contract_smoke_check.py"),
         ])
@@ -504,14 +506,13 @@ def main() -> int:
         report["checks"].append(run_step(name, command, out_dir, timeout=timeout, env=env))
 
     markdown_test = ROOT / "tests" / "test_markdown_preview_security.cjs"
+    markdown_checks = []
     if markdown_test.is_file() and node:
         probe = subprocess.run([node, "-e", "require.resolve('jsdom')"], cwd=ROOT, capture_output=True)
         if probe.returncode == 0:
-            report["checks"].append(run_step("Markdown DOM/XSS security tests",
+            markdown_checks.append(run_step("Markdown DOM/XSS security tests (jsdom, legacy)",
                                              [node, str(markdown_test)], out_dir, timeout=120))
-        else:
-            report["checks"].append({"name": "Markdown DOM/XSS security tests", "status": "skipped",
-                                     "reason": "jsdom is installed only in CI; no local dependency installation is performed"})
+    report["checks"].extend(markdown_checks)
     if not args.skip_ui_server_check:
         report["checks"].append({"name": "Running local UI health endpoint", **check_local_ui_server()})
     if args.live_generation:

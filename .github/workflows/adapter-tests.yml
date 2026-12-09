@@ -42,10 +42,18 @@ jobs:
         run: PYTHONPATH=. python tests/test_runtime_profiles.py
       - name: Install isolated Markdown DOM test dependency
         run: npm install --prefix "$RUNNER_TEMP/novelforge-markdown-test" --no-save --ignore-scripts --no-audit --no-fund jsdom@29.1.1
-      - name: Test Markdown preview DOM sanitizer
+      - name: Test Markdown preview DOM sanitizer (jsdom, legacy extra)
         env:
           NODE_PATH: ${{ runner.temp }}/novelforge-markdown-test/node_modules
         run: node tests/test_markdown_preview_security.cjs
+      - name: Install Markdown gate dependencies (nh3 + Playwright)
+        run: python -m pip install "nh3>=0.3.8" "playwright>=1.50.0"
+      - name: Install Markdown E2E Chromium
+        run: python -m playwright install chromium --only-shell
+      - name: Test Markdown HTML safety (nh3, fast layer)
+        run: PYTHONPATH=. python tests/test_markdown_html_safe.py
+      - name: Test Markdown preview E2E (Playwright, real browser)
+        run: PYTHONPATH=. python tests/test_markdown_preview_e2e.py
       - name: Test local test runner and diagnostics export
         run: PYTHONPATH=. python tests/test_local_test_runner.py
       - name: Test standalone Authoring UI JavaScript syntax
