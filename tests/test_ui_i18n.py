@@ -181,6 +181,9 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(got["epochMilliseconds"], "12/09/2025")
         self.assertEqual(got["epochString"], "12/09/2025")
         self.assertEqual(got["zeroEpoch"], "")
+        self.assertEqual(got["epochMilliseconds"], "12/09/2025")
+        self.assertEqual(got["epochString"], "12/09/2025")
+        self.assertEqual(got["zeroEpoch"], "")
 
     @unittest.skipUnless(shutil.which("node"), "node not available")
     def test_cjk_stub_locales_load_and_count_characters(self):
