@@ -195,7 +195,10 @@ for locale_code, native_label in (("ja", "日本語"), ("ko", "한국어"), ("zh
     locale_text = (ROOT / "novelforge_runtime" / "web" / "locales" / (locale_code + ".json")).read_text(encoding="utf-8")
     assert '"label": "' + native_label + '"' in locale_text, "Locale discovery must label CJK stubs by their native name, not English: " + locale_code
 assert 'id="refreshBoard" aria-label="Refresh"' in html and 'data-i18n-attr="aria-label" disabled' in html, "Board/timeline/details refresh must start disabled until a structural target is selected"
-assert '</section></div><section id="writingViewDiff"' in html and '</section><div id="inspectorResize"' in html, "Diff and Timeline panels must be siblings of #writingViewEditor, not children hidden inside it"
+assert '</section></div><section id="writingViewDiff"' in html and '</section></section><div id="inspectorResize"' in html, "Diff and Timeline panels must be siblings of #writingViewEditor (and inside #writingPane), not children hidden inside it; #writingPane must close before #inspectorResize"
+assert 'aria-controls="writingViewEditor"' in html and 'aria-controls="writingViewDiff"' in html and 'aria-controls="writingViewTimeline"' in html, "Writing view tabs must point at their panels via aria-controls"
+assert html.count('role="tabpanel"') >= 3 and 'id="writingViewEditor" role="tabpanel" aria-labelledby="viewEditor"' in html and 'role="tabpanel" aria-labelledby="viewDiff"' in html and 'role="tabpanel" aria-labelledby="viewTimeline"' in html, "Every writing view tab needs a matching tabpanel labelled by the tab"
+assert '"Segoe UI"' in css, "Font families with spaces must be quoted in the font shorthand"
 
 assert 'id="metaTargetWords"' in html and 'id="metaTargetChars"' in html and 'id="saveTargetCount"' in html, "Details form must expose target word/char inputs and their save button"
 assert "target_word_count" in scripts[17] and "target_char_count" in scripts[17] and "parseTargetCount" in scripts[17], "Details module must serialize targets into the existing metadata keys"
