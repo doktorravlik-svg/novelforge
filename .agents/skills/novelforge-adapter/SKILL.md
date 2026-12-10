@@ -8,10 +8,13 @@ compatibility: Python 3.10+ (tested on 3.14), SQLite3 with WAL & FTS5, zero exte
 
 Apply these rules when modifying `novelforge_adapter/`, `novelforge_runtime/`, `novelforge_adapter.sql`, or migrations.
 
-## 1. Storage & Transaction Invariants
-- **SQLite Pragmas:** Always enforce `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
-- **Optimistic Locking:** Every state mutation MUST require `expected_version`, verify `state_version` inside `BEGIN IMMEDIATE`, and fail closed with `VersionConflict` on mismatch.
-- **WAL Recovery:** Preserve 4-step WAL transitions (`prepared → applied → verified → committed`) with content hash verification so startup recovery remains idempotent.
+## 1. Storage, Locking & Transaction Invariants
+- **SQLite Pragmas & Connection Scope:** Enforce `PRAGMA journal_mode=WAL` on the database, and apply connection-local `PRAGMA foreign_keys=ON` and `PRAGMA busy_timeout=5000` on every new connection. Store the database on a local durable filesystem (avoid network/NFS mounts) and keep write transactions short without blocking network, LLM, or heavy compute I/O inside an open write transaction.
+- **Optimistic Locking & Contention Handling:** Every state mutation MUST require `expected_version`, begin with `BEGIN IMMEDIATE` to acquire write intent upfront, verify `state_version` inside the transaction, and fail closed with `VersionConflict` on mismatch. Retry only transient `SQLITE_BUSY` errors with a bounded attempt count and short backoff while preserving idempotency.
+- **WAL Recovery, Migrations & Safe Backups:**
+  - Preserve 4-step WAL transitions (`prepared → applied → verified → committed`) with content hash verification so startup recovery remains idempotent.
+  - Apply schema migrations atomically and idempotently with version tracking (`PRAGMA user_version` / migration ledger), halting on error and running `PRAGMA foreign_key_check` after schema or data migrations.
+  - Because WAL state spans `.db` plus `-wal`/`-shm` files, never back up by copying the `.db` file alone—use SQLite Backup API or `VACUUM INTO` and verify backups with `PRAGMA integrity_check`.
 
 ## 2. Immutability, Provenance & Branch Isolation
 - **Append-Only History:** Never `UPDATE` or `DELETE` rows in `writing_scene_drafts`, `writing_chapter_drafts`, `writing_freeform_drafts`, `writing_audit`, or `agent_reports`. New edits create child versions linked via `parent_draft_uid`.
@@ -19,14 +22,14 @@ Apply these rules when modifying `novelforge_adapter/`, `novelforge_runtime/`, `
 - **Branch Scoping:** Every query and lifecycle action (`on_swipe`, `on_delete`, `on_edit`) MUST filter strictly by `branch_uid`. Fork snapshots (format 3) remap UIDs while isolating parent/child histories.
 
 ## 3. Search, Analytics & Three-Axis ACL
-- **Three-Axis ACL (`KnowledgeAccessController`):** Enforce `can_inject`, `can_act_on`, and `can_narrate` everywhere. Secrets without `known_by` fail closed.
-- **FTS5 Over-Fetch:** When querying `fts_narrative`, always over-fetch (`limit * 4`) BEFORE applying ACL filters so hidden secrets never crowd out visible results.
+- **Three-Axis ACL (`KnowledgeAccessController`):** Enforce `can_inject`, `can_act_on`, and `can_narrate` everywhere—including search, context assembly, analytics views, and branch exports. Secrets without `known_by` fail closed.
+- **FTS5 Query Escaping & Over-Fetch:** When querying `fts_narrative`, quote/sanitize untrusted query terms so FTS5 operators or syntax characters do not trigger query errors, and always over-fetch (`limit * 4`) BEFORE applying ACL filters so hidden secrets never crowd out ranked results (handling pages with fewer than `limit` items cleanly when ACL filters out matches).
 - **Zero-Dependency Morphology:** Keep `morphology.py` dependency-free (Unicode NFC/casefold, orthographic variants `ё↔е`/`ґ↔г`, multi-script stemmer, Capitalization Guard).
 
 ## 4. Verification Before Done
-Run and verify exit code `0`:
+Run from the repository root and verify exit code `0` (note: versioned test filenames such as `test_adapter_019_*` and `test_adapter_0110_*` reflect historical adapter milestone numbering rather than a mismatch with `0.1.16.0-rc1`). In Windows PowerShell, set `$env:PYTHONPATH = "."` first (or run `$env:PYTHONPATH="."; python <script.py>`); in Windows `cmd.exe`, use `set PYTHONPATH=. && python <script.py>`; in Git Bash / WSL / POSIX shells, prefix commands with `PYTHONPATH=.`:
 1. `python test_novelforge_complete.py` (63/63)
 2. `python tests/test_adapter_019_writing_drafts.py`
 3. `python tests/test_adapter_0110_writing_context.py`
 4. `python -m unittest discover -s tests -p "test_*.py"`
-5. `python compat_check.py`
+5. `python compat_check.py`[cite: 5]
