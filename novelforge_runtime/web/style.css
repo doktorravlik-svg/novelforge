@@ -187,6 +187,7 @@ body.typing .workspace-status:hover .status-divider,body.typing .workspace-statu
 .target-progress-fill{display:block;height:100%;width:var(--target-progress,0%);background:var(--accent);transition:width 160ms ease}
 .target-progress[aria-valuenow="100"] .target-progress-fill{background:var(--good)}
 #editorWordCount,#editorTargetHint,.pill,.check-status,.diff-old,.diff-new,.timeline-meta,input[type="number"]{font-variant-numeric:tabular-nums}
+#editorWordCount{display:block;min-width:0}
 button{min-height:28px}
 .tab,.inspector-tabs button,.writing-view-tabs button{min-height:28px}
 .inspector-tabs button{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
@@ -255,6 +256,8 @@ main{padding:1.25rem}
 /* Compact controls + inspector tab wrapping (2026-12-09 follow-up). */
 .icon-btn{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1}
 .nav-pane .panel>h2,.nav-pane .topline h2{font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-pane .topline{min-width:0}
+.nav-pane .topline h2{min-width:0}
 .inspector-tabs button{overflow-wrap:break-word;hyphens:auto;word-break:keep-all;display:flex;align-items:center;justify-content:center;text-align:center}
 @container (max-width:340px){.inspector-tabs button{padding:.375rem .25rem}}
 /* AutumnNote mounts .an-container as the next sibling of #editor (not inside
@@ -267,7 +270,7 @@ main{padding:1.25rem}
    nowrap/44px scroller that lived here was dead weight once it landed. */
 #editor + .an-container .an-toolbar{background:var(--ed-bar,var(--panel2))}
 #editor + .an-container .an-toolbar button,#editor + .an-container .an-toolbar .an-btn{flex:0 0 auto}
-#editor + .an-container .an-toolbar svg{color:var(--text);fill:currentColor;stroke:currentColor}
+#editor + .an-container .an-toolbar svg{color:var(--text)}
 
 /* AutumnNote toolbar buttons – force theme‑aware colors for Sepia / Paper / Obsidian (Phase 2) */
 #editor + .an-container .an-toolbar button,
@@ -434,7 +437,7 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
   flex:0 1 auto;flex-wrap:wrap;min-width:0;max-width:100%
 }
 #editor + .an-container .an-toolbar .an-select{
-  flex:0 1 auto;min-width:64px;max-width:min(11em,32vw)
+  flex:none
 }
 .revision-row{flex-wrap:wrap;align-items:end}
 .revision-row>.grow{flex:1 1 15rem;min-width:min(100%,12rem)}

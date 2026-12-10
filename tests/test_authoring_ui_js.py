@@ -263,7 +263,20 @@ assert 'class="toolbar scene-save-row"' in html and ".scene-save-row{display:gri
 assert ".scene-save-row .field-grow{" in css and "display:flex;flex-wrap:wrap" in css and ".scene-save-row #detailsStatus,.scene-save-row .status{" in css, "Scene save actions must wrap and keep long target feedback in its own row"
 assert ".revision-row{flex-wrap:wrap" in css and ".revision-row .parent-as-helper" in css and "overflow-wrap:anywhere" in css, "Revision parent label must wrap in narrow central panes"
 assert "#editor + .an-container .an-toolbar{" in css and "max-height:none" in css and "flex-wrap:wrap" in css, "AutumnNote toolbar must override the more-specific legacy 44px nowrap rule"
-assert ".writing-pane{min-width:0;overflow-x:clip}" in css and "#langSelect{flex:0 1 8.5rem}" in css and "min-width:64px" in css, "Writing toolbar language and AutumnNote selectors must fit their columns without horizontal overflow"
+assert ".writing-pane{min-width:0;overflow-x:clip}" in css and "#langSelect{flex:0 1 8.5rem}" in css, "Writing pane must clip horizontal overflow and the language select must fit its shrinkable flex slot"
+# 2026-12-10 toolbar/Navigator/subtitle regression fixes: vendor SVG icons are
+# outline drawings (fill="none" presentation attribute) — a forced
+# fill:currentColor in our stylesheet painted them as solid blobs; the
+# viewport-relative 32vw cap shrank only the Font select (the one select
+# without a narrow/style class) while Size/Line kept their widths; the
+# Navigator topline heading had no min-width:0 so flex could not shrink it
+# below content at <=1180px; the word counter is an inline span inside a
+# min-width:0 flex child of a nowrap toolbar, so its long localized text was
+# clipped by overflow-x:clip instead of wrapping.
+assert "fill:currentColor" not in css and "#editor + .an-container .an-toolbar svg{color:var(--text)}" in css, "AutumnNote outline SVG icons must keep their fill=\"none\" presentation attribute (no forced fill)"
+assert "min-width:64px" not in css and "max-width:min(11em,32vw)" not in css, "The viewport-relative AutumnNote select cap must stay removed so Font matches Size/Line widths"
+assert ".nav-pane .topline{min-width:0}" in css and ".nav-pane .topline h2{min-width:0}" in css, "Navigator section headings must shrink with ellipsis inside the 220px column instead of stretching the panel"
+assert "#editorWordCount{display:block;min-width:0}" in css, "The editor word counter must wrap inside the writing toolbar instead of being clipped"
 assert 'id="editReason" placeholder="manual author revision" data-i18n="editor.revisionReasonPlaceholder"' in html, "Revision reason placeholder must be localized (manual author revision) via data-i18n"
 # Block 3 (continued): saving must reset the field, not write a literal English reason back.
 assert '$("editReason").value = "";' in scripts[6], "After save the reason field must reset to empty so the localized placeholder shows"
