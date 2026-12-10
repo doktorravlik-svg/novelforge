@@ -132,7 +132,7 @@ export function createEditor(deps) {
     $("compareB").innerHTML = drafts.map(x => '<option value="' + esc(x.draft_uid) + '">v' + esc(x.version_no) + ' · ' + esc(x.status) + ' · ' + esc(provenanceBadgeLabel(x)) + '</option>').join("");
     syncCompareControls();
     if (drafts.length < 2) {
-      $("diffOutput").innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", {count: drafts.length}) || ("At least 2 versions (Candidates) are needed for comparison. Available: " + drafts.length + ".")) + '</div>';
+      // <2 empty state already rendered by syncCompareControls() above.
     } else {
       if (prevA && drafts.some(x => x.draft_uid === prevA)) $("compareA").value = prevA;
       else if (drafts.length >= 2) $("compareA").value = drafts[0].draft_uid;
@@ -228,8 +228,15 @@ export function createEditor(deps) {
   function syncCompareControls() {
     const enough = drafts.length >= 2;
     ["compare", "compareA", "compareB"].forEach(id => { const el = $(id); if (el) el.disabled = !enough; });
+    // Single owner of the <2-versions empty state: #diffOutput .empty.
+    // #compareHint stays empty (kept only as a stable hook) so the same
+    // message never renders twice above the dashed frame.
     const hint = $("compareHint");
-    if (hint) hint.textContent = enough ? "" : (window.NF_I18N?.t("editor.needTwoVersions", { count: drafts.length }) || ("Create a second version or edit to compare changes. Available: " + drafts.length + "."));
+    if (hint) hint.textContent = "";
+    if (!enough) {
+      const out = $("diffOutput");
+      if (out) out.innerHTML = '<div class="empty">' + (window.NF_I18N?.t("editor.needTwoVersions", { count: drafts.length }) || ("Create a second version or edit to compare changes. Available: " + drafts.length + ".")) + '</div>';
+    }
   }
 
   function compareCandidates() {
@@ -237,7 +244,7 @@ export function createEditor(deps) {
     const b = drafts.find(x => x.draft_uid === $("compareB").value);
     const empty = (text) => { $("diffOutput").innerHTML = '<div class="empty">' + esc(text) + '</div>'; };
     if (drafts.length < 2) {
-      empty(window.NF_I18N?.t("editor.needTwoVersionsInitial") || "Select two versions to compare.");
+      empty(window.NF_I18N?.t("editor.needTwoVersions", { count: drafts.length }) || ("Create a second version or edit to compare changes. Available: " + drafts.length + "."));
       return;
     }
     if (!a || !b) {

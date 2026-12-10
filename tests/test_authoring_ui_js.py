@@ -225,7 +225,7 @@ assert "--muted:#55637a" in css and "--muted:#625444" in css, "Paper and Sepia m
 assert "--panel:#fff;" not in css and "--panel:#fdfcf9" in css, "Paper panel must not be pure #FFFFFF (Phase 2 visual pass)"
 assert "--bg:#111318" in css, "Obsidian background must stay off pure black (Phase 2 visual pass)"
 assert "@media (prefers-contrast: more)" in css and "body.typing .workspace-status .status-divider,body.typing .workspace-status:hover .status-divider,body.typing .workspace-status:focus-within .status-divider{opacity:1}" in css, "prefers-contrast: more must outrank the typing fade (specificity fix)"
-assert "#inspectorPane{container-type:inline-size}" in css and "@container (max-width:340px)" in css, "Inspector tabs must compact by pane width via container queries (Phase 2)"
+assert "#inspectorPane{container-type:inline-size}" in css and "@container (max-width:460px)" in css and "@container (max-width:340px)" in css, "Inspector tabs must compact by pane width via container queries (Phase 2); the 2-up breakpoint sits at 460px so five tabs stay in one row at the default 310-346px Inspector width"
 assert "button:disabled{opacity:.62;cursor:not-allowed}" in css, "Disabled buttons must stay legible at opacity .62"
 assert "overflow-wrap:break-word" in css and "hyphens:auto" in css and "word-break:keep-all" in css, "Inspector tab labels must hyphenate instead of splitting words arbitrarily"
 assert ".icon-btn{width:28px" in css and ".nav-pane .topline h2{font-size:.875rem" in css, "Navigator refresh controls must be compact 28px icons and section titles must fit one line"
@@ -254,7 +254,21 @@ assert ".doc-card .doc-copy{" in css and ".doc-card .doc-status{" in css, "Docum
 assert "function syncEditParentLabel()" in scripts[6] and "function revisionReason()" in scripts[6] and 'id="editParentLabel"' in html and "editor.parentAsHelper" in scripts[6] and "editor.newRoot" in scripts[6], "Revision row must show the parent Candidate (or new root) as a quiet helper label"
 assert "editor.revisionReasonPlaceholder" in scripts[6] and 'id="editReason"' in html and 'data-i18n-attr="placeholder"' in html.split('id="editReason"', 1)[1].split(">", 1)[0], "Empty revision reason must fall back to the localized placeholder text instead of a literal English string"
 assert '<pre class="preview-clamped">' in scripts[6] and ".draft pre.preview-clamped{" in css, "Candidate previews must clamp to four lines instead of growing the list"
-assert "editor.diffIdentical" in scripts[6] and scripts[6].count("editor.diffIdentical") >= 2 and "editor.needTwoVersionsInitial" in scripts[6] and 'id="diffOutput"' in html and "editor.needTwoVersionsInitial" in html, "Diff must show explicit identical/<2-version states instead of a blank panel"
+assert "editor.diffIdentical" in scripts[6] and scripts[6].count("editor.diffIdentical") >= 2 and "editor.needTwoVersions" in scripts[6] and '"editor.needTwoVersionsInitial"' not in scripts[6] and 'id="diffOutput"' in html and "editor.needTwoVersionsInitial" in html, "Diff must show explicit identical/<2-version states instead of a blank panel (the <2 state is written once into #diffOutput; the _Initial key stays only in the static #diffOutput markup)"
+# 2026-12-10 six-bug probe round (live Chromium measurements):
+# (1) half-cut glyph: preview used max-height+overflow:hidden with mismatched
+#     line-height (1.6 prose vs 1.5em cap) — must be true line-clamp now.
+assert "-webkit-line-clamp:4" in css and "calc(1.5em * 4" not in css, "Candidate previews must use true multi-line line-clamp, not max-height+hidden (half-cut glyph)"
+# (4) theme/lang selects were 5rem wide — 'Obsidian'/'Русский' clipped at the arrow.
+assert "width:5rem" not in css and ".workspace-controls .ctrl-select select{padding-left:26px;width:7rem" in css, "Workspace ctrl-selects must fit full option labels (7rem), not clip to 5rem"
+# (2) duplicate empty state: #compareHint and #diffOutput .empty both rendered
+#     the <2 message — syncCompareControls is the single owner, hint stays empty.
+assert 'hint.textContent = "";' in scripts[6] and 'if (hint) hint.textContent = enough ? "" : ' not in scripts[6] and scripts[6].count("editor.needTwoVersions") >= 2, "Diff <2 empty state must render once (in #diffOutput), never also in #compareHint"
+# (3) Diff toolbar: mode select stretched to the full row and the Compare
+#     button wrapped to two lines, taller than the select.
+assert "#diffMode{flex:0 1 auto;width:auto;max-width:240px}" in css and "#compare{flex:0 0 auto;white-space:nowrap}" in css, "Diff mode select must keep intrinsic width (max 240px) and Compare must stay one line"
+# (5) Generate primary action must stay reachable in a short Inspector.
+assert "#panelGenerate .toolbar{position:sticky;bottom:0" in css, "Generate action row must stick to the Inspector panel bottom (SKILL §6)"
 # Block 4: inspector hover-help wiring, dimmed report compare, scene save row, check chips.
 assert 'id="reportCompareSection"' in html and "inspector.agents.reports.compare.hint" in html and "inspector.agents.reports.compare.needsTwo" in html, "Report comparison needs an honest empty state and hint in the Inspector"
 assert '"is-dimmed"' in scripts[7] and '$("reportCompareSection")?.classList.toggle("is-dimmed", dim)' in scripts[7] and ".report-compare-section.is-dimmed{" in css, "Report compare section must dim and disable its controls until two reports exist"
