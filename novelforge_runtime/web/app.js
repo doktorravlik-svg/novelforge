@@ -126,6 +126,15 @@ function initEditor() {
       },
       onChange: () => updateEditorWordCount(true),
     });
+    // Merge Sheet style into the AutumnNote toolbar row itself: the static
+    // #btnEditorStyle stays as the fallback when the vendor mounts no
+    // toolbar, but initEditor must never delete it (recreate paths reuse it).
+    const anToolbar = document.querySelector("#editor + .an-container .an-toolbar");
+    const styleBtn = document.getElementById("btnEditorStyle");
+    if (anToolbar && styleBtn && !anToolbar.contains(styleBtn)) {
+      styleBtn.classList.add("in-toolbar");
+      anToolbar.appendChild(styleBtn);
+    }
   } catch (e) {
     editorInstance = null;
     status("editorWordCount", "Editor unavailable: " + e.message, true);

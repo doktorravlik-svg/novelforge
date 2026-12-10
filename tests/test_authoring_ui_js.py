@@ -254,7 +254,7 @@ assert ".doc-card .doc-copy{" in css and ".doc-card .doc-status{" in css, "Docum
 assert "function syncEditParentLabel()" in scripts[6] and "function revisionReason()" in scripts[6] and 'id="editParentLabel"' in html and "editor.parentAsHelper" in scripts[6] and "editor.newRoot" in scripts[6], "Revision row must show the parent Candidate (or new root) as a quiet helper label"
 assert "editor.revisionReasonPlaceholder" in scripts[6] and 'id="editReason"' in html and 'data-i18n-attr="placeholder"' in html.split('id="editReason"', 1)[1].split(">", 1)[0], "Empty revision reason must fall back to the localized placeholder text instead of a literal English string"
 assert '<pre class="preview-clamped">' in scripts[6] and ".draft pre.preview-clamped{" in css, "Candidate previews must clamp to four lines instead of growing the list"
-assert "editor.diffIdentical" in scripts[6] and scripts[6].count("editor.diffIdentical") >= 2 and "editor.needTwoVersions" in scripts[6] and '"editor.needTwoVersionsInitial"' not in scripts[6] and 'id="diffOutput"' in html and "editor.needTwoVersionsInitial" in html, "Diff must show explicit identical/<2-version states instead of a blank panel (the <2 state is written once into #diffOutput; the _Initial key stays only in the static #diffOutput markup)"
+assert "editor.diffIdentical" in scripts[6] and scripts[6].count("editor.diffIdentical") >= 2 and "editor.needTwoVersions" in scripts[6] and "editor.needTwoVersionsInitial" not in scripts[6] and 'id="diffOutput"' in html and "editor.needTwoVersionsInitial" in html, "Diff must show explicit identical/<2-version states instead of a blank panel (the <2 state is written once into #diffOutput; the _Initial key stays only in the static #diffOutput markup)"
 # 2026-12-10 six-bug probe round (live Chromium measurements):
 # (1) half-cut glyph: preview used max-height+overflow:hidden with mismatched
 #     line-height (1.6 prose vs 1.5em cap) — must be true line-clamp now.
@@ -359,7 +359,7 @@ assert "#editor + .an-container .an-toolbar{\n  flex:none;flex-wrap:wrap" in css
 # 2026-12-09 layout follow-up 4: restore arrows in-flow, compact writing
 # toolbar (single row), toolbar selects aligned to the 30px button row.
 assert "#writingPane>.pane-restore{position:static" in css and "#writingPane>.pane-restore[hidden]{display:none!important}" in css, "Restore arrows must stay in-flow at the pane edges, not absolutely positioned over the breadcrumb"
-assert ".writing-toolbar{flex-wrap:nowrap" in css and ".workspace-controls{flex-wrap:nowrap" in css and ".workspace-controls .search-trigger{min-width:0" in css, "Writing toolbar controls must stay on one row beside the title"
+assert ".writing-toolbar{flex-wrap:wrap" in css and ".workspace-controls{flex-wrap:wrap" in css and ".writing-toolbar>div:first-child{flex:1 1 17rem" in css and ".workspace-controls .search-trigger{min-width:0" in css, "Writing toolbar must wrap (title keeps a 17rem floor) instead of squeezing the title block; controls stay on one row whenever the pane is wide enough"
 assert "#editor + .an-container .an-toolbar .an-select{flex:none}" in css and "#editor + .an-container .an-toolbar .an-select{font-size:.875rem" not in css, "AutumnNote selects keep natural vendor sizing (12px font / 30px height from the final block)"
 # 2026-12-10 layout follow-up 5: natural AutumnNote toolbar (vendor sizes,
 # wrap by whole groups), accent restore chips overlaying the top row when a
@@ -384,6 +384,28 @@ assert ".inspector-panel .draft pre.preview-clamped{" in css, "Clamped candidate
 assert 'button:not(.icon-btn):not(.pane-restore):not([role="tab"])' in css and "font-size:0.8125rem" in css and "padding:0.375rem 0.625rem" in css and "min-height:30px" in css, "Side-pane controls must shrink to 13px/30px while sparing tabs, icon buttons and restore chips"
 assert "#toggleNavigator,#toggleInspector{padding:0}" in css and ".nav-pane .panel,.inspector-pane .panel{padding:0.625rem 0.75rem}" in css, "Pane toggles keep zero padding and side panels lose the 1rem card inset"
 assert "#panelAgents #reportCompareSection{display:grid;gap:8px}" in css, "Compare saved reports must space its button from the dashed empty state"
+# 2026-12-10 layout4 probe round (live Chromium measurements at 1440/1181/1100px
+# and saved Inspector widths 280/480px): (1) the writing toolbar kept
+# flex-wrap:nowrap with flex:none controls, squeezing the title block to
+# ~239px at 1181px (breadcrumb wrapped to two lines, word counter clipped);
+# below 980px the toolbar must wrap and the title may not shrink below 17rem.
+assert ".writing-toolbar{align-items:flex-start;flex-wrap:wrap}" in css and ".writing-toolbar>div:first-child{min-width:min(100%,17rem)}" in css and ".workspace-controls{flex:1 1 auto;justify-content:flex-start}" in css, "Below 980px the writing toolbar must wrap instead of squeezing the Writing Surface title, and workspace controls must shrink/wrap"
+# (2) the ctrl-selects carried min-width:0, so 'Obsidian'/'Русский' truncated
+# at the native clear arrow; 5.5rem keeps the full label readable.
+assert "min-width:5.5rem" in css and ".workspace-controls .ctrl-select select{padding-left:26px;width:7rem;max-width:7rem;min-width:5.5rem" in css, "Workspace ctrl-selects must not shrink below their longest option label"
+# (3) the 36px Candidate-editor topline stacked above the AutumnNote toolbar;
+# the Aa Sheet style button now merges into the vendor toolbar row (app.js
+# initEditor) and the static topline is clipped to a visually-hidden heading.
+assert "editor-topline" in html and "#writingViewEditor>.panel>.topline.editor-topline{position:absolute" in css and 'document.querySelector("#editor + .an-container .an-toolbar")' in scripts[0] and 'styleBtn.classList.add("in-toolbar")' in scripts[0] and 'anToolbar.appendChild(styleBtn)' in scripts[0] and "#btnEditorStyle.in-toolbar{margin-left:auto;flex:none}" in css, "Sheet style Aa must merge into the AutumnNote toolbar row and the redundant 36px Candidate editor topline must collapse to a hidden heading"
+# (4) at center widths 519-598px the revision-row grow field (flex-basis 15rem)
+# pushed Save onto its own line with an orphaned gap; grow now starts small so
+# field+parent+Save share one line, and Save stays nowrap hugging the edge.
+assert ".revision-row>.grow{flex:1 1 6rem;min-width:min(100%,6rem)}" in css and ".revision-row #saveRevision{flex:0 1 auto;max-width:100%;margin-left:auto;white-space:nowrap}" in css, "Save as new Candidate must stay on the Revision reason row; the grow field must not claim a 15rem basis that orphans the button"
+# (5) compressed Inspector: the heading had no gap/wrap ('Inspector' +
+# 'Selected target' touch), and Generate buttons could stretch/wrap onto two
+# lines at saved widths; both rows now wrap with intrinsic button sizing.
+assert "gap:8px;flex-wrap:wrap" in css and ".inspector-heading>span{min-width:0;overflow-wrap:anywhere}" in css, "Inspector heading must keep an 8px gap and wrap the Selected target caption instead of touching the title"
+assert "#panelGenerate .topline{gap:8px;flex-wrap:wrap}" in css and "#panelGenerate #targetInfo{min-width:0;max-width:100%;overflow-wrap:anywhere" in css and "#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}" in css, "Generate target pill must wrap inside the panel and action buttons must keep intrinsic one-line sizing, never stretched or two-line"
 for source in scripts:
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as stream:
         stream.write(source)

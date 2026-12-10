@@ -449,12 +449,12 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
   flex:none
 }
 .revision-row{flex-wrap:wrap;align-items:center}
-.revision-row>.grow{flex:1 1 15rem;min-width:min(100%,12rem)}
+.revision-row>.grow{flex:1 1 6rem;min-width:min(100%,6rem)}
 .revision-row .parent-as-helper{
   flex:0 1 auto;min-width:0;max-width:100%;
   white-space:normal;overflow-wrap:anywhere
 }
-.revision-row #saveRevision{flex:0 0 auto;max-width:100%}
+.revision-row #saveRevision{flex:0 1 auto;max-width:100%;margin-left:auto;white-space:nowrap}
 .scene-save-row .field-grow{
   display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0
 }
@@ -463,8 +463,9 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
   min-width:0;max-width:100%;width:100%;white-space:normal;overflow-wrap:anywhere
 }
 @media(max-width:980px){
-  .writing-toolbar{align-items:flex-start}
-  .workspace-controls{flex:1 1 100%;justify-content:flex-start}
+  .writing-toolbar{align-items:flex-start;flex-wrap:wrap}
+  .writing-toolbar>div:first-child{min-width:min(100%,17rem)}
+  .workspace-controls{flex:1 1 auto;justify-content:flex-start}
 }
 
 /* Final mobile layout override: keep this AFTER the <=1180px tablet rule.
@@ -530,6 +531,8 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
 #writingViewEditor{flex:1 1 auto;min-height:0}
 #writingViewEditor>.panel{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 #writingViewEditor>.panel>.topline{flex:none}
+#writingViewEditor>.panel>.topline.editor-topline{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#writingViewEditor>.panel>.topline.editor-topline .row{margin-left:0}
 #editor.autumnnote-editor{flex:1 1 auto;min-height:45vh;display:flex;flex-direction:column}
 #editor + .an-container{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 #editor + .an-container .an-editable{flex:1 1 auto;min-height:45vh;overflow-y:auto}
@@ -545,8 +548,10 @@ main.workspace-grid.inspector-collapsed{grid-template-columns:var(--nav-width,cl
 }
 .inspector-heading{
   position:sticky;top:-12px;z-index:10;background:var(--panel);
-  padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--line)
+  padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--line);
+  gap:8px;flex-wrap:wrap
 }
+.inspector-heading>span{min-width:0;overflow-wrap:anywhere}
 #toggleNavigator,#toggleInspector{
   width:2rem;min-width:2rem;height:2rem;min-height:2rem;
   font-size:15px;font-weight:700;line-height:1
@@ -619,9 +624,9 @@ main.workspace-grid.zen-mode .pane-restore{display:none!important}
 .pane-restore-left{margin-right:auto}
 .pane-restore-right{margin-left:auto}
 #writingPane>.pane-restore[hidden]{display:none!important}
-.writing-toolbar{flex-wrap:nowrap;gap:8px;padding:0 4px}
-.writing-toolbar>div:first-child{flex:1 1 auto}
-.workspace-controls{flex-wrap:nowrap;flex:none}
+.writing-toolbar{flex-wrap:wrap;gap:8px;padding:0 4px}
+.writing-toolbar>div:first-child{flex:1 1 17rem;min-width:min(100%,17rem)}
+.workspace-controls{flex-wrap:wrap;flex:0 1 auto}
 .workspace-controls .search-trigger{min-width:0;gap:6px}
 .workspace-controls select{max-width:9rem}
 #editor + .an-container .an-toolbar .an-select{flex:none}
@@ -653,7 +658,8 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
 .workspace-controls .search-trigger{min-width:28px}
 .ctrl-select{position:relative;display:inline-flex;align-items:center;min-width:0}
 .ctrl-select-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;line-height:1;pointer-events:none}
-.workspace-controls .ctrl-select select{padding-left:26px;width:7rem;max-width:7rem;min-width:0;text-overflow:ellipsis}
+.workspace-controls .ctrl-select select{padding-left:26px;width:7rem;max-width:7rem;min-width:5.5rem;text-overflow:ellipsis}
+#btnEditorStyle.in-toolbar{margin-left:auto;flex:none}
 @media(max-width:560px){
   #editor + .an-container .an-toolbar .an-btn-group{flex-wrap:wrap;max-width:100%}
 }
@@ -700,6 +706,12 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
    scrolls, mirroring the sticky inspector heading rhythm. */
 #panelGenerate .panel{position:relative}
 #panelGenerate .toolbar{position:sticky;bottom:0;background:var(--panel);padding-top:8px}
+#panelGenerate .topline{gap:8px;flex-wrap:wrap}
+#panelGenerate #targetInfo{min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:right}
+#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}
+@container (max-width:460px){
+  #panelGenerate .topline #workTitle{flex:1 1 100%}
+}
 
 /* 2026-12-10 narrow-viewport cascade guard (<=1180px): the legacy global
    .nav-collapsed/.inspector-collapsed !important templates (lines 23/26)
