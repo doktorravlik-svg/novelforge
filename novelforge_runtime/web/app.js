@@ -402,8 +402,15 @@ workspace.applyWritingView();
 if(uiState.writingView==="timeline")try{details.loadChapterBoard()}catch(e){}
 function syncPaneToggleButtons() {
   const w = $("workspace");
-  const navCollapsed = w.classList.contains("nav-collapsed");
-  const insCollapsed = w.classList.contains("inspector-collapsed");
+  const zen = w.classList.contains("zen-mode");
+  const navCollapsed = zen || w.classList.contains("nav-collapsed");
+  const insCollapsed = zen || w.classList.contains("inspector-collapsed");
+  // Collapsed panes are display:none; inert additionally keeps Tab focus and
+  // AT navigation out of them (skills §3 Inert Collapsed Panes).
+  const navPane = $("navigatorPane");
+  if (navPane) navPane.inert = navCollapsed;
+  const inspPane = $("inspectorPane");
+  if (inspPane) inspPane.inert = insCollapsed;
   const syncOne = (toggleId, restoreId, collapsed, shift) => {
     const toggle = $(toggleId);
     if (toggle) {
@@ -445,6 +452,7 @@ $("restoreInspector").onclick = () => {
 };
 $("zenToggle").onclick = () => {
   $("workspace").classList.toggle("zen-mode");
+  syncPaneToggleButtons(); // zen hides both panes: inert must follow
   workspace.saveUIPrefs();
 };
 $("themeSelect").onchange = () => {

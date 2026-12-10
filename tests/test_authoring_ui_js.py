@@ -327,6 +327,21 @@ assert "#editor + .an-container .an-toolbar svg{width:1.125em" in css and "width
 assert ".an-portal select" in css and ".an-portal button" in css and "--an-font-size:0.875rem" in css, "AutumnNote portal dialogs must be isolated from app-global form rules and scale via --an-font-size"
 assert "main.workspace-grid.zen-mode," in css and "width:100%;grid-template-columns:minmax(0,1fr)!important" in css and "main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane{grid-column:1" in css, "Zen and both-collapsed states must stretch the writing pane to the full grid width with full-specificity cascade rules"
 assert "main.workspace-grid.zen-mode .pane-restore{display:none!important}" in css, "Pane-restore arrows must stay hidden in Zen mode (exit via Zen button or Esc)"
+# 2026-12-10 narrow-viewport fix (live Chromium probe): at <=1180px with the
+# Navigator collapsed, the legacy global .nav-collapsed !important template
+# (later in file than the tablet media block) plus
+# ".nav-collapsed #inspectorPane{grid-column:5}" (ID+class) outranked the
+# tablet placements, squeezing the Inspector into an implicit 5th column
+# (26px sliver with clipped tabs, grid computed "1018px 0px 0px 0px 26px").
+# The end-of-file full-specificity guard must keep the tablet layout; the
+# collapsed panes also carry inert (skills §3) via syncPaneToggleButtons.
+assert "main.workspace-grid.nav-collapsed{grid-template-columns:minmax(0,1fr)!important}" in css and "main.workspace-grid.nav-collapsed #inspectorPane{grid-column:1/-1}" in css and "main.workspace-grid.inspector-collapsed{grid-template-columns:220px minmax(0,1fr)!important}" in css, "At <=1180px the end-of-file guard must keep the tablet grid for collapsed panes; the Inspector spans the full width below the editor instead of landing in an implicit column"
+assert 'navPane.inert = navCollapsed' in scripts[0] and 'inspPane.inert = insCollapsed' in scripts[0], "Collapsed panes must be inert so Tab focus never lands inside them"
+assert 'const zen = w.classList.contains("zen-mode")' in scripts[0], "Zen mode must sync pane inert state with the toggle buttons"
+# AutumnNote toolbar second-row clip (live probe): the flex column container
+# shrank the toolbar to its 44px min-height and the editable background covered
+# the wrapped rows; the bar must keep its natural wrapped height.
+assert "#editor + .an-container .an-toolbar{\n  flex:none;flex-wrap:wrap" in css, "AutumnNote toolbar must not shrink as a flex column child; wrapped rows need the bar's natural height"
 # 2026-12-09 layout follow-up 4: restore arrows in-flow, compact writing
 # toolbar (single row), toolbar selects aligned to the 30px button row.
 assert "#writingPane>.pane-restore{position:static" in css and "#writingPane>.pane-restore[hidden]{display:none!important}" in css, "Restore arrows must stay in-flow at the pane edges, not absolutely positioned over the breadcrumb"

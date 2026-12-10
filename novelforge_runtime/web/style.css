@@ -436,7 +436,7 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
    The lower-specificity #writingViewEditor selector did not override its
    nowrap/44px/overflow-x:auto declarations in Chromium. */
 #editor + .an-container .an-toolbar{
-  flex-wrap:wrap;max-height:none;overflow-x:visible;overflow-y:visible;
+  flex:none;flex-wrap:wrap;max-height:none;overflow-x:visible;overflow-y:visible;
   height:auto;min-height:44px;align-content:flex-start;
   background:var(--ed-bar,var(--panel2))
 }
@@ -687,4 +687,19 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
 #toggleNavigator,#toggleInspector{padding:0}
 .inspector-panel .draft pre.preview-clamped{max-height:calc(1.5em * 4 + 20px);overflow:hidden}
 #panelAgents #reportCompareSection{display:grid;gap:8px}
+
+/* 2026-12-10 narrow-viewport cascade guard (<=1180px): the legacy global
+   .nav-collapsed/.inspector-collapsed !important templates (lines 23/26)
+   outrank the tablet media block (equal importance, later in file), and
+   .nav-collapsed #inspectorPane{grid-column:5} (ID+class) outranks the
+   tablet #inspectorPane{grid-column:1/-1} (ID alone) — the Inspector landed
+   in an implicit 5th column as a 26px clipped sliver. Restate the tablet
+   placements with full specificity at end-of-file, where the zen/both-
+   collapsed rules already live; the collapsed pane itself stays display:none,
+   so grid-column on it never shows. */
+@media(max-width:1180px){
+  main.workspace-grid.nav-collapsed{grid-template-columns:minmax(0,1fr)!important}
+  main.workspace-grid.nav-collapsed #inspectorPane{grid-column:1/-1}
+  main.workspace-grid.inspector-collapsed{grid-template-columns:220px minmax(0,1fr)!important}
+}
 
