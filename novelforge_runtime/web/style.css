@@ -209,6 +209,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @container (max-width:340px){
   .inspector-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .inspector-tabs button{font-size:.625rem;padding:.4375rem .375rem;white-space:normal}
+  #panelScene .scene-save-row .field-grow button{flex:1 1 30%}
 }
 @container (max-width:300px){
   .inspector-tabs{grid-template-columns:minmax(0,1fr)}
@@ -279,6 +280,10 @@ main{padding:1.25rem}
   background-color: var(--panel2);
   border-color: var(--line);
 }
+/* Toolbar selects follow the bar surface, not the sheet background
+   (vendor paints them with --an-bg, which reads as a cold white field
+   against a warm Sepia bar). */
+#editor + .an-container .an-toolbar .an-select{background-color:var(--panel2)}
 #editor + .an-container .an-toolbar button:hover,
 #editor + .an-container .an-toolbar .an-btn:hover,
 #editor + .an-container .an-toolbar button:focus-visible,
@@ -312,7 +317,6 @@ main.workspace-grid{padding:.75rem}
   .inspector-panel select,.inspector-panel input,.inspector-panel textarea{font-size:.8125rem}
   .draft .topline b{flex:1 1 100%;margin-right:0}
   #panelScene .toolbar{gap:.5rem}
-  #panelScene .toolbar button{flex:1 1 30%}
   #pipelineProgress .empty{margin-top:.5rem}
 }
 header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}
@@ -368,15 +372,17 @@ header.header-compact{padding:10px 20px;gap:16px;min-height:52px}
 main.workspace-grid.nav-collapsed .pane-restore-left{display:flex}
 main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
 .writing-pane{position:relative}
-.revision-row{gap:8px;flex-wrap:nowrap}
-.revision-row .parent-as-helper{font-size:12px;white-space:nowrap}
+.revision-row .parent-as-helper{font-size:12px}
 .check-status{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px;border:1px solid var(--field-line,var(--line));color:var(--muted);letter-spacing:.02em;white-space:nowrap}
 .check-status.check-good{color:var(--good);border-color:var(--good)}
 .check-status.check-bad{color:var(--danger);border-color:var(--danger)}
 .check-status.check-warn{color:var(--accent);border-color:var(--accent)}
 .check-status.check-neutral{color:var(--muted);border-color:var(--field-line,var(--line))}
+.doc-card{min-width:0}
+#documents{min-width:0}
+.doc-card .topline{min-width:0}
 .doc-card .topline b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.doc-card .doc-status{margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-card .doc-status{margin:2px 0 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .doc-card .doc-copy{margin-top:6px;font-size:11px;padding:4px 8px;width:auto}
 .draft pre.preview-clamped{max-height:calc(1.5em * 4 + 20px);overflow:hidden}
 .report-compare-section.is-dimmed{opacity:.55}
@@ -385,6 +391,7 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
 .scene-save-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
 .scene-save-row .field-grow{min-width:0}
 .scene-save-row button{width:auto}
+#extractCanon{flex:0 1 auto;width:auto;max-width:100%}
 @media(prefers-reduced-motion:reduce){.provider-badge,.pane-restore{transition:none}}
 @media(prefers-contrast:more){.provider-badge,.check-status{border-width:2px}}
 .autumnnote-toolbar optgroup label::before{content:none}
@@ -439,7 +446,7 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
 #editor + .an-container .an-toolbar .an-select{
   flex:none
 }
-.revision-row{flex-wrap:wrap;align-items:end}
+.revision-row{flex-wrap:wrap;align-items:center}
 .revision-row>.grow{flex:1 1 15rem;min-width:min(100%,12rem)}
 .revision-row .parent-as-helper{
   flex:0 1 auto;min-width:0;max-width:100%;

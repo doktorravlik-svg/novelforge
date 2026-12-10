@@ -170,7 +170,7 @@ assert "width:100%;max-width:var(--ed-max-w)" in css, "Editor sheet must size to
 assert ".zen-mode #zenToggle{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}" in css, "Active Zen mode must highlight the toggle button"
 assert "#panelChecks details{" in css and "#panelChecks details > summary{" in css and "#panelChecks details[open] > summary{" in css, "Secondary Checks panels must reuse the continuity accordion styling"
 assert '.inspector-tabs button:not([aria-selected="true"]){background:var(--panel2);color:var(--text);border-color:var(--line)}' in css, "Inactive Inspector tabs must keep an explicit border so they do not read as disabled"
-assert ".draft .topline b{flex:1 1 100%;margin-right:0}" in css and "#panelScene .toolbar button{flex:1 1 30%}" in css, "Narrow Inspector must let long Candidate headers wrap onto their own row and share Save buttons evenly"
+assert ".draft .topline b{flex:1 1 100%;margin-right:0}" in css and "#panelScene .scene-save-row .field-grow button{flex:1 1 30%}" in css, "Narrow Inspector must let long Candidate headers wrap onto their own row and share Save buttons evenly (save-row group only — the wide .toolbar rule also matched the Canon extract button)"
 assert "header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}" in css, "Header Test button must keep a filled button background in every theme"
 # Step 2 (index.html): compact refresh icons, synced language list, Checks accordions, scene-details fieldset.
 for button_id in ("refreshBoard", "refreshTimeline", "refreshCanon", "refreshAgentReports", "loadDetails"):
@@ -277,6 +277,24 @@ assert "fill:currentColor" not in css and "#editor + .an-container .an-toolbar s
 assert "min-width:64px" not in css and "max-width:min(11em,32vw)" not in css, "The viewport-relative AutumnNote select cap must stay removed so Font matches Size/Line widths"
 assert ".nav-pane .topline{min-width:0}" in css and ".nav-pane .topline h2{min-width:0}" in css, "Navigator section headings must shrink with ellipsis inside the 220px column instead of stretching the panel"
 assert "#editorWordCount{display:block;min-width:0}" in css, "The editor word counter must wrap inside the writing toolbar instead of being clipped"
+# 2026-12-10 five-bug screenshot round: (A) the wide container-query rule
+# "#panelScene .toolbar button{flex:1 1 30%}" matched EVERY toolbar button in
+# the scene tab — including #extractCanon — stretching it to the panel width
+# on two lines; narrowed to the save-row group plus an explicit cap.
+assert "#panelScene .toolbar button{flex:1 1 30%}" not in css and "#extractCanon{flex:0 1 auto;width:auto;max-width:100%}" in css, "Canon extract button must keep intrinsic width (no flex stretch, no width:100% from the global button rule)"
+# (B) live probe: a long freeform card measured 463px inside a 248px panel —
+# .doc-status/.topline without min-width:0 in the grid stack stretched the
+# card (and pushed the refresh icon past the pane edge).
+assert ".doc-card{min-width:0}" in css and "#documents{min-width:0}" in css and ".doc-card .topline{min-width:0}" in css and "min-width:0;white-space:nowrap" in css, "Freeform document cards must truncate inside the Navigator instead of stretching the pane"
+# (V) probe: toolbar bar already follows --panel2, but vendor paints selects
+# with --an-bg (sheet color) — on Sepia they read as cold white fields.
+assert "#editor + .an-container .an-toolbar .an-select{background-color:var(--panel2)}" in css, "AutumnNote toolbar selects must follow the bar surface in every app theme"
+# (G) revision row used align-items:end, pinning the Parent helper to the
+# input baseline; center alignment pairs it with the field and the button.
+assert ".revision-row{flex-wrap:wrap;align-items:center}" in css and "align-items:end" not in css, "Revision parent helper must center against the input instead of sticking to its baseline"
+# (D) icon buttons were measured a true 28x28 in the probe (the 'oval' was
+# the clipped refresh button from bug B); keep the strict contract asserted.
+assert ".icon-btn{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;" in css and "flex:0 0 auto" in css, "Icon buttons must stay strict 28x28 non-shrinking targets"
 assert 'id="editReason" placeholder="manual author revision" data-i18n="editor.revisionReasonPlaceholder"' in html, "Revision reason placeholder must be localized (manual author revision) via data-i18n"
 # Block 3 (continued): saving must reset the field, not write a literal English reason back.
 assert '$("editReason").value = "";' in scripts[6], "After save the reason field must reset to empty so the localized placeholder shows"
