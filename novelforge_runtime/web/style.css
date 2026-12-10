@@ -269,6 +269,23 @@ main{padding:1.25rem}
 #editor + .an-container .an-toolbar button,#editor + .an-container .an-toolbar .an-btn{flex:0 0 auto}
 #editor + .an-container .an-toolbar svg{color:var(--text);fill:currentColor;stroke:currentColor}
 
+/* AutumnNote toolbar buttons – force theme‑aware colors for Sepia / Paper / Obsidian (Phase 2) */
+#editor + .an-container .an-toolbar button,
+#editor + .an-container .an-toolbar .an-btn {
+  color: var(--text);
+  background-color: var(--panel2);
+  border-color: var(--line);
+}
+#editor + .an-container .an-toolbar button:hover,
+#editor + .an-container .an-toolbar .an-btn:hover,
+#editor + .an-container .an-toolbar button:focus-visible,
+#editor + .an-container .an-toolbar .an-btn:focus-visible {
+  color: var(--accent-fg);
+  background-color: color-mix(in srgb, var(--accent), var(--panel));
+  border-color: var(--accent);
+}
+
+
 main.workspace-grid{padding:.75rem}
 
 /* 2026-12-09 UX follow-up 2: Zen active highlight, inactive-tab borders,
