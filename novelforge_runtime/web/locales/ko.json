@@ -241,7 +241,7 @@
         "title": "Canon Review",
         "refresh": "Refresh",
         "subtitle": "Review is separate from Canon. Apply is an explicit commit.",
-        "extractProposals": "Create proposals from selected Candidate",
+        "extractProposals": "Canon 제안 만들기",
         "empty": "Select a branch.",
         "fromCandidate": "From Candidate: {draftUid} · {targetType} · {targetUid}",
         "approve": "✓ Approve proposal",

@@ -126,15 +126,10 @@ function initEditor() {
       },
       onChange: () => updateEditorWordCount(true),
     });
-    // Merge Sheet style into the AutumnNote toolbar row itself: the static
-    // #btnEditorStyle stays as the fallback when the vendor mounts no
-    // toolbar, but initEditor must never delete it (recreate paths reuse it).
-    const anToolbar = document.querySelector("#editor + .an-container .an-toolbar");
-    const styleBtn = document.getElementById("btnEditorStyle");
-    if (anToolbar && styleBtn && !anToolbar.contains(styleBtn)) {
-      styleBtn.classList.add("in-toolbar");
-      anToolbar.appendChild(styleBtn);
-    }
+    // Sheet style (#btnEditorStyle) lives statically at the right end of
+    // .writing-view-tabs — never inside the vendor toolbar: the toolbar
+    // wraps to two rows, so an auto-margin button got stranded in a
+    // near-empty right strip and stole a full row of editor width.
   } catch (e) {
     editorInstance = null;
     // Never clobber the word counter with an error: the failure belongs in

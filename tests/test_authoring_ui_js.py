@@ -295,7 +295,7 @@ assert "#editorWordCount{display:block;min-width:0}" in css, "The editor word co
 # "#panelScene .toolbar button{flex:1 1 30%}" matched EVERY toolbar button in
 # the scene tab — including #extractCanon — stretching it to the panel width
 # on two lines; narrowed to the save-row group plus an explicit cap.
-assert "#panelScene .toolbar button{flex:1 1 30%}" not in css and "#extractCanon{flex:0 1 auto;width:auto;max-width:100%}" in css, "Canon extract button must keep intrinsic width (no flex stretch, no width:100% from the global button rule)"
+assert "#panelScene .toolbar button{flex:1 1 30%}" not in css and "#extractCanon{flex:0 0 auto;width:auto;max-width:100%;white-space:nowrap}" in css, "Canon extract button must keep intrinsic one-line width (no flex stretch, no wrap, no width:100% from the global button rule)"
 # (B) live probe: a long freeform card measured 463px inside a 248px panel —
 # .doc-status/.topline without min-width:0 in the grid stack stretched the
 # card (and pushed the refresh icon past the pane edge).
@@ -394,9 +394,10 @@ assert ".writing-toolbar{align-items:flex-start;flex-wrap:wrap}" in css and ".wr
 # at the native clear arrow; 5.5rem keeps the full label readable.
 assert "min-width:5.5rem" in css and ".workspace-controls .ctrl-select select{padding-left:26px;width:7rem;max-width:7rem;min-width:5.5rem" in css, "Workspace ctrl-selects must not shrink below their longest option label"
 # (3) the 36px Candidate-editor topline stacked above the AutumnNote toolbar;
-# the Aa Sheet style button now merges into the vendor toolbar row (app.js
-# initEditor) and the static topline is clipped to a visually-hidden heading.
-assert "editor-topline" in html and "#writingViewEditor>.panel>.topline.editor-topline{position:absolute" in css and 'document.querySelector("#editor + .an-container .an-toolbar")' in scripts[0] and 'styleBtn.classList.add("in-toolbar")' in scripts[0] and 'anToolbar.appendChild(styleBtn)' in scripts[0] and "#btnEditorStyle.in-toolbar{margin-left:auto;flex:none}" in css, "Sheet style Aa must merge into the AutumnNote toolbar row and the redundant 36px Candidate editor topline must collapse to a hidden heading"
+# the Aa Sheet style button now anchors the right end of .writing-view-tabs
+# (migrated out of the vendor toolbar, where its auto margin stranded it in
+# an empty right strip) and the topline is clipped to a visually-hidden heading.
+assert "editor-topline" in html and "#writingViewEditor>.panel>.topline.editor-topline{position:absolute" in css and 'document.querySelector("#editor + .an-container .an-toolbar")' not in scripts[0] and 'styleBtn.classList.add("in-toolbar")' not in scripts[0] and "anToolbar.appendChild(styleBtn)" not in scripts[0] and ".writing-view-tabs #btnEditorStyle{margin-left:auto;flex:none}" in css and html.index('id="btnEditorStyle"') > html.index('class="writing-view-tabs"'), "Sheet style Aa must sit at the right end of .writing-view-tabs (never inside the vendor toolbar, where auto-margin strands it in an empty right strip) and the redundant 36px Candidate editor topline must collapse to a hidden heading"
 # (4) at center widths 519-598px the revision-row grow field (flex-basis 15rem)
 # pushed Save onto its own line with an orphaned gap; grow now starts small so
 # field+parent+Save share one line, and Save stays nowrap hugging the edge.
@@ -544,7 +545,7 @@ assert 'zen-mode' in scripts[10] and 'exitZen' in scripts[10] and 'exitZen: () =
 assert 'id="appStatus"' in html and 'id="appAlert"' in html and 'role="status"' in html and 'role="alert"' in html and 'export function notify(' in dom_js, "#4 global successes/errors must use footer live regions"
 assert 'aria-valuenow", state.widthsCustomized ? String(state.navWidth) : "auto"' not in scripts[14] and 'syncHandleAria' in scripts[14] and 'PANE_LIMITS' in scripts[14] and 'aria-valuetext' in scripts[14], "#5 separator aria-valuenow must be numeric px, palettes centralized"
 assert 'new Date(raw).getTime()' not in scripts[6], "#6 draft dates must come from formatDate only (SQLite/Safari-safe)"
-assert 'const navigatorFeature=createNavigator' in scripts[0] and 'window.navigator.platform' in scripts[0] and 'window.navigator).userAgentData' in scripts[0] and '<kbd>Ctrl+K</kbd>' in html, "#7 platform detection must use window.navigator (feature rename) and search button needs kbd hint"
+assert 'const navigatorFeature=createNavigator' in scripts[0] and 'window.navigator.platform' in scripts[0] and 'window.navigator).userAgentData' in scripts[0] and '<kbd>Ctrl+K</kbd>' not in html, "#7 platform detection must use window.navigator (feature rename); the kbd hint left the 28px Search button (it overflowed into Zen) — the shortcut now lives in the aria-label/title only"
 assert 'id="zenToggle"' in html and 'data-i18n-attr="aria-label"' in html.split('id="zenToggle"', 1)[1].split(">", 1)[0] and 'data-i18n-attr="aria-label"' in html.split('id="openSearchPalette"', 1)[1].split(">", 1)[0], "#8 zen/search aria-labels must localize via data-i18n-attr"
 assert 'Number(((t[7] || "") + "00").slice(0, 3))' in i18n_js, "#22 fractional milliseconds must pad to 500ms"
 assert 'id="promptDialog"' in html and 'export function askText(' in dom_js and 'export function askConfirm(' in dom_js and 'window.prompt(' not in "".join(scripts) and 'window.confirm(' not in "".join(scripts), "#25 native prompt/confirm must be replaced by the shared dialog"
@@ -575,5 +576,19 @@ assert "canon.applied" in canon_js and "canon.reviewed" in canon_js and "notify(
 assert 'const canon=createCanonFeature({' in scripts[0] and "notify,i18n,editor" in scripts[0] and "askText,askConfirm,withButtonBusy" in scripts[0], "app.js must inject notify/askText/askConfirm/withButtonBusy into Canon"
 assert "confirmText" in dom_js and "ok.textContent = confirmText || strings.ok" in dom_js, "askText must accept confirmText and fall back to strings.ok"
 assert 'id="themeSelect" aria-label="Interface theme" data-i18n="accessibility.theme" data-i18n-attr="aria-label"' in html, "Theme select needs a localized accessible name (aria-label) like the language select"
+
+# --- 2026-12-11 chrome round 2 (live probe at 1440/1181/1100px + Inspector
+# 300/280px): (1) Search was a 28px .icon-btn whose .search-trigger content
+# (emoji + <kbd>Ctrl+K</kbd>) overflowed both sides and covered the Zen icon —
+# it is now a true centered 28px icon button with the kbd hidden at every
+# width; (2) the NOVELFORGE WORKSPACE eyebrow duplicated the header title and
+# ate ~14px of vertical space — removed; (3) .writing-view-tabs carried its
+# own border-bottom on top of the panel border — now borderless;
+# (4) inspector tabs at ~300px fell into a 2+2+1 grid (3 rows, ~101px) — the
+# container/mobile rules now use 3 columns capped at 2 rows.
+assert 'class="eyebrow"' not in html, "The NOVELFORGE WORKSPACE eyebrow must stay removed (duplicates the header title)"
+assert ".workspace-controls .search-trigger{width:28px;min-width:28px;justify-content:center;gap:0;padding:0}" in css and ".workspace-controls .search-trigger kbd{display:none}" in css, "Search must be a true centered 28px icon button; its kbd hint must never overflow into Zen"
+assert ".writing-view-tabs{border-bottom:0}" in css, "Writing view tabs must not draw a second line under the panel border"
+assert "grid-template-columns:repeat(3,minmax(0,1fr))" in css and "grid-template-columns:repeat(2,minmax(0,1fr))" not in css, "Inspector tabs must cap at two rows (3+2), never a 2+2+1 three-row grid"
 
 load_tests = __import__("helpers").make_load_tests()

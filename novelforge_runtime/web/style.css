@@ -15,7 +15,7 @@ main.workspace-grid{max-width:none;width:100%;height:calc(100vh - 126px);height:
 #editor{min-height:48vh;font:16px/1.75 ui-serif,Georgia,serif;padding:16px}#prompt{min-height:86px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-@media(max-width:760px){main.workspace-grid.nav-collapsed,main.workspace-grid.inspector-collapsed,main.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important}main.workspace-grid{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}.nav-pane,.writing-pane,.inspector-pane{grid-column:1;max-height:none}.nav-pane{max-height:42vh}.inspector-pane{max-height:55vh}.workspace-status{flex-wrap:wrap}.inspector-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#editor{min-height:40vh}}
+@media(max-width:760px){main.workspace-grid.nav-collapsed,main.workspace-grid.inspector-collapsed,main.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important}main.workspace-grid{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}.nav-pane,.writing-pane,.inspector-pane{grid-column:1;max-height:none}.nav-pane{max-height:42vh}.inspector-pane{max-height:55vh}.workspace-status{flex-wrap:wrap}.inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}#editor{min-height:40vh}}
 
 .resize-handle{width:6px;min-width:6px;cursor:col-resize;touch-action:none;position:relative;border-radius:6px;outline:none}
 .resize-handle:after{content:"";position:absolute;top:8px;bottom:8px;left:2px;width:2px;background:var(--line);border-radius:2px}
@@ -209,7 +209,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* 5 tabs in one row need ~86px each incl. padding (longest RU labels);
    only below that do they stack 2-up, and single-column only truly narrow. */
 @container (max-width:460px){
-  .inspector-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
   .inspector-tabs button{font-size:.625rem;padding:.4375rem .375rem;white-space:normal}
   #panelScene .scene-save-row .field-grow button{flex:1 1 30%}
 }
@@ -393,7 +393,7 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
 .scene-save-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
 .scene-save-row .field-grow{min-width:0}
 .scene-save-row button{width:auto}
-#extractCanon{flex:0 1 auto;width:auto;max-width:100%}
+#extractCanon{flex:0 0 auto;width:auto;max-width:100%;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.provider-badge,.pane-restore{transition:none}}
 @media(prefers-contrast:more){.provider-badge,.check-status{border-width:2px}}
 .autumnnote-toolbar optgroup label::before{content:none}
@@ -668,7 +668,10 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
 .ctrl-select{position:relative;display:inline-flex;align-items:center;min-width:0}
 .ctrl-select-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;line-height:1;pointer-events:none}
 .workspace-controls .ctrl-select select{padding-left:26px;width:7rem;max-width:7rem;min-width:5.5rem;text-overflow:ellipsis}
-#btnEditorStyle.in-toolbar{margin-left:auto;flex:none}
+.writing-view-tabs #btnEditorStyle{margin-left:auto;flex:none}
+.workspace-controls .search-trigger{width:28px;min-width:28px;justify-content:center;gap:0;padding:0}
+.workspace-controls .search-trigger kbd{display:none}
+.writing-view-tabs{border-bottom:0}
 @media(max-width:560px){
   #editor + .an-container .an-toolbar .an-btn-group{flex-wrap:wrap;max-width:100%}
 }
