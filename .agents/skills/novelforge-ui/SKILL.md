@@ -10,7 +10,7 @@ description: >
 
 # NovelForge UI & Frontend Skill (Cross-Model Contract — Dec 2026 Standards)
 
-This skill extends `AGENTS.md` and `Plan.md`. Before starting any UI task, read `Plan.md`, `AGENTS.md`, [references/design-tokens.md](references/design-tokens.md), and [references/vendor-contracts.md](references/vendor-contracts.md).
+This skill extends `AGENTS.md` and `Plan.md`. Before starting any UI task, read `Plan.md`, `AGENTS.md`, [references/design-tokens.md](references/design-tokens.md), [references/project-structure.md](references/project-structure.md), and [references/vendor-contracts.md](references/vendor-contracts.md).
 
 ## 1. Zero-Build Stack & OWASP CSP Constraints
 * **File Separation & Local Loopback:** Keep markup in `novelforge_runtime/web/index.html`, styles in `novelforge_runtime/web/style.css`, and logic in `app.js` plus native browser ES modules under `novelforge_runtime/web/modules/*.js` served over loopback (`127.0.0.1:8765`).
@@ -110,7 +110,7 @@ These architectural rules apply to **every** new component, refactored pane, or 
 
 ## 8. Maintainability, Patching & Verification Gate
 * **Selector & ID Stability:** Keep styling classes separate from behavioral hooks (`id`, `data-action`, `data-testid`). Never rename or remove existing `id` or `data-action` attributes without updating all JS callers and Playwright assertions in `tests/`.
-* **New Module Checklist (`modules/*.js`):** When adding a module under `novelforge_runtime/web/modules/`, use native ES2022 exports + IME-safe listeners, register it in `_STATIC_FILES` inside `novelforge_runtime/web.py`, document its contract in `references/vendor-contracts.md`, and add/verify HTTP 200 test coverage.
+* **New & Optional Module Checklist (`modules/*.js`):** Follow [references/project-structure.md](references/project-structure.md) — when adding a module under `novelforge_runtime/web/modules/`, use native ES2022 exports + IME-safe listeners, register it in `_STATIC_FILES` inside `novelforge_runtime/web.py`, document its contract in `references/vendor-contracts.md`, and add/verify HTTP 200 test coverage. An optional module must degrade gracefully (core authoring stays operational when it is absent, disabled, or lazily loaded); the registration point and load trigger are explicit (DOM slot anchors, initialization hooks, or dynamic `import()` on user action with `loading: "lazy"` + `load_trigger` manifest metadata and cold-start test coverage).
 * **4-State Completeness:** Ensure every new or rewritten UI block handles Empty (`.empty`), Loading/Streaming (reserved height + `tabular-nums`), Error (`.status.bad`), and Overflow (`overflow-wrap: anywhere` + long `de`/`ru`/`uk` translations).
 * **Single Overlay & Focus Return:** Opening any modal, command palette, or popover must close any other active overlay, store `document.activeElement` before opening, and restore focus to it on `Escape` or dismissal.
 * **Edit In-Place & Append-Only Audit:** When updating an existing component's styles, modify its existing rule block in `style.css` (verifying cascade order) rather than appending endless override patches at the bottom. Never rewrite historical entries in `REPORT_AUDIT_FIXES.md` — add new sections only.
