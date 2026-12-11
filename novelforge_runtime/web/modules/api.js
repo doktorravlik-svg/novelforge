@@ -36,28 +36,48 @@ if (typeof window !== "undefined") {
   });
 }
 
+const API_TIMEOUT_MS = 120000;
+
+function localizedApiError(type, fallbackMessage) {
+  const key = "api.error." + type;
+  const text = window.NF_I18N?.t?.(key);
+  if (text && text !== key) return text;
+  const generic = window.NF_I18N?.t?.("api.requestFailed");
+  return generic && generic !== "api.requestFailed" ? generic : fallbackMessage;
+}
+
 export async function api(path, body) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), API_TIMEOUT_MS) : null;
   let response;
   try {
-    response = await fetch(path, body !== undefined ? {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify(body)
-    } : { headers: { "Accept": "application/json" } });
+    response = await fetch(path, {
+      ...(body !== undefined ? {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(body)
+      } : { headers: { "Accept": "application/json" } }),
+      ...(controller ? { signal: controller.signal } : {})
+    });
   } catch (error) {
+    if (timer) clearTimeout(timer);
+    const timedOut = error?.name === "AbortError";
     sendUiDiagnostic({
       event_type: "api_network_error",
-      error_type: error?.name || "NetworkError",
+      error_type: timedOut ? "TimeoutError" : (error?.name || "NetworkError"),
       source: sourceName(path.split("?")[0])
     });
+    if (timedOut) throw new Error(localizedApiError("Timeout", "The server took too long to respond. Check the connection and try again."));
     throw error;
   }
+  if (timer) clearTimeout(timer);
   let data;
   try {
     const text = await response.text();
     data = text ? JSON.parse(text) : {};
   } catch {
-    throw new Error("Invalid server response");
+    console.warn("[api] invalid JSON response", path.split("?")[0]);
+    throw new Error(localizedApiError("InvalidResponse", "The server returned an invalid response."));
   }
   if (!response.ok || data.ok === false) {
     sendUiDiagnostic({
@@ -66,7 +86,14 @@ export async function api(path, body) {
       http_status: response.status,
       source: sourceName(path.split("?")[0])
     });
-    throw new Error(data.error?.message || data.error || response.statusText);
+    const serverType = typeof data.error === "object" && data.error ? (data.error.type || "HttpError") : "HttpError";
+    const serverMessage = typeof data.error === "object" && data.error ? data.error.message : data.error;
+    // Server text is English diagnostics, not UI copy: log it, localize by type.
+    if (serverMessage) console.warn("[api] server error", serverType, serverMessage);
+    const err = new Error(localizedApiError(serverType, serverMessage || response.statusText || "Request failed"));
+    err.code = serverType;
+    err.serverMessage = serverMessage || "";
+    throw err;
   }
   return data;
 }

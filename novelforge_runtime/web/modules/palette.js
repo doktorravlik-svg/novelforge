@@ -11,8 +11,8 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
       { label: window.NF_I18N?.t("commands.openEditor") || "Open Editor", hint: window.NF_I18N?.t("commands.writingSurface") || "Writing Surface", run: () => setWritingView("editor") },
       { label: window.NF_I18N?.t("commands.openDiff") || "Open Diff", hint: window.NF_I18N?.t("commands.compareCandidates") || "Compare Candidates", run: () => setWritingView("diff") },
       { label: window.NF_I18N?.t("commands.openTimeline") || "Open Chapter Timeline", hint: window.NF_I18N?.t("commands.sceneBoard") || "Scene Board", run: () => setWritingView("timeline") },
-      { label: window.NF_I18N?.t("commands.runContinuityAudit") || "Run Continuity / Audit Check", hint: window.NF_I18N?.t("commands.deterministicReadonly") || "Deterministic · read-only", run: () => { setInspectorTab("checks"); loadChapterBoard(); } },
-      { label: window.NF_I18N?.t("commands.extractCanonProposals") || "Extract Canon Proposals", hint: window.NF_I18N?.t("commands.fromSelectedCandidate") || "From selected Candidate", run: () => { setInspectorTab("scene"); } },
+      { label: window.NF_I18N?.t("commands.openContinuityChecks"), hint: window.NF_I18N?.t("commands.deterministicReadonly") || "Deterministic · read-only", run: () => { setInspectorTab("checks"); loadChapterBoard(); } },
+      { label: window.NF_I18N?.t("commands.openCanonExtraction"), hint: window.NF_I18N?.t("commands.fromSelectedCandidate") || "From selected Candidate", run: () => { setInspectorTab("scene"); } },
       { label: window.NF_I18N?.t("commands.switchTheme") || "Switch Theme", hint: "Obsidian → Paper → Sepia", run: () => { const sel = $("themeSelect"); if (!sel) return; const v = ["obsidian", "paper", "sepia"]; const i = v.indexOf(sel.value); sel.value = v[(i + 1) % v.length]; sel.dispatchEvent(new Event("change")); } },
       { label: window.NF_I18N?.t("commands.toggleZen") || "Toggle Zen Mode", hint: window.NF_I18N?.t("commands.writingSurface") || "Writing Surface", run: () => $("zenToggle").click() },
       { label: window.NF_I18N?.t("commands.openAgentsInspector") || "Open Agents Inspector", hint: window.NF_I18N?.t("commands.agentRolesPipelines") || "Agent Roles and Pipelines", run: () => setInspectorTab("agents") },
@@ -53,8 +53,9 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
     const items = [...base, ...searchResults];
     commandIndex = Math.min(commandIndex, Math.max(0, items.length - 1));
     $("commandResults").innerHTML = items.length
-      ? items.map((x, i) => '<button type="button" role="option" class="command-result' + (i === commandIndex ? " active" : "") + '" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
-      : '<div class="empty">No matching command, scene or manuscript text.</div>';
+      ? items.map((x, i) => '<button type="button" role="option" id="command-option-' + i + '" class="command-result' + (i === commandIndex ? " active" : "") + '" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
+      : '<div class="empty">' + esc(window.NF_I18N?.t("commands.noMatches")) + '</div>';
+    syncComboboxState(items);
     $$("[data-command-index]", $("commandResults")).forEach(b => {
       b.onclick = () => { const item = items[Number(b.dataset.commandIndex)]; closeCommandPalette(); item?.run(); };
       b.onmouseenter = () => {
@@ -66,6 +67,27 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
       };
     });
     return items;
+  }
+
+  // Combobox pattern: the search input advertises the listbox and tracks
+  // the active option via aria-activedescendant (options are buttons, so
+  // focus itself stays in the input while arrows move the selection).
+  function syncComboboxState(items) {
+    const input = $("commandSearch");
+    if (!input) return;
+    input.setAttribute("aria-expanded", String(Boolean(items?.length)));
+    if (items?.length) input.setAttribute("aria-activedescendant", "command-option-" + commandIndex);
+    else input.removeAttribute("aria-activedescendant");
+  }
+
+  function trapPaletteTab(event) {
+    const palette = $("commandPalette");
+    if (!palette || palette.hidden) return;
+    const focusables = [...palette.querySelectorAll("input, button:not([disabled])")].filter(el => el.offsetParent !== null || el === document.activeElement);
+    if (!focusables.length) return;
+    const first = focusables[0], last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 
   /** @type {HTMLElement | null} */
@@ -96,8 +118,9 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
       searchInput.addEventListener("input", () => { commandIndex = 0; renderCommandResults(false); clearTimeout(searchTimer); searchTimer = setTimeout(() => renderCommandResults(true), 130); });
       searchInput.addEventListener("keydown", e => {
         const options = [...$("commandResults").querySelectorAll("[data-command-index]")];
-        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!options.length) return;
-        commandIndex = (commandIndex + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; options.forEach((x, i) => { x.classList.toggle("active", i === commandIndex); x.setAttribute("aria-selected", String(i === commandIndex)); }); options[commandIndex]?.scrollIntoView({ block: "nearest" }); }
+        if (e.key === "Tab") { trapPaletteTab(e); }
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!options.length) return;
+        commandIndex = (commandIndex + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; options.forEach((x, i) => { x.classList.toggle("active", i === commandIndex); x.setAttribute("aria-selected", String(i === commandIndex)); }); options[commandIndex]?.scrollIntoView({ block: "nearest" }); syncComboboxState(options); }
         else if (e.key === "Enter" && options[commandIndex]) { e.preventDefault(); options[commandIndex].click(); }
         else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeCommandPalette(); }
       });

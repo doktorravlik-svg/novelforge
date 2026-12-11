@@ -22,18 +22,29 @@ def _discover_locales():
     items = []
     if not _LOCALES_DIR.is_dir():
         return items
+    # "complete" marks a fully translated dictionary; stub locales are
+    # byte-wise en copies and must not pose as translated (the UI renders
+    # an "(EN)" suffix from this flag instead of a client-side list).
+    en_path = _LOCALES_DIR / "en.json"
+    en_bytes = en_path.read_bytes() if en_path.is_file() else b""
     for path in sorted(_LOCALES_DIR.glob("*.json")):
         code = path.stem
         if not _LOCALE_CODE_RE.match(code):
             continue
         label = code.upper()
+        complete = True
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            raw = path.read_bytes()
+            data = json.loads(raw.decode("utf-8"))
             if isinstance(data, dict) and isinstance(data.get("_meta"), dict):
                 label = str(data["_meta"].get("label") or label)[:40]
+                if isinstance(data["_meta"].get("complete"), bool):
+                    complete = data["_meta"]["complete"]
+                elif raw == en_bytes and code != "en":
+                    complete = False
         except Exception:
             pass
-        items.append({"code": code, "label": label})
+        items.append({"code": code, "label": label, "complete": complete})
     return items
 
 MAX_AGENT_ROLE_JOBS = 100

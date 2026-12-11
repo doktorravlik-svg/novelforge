@@ -1,25 +1,45 @@
 // Navigator feature module. Keeps branch/document/tree navigation separate from the app composition root.
 export function createNavigator(deps) {
-  function confirmDiscardUnsaved() {
+  async function confirmDiscardUnsaved() {
     if (!state.editorDirty) return true;
-    return window.confirm(window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?");
+    return deps.askConfirm({
+      title: window.NF_I18N?.t("editor.unsavedChangesTitle"),
+      message: window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?",
+      confirmText: window.NF_I18N?.t("editor.discardChanges"),
+    });
   }
   const {
-    api, $, $$, esc, status, state,
+    api, $, $$, esc, status, notify, state,
     selectBranch, saveUIPrefs, clearTargetDetails, clearEditorSelection, updateEditorWordCount,
     cancelActiveRoleForNavigation, loadDrafts, loadDetails, loadTimeline, loadChapterBoard,
-    advanceNavigationContext, ask, setEditorContent,
+    advanceNavigationContext, setEditorContent,
   } = deps;
   async function loadBranches() {
     const d = await api("/api/branches");
+    // Human label: project/book title when the hierarchy cache knows it,
+    // otherwise the branch UID tail. Full UID stays in the option title so
+    // diagnostics can still copy it; version is shown separately.
+    const bookTitle = (state.hierarchyCache?.books || [])[0]?.title || state.hierarchyCache?.project?.title || "";
+    const branchLabel = (b) => {
+      const label = bookTitle || b.story_uid || b.branch_uid;
+      const tail = String(b.branch_uid || "").replace(/[^A-Za-z0-9]/g, "").slice(-6);
+      return bookTitle && tail ? label + " · …" + tail : label;
+    };
     $("branches").innerHTML = d.branches.length
-      ? '<label for="branchSelector">' + (window.NF_I18N?.t("navigator.activeBranch") || "Active branch") + '</label><select id="branchSelector"><option value="">' + (window.NF_I18N?.t("navigator.chooseBranch") || "Choose a branch…") + '</option>' + d.branches.map(b => '<option value="' + esc(b.branch_uid) + '">' + esc(b.branch_uid) + ' · ' + 'v' + esc(b.state_version) + '</option>').join("") + '</select>'
+      ? '<label for="branchSelector">' + (window.NF_I18N?.t("navigator.activeBranch") || "Active branch") + '</label><select id="branchSelector"><option value="">' + (window.NF_I18N?.t("navigator.chooseBranch") || "Choose a branch…") + '</option>' + d.branches.map(b => '<option value="' + esc(b.branch_uid) + '">' + esc(branchLabel(b)) + '</option>').join("") + '</select>'
       : '<div class="empty">' + (window.NF_I18N?.t("navigator.noBranchesYet") || "No branches yet. Create one to begin.") + '</div>';
+    const branchSelect = $("branchSelector");
+    if (branchSelect) {
+      branchSelect.querySelectorAll("option").forEach(o => {
+        const b = d.branches.find(x => x.branch_uid === o.value);
+        if (b) o.title = String(b.branch_uid) + " · v" + String(b.state_version);
+      });
+    }
     if ($("branchSelector")) $("branchSelector").value = state.branch || "";
-    if ($("branchSelector")) $("branchSelector").onchange = () => {
+    if ($("branchSelector")) $("branchSelector").onchange = async () => {
       const nextBranch = $("branchSelector").value;
       if (!nextBranch) return;
-      if (!confirmDiscardUnsaved()) {
+      if (!(await confirmDiscardUnsaved())) {
         $("branchSelector").value = state.branch || "";
         return;
       }
@@ -35,8 +55,18 @@ export function createNavigator(deps) {
     const h = d.hierarchy;
     state.hierarchyCache = h;
     const add = (type, id) => '<button class="secondary icon-btn" data-add="' + type + '" data-parent="' + esc(id) + '" title="' + esc(window.NF_I18N?.t('navigator.addNodeHint', {type: type}) || ('Add a ' + type + ' under this parent')) + '" aria-label="' + esc(window.NF_I18N?.t('navigator.addNodeHint', {type: type}) || ('Add a ' + type + ' under this parent')) + '"><span aria-hidden="true">+</span></button>';
-    const unsavedMarker = (type, uid) => (state.targetType === type && state.targetUid === uid && state.editorDirty) ? '<span class="pill unsaved" title="Unsaved changes">●</span>' : '';
-    const node = (type, title, actions, uid) => '<div class="item hierarchy-node' + (state.targetType === type && state.targetUid === uid ? " active" : "") + '" data-node-target="' + esc(type) + '" data-node-id="' + esc(uid) + '" role="button" tabindex="0" aria-label="' + esc(title) + '"><div class="topline"><b>' + esc(title) + '</b><span class="pill">' + type + '</span>' + unsavedMarker(type, uid) + '</div><div class="toolbar">' + actions + '</div></div>';
+    const nodeTypeLabel = (type) => {
+      const key = "navigator.nodeTypes." + type;
+      const label = window.NF_I18N?.t(key);
+      return label && label !== key ? label : type;
+    };
+    const unsavedMarker = (type, uid) => (state.targetType === type && state.targetUid === uid && state.editorDirty)
+      ? '<span class="pill unsaved" title="' + esc(window.NF_I18N?.t("editor.unsaved") || "Unsaved changes") + '">● ' + esc(window.NF_I18N?.t("editor.unsaved") || "Unsaved") + '</span>' : '';
+    // The container is a plain group (no role="button"): being a button while
+    // containing real <button> children broke AT semantics — the aria-label
+    // replaced the whole subtree, losing type pill, unsaved marker and the
+    // nested actions. The title is its own button that selects the node.
+    const node = (type, title, actions, uid) => '<div class="item hierarchy-node' + (state.targetType === type && state.targetUid === uid ? " active" : "") + '" data-node-target="' + esc(type) + '" data-node-id="' + esc(uid) + '"><div class="topline"><button type="button" class="node-title" data-node-select="' + esc(type) + '" data-node-select-id="' + esc(uid) + '">' + esc(title) + '</button><span class="pill">' + esc(nodeTypeLabel(type)) + '</span>' + unsavedMarker(type, uid) + '</div><div class="toolbar">' + actions + '</div></div>';
     let out = "";
     if (!h.project) {
       out = '<div class="empty">' + (window.NF_I18N?.t("navigator.noProjectYet") || "No Project yet.") + '</div><button data-add="project" data-parent="">' + (window.NF_I18N?.t("navigator.createProject") || "Create Project") + '</button>';
@@ -52,29 +82,41 @@ export function createNavigator(deps) {
     renderBreadcrumb();
     $$("[data-add]", $("hierarchy")).forEach(b => b.onclick = () => addHierarchy(b.dataset.add, b.dataset.parent));
     $$("[data-target]", $("hierarchy")).forEach(b => b.onclick = () => selectHierarchyTarget(b.dataset.target, b.dataset.id));
-    // Clicking anywhere on a node opens it (inner buttons keep their own actions).
+    $$("[data-node-select]", $("hierarchy")).forEach(b => b.onclick = () => selectHierarchyTarget(b.dataset.nodeSelect, b.dataset.nodeSelectId));
+    // Mouse convenience: clicking the node body (not a button) also selects
+    // it; keyboard users tab to the title button — no fake button role.
     $$("[data-node-target]", $("hierarchy")).forEach(n => {
       n.onclick = (ev) => { if (!ev.target.closest("button")) selectHierarchyTarget(n.dataset.nodeTarget, n.dataset.nodeId); };
-      n.onkeydown = (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.target.closest("button")) { ev.preventDefault(); selectHierarchyTarget(n.dataset.nodeTarget, n.dataset.nodeId); } };
     });
   }
 
   async function addHierarchy(type, parent) {
     try {
       if (!state.branch) throw new Error(window.NF_I18N?.t("navigator.selectBranchFirst") || "Select a branch first");
-      const title = ask((window.NF_I18N?.t("navigator.nameFor") || "Name for") + " " + type + ":");
+      const nodeTypeKey = "navigator.nodeTypes." + type;
+      const nodeTypeLabel = window.NF_I18N?.t(nodeTypeKey);
+      const typeLabel = nodeTypeLabel && nodeTypeLabel !== nodeTypeKey ? nodeTypeLabel : type;
+      const title = await deps.askText({
+        title: window.NF_I18N?.t("navigator.addNode"),
+        message: (window.NF_I18N?.t("navigator.nameFor") || "Name for") + " " + typeLabel + ":",
+        label: window.NF_I18N?.t("navigator.nodeName"),
+      });
       if (!title || !title.trim()) return;
       await api("/api/hierarchy", { branch_uid: state.branch, object_type: type, parent_uid: parent || null, title: title.trim() });
       await loadHierarchy();
-      status("genStatus", window.NF_I18N?.t("navigator.nodeCreated", {type: type}) || (type + " created"));
+      const createdTypeKey = "navigator.nodeTypes." + type;
+      const createdType = window.NF_I18N?.t(createdTypeKey);
+      const createdLabel = createdType && createdType !== createdTypeKey ? createdType : type;
+      const created = window.NF_I18N?.t("navigator.nodeCreated", {type: createdLabel});
+      notify(created && created !== "navigator.nodeCreated" ? created : createdLabel + " created");
     } catch (e) {
-      status("genStatus", e.message, true);
+      notify(e.message, true);
     }
   }
 
   async function selectHierarchyTarget(type, uid) {
     const isTargetChanged = type !== state.targetType || uid !== state.targetUid;
-    if (isTargetChanged && !confirmDiscardUnsaved()) {
+    if (isTargetChanged && !(await confirmDiscardUnsaved())) {
       // Revert branch selector if needed
       if ($("branchSelector")) $("branchSelector").value = state.branch || "";
       return;
@@ -140,8 +182,8 @@ export function createNavigator(deps) {
           document.body.appendChild(area); area.select();
           document.execCommand("copy"); area.remove();
         }
-        status("genStatus", (window.NF_I18N?.t("navigator.copiedId") || "ID copied") + ": " + uid);
-      } catch (e) { status("genStatus", e.message, true); }
+        notify((window.NF_I18N?.t("navigator.copiedId") || "ID copied") + ": " + uid);
+      } catch (e) { notify(e.message, true); }
     });
     if (state.documentUid && !d.documents.some(x => x.document_uid === state.documentUid)) { state.documentUid = null; state.targetUid = null; clearEditorSelection(); setEditorContent(""); }
     renderTarget();
@@ -151,7 +193,7 @@ export function createNavigator(deps) {
 
   async function selectDocument(uid) {
     const isTargetChanged = state.targetType !== "freeform" || uid !== state.targetUid;
-    if (isTargetChanged && !confirmDiscardUnsaved()) {
+    if (isTargetChanged && !(await confirmDiscardUnsaved())) {
       if ($("branchSelector")) $("branchSelector").value = state.branch || "";
       return;
     }
@@ -204,7 +246,9 @@ export function createNavigator(deps) {
   function renderTarget() {
     const unsavedText = state.editorDirty ? " · " + (window.NF_I18N?.t("editor.unsaved") || "Unsaved") : "";
     $("targetInfo").textContent = state.targetUid ? (window.NF_I18N?.t("navigator.targetSelected", {type: state.targetType}) || (state.targetType + " selected")) + unsavedText : (window.NF_I18N?.t("navigator.noTargetSelected") || "No target selected");
-    $("workTitle").textContent = window.NF_I18N?.t("navigator.writingWorkspace") || "Writing workspace";
+    // #workTitle heads the Generate tab ("Generation"); rewriting it to
+    // "Writing workspace" on every target change made the tab lie about
+    // its purpose. Its text comes from the static i18n key only.
     const structural = state.targetType === "scene" || state.targetType === "chapter";
     $("loadDetails").disabled = !structural;
     $("saveMetadata").disabled = !structural;

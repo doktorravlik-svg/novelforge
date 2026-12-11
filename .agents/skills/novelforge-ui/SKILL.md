@@ -10,7 +10,7 @@ description: >
 
 # NovelForge UI & Frontend Skill (Cross-Model Contract — Dec 2026 Standards)
 
-This skill extends `AGENTS.md` and `Plan.md`. Before starting any UI task, read `Plan.md`, `AGENTS.md`, [references/design-tokens.md](references/design-tokens.md), [references/project-structure.md](references/project-structure.md), and [references/vendor-contracts.md](references/vendor-contracts.md).
+This skill extends `AGENTS.md` and `Plan.md`. Before starting any UI task, read `Plan.md`, `AGENTS.md`, [.agents/skills/novelforge-ui/references/design-tokens.md](references/design-tokens.md), [.agents/skills/novelforge-ui/references/project-structure.md](references/project-structure.md), and [.agents/skills/novelforge-ui/references/vendor-contracts.md](references/vendor-contracts.md).
 
 ## 1. Zero-Build Stack & OWASP CSP Constraints
 * **File Separation & Local Loopback:** Keep markup in `novelforge_runtime/web/index.html`, styles in `novelforge_runtime/web/style.css`, and logic in `app.js` plus native browser ES modules under `novelforge_runtime/web/modules/*.js` served over loopback (`127.0.0.1:8765`).

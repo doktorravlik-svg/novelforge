@@ -1,5 +1,26 @@
 // modules/workspace.js — Panel layout, resize, UI prefs.
 export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, writeUIPreferences }) {
+  // Single source for pane ranges (also used for aria-valuemin/max below);
+  // state.js boundedNumber mirrors these bounds for persisted prefs.
+  const PANE_LIMITS = {
+    nav: { min: 200, max: 400, handle: "navResize", pane: "navigatorPane" },
+    inspector: { min: 280, max: 480, handle: "inspectorResize", pane: "inspectorPane" },
+  };
+
+  // aria-valuenow must be numeric (never "auto"): report the measured pane
+  // width in px and mirror it in aria-valuetext for screen readers.
+  function syncHandleAria(which) {
+    const { handle, pane, min, max } = PANE_LIMITS[which];
+    const handleEl = $(handle);
+    const paneEl = $(pane);
+    if (!handleEl || !paneEl) return;
+    const px = Math.round(paneEl.getBoundingClientRect().width);
+    handleEl.setAttribute("aria-valuemin", String(min));
+    handleEl.setAttribute("aria-valuemax", String(max));
+    handleEl.setAttribute("aria-valuenow", String(px));
+    handleEl.setAttribute("aria-valuetext", px + " px");
+  }
+
   function applyPaneWidths() {
     const w = $("workspace");
     // Proportional layout: before the user drags a handle, side panes breathe
@@ -13,14 +34,15 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
       w.style.setProperty("--nav-width", state.navWidth + "px");
       w.style.setProperty("--inspector-width", state.inspectorWidth + "px");
     }
-    $("navResize").setAttribute("aria-valuenow", state.widthsCustomized ? String(state.navWidth) : "auto");
-    $("inspectorResize").setAttribute("aria-valuenow", state.widthsCustomized ? String(state.inspectorWidth) : "auto");
+    syncHandleAria("nav");
+    syncHandleAria("inspector");
   }
 
   function resizePane(which, value) {
     state.widthsCustomized = true;
-    if (which === "nav") state.navWidth = Math.max(200, Math.min(400, value));
-    else state.inspectorWidth = Math.max(280, Math.min(480, value));
+    const { min, max } = PANE_LIMITS[which];
+    if (which === "nav") state.navWidth = Math.max(min, Math.min(max, value));
+    else state.inspectorWidth = Math.max(min, Math.min(max, value));
     applyPaneWidths();
   }
 
@@ -94,7 +116,11 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
     const tabMap = { editor: "viewEditor", diff: "viewDiff", timeline: "viewTimeline" };
     for (const [k, id] of Object.entries(tabMap)) {
       const btn = $(id);
-      if (btn) btn.setAttribute("aria-selected", String(k === state.writingView));
+      if (btn) {
+        const active = k === state.writingView;
+        btn.setAttribute("aria-selected", String(active));
+        btn.tabIndex = active ? 0 : -1; // roving tabindex, like inspector tabs
+      }
     }
   }
 
@@ -142,6 +168,27 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
           e.preventDefault();
           const next = key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
           setInspectorTab(/** @type {HTMLElement} */ (tabs[next]).dataset.inspectorTab, true);
+        }
+      });
+    });
+    // Writing-view tabs: click + arrow/Home/End navigation (inspector pattern).
+    const viewTabs = [...document.querySelectorAll(".writing-view-tabs [role=\"tab\"]")];
+    viewTabs.forEach(tab => {
+      const el = /** @type {HTMLElement} */ (tab);
+      el.addEventListener("keydown", e => {
+        const key = /** @type {KeyboardEvent} */ (e).key;
+        const idx = viewTabs.indexOf(tab);
+        const nameOf = t => ({ viewEditor: "editor", viewDiff: "diff", viewTimeline: "timeline" }[t.id]);
+        if (key === "Home" || key === "End") {
+          e.preventDefault();
+          const target = viewTabs[key === "Home" ? 0 : viewTabs.length - 1];
+          setWritingView(nameOf(target));
+          target.focus();
+        } else if (key === "ArrowRight" || key === "ArrowLeft") {
+          e.preventDefault();
+          const next = viewTabs[(idx + (key === "ArrowRight" ? 1 : -1) + viewTabs.length) % viewTabs.length];
+          setWritingView(nameOf(next));
+          next.focus();
         }
       });
     });

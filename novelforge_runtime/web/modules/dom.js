@@ -23,6 +23,90 @@ export function status(id, msg, bad = false) {
   el.classList.add("status", bad ? "bad" : "good");
 }
 
+/**
+ * App-wide live announcements in the footer (#appStatus role="status" for
+ * progress/success, #appAlert role="alert" for errors). Panel-scoped
+ * status() stays for messages tied to a visible panel; anything global
+ * (Candidate saved/accepted/rejected, navigation errors, language
+ * notices) must go through notify() so it is visible and announced even
+ * when the Generate inspector tab is not active.
+ */
+export function notify(msg, bad = false) {
+  const el = $(bad ? "appAlert" : "appStatus");
+  if (!el) return;
+  el.textContent = "";
+  // Force a fresh announcement even for repeated identical messages.
+  requestAnimationFrame(() => { el.textContent = msg; });
+  el.classList.toggle("bad", bad);
+  el.classList.toggle("good", !bad);
+}
+
+function dialogStrings() {
+  const t = window.NF_I18N?.t?.bind(window.NF_I18N);
+  return {
+    ok: t?.("common.ok") || "OK",
+    cancel: t?.("common.cancel") || "Cancel",
+  };
+}
+
+/**
+ * Shared modal prompt/confirm built on the native <dialog id="promptDialog">
+ * (showModal gives focus trapping + Esc handling; focus returns to the
+ * trigger on close). Replaces window.prompt/window.confirm: localized
+ * title/message/buttons, Promise-based, cancel resolves null/false.
+ */
+export function askText(opts) {
+  const { title, message = "", label = "", initial = "" } = opts || {};
+  return new Promise(resolve => {
+    const dlg = $("promptDialog");
+    if (!dlg || typeof dlg.showModal !== "function") { resolve(null); return; }
+    const strings = dialogStrings();
+    $("promptDialogTitle").textContent = title || "";
+    $("promptDialogMessage").textContent = message;
+    $("promptDialogMessage").hidden = !message;
+    const fieldLabel = $("promptDialogFieldLabel");
+    const input = $("promptDialogInput");
+    fieldLabel.hidden = !label;
+    $("promptDialogFieldText").textContent = label;
+    input.value = initial;
+    const ok = $("promptDialogOk"), cancel = $("promptDialogCancel");
+    ok.textContent = strings.ok;
+    cancel.textContent = strings.cancel;
+    let done = false;
+    const finish = value => { if (done) return; done = true; dlg.removeEventListener("close", onClose); resolve(value); };
+    const onClose = () => finish(dlg.returnValue === "ok" && input.value.trim() ? input.value : (dlg.returnValue === "ok" ? input.value : null));
+    ok.onclick = () => { dlg.returnValue = "ok"; dlg.close(); };
+    cancel.onclick = () => { dlg.returnValue = "cancel"; dlg.close(); };
+    dlg.addEventListener("close", onClose);
+    dlg.showModal();
+    if (label) input.focus(); else ok.focus();
+  });
+}
+
+export function askConfirm(opts) {
+  const { title, message = "", confirmText, cancelText } = opts || {};
+  return new Promise(resolve => {
+    const dlg = $("promptDialog");
+    if (!dlg || typeof dlg.showModal !== "function") { resolve(false); return; }
+    const strings = dialogStrings();
+    $("promptDialogTitle").textContent = title || "";
+    $("promptDialogMessage").textContent = message;
+    $("promptDialogMessage").hidden = !message;
+    $("promptDialogFieldLabel").hidden = true;
+    const ok = $("promptDialogOk"), cancel = $("promptDialogCancel");
+    ok.textContent = confirmText || strings.ok;
+    cancel.textContent = cancelText || strings.cancel;
+    let done = false;
+    const finish = value => { if (done) return; done = true; dlg.removeEventListener("close", onClose); resolve(value); };
+    const onClose = () => finish(dlg.returnValue === "ok");
+    ok.onclick = () => { dlg.returnValue = "ok"; dlg.close(); };
+    cancel.onclick = () => { dlg.returnValue = "cancel"; dlg.close(); };
+    dlg.addEventListener("close", onClose);
+    dlg.showModal();
+    ok.focus();
+  });
+}
+
 export async function withLock(buttonOrId, fn) {
   const btn = typeof buttonOrId === "string" ? $(buttonOrId) : buttonOrId;
   if (btn?.disabled) return;

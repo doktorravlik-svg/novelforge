@@ -409,6 +409,15 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
 #panelAgents input,#panelAgents select,#panelAgents textarea,
 #panelChecks input,#panelChecks select,#panelChecks textarea,
 #panelGenerate input,#panelGenerate select,#panelGenerate textarea{background:var(--panel2);border:1px solid var(--field-line,var(--line));color:var(--text)}
+/* Shared prompt/confirm dialog (#promptDialog): native <dialog>, themed by
+   app tokens; backdrop + surface stay above the command palette tier. */
+.prompt-dialog{width:min(26rem,calc(100vw - 2rem));border:1px solid var(--field-line,var(--line));border-radius:.75rem;background:var(--panel);color:var(--text);padding:0}
+.prompt-dialog::backdrop{background:rgb(0 0 0/.45)}
+.prompt-dialog form{padding:1rem;display:grid;gap:.625rem}
+.prompt-dialog h2{margin:0;font-size:1rem}
+.prompt-dialog-actions{justify-content:flex-end}
+.node-title{padding:2px 4px;background:transparent;border-color:transparent;font-weight:700;text-align:left;width:auto}
+.node-title:hover{border-color:var(--accent)}
 #prompt,#agentPrompt{min-height:96px;resize:vertical}
 .hierarchy-node{cursor:pointer}
 .hierarchy-node:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

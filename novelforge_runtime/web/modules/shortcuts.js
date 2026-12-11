@@ -27,6 +27,15 @@ export function handleWorkspaceShortcut(event, actions) {
     return true;
   }
 
+  // Zen exit must win over the popover branch below: in zen mode the panes
+  // are inert/hidden, so a popover close would strand the user in zen with
+  // no visible exit (the Zen button title promises "Esc to exit").
+  if (key === "escape" && document.getElementById("workspace")?.classList.contains("zen-mode")) {
+    event.preventDefault();
+    actions.exitZen?.();
+    return true;
+  }
+
   if (key === "escape") {
     // Close the Sheet-style popover (and any generic popover/dialog overlay)
     // and return focus to its trigger instead of leaving focus stranded.

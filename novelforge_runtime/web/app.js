@@ -13,7 +13,7 @@ import { createDetailsFeature } from "./modules/details.js";
 import { createStatusBoardFeature } from "./modules/statusboard.js";
 import { createI18n } from "./modules/i18n.js";
 import { handleWorkspaceShortcut } from "./modules/shortcuts.js";
-import { $, $$, esc, status, findingTone, findingCards, canonRecordMarkup, withLock, withButtonBusy } from "./modules/dom.js";
+import { $, $$, esc, status, notify, askText, askConfirm, findingTone, findingCards, canonRecordMarkup, withLock, withButtonBusy } from "./modules/dom.js";
 import "./diff.js";
 
 /** @type {any} */
@@ -137,7 +137,9 @@ function initEditor() {
     }
   } catch (e) {
     editorInstance = null;
-    status("editorWordCount", "Editor unavailable: " + e.message, true);
+    // Never clobber the word counter with an error: the failure belongs in
+    // the app-wide live region (footer alert), the counter keeps counting.
+    notify("Editor unavailable: " + e.message, true);
   }
 }
 
@@ -164,7 +166,7 @@ const i18n=createI18n({$,state:uiState});
 try { await i18n.init(); } catch (e) { console.warn("[i18n] init failed:", e.message); }
 window.NF_I18N=i18n;
 
-const editor=createEditor({api,$,$$,esc,status,state:uiState,captureNavigationContext,isNavigationContextCurrent,diff:window.NovelForgeDiff,getEditorContent,setEditorContent,showEditor:()=>setWritingView("editor"),loadTimeline:()=>details.loadTimeline(),toolbarLangFor,getEditorInstance:()=>editorInstance,withLock,onEditorLangChange:(lang)=>{if(!editorInstance&&window.AutumnNote)initEditor();if(!editorInstance||uiState.editorDirty)return false;const m=$("editor");const c=getEditorContent();try{editorInstance.destroy?.()}catch{/*noop*/}editorInstance=null;if(m)m.innerHTML="";initEditor();editorStyleApply?.();setEditorContent(c);return true;}});
+const editor=createEditor({api,$,$$,esc,status,notify,state:uiState,captureNavigationContext,isNavigationContextCurrent,diff:window.NovelForgeDiff,getEditorContent,setEditorContent,showEditor:()=>setWritingView("editor"),loadTimeline:()=>details.loadTimeline(),toolbarLangFor,getEditorInstance:()=>editorInstance,withLock,askConfirm,onEditorLangChange:(lang)=>{if(!editorInstance&&window.AutumnNote)initEditor();if(!editorInstance||uiState.editorDirty)return false;const m=$("editor");const c=getEditorContent();try{editorInstance.destroy?.()}catch{/*noop*/}editorInstance=null;if(m)m.innerHTML="";initEditor();editorStyleApply?.();setEditorContent(c);return true;}});
 const {loadDrafts,draftAction,renderCandidateDiff,updateEditorWordCount,initEditorStyleCustomizer}=editor;
 editorStyleApply = initEditorStyleCustomizer();
 editor.bind();
@@ -180,9 +182,9 @@ const {bind:detailsBind,loadDetails,saveWriting,clearTargetDetails}=details;
 const statusboard=createStatusBoardFeature({$,api,state:uiState,esc,status,saveUIPrefs:()=>workspace.saveUIPrefs()});
 const {getRuntimeProfileOverride}=statusboard;
 const palette=createPaletteFeature({$,$$,api,state:uiState,esc,setWritingView,setInspectorTab:workspace.setInspectorTab,selectHierarchyTarget:(t,u)=>selectHierarchyTarget(t,u),selectDocument:(u)=>selectDocument(u),loadDetails,loadDrafts,loadCanonProposals:()=>canon.loadCanonProposals(),loadTimeline:()=>details.loadTimeline(),loadChapterBoard:()=>details.loadChapterBoard(),editor,openDraft:editor.openDraft});
-const canon=createCanonFeature({$,$$,api,state:uiState,esc,status,i18n,editor,loadBranches:()=>loadBranches(),canonRecordMarkup});
-const navigator=createNavigator({api,$,$$,esc,status,state:uiState,selectBranch,saveUIPrefs:()=>workspace.saveUIPrefs(),clearTargetDetails,clearEditorSelection,updateEditorWordCount,cancelActiveRoleForNavigation,loadDrafts,loadDetails,loadCanonProposals:()=>canon.loadCanonProposals(),loadTimeline:()=>details.loadTimeline(),loadChapterBoard:()=>details.loadChapterBoard(),advanceNavigationContext,ask:message=>window.prompt(message),setEditorContent});
-const {loadBranches,loadHierarchy,addHierarchy,selectHierarchyTarget,loadDocuments,selectDocument,renderTarget,renderBreadcrumb}=navigator;
+const canon=createCanonFeature({$,$$,api,state:uiState,esc,status,i18n,editor,loadBranches:()=>loadBranches(),canonRecordMarkup,askText,askConfirm});
+const navigatorFeature=createNavigator({api,$,$$,esc,status,notify,state:uiState,selectBranch,saveUIPrefs:()=>workspace.saveUIPrefs(),clearTargetDetails,clearEditorSelection,updateEditorWordCount,cancelActiveRoleForNavigation,loadDrafts,loadDetails,loadCanonProposals:()=>canon.loadCanonProposals(),loadTimeline:()=>details.loadTimeline(),loadChapterBoard:()=>details.loadChapterBoard(),advanceNavigationContext,setEditorContent,askConfirm,askText});
+const {loadBranches,loadHierarchy,addHierarchy,selectHierarchyTarget,loadDocuments,selectDocument,renderTarget,renderBreadcrumb}=navigatorFeature;
 details.bindBoardNavigation(selectHierarchyTarget);
 details.bindTargetProgressRefresh(updateEditorWordCount);
 const agents=createAgentFeature({api,$,$$,esc,status,state:uiState,captureNavigationContext,isNavigationContextCurrent,loadDrafts,loadDetails,loadCanonProposals:()=>canon.loadCanonProposals(),openDraft:editor.openDraft,showEditor:()=>setWritingView("editor"),getRuntimeProfileOverride});
@@ -203,6 +205,14 @@ document.addEventListener("keydown", e => handleWorkspaceShortcut(e, {
   openCommandPalette: () => palette.openCommandPalette(),
   closeCommandPalette: () => palette.closeCommandPalette(),
   isCommandPaletteOpen: () => $("commandPalette") && !$("commandPalette").hidden,
+  exitZen: () => {
+    const w = $("workspace");
+    if (!w?.classList.contains("zen-mode")) return;
+    w.classList.remove("zen-mode");
+    syncPaneToggleButtons();
+    workspace.saveUIPrefs();
+    $("zenToggle")?.focus?.();
+  },
   saveCandidate: () => editor.saveRevision(),
   generateCandidate: () => $("generate")?.click(),
 }));
@@ -264,7 +274,7 @@ async function setLang(lang) {
       // here: the live editor still uses the old language, and a reload must
       // restore exactly that.
       if (toolbarLangFor(savedStyleCfg.lang || uiLang) !== uiLang) {
-        status("genStatus", window.NF_I18N?.t("editor.sheetStyle.langDeferred") || "Editor language applies after the unsaved changes are saved or discarded.");
+        notify(window.NF_I18N?.t("editor.sheetStyle.langDeferred") || "Editor language applies after the unsaved changes are saved or discarded.");
       }
     } else {
       const content = getEditorContent();
@@ -292,7 +302,12 @@ async function setLang(lang) {
 
 async function selectBranch(uid, opts = {}) {
   if (uid !== uiState.branch && uiState.editorDirty && !opts.assumeDirtyConfirmed) {
-    if (!window.confirm(window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?")) {
+    const confirmed = await askConfirm({
+      title: window.NF_I18N?.t("editor.unsavedChangesTitle"),
+      message: window.NF_I18N?.t("editor.unsavedChangesWarning") || "You have unsaved changes. Discard them?",
+      confirmText: window.NF_I18N?.t("editor.discardChanges"),
+    });
+    if (!confirmed) {
       const sel = $("branchSelector");
       if (sel) sel.value = uiState.branch || "";
       return;
@@ -331,8 +346,9 @@ async function selectBranch(uid, opts = {}) {
   await loadAgentReports();
 }
 
-const uaData = /** @type {any} */ (navigator).userAgentData;
-const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform) || (uaData && uaData.platform && /mac/i.test(uaData.platform));
+const platform = window.navigator.platform || "";
+const uaPlatform = (/** @type {any} */ (window.navigator).userAgentData?.platform) || "";
+const isMac = /Mac|iPhone|iPad|iPod/.test(platform) || /mac/i.test(uaPlatform);
 if (isMac) {
   const kbd = $("openSearchPalette")?.querySelector("kbd");
   if (kbd) kbd.textContent = "⌘K";
@@ -356,17 +372,17 @@ $("refresh").onclick = async () => {
       if (uiState.targetType === "chapter" || uiState.targetType === "scene") await details.loadDetails();
     }
     await statusboard.health();
-  } catch (e) { status("genStatus", e.message, true); }
+  } catch (e) { notify(e.message, true); }
 };
-$("refreshDocs").onclick = () => loadDocuments().catch(e => status("genStatus", e.message, true));
-$("refreshHierarchy").onclick = () => loadHierarchy().catch(e => status("genStatus", e.message, true));
+$("refreshDocs").onclick = () => loadDocuments().catch(e => notify(e.message, true));
+$("refreshHierarchy").onclick = () => loadHierarchy().catch(e => notify(e.message, true));
 $("createBranch").onclick = () => withLock("createBranch", async () => {
   try {
     const body = { branch_uid: $("newBranch").value.trim(), story_uid: $("newStory").value.trim(), chat_uid: $("newChat").value.trim() || "standalone" };
     await api("/api/branches", body);
     await selectBranch(body.branch_uid);
-    status("genStatus", (window.NF_I18N && window.NF_I18N.t("forms.branchCreated") || "Branch created"));
-  } catch (e) { status("genStatus", e.message, true); }
+    notify(window.NF_I18N?.t("forms.branchCreated") || "Branch created");
+  } catch (e) { notify(e.message, true); }
 });
 $("createDocument").onclick = () => withLock("createDocument", async () => {
   try {
@@ -374,8 +390,8 @@ $("createDocument").onclick = () => withLock("createDocument", async () => {
     const d = await api("/api/documents", { branch_uid: uiState.branch, title: $("newDocument").value.trim() || window.NF_I18N?.t("app.untitledManuscript") || "Untitled manuscript" });
     $("newDocument").value = "";
     await selectDocument(d.document.document_uid);
-    status("genStatus", "Document created");
-  } catch (e) { status("genStatus", e.message, true); }
+    notify(window.NF_I18N?.t("forms.documentCreated"));
+  } catch (e) { notify(e.message, true); }
 });
 $("generate").onclick=async()=>{
  let requestUid=null,context=null;
@@ -392,7 +408,7 @@ $("generate").onclick=async()=>{
   status("genStatus",(window.NF_I18N?.t("forms.candidateCreated")||"Candidate created")+" · "+(d.generation.result?.draft_uid || (window.NF_I18N?.t("app.ready") || "ready")));
   await loadDrafts();await details.loadTimeline();
  }catch(e){
-  if(requestUid&&uiState.activeRequestUid===requestUid&&isNavigationContextCurrent(uiState,context))status("genStatus",e.message,true);
+  if(requestUid&&uiState.activeRequestUid===requestUid&&isNavigationContextCurrent(uiState,context)){status("genStatus",e.message,true);notify(e.message,true);}
  }finally{
   if(!requestUid||uiState.activeRequestUid===requestUid){$("generate").disabled=false;$("cancelGenerate").disabled=true;}
   if(requestUid&&uiState.activeRequestUid===requestUid)uiState.activeRequestUid=null;

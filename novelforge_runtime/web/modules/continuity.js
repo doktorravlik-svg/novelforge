@@ -21,14 +21,20 @@ export function createContinuityFeature({ $, $$, api, state, esc, status, i18n, 
   // index in mentions.js); other fields stay free text.
   const UID_LISTS = { character_uid: "uidCharacters", location_uid: "uidLocations", event_id: "uidEvents" };
 
+  let continuityRowSeq = 0;
+
   function continuityRowMarkup(category, item = {}) {
     const def = getDefinitions()[category];
     if (!def) return "";
+    continuityRowSeq += 1;
+    const rowNo = continuityRowSeq;
+    const removeLabel = window.NF_I18N?.t("forms.removeContinuityRow", { row: rowNo, category: def.label });
     return '<div class="continuity-row split" data-continuity-row="' + category + '">' + def.fields.map(([field, label]) => {
       const list = UID_LISTS[field] ? ' list="' + UID_LISTS[field] + '" autocomplete="off"' : "";
-      return '<div><label>' + esc(label) + '</label><input data-field="' + esc(field) + '"' + list + ' value="' + esc(item[field] || "") + '"></div>';
+      const inputId = "continuity-" + category + "-" + rowNo + "-" + field;
+      return '<div><label for="' + esc(inputId) + '">' + esc(label) + '</label><input id="' + esc(inputId) + '" data-field="' + esc(field) + '"' + list + ' value="' + esc(item[field] || "") + '"></div>';
     }
-    ).join("") + '<button type="button" class="secondary danger" data-continuity-remove>Remove</button></div>';
+    ).join("") + '<button type="button" class="secondary danger" data-continuity-remove aria-label="' + esc(removeLabel) + '">' + esc(window.NF_I18N?.t("forms.remove")) + '</button></div>';
   }
 
   function addContinuityRow(category, item = {}) {
@@ -55,14 +61,22 @@ export function createContinuityFeature({ $, $$, api, state, esc, status, i18n, 
     updateContinuityCounts();
   }
 
+  // The three pills in index.html (#continuityKnowledgeCount,
+  // #continuityPresenceCount, #continuityEventsCount) group the nine
+  // declaration categories; counting must sum ROWS per group, not look up
+  // per-category ids that do not exist in the markup.
+  const COUNT_GROUPS = {
+    continuityKnowledgeCount: ["requires", "establishes"],
+    continuityPresenceCount: ["requires_presence", "establishes_presence", "arrivals", "departures"],
+    continuityEventsCount: ["requires_events", "establishes_events", "event_links"],
+  };
+
   function updateContinuityCounts() {
-    const defs = getDefinitions();
-    for (const cat of Object.keys(defs)) {
-      const el = $("continuity" + cat.charAt(0).toUpperCase() + cat.slice(1) + "Count");
-      if (el) {
-        const rows = $$('[data-continuity-row="' + cat + '"]').length;
-        el.textContent = String(rows);
-      }
+    for (const [id, categories] of Object.entries(COUNT_GROUPS)) {
+      const el = $(id);
+      if (!el) continue;
+      const total = categories.reduce((n, c) => n + $$('[data-continuity-row="' + c + '"]').length, 0);
+      el.textContent = String(total);
     }
   }
 

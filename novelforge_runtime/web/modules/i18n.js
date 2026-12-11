@@ -86,7 +86,7 @@ export function createI18n(deps) {
         const t = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?\s*$/);
         if (t) {
           date = new Date(Number(t[1]), Number(t[2]) - 1, Number(t[3]),
-            Number(t[4]), Number(t[5]), Number(t[6] || 0), Number(t[7] || 0));
+            Number(t[4]), Number(t[5]), Number(t[6] || 0), Number(((t[7] || "") + "00").slice(0, 3)));
         }
       }
     }
@@ -232,7 +232,7 @@ export function createI18n(deps) {
         for (const l of data.locales) {
           const code = typeof l === "string" ? l : l.code;
           const label = typeof l === "string" ? formatLocaleLabel(code) : formatLocaleLabel(code, l.label);
-          if (code) map.set(code, { code, label });
+          if (code) map.set(code, { code, label, complete: typeof l === "object" && l !== null ? (l.complete !== false) : true });
         }
       }
     } catch (e) {
@@ -271,14 +271,14 @@ export function createI18n(deps) {
     await loadRegions();
     document.documentElement.lang = currentLang;
 
-    // Populate #langSelect
+    // Populate #langSelect — stub suffix comes from the server "complete"
+    // flag (no client-side locale list to keep in sync).
     const select = $("langSelect");
     if (select) {
-      const STUB_LOCALES = new Set(["de", "fr", "ja", "ko", "zh"]);
       select.innerHTML = availableLocales.map(l => {
         const opt = document.createElement("option");
         opt.value = l.code;
-        opt.textContent = STUB_LOCALES.has(l.code) ? l.label + " (EN)" : l.label;
+        opt.textContent = l.complete === false ? l.label + " (EN)" : l.label;
         if (l.code === currentLang) opt.selected = true;
         return opt.outerHTML;
       }).join("");
@@ -315,6 +315,18 @@ export function createI18n(deps) {
   // Update dynamic content (e.g., after lang switch)
   function refresh() {
     applyStatic();
+    // Document title follows the UI language (static <title> is English).
+    const docTitle = t("app.title");
+    document.title = "NovelForge" + (docTitle && docTitle !== "app.title" ? " " + docTitle : " — Authoring Desk");
+    // Option labels of #langSelect are language names (not translated from
+    // the active dictionary), but stub suffixes must stay accurate.
+    const select = $("langSelect");
+    if (select) {
+      [...select.options].forEach(opt => {
+        const entry = availableLocales.find(l => l.code === opt.value);
+        if (entry) opt.textContent = entry.label + (entry.complete === false ? " (EN)" : "");
+      });
+    }
   }
 
   return { init, t, setLang, getLang, loadLocale, loadRegions, getRegionProfile, formatNumber, formatDate, refresh, applyStatic, getAvailableCodes };

@@ -51,9 +51,12 @@ export function createEntityFeature(deps) {
     }
     if (!node || node.nodeType !== Node.TEXT_NODE) return null;
     const text = node.nodeValue || "";
+    // Unicode letter class: names with diacritics (é, ü, ñ) and other
+    // scripts must not splinter at the first non-ASCII letter.
+    const WORD_CHAR = /[\p{L}\p{M}\p{N}_'-]/u;
     let start = offset, end = offset;
-    while (start > 0 && /[\w\u0400-\u04FF'-]/.test(text[start - 1])) start--;
-    while (end < text.length && /[\w\u0400-\u04FF'-]/.test(text[end])) end++;
+    while (start > 0 && WORD_CHAR.test(text[start - 1])) start--;
+    while (end < text.length && WORD_CHAR.test(text[end])) end++;
     return text.slice(start, end).replace(/^['-]+|['-]+$/g, "");
   }
 
@@ -67,9 +70,37 @@ export function createEntityFeature(deps) {
     else hide();
   }
 
+  // Keyboard path: Ctrl+. inspects the word at the caret (the click path
+  // alone is unavailable to keyboard-only authors).
+  function wordAtCaret() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    const node = range.startContainer;
+    const offset = range.startOffset;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return null;
+    const text = node.nodeValue || "";
+    const WORD_CHAR = /[\p{L}\p{M}\p{N}_'-]/u;
+    let start = offset, end = offset;
+    while (start > 0 && WORD_CHAR.test(text[start - 1])) start--;
+    while (end < text.length && WORD_CHAR.test(text[end])) end++;
+    const rect = range.getBoundingClientRect();
+    return { word: text.slice(start, end).replace(/^['-]+|['-]+$/g, ""), x: rect.left, y: rect.bottom + 6 };
+  }
+
   function bind() {
     document.addEventListener("click", onDocumentClick);
-    document.addEventListener("keydown", event => { if (event.key === "Escape") hide(); });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") hide();
+      if (event.key === "." && (event.ctrlKey || event.metaKey)) {
+        const editor = $("editor");
+        if (!editor || !editor.contains(document.activeElement)) return;
+        const found = wordAtCaret();
+        if (!found) return;
+        const entity = resolve(found.word);
+        if (entity) { event.preventDefault(); show(entity, found.x, found.y); }
+      }
+    });
   }
 
   return { refresh, resolve, bind, hide, wordFromPoint };

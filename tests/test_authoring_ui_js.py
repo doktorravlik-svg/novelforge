@@ -44,7 +44,7 @@ assert 'function toolbarLangFor(code)' in scripts[0] and 'toolbarLangFor(rawLang
 assert 'const toolbarLangFor = (code)' not in scripts[6] and '["en", "ru", "uk", "de", "fr", "es", "id", "ja", "ko", "vi", "zh"]' not in scripts[6], "editor.js must not keep a second hardcoded toolbar-language list: the resolver and its fallback list live only in app.js"
 assert 'editor.sheetStyle.langDeferred' in scripts[0] and 'uiState.editorDirty' in scripts[0], "A UI-language switch with a dirty editor must defer the toolbar language with the langDeferred hint instead of applying it silently"
 assert 'lock("saveRevision"' in scripts[6] and 'saveRevisionInFlight' in scripts[6] and 'draftActionInFlight' in scripts[6] and 'lock(button' in scripts[6], "saveRevision and draft mutations must be serialized (withLock + in-flight guards) so a double-click cannot POST twice"
-assert 'function provenanceForDraft(draft)' in scripts[6] and 'provenanceBadgeMarkup(x)' in scripts[6] and 'prov-' in scripts[6] and 'editor.provenance.mixedTag' in scripts[6] and 'editor.provenance.import' in scripts[6] and 'editor.provenance.unknownTag' in scripts[6] and scripts[6].count('provenanceBadgeLabel(x)') >= 4, "Candidate provenance must use one chain-aware resolver ([AI]/[Author]/[AI+Author]/[Import]/[?]) in the card and every source/compare select"
+assert 'function provenanceForDraft(draft)' in scripts[6] and 'provenanceBadgeMarkup(x)' in scripts[6] and 'prov-' in scripts[6] and 'editor.provenance.mixedTag' in scripts[6] and 'editor.provenance.import' in scripts[6] and 'editor.provenance.unknownTag' in scripts[6] and 'const draftOptions = ' in scripts[6] and 'provenanceBadgeLabel(x)' in scripts[6] and '$("agentSourceDraft").innerHTML' in scripts[6] and 'draftOptions' in scripts[6].split('$("agentSourceDraft").innerHTML', 1)[1].split("\n", 1)[0], "Candidate provenance must use one chain-aware resolver ([AI]/[Author]/[AI+Author]/[Import]/[?]) in the card and every source/compare select through one shared draft-options builder"
 assert '.pill.provenance.prov-ai' in css and '.pill.provenance.prov-human' in css and '.pill.provenance.prov-mixed' in css and '.pill.provenance.prov-import' in css and '.pill.provenance.prov-unknown' in css, "Provenance badges need a distinct prov-* class per origin kind across themes"
 assert 't("agents.reportCopied") || window.NF_I18N?.t("agents.reportCopied")' not in scripts[7] and "cancelForNavigation" not in scripts[7], "Agents module must not duplicate i18n lookups or export dead cancelForNavigation"
 assert "await response.text()" in scripts[2], "API client must tolerate empty/204 response bodies"
@@ -115,7 +115,7 @@ assert 'data-continuity-add="event_links"' in html, "Event links must be editabl
 assert 'id="applyContinuityJson"' in html, "Advanced JSON must remain available and importable"
 assert "function renderCandidateDiff" in html and "diffMode" in html, "Candidate Diff must support two display modes"
 assert "function loadContinuityIndex" in html and "/api/continuity/index" in html, "Mention suggestions must use the branch-scoped continuity index"
-assert "menu.style.left" not in html and "menu.style.top" not in html, "Mention menu must not rely on inline styles under strict CSP"
+assert "positionMentionMenu" in html, "Mention menu must anchor to the edited field (was: viewport-centered sheet covering the editor)"
 assert "async function runPipelineStep" in html and "async function runPipeline()" in html, "Agent Pipelines must run specialist steps sequentially"
 assert "function loadChapterBoard" in html and "writingViewTimeline" in html, "Chapter Board view must use the writing timeline API"
 assert 'id="viewEditor"' in html and 'id="viewDiff"' in html and 'id="viewTimeline"' in html, "Writing Surface must expose Editor, Diff and Timeline views"
@@ -534,5 +534,28 @@ try:
         raise AssertionError(result.stderr or result.stdout or "Workspace shortcut behavioral tests failed")
 finally:
     Path(shortcut_test_path).unlink(missing_ok=True)
+
+# --- 2026-12-11 defect-pass (critical 1-7 + important subset) ---
+dom_js = scripts[3]
+i18n_js = (ROOT / "novelforge_runtime" / "web" / "modules" / "i18n.js").read_text(encoding="utf-8")
+assert '$("sceneExtras")?.classList.remove("hidden")' not in scripts[17], "#1 sceneExtras visibility must be owned only by renderTarget"
+assert 'COUNT_GROUPS' in scripts[16] and 'continuityKnowledgeCount' in scripts[16] and 'continuityPresenceCount' in scripts[16] and 'continuityEventsCount' in scripts[16], "#2 continuity pills must sum rows per group"
+assert 'zen-mode' in scripts[10] and 'exitZen' in scripts[10] and 'exitZen: () => {' in scripts[0], "#3 Esc must exit zen mode before popover handling"
+assert 'id="appStatus"' in html and 'id="appAlert"' in html and 'role="status"' in html and 'role="alert"' in html and 'export function notify(' in dom_js, "#4 global successes/errors must use footer live regions"
+assert 'aria-valuenow", state.widthsCustomized ? String(state.navWidth) : "auto"' not in scripts[14] and 'syncHandleAria' in scripts[14] and 'PANE_LIMITS' in scripts[14] and 'aria-valuetext' in scripts[14], "#5 separator aria-valuenow must be numeric px, palettes centralized"
+assert 'new Date(raw).getTime()' not in scripts[6], "#6 draft dates must come from formatDate only (SQLite/Safari-safe)"
+assert 'const navigatorFeature=createNavigator' in scripts[0] and 'window.navigator.platform' in scripts[0] and 'window.navigator).userAgentData' in scripts[0] and '<kbd>Ctrl+K</kbd>' in html, "#7 platform detection must use window.navigator (feature rename) and search button needs kbd hint"
+assert 'id="zenToggle"' in html and 'data-i18n-attr="aria-label"' in html.split('id="zenToggle"', 1)[1].split(">", 1)[0] and 'data-i18n-attr="aria-label"' in html.split('id="openSearchPalette"', 1)[1].split(">", 1)[0], "#8 zen/search aria-labels must localize via data-i18n-attr"
+assert 'Number(((t[7] || "") + "00").slice(0, 3))' in i18n_js, "#22 fractional milliseconds must pad to 500ms"
+assert 'id="promptDialog"' in html and 'export function askText(' in dom_js and 'export function askConfirm(' in dom_js and 'window.prompt(' not in "".join(scripts) and 'window.confirm(' not in "".join(scripts), "#25 native prompt/confirm must be replaced by the shared dialog"
+assert 'acceptConfirmTitle' in scripts[6] and 'rejectConfirmTitle' in scripts[6], "#18 accept/reject must confirm through the shared dialog"
+assert 'diff-marker' in scripts[6], "#19 inline diff must carry +/- markers, not color alone"
+assert 'role="combobox"' in html and 'aria-controls="commandResults"' in html and 'syncComboboxState' in scripts[15] and 'trapPaletteTab' in scripts[15], "#17 palette needs combobox pattern + Tab trap"
+assert 'commands.noMatches' in scripts[15], "#17 empty palette state must be localized"
+assert 'node-title' in scripts[5] and 'data-node-select' in scripts[5] and 'role="button" tabindex="0" aria-label="' not in scripts[5], "#13 hierarchy nodes: plain container, title is its own button"
+assert 'navigator.nodeTypes.' in scripts[5], "#14 node type pill must be localized"
+assert 'AbortedError' not in scripts[2] and 'API_TIMEOUT_MS' in scripts[2] and 'AbortController' in scripts[2], "#35 fetch must time out via AbortController"
+assert 'STUB_LOCALES' not in i18n_js and 'complete === false' in i18n_js, "#21 stub suffix from server complete flag, no hardcoded list"
+assert '.prompt-dialog{' in css, "Shared prompt dialog must be themed by app tokens"
 
 load_tests = __import__("helpers").make_load_tests()

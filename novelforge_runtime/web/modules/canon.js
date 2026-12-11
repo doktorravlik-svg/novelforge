@@ -27,7 +27,11 @@ export function createCanonFeature({ $, $$, api, state, esc, status, i18n, edito
     const context = captureNavigationContext(state);
     const branchUid = state.branch;
     try {
-      const reason = window.prompt(i18n.t("canon.reviewReason") || "Review / apply reason:");
+      const reason = await deps.askText({
+        title: i18n.t("canon.reviewReasonTitle"),
+        message: i18n.t("canon.reviewReason") || "Review / apply reason:",
+        label: i18n.t("canon.reviewReason") || "Review / apply reason:",
+      });
       if (reason === null) return;
       const b = await api("/api/branches");
       if (!isNavigationContextCurrent(state, context)) return;

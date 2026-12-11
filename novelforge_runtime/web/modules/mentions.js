@@ -80,6 +80,30 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
     hideMentionMenu();
   }
 
+  // Anchor the menu to the field being edited instead of centering it in
+  // the viewport (which covered the editor on phones). Wide screens get a
+  // menu under the field's left edge; narrow ones keep the bottom sheet.
+  function positionMentionMenu(el) {
+    const menu = $("mentionMenu");
+    if (!menu) return;
+    const rect = el.getBoundingClientRect();
+    const menuWidth = Math.min(360, window.innerWidth - 16);
+    const narrow = window.innerWidth <= 640;
+    if (narrow) {
+      menu.style.left = "8px";
+      menu.style.bottom = "8px";
+      menu.style.top = "auto";
+      menu.style.transform = "none";
+      menu.style.width = "calc(100vw - 16px)";
+      return;
+    }
+    menu.style.bottom = "auto";
+    menu.style.transform = "none";
+    menu.style.width = menuWidth + "px";
+    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8)) + "px";
+    menu.style.top = (rect.bottom + 6) + "px";
+  }
+
   function updateMentionMenu(el) {
     const menu = $("mentionMenu");
     if (!menu) return;
@@ -101,6 +125,7 @@ export function createMentionFeature({ $, api, state, esc, status, entities, cap
       '<button type="button" role="option" aria-selected="' + (i === 0 ? "true" : "false") + '" data-mention-index="' + i + '"><span class="pill">' + esc(x.kind) + '</span> <b>' + esc(x.label) + '</b><span class="muted">' + esc(x.id) + '</span></button>'
     ).join("");
     menu.hidden = false;
+    positionMentionMenu(el);
     menu.querySelectorAll("[data-mention-index]").forEach(raw => {
       const b = /** @type {HTMLElement} */ (raw);
       b.onmousedown = (e) => { e.preventDefault(); chooseMention(matches[Number(b.dataset.mentionIndex)]); };

@@ -32,6 +32,7 @@ class I18nTests(unittest.TestCase):
         cls.js = "\n".join(p.read_text(encoding="utf-8") for p in [WEB / "app.js"] + sorted((WEB / "modules").glob("*.js")))
         html_keys = set(re.findall(r'data-i18n(?:-title)?="([^"]+)"', cls.html))
         js_keys = set(re.findall(r'\bt\(\s*"([A-Za-z0-9_.]+)"', cls.js))
+        js_keys |= set(re.findall(r'\btr\(\s*"([A-Za-z0-9_.]+)"', cls.js))
         cls.keys = html_keys | js_keys
 
     def test_static_and_dynamic_keys_resolve_in_ru(self):
@@ -39,9 +40,40 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(missing, [], f"missing ru keys: {missing}")
 
     def test_en_coverage_report(self):
+        # Keys referenced from markup/JS must resolve in en (the fallback
+        # dictionary) — a missing en key renders the raw key in every locale.
         missing = sorted(k for k in self.keys if leaf(self.en, k) is None)
-        if missing:
-            print(f"[i18n] WARNING: {len(missing)} keys missing in en.json (follow-up E9.1b): {missing[:10]}")
+        self.assertEqual(missing, [], f"missing en keys: {missing[:20]}")
+
+    def test_no_dead_t_fallbacks_for_new_keys(self):
+        # t(key) returns the key itself when missing, so `t("…") || "…"` is
+        # dead code that silently leaks English into other locales. The
+        # legacy runtime still carries hundreds of those fallbacks (tracked
+        # cleanup); keys added by the 2026-12-11 defect-pass must resolve
+        # from the dictionaries without the || form.
+        new_keys = {
+            "navigator.nodeTypes.", "navigator.addNode", "navigator.nodeName",
+            "navigator.branchVersion", "editor.unsavedChangesTitle",
+            "editor.discardChanges", "editor.acceptConfirmTitle",
+            "editor.rejectConfirmTitle", "editor.acceptConfirmMessage",
+            "editor.rejectConfirmMessage", "editor.candidateAccepted",
+            "editor.candidateRejected", "editor.candidateReviewed",
+            "editor.versionLabel", "editor.draftStatus.",
+            "agents.stale", "agents.sourceCandidate", "agents.branchVersion",
+            "agents.branchVersionWord", "agents.staleReasons", "agents.reportHash",
+            "agents.staleWithReasons", "agents.runRoleReport", "agents.queueingRole",
+            "agents.preparingRole", "agents.rolePreparing", "agents.providerModel",
+            "agents.candidateCreatedHint", "agents.contextBlocks",
+            "canon.reviewReasonTitle", "forms.remove", "forms.removeContinuityRow",
+            "forms.documentCreated", "commands.openContinuityChecks",
+            "commands.openCanonExtraction", "commands.noMatches",
+            "api.requestFailed", "api.error.",
+        }
+        found = re.findall(r'window\.NF_I18N\?\.t\("([A-Za-z0-9_.]+)"[^)]*\)\s*\|\|', self.js)
+        exact = {p for p in new_keys if not p.endswith(".")}
+        prefixed = {p for p in new_keys if p.endswith(".")}
+        bad = sorted({k for k in found if k in exact or any(k.startswith(p) for p in prefixed)})
+        self.assertEqual(bad, [], f"dead t() || fallbacks on new keys: {bad[:20]}")
 
     def test_locale_key_parity_and_placeholders_vs_en(self):
         en_flat = flat(self.en)

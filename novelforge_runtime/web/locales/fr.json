@@ -200,7 +200,7 @@
     "noFreeformDocuments": "No Freeform documents in this branch.",
     "selectDocument": "Select a document.",
     "freeformNotApplicable": "Freeform target — structural metadata is not applicable",
-    "addNode": "+ {type}",
+    "addNode": "Add node",
     "nodeCreated": "{type} created",
     "targetSelected": "{type} selected",
     "unsaved": "Unsaved",
@@ -214,7 +214,17 @@
     "copiedId": "ID copié",
     "addNodeHint": "Ajouter un {type} sous ce parent",
     "documentTypeShort": "Document",
-    "freeformBadge": "Freeform"
+    "freeformBadge": "Freeform",
+    "nodeTypes": {
+      "project": "Project",
+      "series": "Series",
+      "book": "Book",
+      "arc": "Arc",
+      "chapter": "Chapter",
+      "scene": "Scene"
+    },
+    "nodeName": "Name",
+    "branchVersion": "version {version}"
   },
   "inspector": {
     "title": "Inspector",
@@ -299,6 +309,15 @@
           "save": "Save continuity declarations",
           "presenceTitle": "Character presence and movement",
           "eventsTitle": "Events"
+        },
+        "board": {
+          "sceneTitle": "Scene {number} · {title}",
+          "pov": "POV: {name}",
+          "location": "Location: {name}",
+          "counts": "{beats} beats · {notes} notes",
+          "timelineCounts": "{notes} notes · {beats} Beats · {drafts} Candidates",
+          "accepted": "accepted: {uid}",
+          "noScenes": "No scenes in this chapter yet."
         }
       }
     },
@@ -396,18 +415,28 @@
         "subtitle": "Preview only — does not call the model",
         "budget": "Context budget (tokens)",
         "mode": "Preview mode",
-        "preview": "Preview context"
+        "preview": "Preview context",
+        "estimated": "Estimated tokens: {tokens} / {budget}",
+        "blocks": "{blocks} context blocks · {dropped} dropped records",
+        "droppedSources": "Dropped sources",
+        "ready": "Context preview ready; no model call made"
       },
       "editorialReview": {
         "title": "Editorial Review",
         "subtitle": "Evidence-backed · read-only",
         "note": "Aggregates deterministic integrity and author-declared continuity checks. It does not judge prose, call the model, rewrite Candidates, or change Canon.",
-        "run": "Review selected Chapter / Scene"
+        "run": "Review selected Chapter / Scene",
+        "findings": "{count, plural, one {# finding} other {# findings}}",
+        "summary": "Reviewed {targets} target(s) · model called: no · manuscript / Candidates / Canon changed: no",
+        "noFindings": "No deterministic editorial findings."
       },
       "audit": {
         "title": "Continuity / integrity check",
         "subtitle": "Deterministic checks only",
-        "run": "Check selected Chapter / Scene"
+        "run": "Check selected Chapter / Scene",
+        "findings": "{count, plural, one {# finding} other {# findings}}",
+        "summary": "Scope: {scope} · Semantic continuity checked: no",
+        "noFindings": "No structural findings."
       }
     }
   },
@@ -522,7 +551,24 @@
     "generateHint": "Générer crée un nouveau candidat immuable depuis la cible sélectionnée ; il ne modifie jamais le manuscrit accepté.",
     "diffHint": "Comparaison en lecture seule de deux versions immuables. En ligne (suivi des modifications) ou côte à côte.",
     "parentAsHelper": "Parent : {label}",
-    "needTwoVersionsInitial": "Sélectionnez deux versions à comparer."
+    "needTwoVersionsInitial": "Sélectionnez deux versions à comparer.",
+    "unsavedChangesTitle": "Unsaved changes",
+    "discardChanges": "Discard changes",
+    "acceptConfirmTitle": "Accept Candidate?",
+    "rejectConfirmTitle": "Reject Candidate?",
+    "acceptConfirmMessage": "Accepting makes this Candidate the accepted manuscript version and archives the previously accepted one. This cannot be undone here.",
+    "rejectConfirmMessage": "Rejecting discards this Candidate from the working set.",
+    "candidateAccepted": "Candidate accepted",
+    "candidateRejected": "Candidate rejected",
+    "candidateReviewed": "Candidate sent to review",
+    "versionLabel": "Version {version}",
+    "draftStatus": {
+      "candidate": "Candidate",
+      "review": "In review",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "archived": "Archived"
+    }
   },
   "entity": {
     "popover": {
@@ -586,10 +632,12 @@
     "no": "no",
     "savedAgentReports": "Saved agent reports",
     "none": "none",
-    "unknown": "unknown"
+    "unknown": "unknown",
+    "ok": "OK"
   },
   "_meta": {
-    "label": "Français"
+    "label": "Français",
+    "complete": false
   },
   "dom": {
     "checkPassed": "Check passed",
@@ -682,7 +730,21 @@
     "openReport": "Open report",
     "readOnlyComparison": "Read-only comparison · no model call · no project state changes",
     "notAccepted": "Not accepted",
-    "noStateChanged": "Manuscript changed: no · Candidate changed: no · Canon changed: no"
+    "noStateChanged": "Manuscript changed: no · Candidate changed: no · Canon changed: no",
+    "stale": "Stale",
+    "sourceCandidate": "Source Candidate",
+    "branchVersion": "branch v{version}",
+    "branchVersionWord": "branch version: {version}",
+    "staleReasons": "Stale reasons",
+    "reportHash": "Report hash",
+    "staleWithReasons": "Stale: {reasons}",
+    "runRoleReport": "Run {role} · report",
+    "queueingRole": "Queueing {role}…",
+    "preparingRole": "Preparing {role}…",
+    "rolePreparing": "Role is preparing its context and connecting to the provider…",
+    "providerModel": "Provider: {provider} · Model: {model}",
+    "candidateCreatedHint": "The Candidate was created. Open it in the editor to inspect its text.",
+    "contextBlocks": "Context blocks: {blocks} · Estimated tokens: {tokens}"
   },
   "status": {
     "adapterReady": "Adapter ready",
@@ -720,7 +782,10 @@
     "openEditor": "Open Editor",
     "open": "Open",
     "placeholder": "Search scenes and commands…",
-    "footerHint": "Esc to close · ↑ ↓ to navigate · Enter to run"
+    "footerHint": "Esc to close · ↑ ↓ to navigate · Enter to run",
+    "openContinuityChecks": "Open Continuity / Audit checks",
+    "openCanonExtraction": "Open Scene details (Canon extraction)",
+    "noMatches": "No matching command, scene or manuscript text."
   },
   "continuity": {},
   "forms": {
@@ -763,7 +828,9 @@
     "candidateCreated": "Candidate created",
     "requestNoLongerActive": "Request is no longer active",
     "koboldCppLocal": "KoboldCpp local",
-    "cancellationRequested": "Cancellation requested"
+    "cancellationRequested": "Cancellation requested",
+    "remove": "Remove",
+    "removeContinuityRow": "Remove {category} row {row}"
   },
   "search": {
     "scene": "Scene",
@@ -794,6 +861,19 @@
     "reportTooLarge": "Report is too large for Markdown preview"
   },
   "canon": {
-    "reviewReason": "Review / apply reason:"
+    "reviewReason": "Review / apply reason:",
+    "reviewReasonTitle": "Review reason"
+  },
+  "api": {
+    "requestFailed": "Request failed. See diagnostics for details.",
+    "error": {
+      "VersionConflict": "The branch changed since you opened it. Reload and try again.",
+      "NotFoundError": "The requested item was not found.",
+      "ValidationError": "The submitted data is invalid.",
+      "StorageError": "The storage layer rejected the operation.",
+      "Timeout": "The server took too long to respond. Check the connection and try again.",
+      "InvalidResponse": "The server returned an invalid response.",
+      "HttpError": "The request failed."
+    }
   }
 }

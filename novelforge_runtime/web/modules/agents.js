@@ -136,14 +136,14 @@ export function createAgentFeature(deps) {
       const d = await api("/api/agent-reports?branch_uid=" + encodeURIComponent(branchSnapshot));
       if (state.branch !== branchSnapshot || state.navigationEpoch !== navigationEpoch) return;
       const items = d.reports || [];
-      const option = r => '<option value="' + esc(r.report_uid) + '">' + esc(r.role_id) + ' · ' + esc(reportDateText(r.created_at)) + ' · ' + esc(r.report_uid) + (r.stale ? " · stale" : "") + '</option>';
+      const option = r => '<option value="' + esc(r.report_uid) + '">' + esc(r.role_id) + ' · ' + esc(reportDateText(r.created_at)) + ' · ' + esc(r.report_uid) + (r.stale ? " · " + esc(window.NF_I18N?.t("agents.stale")) : "") + '</option>';
       for (const id of ["agentReportCompareA", "agentReportCompareB"]) {
         const select = $(id), previous = select.value;
         select.innerHTML = '<option value="">' + (window.NF_I18N?.t("agents.selectReport") || "Select report…") + '</option>' + items.map(option).join("");
         if (items.some(r => r.report_uid === previous)) select.value = previous;
       }
       $("agentReportsHistory").innerHTML = items.length
-        ? items.map(r => '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? '<span class="bad">Stale</span>' : window.NF_I18N?.t("agents.current") || "Current") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + ' · ' + esc(r.report_uid) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · branch v' + esc(r.branch_state_version) + (r.stale_reasons?.length ? ' · ' + esc(r.stale_reasons.join(", ")) : "") + '</p><button class="secondary" data-open-agent-report="' + esc(r.report_uid) + '">' + (window.NF_I18N?.t("agents.openReport") || "Open report") + '</button></div>').join("")
+        ? items.map(r => '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? '<span class="status bad">' + esc(window.NF_I18N?.t("agents.stale")) + '</span>' : window.NF_I18N?.t("agents.current") || "Current") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + ' · ' + esc(r.report_uid) + '</p><p class="muted">' + esc(window.NF_I18N?.t("agents.sourceCandidate")) + ': ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · ' + esc(window.NF_I18N?.t("agents.branchVersion", {version: r.branch_state_version})) + (r.stale_reasons?.length ? ' · ' + esc(r.stale_reasons.join(", ")) : "") + '</p><button class="secondary" data-open-agent-report="' + esc(r.report_uid) + '">' + (window.NF_I18N?.t("agents.openReport") || "Open report") + '</button></div>').join("")
         : '<div class="empty">' + (window.NF_I18N?.t("agents.noSavedReports") || "No saved Agent Reports in this branch.") + '</div>';
       $$("[data-open-agent-report]", $("agentReportsHistory")).forEach(b => b.onclick = () => openAgentReport(b.dataset.openAgentReport));
       const dim = items.length < 2;
@@ -163,7 +163,7 @@ export function createAgentFeature(deps) {
       const r = d.report;
       state.currentAgentRequestUid = null;
       $("saveAgentReport").hidden = true;
-      $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? window.NF_I18N?.t("agents.staleSource") || "Stale source" : window.NF_I18N?.t("agents.savedReport") || "Saved report") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + '</p><p class="muted">Source Candidate: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.none") || "None") + ' · branch version: ' + esc(r.branch_state_version) + '</p><p class="muted">Stale reasons: ' + esc((r.stale_reasons || []).join(", ") || "none") + '</p><details><summary>Original instruction</summary><pre>' + esc(r.prompt_text) + '</pre></details>' + agentReportBodyMarkup(r.report_text) + '<p class="muted">Report hash: ' + esc(r.report_hash) + '</p>' + agentReportActionsMarkup() + '</div>';
+      $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(r.role_id) + '</b><span class="pill">' + (r.stale ? window.NF_I18N?.t("agents.staleSource") || "Stale source" : window.NF_I18N?.t("agents.savedReport") || "Saved report") + '</span></div><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + '</p><p class="muted">' + esc(window.NF_I18N?.t("agents.sourceCandidate")) + ': ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.none") || "None") + ' · ' + esc(window.NF_I18N?.t("agents.branchVersionWord", {version: r.branch_state_version})) + '</p><p class="muted">' + esc(window.NF_I18N?.t("agents.staleReasons")) + ': ' + esc((r.stale_reasons || []).join(", ") || (window.NF_I18N?.t("agents.none") || "none")) + '</p><details><summary>' + esc(window.NF_I18N?.t("agents.originalInstruction") || "Original instruction") + '</summary><pre>' + esc(r.prompt_text) + '</pre></details>' + agentReportBodyMarkup(r.report_text) + '<p class="muted">' + esc(window.NF_I18N?.t("agents.reportHash")) + ': ' + esc(r.report_hash) + '</p>' + agentReportActionsMarkup() + '</div>';
       bindAgentReportPreview(r.report_text);
       bindAgentReportActions(r);
     } catch (e) {
@@ -184,7 +184,7 @@ export function createAgentFeature(deps) {
         api("/api/agent-reports/" + encodeURIComponent(b) + "?branch_uid=" + encodeURIComponent(branchSnapshot)),
       ]);
       if (state.branch !== branchSnapshot || state.navigationEpoch !== navigationEpoch) return;
-      const render = r => '<div class="item"><b>' + esc(r.role_id) + '</b><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + '</p><p class="muted">Source: ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.none") || "None") + ' · branch v' + esc(r.branch_state_version) + ' · ' + (r.stale ? "Stale: " + esc((r.stale_reasons || []).join(", ")) : window.NF_I18N?.t("agents.current") || "Current") + '</p><pre>' + esc(r.report_text) + '</pre></div>';
+      const render = r => '<div class="item"><b>' + esc(r.role_id) + '</b><p class="muted">' + esc(r.provider) + ' · ' + esc(r.model) + ' · ' + reportDateMarkup(r.created_at) + '</p><p class="muted">' + esc(window.NF_I18N?.t("agents.sourceCandidate")) + ': ' + esc(r.source_draft_uid || window.NF_I18N?.t("agents.none") || "None") + ' · ' + esc(window.NF_I18N?.t("agents.branchVersion", {version: r.branch_state_version})) + ' · ' + (r.stale ? esc(window.NF_I18N?.t("agents.staleWithReasons", {reasons: (r.stale_reasons || []).join(", ")})) : window.NF_I18N?.t("agents.current") || "Current") + '</p><pre>' + esc(r.report_text) + '</pre></div>';
       $("agentReportComparison").innerHTML = '<div class="split">' + render(left.report) + render(right.report) + '</div><p class="muted">' + (window.NF_I18N?.t("agents.readOnlyComparison") || "Read-only comparison · no model call · no project state changes") + '</p>';
     } catch (e) {
       if (state.branch === branchSnapshot) $("agentReportComparison").textContent = e.message;
@@ -195,7 +195,10 @@ export function createAgentFeature(deps) {
     const role = $("agentRole").value;
     const needs = ["continuity_editor", "line_editor", "reader"].includes(role);
     $("agentSourceDraft").disabled = !needs;
-    $("runAgentRole").textContent = role === "writer" ? window.NF_I18N?.t("agents.runWriterCreateCandidate") || "Run Writer · create Candidate" : "Run " + ($("agentRole").selectedOptions?.[0]?.text || role) + " · report";
+    const roleLabel = $("agentRole").selectedOptions?.[0]?.text || role;
+    $("runAgentRole").textContent = role === "writer"
+      ? window.NF_I18N?.t("agents.runWriterCreateCandidate") || "Run Writer · create Candidate"
+      : (window.NF_I18N?.t("agents.runRoleReport", {role: roleLabel}));
   }
 
   function pipelineStepMarkup(steps) {
@@ -310,18 +313,19 @@ export function createAgentFeature(deps) {
       const source = $("agentSourceDraft").value;
       if (["continuity_editor", "line_editor", "reader"].includes(role) && !source) throw new Error(window.NF_I18N?.t("agents.selectSourceCandidate") || "Select a source Candidate for this review role");
       $("runAgentRole").disabled = true; $("cancelAgentRole").disabled = false; $("agentRoleProgress").classList.remove("hidden");
-      $("agentRoleProgressLabel").textContent = (window.NF_I18N?.t("agents.queueing") || "Queueing") + " " + role + "…"; $("agentRoleProgressCount").textContent = "0 chars"; $("agentRoleProgressPreview").textContent = "";
+      const roleLabel = $("agentRole").selectedOptions?.[0]?.text || role;
+      $("agentRoleProgressLabel").textContent = (window.NF_I18N?.t("agents.queueingRole", {role: roleLabel})); $("agentRoleProgressCount").textContent = "0 chars"; $("agentRoleProgressPreview").textContent = "";
       requestUid = "role-" + Date.now() + "-" + Math.random().toString(16).slice(2);
       state.activeRoleRequestUid = requestUid; state.currentAgentRequestUid = null; $("saveAgentReport").hidden = true;
-      status("agentRoleStatus", (window.NF_I18N?.t("agents.preparing") || "Preparing") + " " + role + "…");
-      $("agentRoleOutput").innerHTML = '<div class="empty">Role is preparing its context and connecting to the provider…</div>';
+      status("agentRoleStatus", (window.NF_I18N?.t("agents.preparingRole", {role: roleLabel})));
+      $("agentRoleOutput").innerHTML = '<div class="empty">' + esc(window.NF_I18N?.t("agents.rolePreparing")) + '</div>';
       await api("/api/agent-roles/run", { role_id: role, branch_uid: runBranch, prompt, target_type: runTargetType, target_uid: runTargetUid, source_draft_uid: source || null, mode: $("mode").value, request_uid: requestUid, profile_override: getRuntimeProfileOverride(), include_notes: true, include_beats: false, stream: true });
       if (state.activeRoleRequestUid !== requestUid || !isNavigationContextCurrent(state, runContext)) { await api("/api/agent-roles/cancel", { request_uid: requestUid }); return; }
       let job = null;
       while (true) {
         const d = await api("/api/agent-roles/status?request_uid=" + encodeURIComponent(requestUid)); job = d.job;
         if (!isNavigationContextCurrent(state, runContext)) { await api("/api/agent-roles/cancel", { request_uid: requestUid }); return; }
-        $("agentRoleProgressLabel").textContent = job.phase === "preparing_context" ? (window.NF_I18N?.t("agents.preparing") || "Building context…") : job.phase === "generating" ? "Receiving provider output…" : job.phase === "completed" ? "Completed" : job.phase === "cancelled" ? "Cancelled" : job.phase === "failed" ? "Failed" : "Queued";
+        $("agentRoleProgressLabel").textContent = job.phase === "preparing_context" ? (window.NF_I18N?.t("agents.preparing") || "Building context…") : job.phase === "generating" ? (window.NF_I18N?.t("agents.receivingOutput") || "Receiving provider output…") : job.phase === "completed" ? (window.NF_I18N?.t("agents.completed") || "Completed") : job.phase === "cancelled" ? (window.NF_I18N?.t("agents.cancelled") || "Cancelled") : job.phase === "failed" ? (window.NF_I18N?.t("agents.failed") || "Failed") : (window.NF_I18N?.t("agents.queued") || "Queued");
         $("agentRoleProgressCount").textContent = (job.progress_chars || 0) + " chars"; $("agentRoleProgressPreview").textContent = job.preview || "";
         if (job.state === "completed") break;
         if (job.state === "failed" || job.state === "cancelled") throw new Error(job.error?.message || (job.state === "cancelled" ? (window.NF_I18N?.t("agents.roleExecutionCancelled") || "Role execution cancelled") : (window.NF_I18N?.t("agents.roleExecutionFailed") || "Role execution failed")));
@@ -338,8 +342,8 @@ export function createAgentFeature(deps) {
         const versionLabel = candidate?.version_no ? (window.NF_I18N?.t("agents.candidateV") || "Candidate v") + candidate.version_no + " " + (window.NF_I18N?.t("agents.candidateCreated") || "created") : (window.NF_I18N?.t("agents.candidateCreatedMsg") || "Candidate created");
         const preview = candidate?.content ? candidate.content.split(/\r?\n/).slice(0, 3).join("\n") : "";
         status("agentRoleStatus", versionLabel + (draftUid ? " · " + draftUid : ""));
-        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(versionLabel) + '</b><span class="pill">' + (window.NF_I18N?.t("agents.notAccepted") || "Not accepted") + '</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p>' +
-          (preview ? '<pre class="draft candidate-result-preview">' + esc(preview) + '</pre>' : '<p class="muted">The Candidate was created. Open it in the editor to inspect its text.</p>') +
+        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(versionLabel) + '</b><span class="pill">' + (window.NF_I18N?.t("agents.notAccepted") || "Not accepted") + '</span></div><p class="muted">' + esc(window.NF_I18N?.t("agents.providerModel", {provider: result.provider, model: result.model})) + '</p>' +
+          (preview ? '<pre class="draft candidate-result-preview">' + esc(preview) + '</pre>' : '<p class="muted">' + esc(window.NF_I18N?.t("agents.candidateCreatedHint")) + '</p>') +
           (draftUid ? '<button type="button" class="secondary" data-open-created-candidate>' + (window.NF_I18N?.t("agents.openInEditor") || "Open in editor") + '</button>' : '') +
           '<details><summary>' + (window.NF_I18N?.t("agents.technicalDetails") || "Technical details") + '</summary><pre>' + esc(JSON.stringify(result.result, null, 2)) + '</pre></details></div>';
         const openButton = $("agentRoleOutput").querySelector("[data-open-created-candidate]");
@@ -352,7 +356,7 @@ export function createAgentFeature(deps) {
         state.currentAgentRequestUid = result.request_uid; $("saveAgentReport").hidden = false; $("saveAgentReport").disabled = false;
         status("agentRoleStatus", window.NF_I18N?.t("agents.reportReadyNotSaved") || "Report ready · not saved to project state");
         const exportable = { ...result, role_id: result.role_id || role, branch_uid: runBranch, report: result.report };
-        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(result.label) + '</b><span class="pill">' + (window.NF_I18N?.t("agents.ephemeralReport") || "Ephemeral report") + '</span></div><p class="muted">Provider: ' + esc(result.provider) + ' · Model: ' + esc(result.model) + '</p><p class="muted">Source: ' + esc(result.source?.draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · Context blocks: ' + esc(result.context?.block_count || 0) + ' · Estimated tokens: ' + esc(result.context?.estimated_tokens || 0) + '</p>' + agentReportBodyMarkup(result.report) + '<p class="muted">' + (window.NF_I18N?.t("agents.noStateChanged") || "Manuscript changed: no · Candidate changed: no · Canon changed: no") + '</p>' + agentReportActionsMarkup() + '</div>';
+        $("agentRoleOutput").innerHTML = '<div class="item"><div class="topline"><b>' + esc(result.label) + '</b><span class="pill">' + (window.NF_I18N?.t("agents.ephemeralReport") || "Ephemeral report") + '</span></div><p class="muted">' + esc(window.NF_I18N?.t("agents.providerModel", {provider: result.provider, model: result.model})) + '</p><p class="muted">' + esc(window.NF_I18N?.t("agents.sourceCandidate")) + ': ' + esc(result.source?.draft_uid || window.NF_I18N?.t("agents.noCandidate") || "No Candidate") + ' · ' + esc(window.NF_I18N?.t("agents.contextBlocks", {blocks: result.context?.block_count || 0, tokens: result.context?.estimated_tokens || 0})) + '</p>' + agentReportBodyMarkup(result.report) + '<p class="muted">' + (window.NF_I18N?.t("agents.noStateChanged") || "Manuscript changed: no · Candidate changed: no · Canon changed: no") + '</p>' + agentReportActionsMarkup() + '</div>';
         bindAgentReportPreview(result.report);
         bindAgentReportActions(exportable);
       }
