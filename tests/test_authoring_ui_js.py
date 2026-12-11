@@ -400,7 +400,7 @@ assert "min-width:5.5rem" in css and ".workspace-controls .ctrl-select select{pa
 # the Aa Sheet style button now anchors the right end of .writing-view-tabs
 # (migrated out of the vendor toolbar, where its auto margin stranded it in
 # an empty right strip) and the topline is clipped to a visually-hidden heading.
-assert "editor-topline" in html and "#writingViewEditor>.panel>.topline.editor-topline{position:absolute" in css and 'document.querySelector("#editor + .an-container .an-toolbar")' not in scripts[0] and 'styleBtn.classList.add("in-toolbar")' not in scripts[0] and "anToolbar.appendChild(styleBtn)" not in scripts[0] and ".writing-view-tabs #btnEditorStyle{margin-left:auto;flex:none}" in css and html.index('id="btnEditorStyle"') > html.index('class="writing-view-tabs"'), "Sheet style Aa must sit at the right end of .writing-view-tabs (never inside the vendor toolbar, where auto-margin strands it in an empty right strip) and the redundant 36px Candidate editor topline must collapse to a hidden heading"
+assert "editor-topline" in html and "#writingViewEditor>.panel>.topline.editor-topline{position:absolute" in css and 'document.querySelector("#editor + .an-container .an-toolbar")' not in scripts[0] and 'styleBtn.classList.add("in-toolbar")' not in scripts[0] and "anToolbar.appendChild(styleBtn)" not in scripts[0] and "#btnEditorStyle{margin-left:auto;flex:none}" in css and html.index('id="btnEditorStyle"') > html.index('class="writing-view-tabs"'), "Sheet style Aa must sit at the right end of the writing row (never inside the vendor toolbar, where auto-margin strands it in an empty right strip) and the redundant 36px Candidate editor topline must collapse to a hidden heading"
 # (4) at center widths 519-598px the revision-row grow field (flex-basis 15rem)
 # pushed Save onto its own line with an orphaned gap; grow now starts small so
 # field+parent+Save share one line, and Save stays nowrap hugging the edge.
@@ -591,7 +591,7 @@ assert 'id="themeSelect" aria-label="Interface theme" data-i18n="accessibility.t
 # container/mobile rules now use 3 columns capped at 2 rows.
 assert 'class="eyebrow"' not in html, "The NOVELFORGE WORKSPACE eyebrow must stay removed (duplicates the header title)"
 assert ".workspace-controls .search-trigger{width:28px;min-width:28px;justify-content:center;gap:0;padding:0}" in css and ".workspace-controls .search-trigger kbd{display:none}" in css, "Search must be a true centered 28px icon button; its kbd hint must never overflow into Zen"
-assert ".writing-view-tabs{border-bottom:0}" in css, "Writing view tabs must not draw a second line under the panel border"
+assert ".writing-view-tabs{border-bottom:1px solid var(--line)}" in css and ".writing-view-tabs{border-bottom:0}" not in css, "Writing view tabs must keep their separator line (round 6 supersedes the round-2 removal)"
 assert "grid-template-columns:repeat(3,minmax(0,1fr))" in css and "grid-template-columns:repeat(2,minmax(0,1fr))" not in css, "Inspector tabs must cap at two rows (3+2), never a 2+2+1 three-row grid"
 
 # --- 2026-12-11 chrome round 3 (live probes probe_round3_before.py +
@@ -626,5 +626,15 @@ assert "@container (max-width:240px)" not in css and "grid-template-columns:minm
 assert "#inspectorPane>.inspector-heading,#inspectorPane>.inspector-tabs{position:sticky" in css, "Inspector heading and tab bar must stick as one unit while the pane scrolls"
 assert ".inspector-tabs button{overflow-wrap:anywhere}" in css and ".inspector-tabs button{min-width:0;overflow-wrap:anywhere" in css, "Tab labels must break anywhere inside the button instead of spilling out"
 assert "#inspectorPane{overflow-x:clip}" in css and "#inspectorPane>.inspector-panel,#inspectorPane>.inspector-panel .panel{min-width:0}" in css, "Inspector pane must clip horizontal overflow and block children must shrink below content"
+# Chrome round 6 (user audit of three screenshots): normalization pass.
+# Heading groups title+caption (no space-between stranding), Aa leaves
+# the writing tablist (tablist children must be tabs), the sticky tabbar
+# offset derives from --inspector-head-h, tab labels wrap by word with a
+# 3+2 fallback at <=400px, and the provider status truncates in the header.
+assert 'class="inspector-title"' in html and ".inspector-heading .inspector-title{display:flex" in css and ".inspector-heading #toggleInspector{margin-left:auto}" in css, "Inspector heading must group title+caption and push the toggle right"
+assert "--inspector-head-h:51px" in css and "top:calc(var(--inspector-head-h) - 6px)" in css, "Sticky tabbar offset must derive from the --inspector-head-h token, not a magic 51px"
+assert ".header-controls #providerTestStatus{" in css and "text-overflow:ellipsis" in css, "Provider test status must truncate with ellipsis instead of stretching the header"
+assert ".inspector-tabs button{font-size:.6875rem" in css and "overflow-wrap:break-word;hyphens:auto;word-break:normal" in css and "@container (max-width:400px)" in css, "Tab labels must wrap by word (no mid-word breaks) with a 3+2 grid at <=400px"
+assert 'id="btnEditorStyle"' in html and 'style="margin-left:auto"' not in html.split('id="btnEditorStyle"', 1)[1].split(">", 1)[0], "Sheet style Aa must not carry an inline margin (CSS owns its alignment)"
 
 load_tests = __import__("helpers").make_load_tests()

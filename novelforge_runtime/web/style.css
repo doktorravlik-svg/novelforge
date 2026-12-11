@@ -767,3 +767,48 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
   main.workspace-grid.inspector-collapsed{grid-template-columns:220px minmax(0,1fr)!important}
 }
 
+/* Chrome round 6 (2026-12-11, user audit of three screenshots):
+   normalization of the Inspector/writing chrome. Lands last so it wins
+   equal-specificity ties against the layered follow-up rules above;
+   the dead layers themselves are left in place (full style.css rebuild
+   is a separate decision, see Plan journal). Key points:
+   - heading+tabbar stick as ONE unit; the tabbar offset derives from
+     --inspector-head-h instead of a magic 51px, so a wrapped heading
+     (long RU caption) can no longer push the tabs under the heading.
+   - "Selected target" caption groups with the h2 (flex-start), the
+     collapse toggle is pushed right with margin-left:auto — the old
+     space-between stranded the caption mid-bar.
+   - tab labels wrap by WORD (overflow-wrap:break-word, hyphens:auto):
+     "Candidates"/"Generate" move whole instead of breaking mid-word;
+     at <=400px container the grid falls back to 3+2 before it gets tight.
+   - #providerTestStatus truncates with ellipsis instead of stretching
+     the header; Aa sits outside the writing tablist (ARIA: tablist
+     children must be tabs) and aligns in the row via margin-left:auto;
+     writing tabs regain their border-bottom separator.
+   - toggles/restore/icon buttons share one 32px box, glyphs centered
+     with grid place-items; sepia muted darkened #5a4a38 -> #57492f
+     (~5.5:1 on --panel) for small captions. */
+:root{--inspector-head-h:51px}
+#inspectorPane>.inspector-heading{position:sticky;top:-12px;z-index:11;background:var(--panel);justify-content:flex-start;gap:8px}
+.inspector-heading .inspector-title{display:flex;align-items:baseline;gap:8px;min-width:0}
+.inspector-heading .inspector-title h2{margin:0}
+.inspector-heading .inspector-title .muted{min-width:0;overflow-wrap:anywhere}
+.inspector-heading #toggleInspector{margin-left:auto}
+#inspectorPane>.inspector-tabs{position:sticky;top:calc(var(--inspector-head-h) - 6px);z-index:11;background:var(--panel)}
+.header-controls #providerTestStatus{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(38ch,40vw)}
+#toggleNavigator,#toggleInspector,.pane-restore,.icon-btn{width:32px;min-width:32px;height:32px;min-height:32px;display:inline-grid;place-items:center;padding:0;font-size:15px;line-height:1;border-radius:8px}
+#toggleNavigator:hover:not(:disabled),#toggleInspector:hover:not(:disabled),.pane-restore:hover,.icon-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.inspector-tabs{gap:6px}
+.inspector-tabs button{font-size:.6875rem;padding:.5rem .375rem;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;hyphens:auto;word-break:normal}
+@container (max-width:400px){
+  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.writing-view-tabs{border-bottom:1px solid var(--line)}
+.writing-view-tabs button[aria-selected="true"]{background:var(--item-active-bg);color:var(--accent);border-color:var(--accent)}
+#btnEditorStyle{margin-left:auto;flex:none}
+:root[data-theme="sepia"]{--muted:#57492f}
+*{scrollbar-color:var(--line) transparent}
+button{transition:background-color .15s ease,border-color .15s ease}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+
+
