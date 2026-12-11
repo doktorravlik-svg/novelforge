@@ -619,5 +619,12 @@ assert "#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;w
 assert ".inspector-heading{padding-bottom:6px}" in css and ".inspector-tabs{padding-bottom:4px}" in css, "Inspector heading/tab bar must keep compact bottom padding (chatty chrome above the card)"
 assert "@container (max-width:340px){\n  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}" in css, "Tabs fall back to 3+2 only at <=340px container width, one row above it"
 assert "@container (max-width:240px)" not in css and "grid-template-columns:minmax(0,1fr)}\n}" not in css, "The single-column five-row tab stack must stay removed"
+# Chrome round 5 (three screenshots): the heading stuck alone while the
+# tab bar scrolled underneath it (probe: tab gap -280px after scroll),
+# long single-word tab labels spilled out of their buttons, and the
+# narrow pane could grow a horizontal scrollbar from wide cards.
+assert "#inspectorPane>.inspector-heading,#inspectorPane>.inspector-tabs{position:sticky" in css, "Inspector heading and tab bar must stick as one unit while the pane scrolls"
+assert ".inspector-tabs button{overflow-wrap:anywhere}" in css and ".inspector-tabs button{min-width:0;overflow-wrap:anywhere" in css, "Tab labels must break anywhere inside the button instead of spilling out"
+assert "#inspectorPane{overflow-x:clip}" in css and "#inspectorPane>.inspector-panel,#inspectorPane>.inspector-panel .panel{min-width:0}" in css, "Inspector pane must clip horizontal overflow and block children must shrink below content"
 
 load_tests = __import__("helpers").make_load_tests()

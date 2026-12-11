@@ -260,7 +260,7 @@ main{padding:1.25rem}
 .nav-pane .panel>h2,.nav-pane .topline h2{font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-pane .topline{min-width:0}
 .nav-pane .topline h2{min-width:0}
-.inspector-tabs button{overflow-wrap:break-word;hyphens:auto;word-break:keep-all;display:flex;align-items:center;justify-content:center;text-align:center}
+.inspector-tabs button{min-width:0;overflow-wrap:anywhere;hyphens:auto;word-break:keep-all;display:flex;align-items:center;justify-content:center;text-align:center}
 @container (max-width:340px){.inspector-tabs button{padding:.375rem .25rem}}
 /* AutumnNote mounts .an-container as the next sibling of #editor (not inside
    it) and stamps inline font-family/font-size defaults on .an-editable, so
@@ -736,6 +736,18 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
    .inspector-tabs button{padding:.4375rem .1875rem}, so they actually win. */
 .inspector-heading{padding-bottom:6px}
 .inspector-tabs{padding-bottom:4px}
+/* Chrome round 5 (screenshots: tabs slid under the sticky heading while
+   scrolling; long tab labels spilled out of their buttons; the narrow
+   pane grew a horizontal scrollbar). The heading+tabbar pair now sticks
+   together as one unit (tabs get a solid --panel backing so cards slide
+   underneath), tab labels may break anywhere inside the button, and the
+   pane block children may shrink below content so wide cards wrap/clip
+   inside instead of stretching the pane. */
+#inspectorPane>.inspector-heading,#inspectorPane>.inspector-tabs{position:sticky;top:-12px;z-index:11;background:var(--panel)}
+#inspectorPane>.inspector-tabs{top:calc(51px - 12px + 6px)}
+#inspectorPane{overflow-x:clip}
+#inspectorPane>.inspector-panel,#inspectorPane>.inspector-panel .panel{min-width:0}
+.inspector-tabs button{overflow-wrap:anywhere}
 @container (max-width:460px){
   .inspector-tabs button{padding:.375rem .25rem}
 }
