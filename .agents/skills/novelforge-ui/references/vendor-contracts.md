@@ -1,23 +1,48 @@
-# Local Vendor & Internal Module Contracts
+# NovelForge Vendor & Module Contracts (`references/vendor-contracts.md`)
 
-## 1. Local Vendor Assets (`novelforge_runtime/web/vendor/`)
-* **Never Modify `vendor/`:** Treat `vendor/*` files as immutable third-party assets verified against `vendor-manifest.json` (`autumnnote-plus` 4.3.1, `marked` 18.4.0, `dompurify` 3.5.1). Never edit files inside `vendor/` directly; wrap and adapt them in `modules/*.js`.
-* **AutumnNote Plus v4.3.1 (`vendor/autumnnote.umd.js` + `vendor/autumnnote.css`):**
-  * **DOM Quirks & Z-Index Ladder:** Mounts `.an-container` as a **next sibling** of `#editor` (not inside `#editor`), and mounts floating dropdowns/modals in `.an-portal`. Style via `#editor + .an-container ...` or `.an-portal ...`, keeping `.an-portal` in the `1000–1500` z-index tier (above sticky headers `10–15` and diagnostics popovers `120`, below Command Palette / modal `<dialog>` at `2000`).
-  * **Theming & Toolbar:** Accepts `themeVars` and `toolbarOverflow: "wrap"` via `modules/editor.js`. Vendor CSS defines light defaults on `.an-toolbar`, `.an-btn`, and `.an-select` — override them in `style.css` using `--panel`, `--text`, and `--field-line` for `Obsidian` theme parity.
-  * **Features & Toolbar Locales (`vendor/i18n/*.umd.js`):** Supports bubble toolbar, `@mention` trigger (`.an-mention`), slash commands, find & replace, and 10 local i18n bundles (`de`, `fr`, `es`, `id`, `ja`, `ko`, `vi`, `zh` from upstream plus local `ru` and `uk` bundles alongside built-in `en`). Keep toolbar i18n strictly separate from app `ui_lang` (`locales/{de,en,fr,ja,ko,ru,uk,zh}.json`), fill any upstream missing keys from `en` on registration, and fall back cleanly to `en` when no matching bundle exists.
-  * **Focus & Keyboard Limitation:** Focuses the `contenteditable` root (`.an-editable`), so `:has(> div:focus-within)` does not match individual paragraph blocks. When `.an-editable` or an active `@mention`/`/` popover holds focus, do not let single-key or arrow shortcuts intercept typing (only `Ctrl+K`, `Ctrl+S`, `Escape`).
-* **Markdown & Sanitization (`vendor/marked-18.4.0.umd.js` + `vendor/purify-3.5.1.min.js`):** Used exclusively through `modules/markdown.js` to produce sanitized DOM fragments (`RETURN_DOM_FRAGMENT`). Never invoke `marked` or `DOMPurify` directly with raw `.innerHTML` outside `modules/markdown.js`[cite: 2, 3, 4].
+Single source of truth for third-party libraries in `novelforge_runtime/web/vendor/` and internal ES2022 modules in `novelforge_runtime/web/modules/*.js`. Read this alongside `references/project-structure.md` and `references/design-tokens.md` before adding, updating, or wiring front-end dependencies.
 
-## 2. Internal ES Modules (`novelforge_runtime/web/modules/*.js`)
-Because `novelforge_runtime/web/modules/` is actively expanding alongside new features, every existing and future module must follow these rules:
+## 1. Approved Vendor Assets (`novelforge_runtime/web/vendor/`)
 
-* **Static Whitelist Registration:** Register every new `.js` file in `novelforge_runtime/web/modules/` inside `_STATIC_FILES` in `novelforge_runtime/web.py` and verify HTTP 200 delivery.
-* **Inspect Exports Before Calling:** Always check exported functions/constants and signatures in a module before wiring callers in `app.js` or other modules.
-* **Zero-Build ES2022 & Input Safety:** Use native ES modules (`import` / `export`) with relative `.js` paths, zero external CDN URLs, no `navigator.userAgent` sniffing, safe DOM builders / `textContent` for untrusted text, and `if (e.isComposing || e.keyCode === 229) return;` in every `keydown` handler.
+### Governance & Packaging Rules
+* **Immutable Vendor Files:** Never edit or patch files inside `vendor/*` directly. Treat them as immutable third-party assets verified against `vendor-manifest.json`; all theme, layout, and API adaptations belong in `novelforge_runtime/web/modules/*.js` or `style.css`.
+* **Standalone Bundles Only:** Only audited single-file/dist bundles with zero transitive dependencies, zero bare/relative external imports, zero dynamic chunk loaders, and zero manually excised imports are permitted. Accepted licenses: `MIT`, `BSD`, `Apache-2.0`, `ISC`, or `MPL-2.0`.
+* **Lazy Loading Threshold (> 50 KB):** Optional vendor bundles or feature modules exceeding 50 KB raw must be lazy-loaded via dynamic `import()` on explicit user action, recorded in `vendor-manifest.json` with `loading: "lazy"` and `load_trigger`, and covered by a cold-start test.
+* **Derived Assets:** Copied design tokens, individual SVGs, or partial CSS extracts are tracked separately in `vendor-manifest.json` as `derived-asset` / `token-extract` with upstream provenance and license, introducing zero runtime dependencies.
+
+### Approved Third-Party Inventory
+*(Verify exact raw byte sizes, SHA-256 hashes, and audit dates against `novelforge_runtime/web/vendor-manifest.json` when updating vendor files.)*
+
+| Library | Version | License | Local Files | Role & Integration Boundary |
+|---|---|---|---|---|
+| **AutumnNote Plus** | `4.3.1` | Internal (local bundle) | `vendor/autumnnote.umd.js`, `vendor/autumnnote.css` | Rich/prose editor core; wrapped exclusively by `modules/editor.js` |
+| **marked** | `18.4.0` | `MIT` | `vendor/marked-18.4.0.umd.js` | Markdown parser; invoked exclusively inside `modules/markdown.js` |
+| **DOMPurify** | `3.5.1` | `MPL-2.0` OR `Apache-2.0` | `vendor/purify-3.5.1.min.js` | HTML sanitizer (`RETURN_DOM_FRAGMENT`); invoked exclusively inside `modules/markdown.js` |
+| **Editor Toolbar i18n** | `4.3.1` | Internal (local bundles) | `vendor/i18n/*.umd.js` | 10 toolbar locale bundles (`de`, `es`, `fr`, `id`, `ja`, `ko`, `ru`, `uk`, `vi`, `zh`) + built-in `en` |
+
+## 2. Vendor Integration Contracts & Quirks
+
+### AutumnNote Plus v4.3.1 (`modules/editor.js`)
+* **DOM Mount & Z-Index Ladder:** Mounts `.an-container` as a **next sibling** of `#editor` (not a child inside `#editor`) and renders floating dropdowns/modals inside `.an-portal`. Style via `#editor + .an-container ...` and `.an-portal ...`, keeping `.an-portal` in the `1000–1500` z-index tier (above sticky pane headers at `10–15` and diagnostics popovers at `120`, below Command Palette / modal `<dialog>` at `2000`).
+* **Theming & Toolbar:** Accepts `themeVars` and `toolbarOverflow: "wrap"` through `modules/editor.js`. Because vendor CSS sets light defaults on `.an-toolbar`, `.an-btn`, and `.an-select`, override them in `style.css` using semantic tokens (`--panel`, `--text`, `--field-line`) for `obsidian`, `paper`, and `sepia` parity.
+* **Toolbar Locales vs. App UI Dictionaries:** Keep editor toolbar i18n (`11` total languages: built-in `en` + `10` bundles including `es`, `id`, `vi`) strictly separate from app `ui_lang` dictionaries (`8` languages in `locales/{de,en,fr,ja,ko,ru,uk,zh}.json`). Backfill any missing upstream keys from `en` upon registration and fall back cleanly to `en` when no matching bundle exists.
+* **Focus & Keyboard Safety:** Focuses the `contenteditable` root (`.an-editable`), so `:has(> div:focus-within)` will not match individual paragraph blocks. While `.an-editable` or an active `@mention` / `/` popover holds focus, single-key and arrow shortcuts must not intercept typing (only global chords such as `Ctrl+K`, `Ctrl+S`, and `Escape` apply).
+
+### Markdown & Sanitization (`modules/markdown.js`)
+* **Fail-Closed Pipeline:** Use `marked` + `DOMPurify` exclusively inside `modules/markdown.js` to return a sanitized `DocumentFragment` (`RETURN_DOM_FRAGMENT`).
+* **Zero Direct Raw Sinks:** Never call `marked` or `DOMPurify` directly in `app.js` or other modules, and never assign Markdown output via raw `.innerHTML`. Any allowlist updates in `modules/markdown.js` must remain compatible with the two-layer security tests (`tests/test_markdown_html_safe.py` and `tests/test_markdown_preview_e2e.py`).
+
+## 3. Internal ES2022 Module Contracts (`novelforge_runtime/web/modules/*.js`)
+
+Every existing and future module in `novelforge_runtime/web/modules/` must obey the following contract:
+1. **Static Whitelist Registration:** Register every new `.js` file in `_STATIC_FILES` inside `novelforge_runtime/web.py` and cover it with an HTTP 200 delivery test.
+2. **Explicit Export Inspection:** Inspect a module's actual exported functions, constants, and signatures before wiring callers in `app.js` or sibling modules.
+3. **Zero-Build ES2022 & CSP Compliance:** Use native ES module `import` / `export` with relative `.js` paths, zero CDN URLs, no inline `on*=` attributes, no `<style>` tag injection, no `eval`/`new Function`, and no `navigator.userAgent` sniffing.
+4. **IME & Input Safety:** Guard every `keydown` handler with `if (e.isComposing || e.keyCode === 229) return;` and render all untrusted user/LLM strings via `textContent` or safe DOM builders.
+5. **Graceful Optionality:** Optional or lazy-loaded modules must plug into `app.js` via explicit initialization hooks or DOM anchors so core authoring (`Book/Chapter/Scene`, `Freeform`, `RP`, saving, themes, and locales) continues working if an optional module is disabled or deferred.
 
 ### Current Modules Inventory
 * **Core State, Shell & Navigation:** `state.js`, `workspace.js`, `navigator.js`, `dom.js`, `statusboard.js`, `details.js`, `shortcuts.js`, `palette.js`, `i18n.js`
-* **Editor, Prose & Markdown:** `editor.js` (sole AutumnNote wrapper), `mentions.js`, `markdown.js` (sole `marked` + `DOMPurify` / `RETURN_DOM_FRAGMENT` adapter)
+* **Editor, Prose & Markdown:** `editor.js` (sole AutumnNote wrapper), `mentions.js`, `markdown.js` (sole `marked` + `DOMPurify` adapter)
 * **Authoring, Canon & Diagnostics:** `api.js`, `agents.js`, `canon.js`, `entities.js`, `continuity.js`, `diagnostics-bootstrap.js`
-* **Future Modules:** Any new module added to `novelforge_runtime/web/modules/` (such as view/diff/board modules when introduced) must obey the same whitelist, export-inspection, CSP, and IME rules above[cite: 2, 3, 4].
+* **Future / Pluggable Modules:** Any additional modules added under `novelforge_runtime/web/modules/` (e.g., specialized diff, board, or view modules) must follow the same whitelist, lazy-loading (`> 50 KB`), export-inspection, CSP, and IME rules above.
