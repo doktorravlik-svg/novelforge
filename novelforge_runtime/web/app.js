@@ -182,7 +182,7 @@ const {bind:detailsBind,loadDetails,saveWriting,clearTargetDetails}=details;
 const statusboard=createStatusBoardFeature({$,api,state:uiState,esc,status,saveUIPrefs:()=>workspace.saveUIPrefs()});
 const {getRuntimeProfileOverride}=statusboard;
 const palette=createPaletteFeature({$,$$,api,state:uiState,esc,setWritingView,setInspectorTab:workspace.setInspectorTab,selectHierarchyTarget:(t,u)=>selectHierarchyTarget(t,u),selectDocument:(u)=>selectDocument(u),loadDetails,loadDrafts,loadCanonProposals:()=>canon.loadCanonProposals(),loadTimeline:()=>details.loadTimeline(),loadChapterBoard:()=>details.loadChapterBoard(),editor,openDraft:editor.openDraft});
-const canon=createCanonFeature({$,$$,api,state:uiState,esc,status,i18n,editor,loadBranches:()=>loadBranches(),canonRecordMarkup,askText,askConfirm});
+const canon=createCanonFeature({$,$$,api,state:uiState,esc,status,notify,i18n,editor,loadBranches:()=>loadBranches(),canonRecordMarkup,askText,askConfirm,withButtonBusy});
 const navigatorFeature=createNavigator({api,$,$$,esc,status,notify,state:uiState,selectBranch,saveUIPrefs:()=>workspace.saveUIPrefs(),clearTargetDetails,clearEditorSelection,updateEditorWordCount,cancelActiveRoleForNavigation,loadDrafts,loadDetails,loadCanonProposals:()=>canon.loadCanonProposals(),loadTimeline:()=>details.loadTimeline(),loadChapterBoard:()=>details.loadChapterBoard(),advanceNavigationContext,setEditorContent,askConfirm,askText});
 const {loadBranches,loadHierarchy,addHierarchy,selectHierarchyTarget,loadDocuments,selectDocument,renderTarget,renderBreadcrumb}=navigatorFeature;
 details.bindBoardNavigation(selectHierarchyTarget);

@@ -115,6 +115,24 @@ class I18nTests(unittest.TestCase):
         self.assertIn('id="testProvider" data-i18n="app.status.testModel"', self.html)
         self.assertIn('data-i18n="app.status.providerTestStatus.idle"', self.html)
 
+    def test_canon_dialog_and_theme_accessibility_keys(self):
+        # Canon confirmations (approve/reject/apply) and the theme select's
+        # accessible name must resolve in every shipped locale, en is the
+        # fallback dictionary and ru/uk are fully translated.
+        canon_keys = [
+            "canon.approveTitle", "canon.rejectTitle", "canon.applyTitle",
+            "canon.applyMessage", "canon.applied", "canon.reviewed",
+            "accessibility.theme", "api.error.VersionConflict",
+        ]
+        for path in sorted((WEB / "locales").glob("*.json")):
+            if path.name == "regions.json":
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            missing = [k for k in canon_keys if not (leaf(data, k) or "").strip()]
+            self.assertEqual(missing, [], f"{path.name}: missing canon dialog keys: {missing}")
+        self.assertEqual(leaf(self.ru, "canon.applied"), "Предложение Canon применено")
+        self.assertEqual(leaf(self.ru, "accessibility.theme"), "Тема интерфейса")
+
     def test_workflow_compile_paths_exist(self):
         yml = (ROOT / ".github" / "workflows" / "adapter-tests.yml").read_text(encoding="utf-8")
         block = yml.split("Compile adapter and test modules", 1)[1].split("- name:", 1)[0]

@@ -847,6 +847,7 @@
     "continuityReferences": "Посилання на неперервність",
     "entityQuickLook": "Швидкий огляд сутності",
     "interfaceLanguage": "Мова інтерфейсу",
+    "theme": "Тема інтерфейсу",
     "resizeInspector": "Змінити розмір інспектора",
     "resizeProjectNavigator": "Змінити розмір навігатора проєкту",
     "writingViews": "Види написання"
@@ -862,7 +863,13 @@
   },
   "canon": {
     "reviewReason": "Причина перевірки / застосування:",
-    "reviewReasonTitle": "Причина перевірки"
+    "reviewReasonTitle": "Причина перевірки",
+    "approveTitle": "Затвердити пропозицію Canon?",
+    "rejectTitle": "Відхилити пропозицію Canon?",
+    "applyTitle": "Застосувати пропозицію Canon?",
+    "applyMessage": "Застосувати цю затверджену пропозицію до Canon? Це змінить стан рукопису.",
+    "applied": "Пропозицію Canon застосовано",
+    "reviewed": "Пропозицію Canon перевірено"
   },
   "api": {
     "requestFailed": "Запит завершився помилкою. Детальніше — у діагностиці.",

@@ -558,4 +558,22 @@ assert 'AbortedError' not in scripts[2] and 'API_TIMEOUT_MS' in scripts[2] and '
 assert 'STUB_LOCALES' not in i18n_js and 'complete === false' in i18n_js, "#21 stub suffix from server complete flag, no hardcoded list"
 assert '.prompt-dialog{' in css, "Shared prompt dialog must be themed by app tokens"
 
+# --- 2026-12-11 Canon UI completion pass ------------------------------------
+# canon.js must use only declared deps (askText/askConfirm/notify/
+# withButtonBusy), separate approve/reject/apply confirmations, keep
+# askText cancel semantics (null) distinct from ok-empty (""), and surface
+# VersionConflict without losing the draft (notify + status + reload).
+canon_js = scripts[13]
+assert "export function createCanonFeature({ $, $$, api, state, esc, status, notify, i18n, editor, loadBranches, canonRecordMarkup, askText, askConfirm, withButtonBusy })" in canon_js, "Canon feature must declare notify/askText/askConfirm/withButtonBusy deps explicitly"
+assert "deps.askText" not in canon_js, "Canon must not reference an undeclared deps object"
+assert "canon.approveTitle" in canon_js and "canon.rejectTitle" in canon_js and "canon.applyTitle" in canon_js and "canon.applyMessage" in canon_js, "Approve/reject/apply must have separate localized confirmations"
+assert "common.applyInCanon" in canon_js and "common.approveProposal" in canon_js and "common.reject" in canon_js, "Canon confirmations must use the localized action labels"
+assert 'if (reason === null) return;' in canon_js and 'if (!confirmed) return;' in canon_js, "Cancelling the reason prompt or confirmation must abort the Canon action"
+assert 'e.code === "VersionConflict"' in canon_js and "await loadCanonProposals()" in canon_js, "VersionConflict must reload Canon proposals instead of losing the draft"
+assert "withButtonBusy(button, run)" in canon_js and "canonAction(b.dataset.canon, b.dataset.id, b)" in canon_js, "Canon actions must pass the clicked button to the busy guard"
+assert "canon.applied" in canon_js and "canon.reviewed" in canon_js and "notify(" in canon_js, "Canon success must be announced via localized notify/status"
+assert 'const canon=createCanonFeature({' in scripts[0] and "notify,i18n,editor" in scripts[0] and "askText,askConfirm,withButtonBusy" in scripts[0], "app.js must inject notify/askText/askConfirm/withButtonBusy into Canon"
+assert "confirmText" in dom_js and "ok.textContent = confirmText || strings.ok" in dom_js, "askText must accept confirmText and fall back to strings.ok"
+assert 'id="themeSelect" aria-label="Interface theme" data-i18n="accessibility.theme" data-i18n-attr="aria-label"' in html, "Theme select needs a localized accessible name (aria-label) like the language select"
+
 load_tests = __import__("helpers").make_load_tests()

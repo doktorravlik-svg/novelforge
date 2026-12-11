@@ -847,6 +847,7 @@
     "continuityReferences": "Ссылки непрерывности",
     "entityQuickLook": "Быстрый просмотр сущности",
     "interfaceLanguage": "Язык интерфейса",
+    "theme": "Тема интерфейса",
     "resizeInspector": "Изменить размер инспектора",
     "resizeProjectNavigator": "Изменить размер навигатора",
     "writingViews": "Представления письма"
@@ -862,7 +863,13 @@
   },
   "canon": {
     "reviewReason": "Причина проверки / применения:",
-    "reviewReasonTitle": "Причина проверки"
+    "reviewReasonTitle": "Причина проверки",
+    "approveTitle": "Утвердить предложение Canon?",
+    "rejectTitle": "Отклонить предложение Canon?",
+    "applyTitle": "Применить предложение Canon?",
+    "applyMessage": "Применить это утверждённое предложение к Canon? Это изменит состояние рукописи.",
+    "applied": "Предложение Canon применено",
+    "reviewed": "Предложение Canon проверено"
   },
   "api": {
     "requestFailed": "Запрос завершился ошибкой. Подробнее — в диагностике.",

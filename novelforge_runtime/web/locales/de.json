@@ -847,6 +847,7 @@
     "continuityReferences": "Continuity references",
     "entityQuickLook": "Entity quick-look",
     "interfaceLanguage": "Interface language",
+    "theme": "Interface theme",
     "resizeInspector": "Resize Inspector",
     "resizeProjectNavigator": "Resize Project Navigator",
     "writingViews": "Writing views"
@@ -862,7 +863,13 @@
   },
   "canon": {
     "reviewReason": "Review / apply reason:",
-    "reviewReasonTitle": "Review reason"
+    "reviewReasonTitle": "Review reason",
+    "approveTitle": "Canon-Vorschlag genehmigen?",
+    "rejectTitle": "Canon-Vorschlag ablehnen?",
+    "applyTitle": "Canon-Vorschlag anwenden?",
+    "applyMessage": "Diesen genehmigten Vorschlag auf Canon anwenden? Dies ändert den Manuskriptzustand.",
+    "applied": "Canon-Vorschlag angewendet",
+    "reviewed": "Canon-Vorschlag geprüft"
   },
   "api": {
     "requestFailed": "Request failed. See diagnostics for details.",

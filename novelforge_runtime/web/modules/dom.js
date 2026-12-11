@@ -56,7 +56,7 @@ function dialogStrings() {
  * title/message/buttons, Promise-based, cancel resolves null/false.
  */
 export function askText(opts) {
-  const { title, message = "", label = "", initial = "" } = opts || {};
+  const { title, message = "", label = "", initial = "", confirmText } = opts || {};
   return new Promise(resolve => {
     const dlg = $("promptDialog");
     if (!dlg || typeof dlg.showModal !== "function") { resolve(null); return; }
@@ -70,7 +70,7 @@ export function askText(opts) {
     $("promptDialogFieldText").textContent = label;
     input.value = initial;
     const ok = $("promptDialogOk"), cancel = $("promptDialogCancel");
-    ok.textContent = strings.ok;
+    ok.textContent = confirmText || strings.ok;
     cancel.textContent = strings.cancel;
     let done = false;
     const finish = value => { if (done) return; done = true; dlg.removeEventListener("close", onClose); resolve(value); };
