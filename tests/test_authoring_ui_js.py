@@ -267,8 +267,11 @@ assert 'hint.textContent = "";' in scripts[6] and 'if (hint) hint.textContent = 
 # (3) Diff toolbar: mode select stretched to the full row and the Compare
 #     button wrapped to two lines, taller than the select.
 assert "#diffMode{flex:0 1 auto;width:auto;max-width:240px}" in css and "#compare{flex:0 0 auto;white-space:nowrap}" in css, "Diff mode select must keep intrinsic width (max 240px) and Compare must stay one line"
-# (5) Generate primary action must stay reachable in a short Inspector.
-assert "#panelGenerate .toolbar{position:sticky;bottom:0" in css, "Generate action row must stick to the Inspector panel bottom (SKILL §6)"
+# (5) Generate actions flow in-document; the Inspector is the single scroll
+# container (see chrome round 3 block below — the former sticky row floated
+# over the Writing mode / Revision selects and the nested .inspector-panel
+# overflow produced a second scrollbar inside the Generation card).
+assert "#panelGenerate .toolbar{position:static" in css and "#panelGenerate .toolbar{position:sticky" not in css, "Generate action row must flow in-document, never sticky over the form fields"
 # Block 4: inspector hover-help wiring, dimmed report compare, scene save row, check chips.
 assert 'id="reportCompareSection"' in html and "inspector.agents.reports.compare.hint" in html and "inspector.agents.reports.compare.needsTwo" in html, "Report comparison needs an honest empty state and hint in the Inspector"
 assert '"is-dimmed"' in scripts[7] and '$("reportCompareSection")?.classList.toggle("is-dimmed", dim)' in scripts[7] and ".report-compare-section.is-dimmed{" in css, "Report compare section must dim and disable its controls until two reports exist"
@@ -590,5 +593,19 @@ assert 'class="eyebrow"' not in html, "The NOVELFORGE WORKSPACE eyebrow must sta
 assert ".workspace-controls .search-trigger{width:28px;min-width:28px;justify-content:center;gap:0;padding:0}" in css and ".workspace-controls .search-trigger kbd{display:none}" in css, "Search must be a true centered 28px icon button; its kbd hint must never overflow into Zen"
 assert ".writing-view-tabs{border-bottom:0}" in css, "Writing view tabs must not draw a second line under the panel border"
 assert "grid-template-columns:repeat(3,minmax(0,1fr))" in css and "grid-template-columns:repeat(2,minmax(0,1fr))" not in css, "Inspector tabs must cap at two rows (3+2), never a 2+2+1 three-row grid"
+
+# --- 2026-12-11 chrome round 3 (live probes probe_round3_before.py +
+# probe_round3_gen.py at 1440/1181px, Inspector 300/480px, stretched
+# Generation content): (1) Generate/Cancel floated over the mode/revision
+# selects — measured overlaps of 62.5px (#prompt, 1440x520) and 33px
+# (#mode, 1181x600) once the sticky row engaged; (2) the scroll actually
+# happened inside #panelGenerate (scrollTop 300 there, 0 on the pane) —
+# a nested scrollbar inside the Generation card; (3) the Canon button is
+# healthy on HEAD (201px, one line, flex:0 0 auto at card widths
+# 274/320/454px) and the eyebrow stays absent (DOM count 0), so those two
+# sightings point at a stale runtime/cache, not the shipped code.
+assert ".inspector-panel{overflow:visible}" in css, "Inspector panels must not own a nested scrollbar; #inspectorPane is the single scroll container"
+assert "#panelGenerate .panel{position:static}" in css and "#panelGenerate .toolbar{position:static" in css, "Generation card and its action row must flow statically (no sticky float over the fields)"
+assert "#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}" in css, "Generate/Cancel keep intrinsic one-line width"
 
 load_tests = __import__("helpers").make_load_tests()

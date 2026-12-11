@@ -713,11 +713,15 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
 #writingViewDiff .row{align-items:center}
 #diffMode{flex:0 1 auto;width:auto;max-width:240px}
 #compare{flex:0 0 auto;white-space:nowrap}
-/* Generate primary action stays reachable in a short/narrow Inspector
-   (SKILL §6): the action row sticks to the panel bottom while the panel
-   scrolls, mirroring the sticky inspector heading rhythm. */
-#panelGenerate .panel{position:relative}
-#panelGenerate .toolbar{position:sticky;bottom:0;background:var(--panel);padding-top:8px}
+/* Inspector scrolls as ONE container (#inspectorPane via .pane overflow):
+   nested scrollbars inside .inspector-panel produced a second vertical
+   scrollbar in the Generation card, and the formerly sticky action row
+   floated over the Writing mode / Revision selects while scrolling.
+   The action row now flows in-document after the fields (SKILL §4/§6:
+   no nested scrollers, primary actions reachable by plain panel scroll). */
+.inspector-panel{overflow:visible}
+#panelGenerate .panel{position:static}
+#panelGenerate .toolbar{position:static;background:transparent;padding-top:8px}
 #panelGenerate .topline{gap:8px;flex-wrap:wrap}
 #panelGenerate #targetInfo{min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:right}
 #panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}
