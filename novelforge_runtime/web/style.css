@@ -209,12 +209,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* 5 tabs in one row need ~86px each incl. padding (longest RU labels);
    only below that do they stack 2-up, and single-column only truly narrow. */
 @container (max-width:460px){
-  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
   .inspector-tabs button{font-size:.625rem;padding:.4375rem .375rem;white-space:normal}
   #panelScene .scene-save-row .field-grow button{flex:1 1 30%}
 }
-@container (max-width:240px){
-  .inspector-tabs{grid-template-columns:minmax(0,1fr)}
+@container (max-width:340px){
+  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 :root{--mention-underline:var(--accent)}
 .autumnnote-editor .an-mention,.an-editable .an-mention{text-decoration:underline dotted var(--mention-underline);text-underline-offset:.1875rem;text-decoration-thickness:.0625rem}
@@ -727,6 +726,18 @@ main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
 #panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}
 @container (max-width:460px){
   #panelGenerate .topline #workTitle{flex:1 1 100%}
+}
+/* Chrome round 4 (screenshot: Sepia Inspector, ~430px): the sticky heading
+   (53px) + two tab rows pushed the Generation card ~155px down. Tabs now
+   stay ONE row (repeat(5), labels may wrap inside the button) down to
+   340px container width, and only then fall back to 3+2; the former
+   <=240px single-column rule (5 rows) is gone. Heading/tab-bar bottom
+   padding and the compact tab padding land here, after the rem block at
+   .inspector-tabs button{padding:.4375rem .1875rem}, so they actually win. */
+.inspector-heading{padding-bottom:6px}
+.inspector-tabs{padding-bottom:4px}
+@container (max-width:460px){
+  .inspector-tabs button{padding:.375rem .25rem}
 }
 
 /* 2026-12-10 narrow-viewport cascade guard (<=1180px): the legacy global

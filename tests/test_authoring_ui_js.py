@@ -608,4 +608,16 @@ assert ".inspector-panel{overflow:visible}" in css, "Inspector panels must not o
 assert "#panelGenerate .panel{position:static}" in css and "#panelGenerate .toolbar{position:static" in css, "Generation card and its action row must flow statically (no sticky float over the fields)"
 assert "#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}" in css, "Generate/Cancel keep intrinsic one-line width"
 
+# --- 2026-12-11 chrome round 4 (Sepia screenshot ~430px Inspector): sticky
+# heading (53px) + two tab rows pushed the Generation card ~155px down.
+# Live probe probe_round4_before/after.py: tabs now stay ONE row (repeat(5),
+# labels wrap inside the button) down to a 340px container, then 3+2;
+# measured hero (>= pane top -> Generation card) 158.5px -> 130.5px at
+# 430px, 155px -> 149px at the default 346px, no clipped labels at
+# 280-430px in RU/EN. The<=240px single-column rule (5 rows) is removed;
+# compact tab padding lands after the rem block so it actually wins.
+assert ".inspector-heading{padding-bottom:6px}" in css and ".inspector-tabs{padding-bottom:4px}" in css, "Inspector heading/tab bar must keep compact bottom padding (chatty chrome above the card)"
+assert "@container (max-width:340px){\n  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}" in css, "Tabs fall back to 3+2 only at <=340px container width, one row above it"
+assert "@container (max-width:240px)" not in css and "grid-template-columns:minmax(0,1fr)}\n}" not in css, "The single-column five-row tab stack must stay removed"
+
 load_tests = __import__("helpers").make_load_tests()
