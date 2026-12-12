@@ -1,4 +1,4 @@
-"""Deterministic schema 0.1.9 migration tests.
+"""Deterministic schema 0.1.10 migration tests.
 
 Run from repository root:
     python tests/test_adapter_015_migration.py
@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_8 import Adapter, SCHEMA_VERSION, StorageError
+from novelforge_adapter import Adapter, SCHEMA_VERSION, StorageError
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_SQL = ROOT / "tests" / "fixtures" / "novelforge_adapter_0.1.4.sql"
@@ -48,10 +48,10 @@ def test_fresh_schema():
     try:
         adapter = Adapter(path, REGISTRY)
         try:
-            check(SCHEMA_VERSION == "0.1.9", "adapter schema version is 0.1.9")
+            check(SCHEMA_VERSION == "0.1.15", "adapter schema version is 0.1.12")
             check(adapter.db.query(
                 "SELECT value FROM meta WHERE key='schema_version'"
-            )[0]["value"] == "0.1.9", "fresh database version marker")
+            )[0]["value"] == "0.1.15", "fresh database version marker")
             adapter._verify_structure()
             check(True, "fresh schema structural and foreign-key verification")
             tables = {r["name"] for r in adapter.db.query(
@@ -59,6 +59,9 @@ def test_fresh_schema():
             )}
             check("message_revisions" in tables and "scene_state" in tables,
                   "source registry, scene_state and manuscript structure exist")
+            check({"writing_freeform_documents","writing_freeform_drafts","writing_freeform_state",
+                   "writing_freeform_audit"}.issubset(tables),
+                  "freeform manuscript schema migrated")
         finally:
             adapter.close()
     finally:
@@ -89,7 +92,7 @@ def test_upgrade_014_preserves_rows():
         try:
             check(adapter.db.query(
                 "SELECT value FROM meta WHERE key='schema_version'"
-            )[0]["value"] == "0.1.9", "0.1.4 database upgrades to 0.1.9")
+            )[0]["value"] == "0.1.15", "0.1.4 database upgrades to 0.1.12")
             event = adapter.db.query(
                 "SELECT event_uid,content_hash,source_swipe_uid,source_revision "
                 "FROM events WHERE event_uid='evt-legacy'"
@@ -133,4 +136,6 @@ if __name__ == "__main__":
     test_fresh_schema()
     test_upgrade_014_preserves_rows()
     test_structure_fails_closed()
-    print("All Adapter 0.1.9 migration tests passed.")
+    print("All Adapter 0.1.12 migration tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

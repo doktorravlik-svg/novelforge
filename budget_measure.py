@@ -5,16 +5,21 @@
 затем raw tokenizers, затем символьная оценка с флагом ESTIMATE.
 Кандидаты: --tokenizer <id> | NOVELFORGE_TOKENIZER | google/gemma-4-26b-it | google/gemma-2-9b-it | google/gemma-2-2b-it
 """
+import argparse
 import json, sys, os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-preset = json.load(open(BASE_DIR / "NovelForge_v2.2.4.json", encoding="utf-8"))
+parser = argparse.ArgumentParser(description="Измерение бюджета активных инструкций NovelForge.")
+parser.add_argument("--tokenizer", help="ID токенизатора (например google/gemma-4-26b-it)")
+args = parser.parse_args()
+with open(BASE_DIR / "NovelForge_v2.2.4.json", encoding="utf-8") as fh:
+    preset = json.load(fh)
 active = [p for p in preset["prompts"] if p["enabled"]]
 
 candidates = []
-if "--tokenizer" in sys.argv:
-    candidates.append(sys.argv[sys.argv.index("--tokenizer") + 1])
+if args.tokenizer:
+    candidates.append(args.tokenizer)
 if os.environ.get("NOVELFORGE_TOKENIZER"):
     candidates.append(os.environ["NOVELFORGE_TOKENIZER"])
 candidates += ["google/gemma-4-26B-A4B-it", "google/gemma-2-9b-it", "google/gemma-2-2b-it"]

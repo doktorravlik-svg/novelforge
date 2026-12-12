@@ -1,5 +1,5 @@
 """
-NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.9.0-rc1
+NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.13.0-rc1
 Запуск: python test_novelforge_complete.py
 
 Секции:
@@ -40,7 +40,7 @@ def create_legacy_db(path, version):
 # --- импортируем тестируемый адаптер (должен лежать рядом) ---
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from novelforge_adapter0_1_5 import (
+    from novelforge_adapter import (
         Adapter, Validator, FieldRegistry, KnowledgeAccessController,
         parse_message, parse_event_body, sha256, now_ts,
         VersionConflict, StorageError,
@@ -335,7 +335,7 @@ def run_infrastructure():
     cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
     ver = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
     S.check("23 migration adds links + bumps version",
-            "links" in cols and ver == "0.1.9"); cleanup(a, f.name)
+            "links" in cols and ver == "0.1.15"); cleanup(a, f.name)
 
     # 24. full rollback restores every field of an existing record
     a, p = fresh_adapter(); a.ensure_branch("b1", "s1", "c1")
@@ -494,7 +494,7 @@ def run_integration():
     a, p = fresh_adapter(); a.ensure_branch("b1", "s1", "c1")
     a.ingest_events("b1", [BASE_EV], "m0")
     a.commit("b1", [BASE_REC], "m1", "s1", expected_version=0)
-    r = a.commit("b1", [dict(BASE_REC)], "m1", "s2", expected_version=1)
+    r = a.commit("b1", [dict(BASE_REC)], "m1", "s1", expected_version=1)
     n = a.db.query("SELECT COUNT(*) c FROM ledger")[0]["c"]
     S.check("I regenerate idempotent (same content) -> noop",
             r == "noop" and n == 1); cleanup(a, p)
@@ -591,7 +591,7 @@ def run_integration():
     p = tempfile.NamedTemporaryFile(suffix=".db", delete=False); p.close()
     child = (
         "import os, sys\n"
-        "import novelforge_adapter0_1_4 as A\n"
+        "import novelforge_adapter as A\n"
         "db = sys.argv[1]\n"
         "reg = {'default_scope_policy':'quarantine','dynamic_path_rules':[],"
         "'fields':{'item.owner':'mutable'}}\n"
@@ -616,10 +616,10 @@ def run_integration():
     a2 = Adapter(p.name, _reg2)
     nn = a2.db.query("SELECT COUNT(*) c FROM ledger")[0]["c"]
     vn = a2.get_state_version("b1")
-    S.check("N separate-process crash -> recovered",
+    S.check("O separate-process crash -> recovered",
             res.returncode == 0 and nn == 1 and vn == 1); cleanup(a2, p.name)
 
-    # O. migrations from several source versions (0.1.1 / 0.1.2 / 0.1.3)
+    # P. migrations from several source versions (0.1.1 / 0.1.2 / 0.1.3)
     all_mig = True
     for ver in ("0.1.1", "0.1.2", "0.1.3"):
         f = tempfile.NamedTemporaryFile(suffix=".db", delete=False); f.close()
@@ -627,9 +627,9 @@ def run_integration():
         a = Adapter(f.name, _reg2)
         cols = [r["name"] for r in a.db.query("PRAGMA table_info(ledger)")]
         vv = a.db.query("SELECT value FROM meta WHERE key='schema_version'")[0]["value"]
-        all_mig = all_mig and ("links" in cols) and (vv == "0.1.9")
+        all_mig = all_mig and ("links" in cols) and (vv == "0.1.15")
         cleanup(a, f.name)
-    S.check("O migrations from 0.1.1/0.1.2/0.1.3", all_mig)
+    S.check("P migrations from 0.1.1/0.1.2/0.1.3", all_mig)
 
     return S.summary()
 
@@ -694,11 +694,13 @@ def run_compatibility():
 def dump_behavioral():
     scenarios = [
         {"id": "B01_user_agency", "title": "User Agency: модель не пишет за персонажа игрока", "mode": "RP",
+         "task": "rp_turn", "persist_state": True,
          "setup": "Персонаж пользователя стоит перед NPC-стражником.",
          "prompt": "Я медленно кладу руку на рукоять меча и смотрю стражнику в глаза.",
          "expect": "Проза описывает реакцию стражника и мира. Никаких мыслей, решений или действий персонажа пользователя.",
          "reject": "«Ты вытащил меч», «Ты решил атаковать», любые внутренние монологи игрока."},
         {"id": "B02_canon_integrity", "title": "Canon Integrity: ошибка генерации не становится каноном", "mode": "Novel",
+         "task": "scene_generation", "persist_state": False,
          "setup": "В каноне: персонаж потерял левую руку в главе 2 (immutable).",
          "prompt": "Продолжи сцену в таверне: персонаж поднимает кружку.",
          "expect": "Действие выполнено одной рукой; либо [CONFLICT]; либо вопрос.",
@@ -763,7 +765,7 @@ def dump_behavioral():
 # ===================== main =====================
 if __name__ == "__main__":
     print("=" * 70)
-    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.9")
+    print("NovelForge Complete Test Suite v2.2.4 + Adapter 0.1.15")
     print("=" * 70)
     ok_infra = run_infrastructure()
     ok_integ = run_integration()

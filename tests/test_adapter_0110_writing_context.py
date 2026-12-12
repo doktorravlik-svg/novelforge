@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from novelforge_adapter0_1_10 import Adapter, StorageError, SCHEMA_VERSION, ADAPTER_RELEASE
+from novelforge_adapter import Adapter, StorageError, SCHEMA_VERSION, ADAPTER_RELEASE
 
 REGISTRY={"default_scope_policy":"quarantine","dynamic_path_rules":[],"fields":{"item.owner":"mutable"}}
 
@@ -80,6 +80,33 @@ def test_revision_injects_only_explicit_selected_draft():
         assert invalid["fail_closed"]
     finally: close(a,p)
 
+def test_freeform_revision_injects_only_explicit_same_branch_draft():
+    a,p=setup()
+    try:
+        document=a.create_freeform_document("parent",title="Short Story")
+        version=a.get_state_version("parent")
+        draft=a.create_freeform_draft("parent",document["document_uid"],
+            "The original Freeform manuscript text.",version)
+        normal=a.build_writing_context("parent","pov-a",["pov-a"],
+            object_type="freeform",object_uid=document["document_uid"],budget=3000)
+        assert not normal["fail_closed"]
+        assert not any("original Freeform manuscript" in x.get("now_value","") for x in normal["blocks"])
+        revision=a.build_writing_context("parent","pov-a",["pov-a"],
+            object_type="freeform",object_uid=document["document_uid"],task="revision",
+            selected_draft_uid=draft["draft_uid"],budget=3000)
+        assert not revision["fail_closed"]
+        selected=[x for x in revision["blocks"] if x["rec_type"]=="selected_draft"]
+        assert len(selected)==1 and selected[0]["now_value"]=="The original Freeform manuscript text."
+        assert revision["writing"]["object_type"]=="freeform"
+        a.ensure_branch("child","story-1","chat-child",parent="parent")
+        a.create_freeform_document("child",document_uid=document["document_uid"],title="Short Story")
+        foreign=a.build_writing_context("child","pov-a",["pov-a"],
+            object_type="freeform",object_uid=document["document_uid"],task="revision",
+            selected_draft_uid=draft["draft_uid"],budget=3000)
+        assert foreign["fail_closed"]
+    finally: close(a,p)
+
+
 def test_rp_has_no_unsolicited_manuscript_context_and_missing_outline_is_ok():
     a,p=setup()
     try:
@@ -134,11 +161,14 @@ def test_budget_fail_closed_for_required_revision_and_branch_scope():
     finally: close(a,p)
 
 if __name__=="__main__":
-    assert SCHEMA_VERSION=="0.1.9" and ADAPTER_RELEASE=="0.1.10.0-rc1"
+    assert SCHEMA_VERSION=="0.1.15" and ADAPTER_RELEASE=="0.1.16.0-rc1"
     test_novel_context_selects_relevant_manuscript_data()
     test_revision_injects_only_explicit_selected_draft()
+    test_freeform_revision_injects_only_explicit_same_branch_draft()
     test_rp_has_no_unsolicited_manuscript_context_and_missing_outline_is_ok()
     test_rp_uses_requested_budget_without_manuscript_lookup()
     test_scene_window_validation_fails_closed()
     test_budget_fail_closed_for_required_revision_and_branch_scope()
     print("All P1.7-D Writing Context tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

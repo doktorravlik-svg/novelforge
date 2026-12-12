@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_6 import Adapter, parse_known
+from novelforge_adapter import Adapter, parse_known
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
@@ -172,6 +172,40 @@ def test_swipe_edit_delete_lifecycle_across_all_layers():
 
 
 
+def test_swipe_delete_tombstones_only_removed_swipe():
+    adapter, path = new_adapter()
+    try:
+        swipe_a = (
+            "[EVENT|E1|Day 1, 10:00|chr_a|opens door|door opens|guard hears|P1]\n"
+            "[TRACKER_UPDATE]\ntype: item\nid: key_1\nfield: owner\nscope: mutable\n"
+            "ref: E1\nwas: none\nnow: chr_a\ncause: found\nwhen: Day 1, 10:00\n"
+            "certainty: confirmed\nstatus: active\n[/TRACKER_UPDATE]"
+        )
+        swipe_b = (
+            "[EVENT|E2|Day 1, 10:05|chr_a|closes door|door closes|guard leaves|P1]\n"
+            "[TRACKER_UPDATE]\ntype: item\nid: key_1\nfield: owner\nscope: mutable\n"
+            "ref: E2\nwas: none\nnow: chr_b\ncause: alternate outcome\nwhen: Day 1, 10:05\n"
+            "certainty: confirmed\nstatus: active\n[/TRACKER_UPDATE]"
+        )
+        assert adapter.orchestrate("b1", "m1", "swipe-a", 0, swipe_a)["commit"] == "committed"
+        assert adapter.orchestrate("b1", "m1", "swipe-b", 1, swipe_b)["commit"] == "committed"
+        adapter.on_swipe_delete("m1", "swipe-a", "swipe-b")
+        a = adapter.db.query(
+            "SELECT lifecycle_state FROM events WHERE source_message_uid='m1' AND source_swipe_uid='swipe-a'")
+        b = adapter.db.query(
+            "SELECT lifecycle_state FROM events WHERE source_message_uid='m1' AND source_swipe_uid='swipe-b'")
+        assert a and all(row["lifecycle_state"] == "tombstoned" for row in a)
+        assert b and all(row["lifecycle_state"] == "active" for row in b)
+        revisions = adapter.db.query(
+            "SELECT swipe_uid,lifecycle_state FROM message_revisions WHERE message_uid='m1' ORDER BY swipe_uid")
+        assert {row["swipe_uid"]: row["lifecycle_state"] for row in revisions} == {
+            "swipe-a":"tombstoned", "swipe-b":"active"}
+        assert adapter.db.query(
+            "SELECT current_swipe_uid FROM messages WHERE message_uid='m1'")[0]["current_swipe_uid"] == "swipe-b"
+    finally:
+        cleanup(adapter, path)
+
+
 def test_context_builder_restores_l1_to_l5_with_pov_filters():
     adapter, path = new_adapter()
     try:
@@ -235,3 +269,5 @@ if __name__ == "__main__":
     test_swipe_edit_delete_lifecycle_across_all_layers()
     test_context_builder_restores_l1_to_l5_with_pov_filters()
     print("All P0-B/C/D tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

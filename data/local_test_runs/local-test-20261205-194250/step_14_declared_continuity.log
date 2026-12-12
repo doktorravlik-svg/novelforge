@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_declared_continuity.py
+
+STDOUT:
+
+
+STDERR:
+........................
+----------------------------------------------------------------------
+Ran 24 tests in 1.876s
+
+OK

@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_agent_reports.py
+
+STDOUT:
+
+
+STDERR:
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.893s
+
+OK
