@@ -40,9 +40,16 @@ Every existing and future module in `novelforge_runtime/web/modules/` must obey 
 3. **Zero-Build ES2022 & CSP Compliance:** Use native ES module `import` / `export` with relative `.js` paths, zero CDN URLs, no inline `on*=` attributes, no `<style>` tag injection, no `eval`/`new Function`, and no `navigator.userAgent` sniffing.
 4. **IME & Input Safety:** Guard every `keydown` handler with `if (e.isComposing || e.keyCode === 229) return;` and render all untrusted user/LLM strings via `textContent` or safe DOM builders.
 5. **Graceful Optionality:** Optional or lazy-loaded modules must plug into `app.js` via explicit initialization hooks or DOM anchors so core authoring (`Book/Chapter/Scene`, `Freeform`, `RP`, saving, themes, and locales) continues working if an optional module is disabled or deferred.
+6. **Additive UI Layers Contract:**
+   * **Status Bar & i18n Hygiene:** Every key read via `NF_I18N.t(...)` (including status-bar goal counters such as `companion.goalToday`) must be defined in all 8 `locales/*.json` dictionaries. Never render raw key names or placeholder dot strings (`………`) inside active `role="status"` / `aria-live` containers.
+   * **Modal Dialog Tier & Legacy Dismissal:** Native `<dialog>` elements created by additive layers (e.g., `dialog.nf-companion-confirm`, shortcuts modal) must sit in the `2000` z-index tier, carry an accessible name (`aria-labelledby` or `aria-label`), set `closedby="any"` alongside explicit `Escape`/backdrop handlers for Chrome 109 / Firefox 115 ESR, and restore focus to `document.activeElement` on close.
 
-### Current Modules Inventory
+### Current ES2022 Modules Inventory (`novelforge_runtime/web/modules/*.js`)
 * **Core State, Shell & Navigation:** `state.js`, `workspace.js`, `navigator.js`, `dom.js`, `statusboard.js`, `details.js`, `shortcuts.js`, `palette.js`, `i18n.js`
 * **Editor, Prose & Markdown:** `editor.js` (sole AutumnNote wrapper), `mentions.js`, `markdown.js` (sole `marked` + `DOMPurify` adapter)
 * **Authoring, Canon & Diagnostics:** `api.js`, `agents.js`, `canon.js`, `entities.js`, `continuity.js`, `diagnostics-bootstrap.js`
 * **Future / Pluggable Modules:** Any additional modules added under `novelforge_runtime/web/modules/` (e.g., specialized diff, board, or view modules) must follow the same whitelist, lazy-loading (`> 50 KB`), export-inspection, CSP, and IME rules above.
+
+### Existing Additive Classic Scripts (Do Not Add New Classic Globals)
+* `modern-layer.js` + `modern-layer.css` (`NF_TOAST` toast stack kinds `good|info|bad` with optional `{label, onClick}` action, `NF_MODERN_LAYER.openShortcuts`, shortcuts `<dialog closedby="any">`) and `companion.js` + `companion.css` (Pulse productivity dock + Text Lens + compact TTS listen panel merged into `nf-companion-*`; `window.NF_COMPANION = {toggleTab, open, close, isOpen}`; status-bar chip, `nf-pulse-v1` / `nf-lens-v1` `localStorage` state, `.an-editable` input observation, native reset-confirm `<dialog>`).
+* Both are loaded after `app.js`, registered in `_STATIC_FILES`, degrade gracefully when absent, use only `NF_I18N.t('companion.*' / 'shortcuts.*')` keys (83 companion keys × 8 locales), build DOM/SVG via `createElement` / `textContent` (zero `innerHTML` sinks), and never mutate `app.js` internals. Legacy prototype files `ui-pulse.*`, `ui-lens.*`, and `ui-proof.*` were removed on 2026-12-11 and must not be loaded.
