@@ -156,6 +156,7 @@ assert "function loadChapterBoard" not in scripts[0] and "function loadTimeline"
 # --- Lore moved to the left Navigator pane (Manuscript | Lore tabs) ---
 assert all(html.count('data-inspector-tab="' + name + '"') == 1 for name in ("scene", "agents", "candidates", "checks", "generate")) and 'data-inspector-tab="lore"' not in html and 'data-inspector-panel="lore"' not in html, "Inspector keeps exactly five scene-action tabs; Lore must not be an Inspector tab"
 assert 'id="navTabManuscript"' in html and 'id="navTabLore"' in html and 'data-nav-tab="manuscript"' in html and 'data-nav-tab="lore"' in html and 'id="navPanelManuscript"' in html and 'id="navPanelLore"' in html and 'id="loreSearch"' in html and 'id="loreKindFilters"' in html and 'id="loreList"' in html, "Left Navigator must expose Manuscript|Lore tabs with the Lore search/filters/list panel"
+assert html.index('data-nav-tab="manuscript"') < html.index('data-i18n="navigator.branches.title"'), "Navigator tabs must sit above Story branches so they stay visible at short viewports instead of falling below the fold"
 assert 'createLoreFeature' in scripts[0] and 'loreFeature?.render()' in scripts[0] and 'openInLore' in scripts[0], "App must wire Lore (left pane) and re-render it after continuity-index load and language switches"
 assert ".nav-tabs{" in css, "Navigator tabs need their own 2-column tablist styling"
 assert ".lore-card{" in css and ".lore-filters button[aria-pressed=\"true\"]" in css, "Lore cards and kind-filter chips must be styled (pressed chip + active card included)"
@@ -174,7 +175,7 @@ assert 'id="editorTargetProgress"' in html and 'id="editorTargetHint"' in html a
 # Step 1 (style.css): editor width, Zen highlight, Checks accordions, inactive tabs, narrow inspector, header test button.
 assert "width:100%;max-width:var(--ed-max-w)" in css, "Editor sheet must size to the full column instead of collapsing to one letter"
 assert ".zen-mode #zenToggle{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}" in css, "Active Zen mode must highlight the toggle button"
-assert "#panelChecks details{" in css and "#panelChecks details>summary{" in css and "#panelChecks details[open]>summary{" in css, "Secondary Checks panels must reuse the continuity accordion styling"
+assert "#panelChecks details,#navPanelLore details{" in css and "#panelChecks details>summary,#navPanelLore details>summary{" in css and "#panelChecks details[open]>summary,#navPanelLore details[open]>summary{" in css, "Secondary Checks/Lore panels must reuse the continuity accordion styling"
 assert ".inspector-tabs button{" in css and "border:1px solid var(--line)" in css, "Inactive Inspector tabs must keep an explicit border so they do not read as disabled (border lives on the base tab rule)"
 assert ".draft .topline b{flex:1 1 100%;margin-right:0}" in css and "#panelScene .scene-save-row .field-grow button{flex:1 1 30%}" in css, "Narrow Inspector must let long Candidate headers wrap onto their own row and share Save buttons evenly (save-row group only — the wide .toolbar rule also matched the Canon extract button)"
 assert "header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}" in css, "Header Test button must keep a filled button background in every theme"
@@ -186,7 +187,11 @@ lang_options = html.split('<select id="langSelect"', 1)[1].split("</select>", 1)
 for code, label in (("ja", "日本語 (EN)"), ("ko", "한국어 (EN)"), ("zh", "中文 (EN)"), ("de", "Deutsch (EN)"), ("fr", "Français (EN)")):
     assert '<option value="' + code + '" data-i18n="app.langSelect.' + code + '">' + label + "</option>" in lang_options, "Static language list must pre-sync with regions.json and mark EN stubs: " + code
 checks_panel = html.split('id="panelChecks"', 1)[1].split('id="panelGenerate"', 1)[0]
-assert checks_panel.count("<details>") == 4 and "Editorial Review" in checks_panel and "Continuity / integrity check" in checks_panel, "Only secondary Checks tools must collapse; primary reviews stay open"
+assert checks_panel.count("<details>") == 2 and "Editorial Review" in checks_panel and "Continuity / integrity check" in checks_panel and "impactOutput" in checks_panel and "contextOutput" in checks_panel and "locationTimelineOutput" not in checks_panel and "eventLinksOutput" not in checks_panel, "Scene Checks keep Impact/Context/editorial/audit (2 accordions); branch reference timelines live in the left Lore panel"
+lore_panel = html.split('id="navPanelLore"', 1)[1].split('id="navResize"', 1)[0]
+assert 'id="canonProposals"' in lore_panel and 'id="extractCanon"' in lore_panel and 'id="refreshCanon"' in lore_panel and 'id="locationTimelineOutput"' in lore_panel and 'id="eventLinksOutput"' in lore_panel and 'name="lore-reference"' in lore_panel, "Branch-level Canon Review and continuity timelines must live in the left Lore panel with stable ids (canon.js/continuity.js keep working)"
+lore_js = (ROOT / "novelforge_runtime" / "web" / "modules" / "lore.js").read_text(encoding="utf-8")
+assert "locationTimelineCharacter" in lore_js and "eventLinkFilter" in lore_js, "Lore card clicks must feed character/event UIDs into the relocated timeline queries"
 fieldset_body = html.split('id="sceneDetailsFieldset"', 1)[1].split("</fieldset>", 1)[0]
 assert '<fieldset id="sceneDetailsFieldset" class="stack" disabled>' in html and 'id="metaTime"' in fieldset_body and 'id="saveContinuity"' in fieldset_body, "Scene details must live in one fieldset that can be disabled as an empty state"
 # Step 3 (JS logic): sheet-style clamp + popover focus, compare gating, fieldset/board gating, double-click guard.

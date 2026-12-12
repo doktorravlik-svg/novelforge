@@ -101,6 +101,14 @@ export function createLoreFeature({ $, esc, mentions, entities, setNavTab, ensur
       if (!entity) return;
       highlightedId = String(entity.id);
       render();
+      // Characters/events feed their queries in the Lore-panel timelines.
+      if (entity.kind === "characters") {
+        const c = $("locationTimelineCharacter");
+        if (c) c.value = String(entity.id);
+      } else if (entity.kind === "events") {
+        const f = $("eventLinkFilter");
+        if (f) f.value = String(entity.id);
+      }
       const fresh = /** @type {HTMLElement} */ (document.querySelector('[data-lore-id="' + CSS.escape(String(entity.id)) + '"]')) || /** @type {HTMLElement} */ (card);
       const rect = fresh.getBoundingClientRect();
       entities?.show?.(entity, rect.left, rect.bottom + 6);

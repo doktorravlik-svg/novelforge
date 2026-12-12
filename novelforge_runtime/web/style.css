@@ -675,6 +675,7 @@ body.typing .workspace-status:hover .status-divider,body.typing .workspace-statu
 #panelScene input,#panelScene select,#panelScene textarea,
 #panelAgents input,#panelAgents select,#panelAgents textarea,
 #panelChecks input,#panelChecks select,#panelChecks textarea,
+#navPanelLore input,#navPanelLore select,#navPanelLore textarea,
 #panelGenerate input,#panelGenerate select,#panelGenerate textarea{
   background:var(--panel2);border:1px solid var(--field-line,var(--line));color:var(--text);
 }
@@ -693,26 +694,26 @@ body.typing .workspace-status:hover .status-divider,body.typing .workspace-statu
 .uid-hint{margin-top:2px}
 
 /* Continuity & Checks accordions */
-#continuityEditor details,#panelChecks details{
+#continuityEditor details,#panelChecks details,#navPanelLore details{
   margin:8px 0;border:1px solid var(--line);border-radius:8px;
   background:var(--panel2);overflow:hidden;
 }
-#continuityEditor details>summary,#panelChecks details>summary{
+#continuityEditor details>summary,#panelChecks details>summary,#navPanelLore details>summary{
   cursor:pointer;padding:10px 12px;font-size:13px;font-weight:600;
   display:flex;align-items:center;gap:8px;user-select:none;
 }
-#continuityEditor details>summary .pill,#panelChecks details>summary .pill{
+#continuityEditor details>summary .pill,#panelChecks details>summary .pill,#navPanelLore details>summary .pill{
   font-size:11px;padding:2px 6px;background:var(--bg);border-color:var(--line);
 }
-#continuityEditor details[open]>summary,#panelChecks details[open]>summary{border-bottom:1px solid var(--line)}
-#continuityEditor details>summary::-webkit-details-marker,#panelChecks details>summary::-webkit-details-marker{display:none}
-#continuityEditor details>summary::before,#panelChecks details>summary::before{
+#continuityEditor details[open]>summary,#panelChecks details[open]>summary,#navPanelLore details[open]>summary{border-bottom:1px solid var(--line)}
+#continuityEditor details>summary::-webkit-details-marker,#panelChecks details>summary::-webkit-details-marker,#navPanelLore details>summary::-webkit-details-marker{display:none}
+#continuityEditor details>summary::before,#panelChecks details>summary::before,#navPanelLore details>summary::before{
   content:"▶";font-size:10px;color:var(--muted);transition:transform 120ms ease-out;
 }
-#continuityEditor details[open]>summary::before,#panelChecks details[open]>summary::before{transform:rotate(90deg)}
-#continuityEditor details>div,#panelChecks details>div{padding:10px 12px;display:grid;gap:8px}
-#panelChecks details>p{margin:10px 12px 0}
-#panelChecks details>.toolbar{display:flex;flex-wrap:wrap;padding:10px 12px 0}
+#continuityEditor details[open]>summary::before,#panelChecks details[open]>summary::before,#navPanelLore details[open]>summary::before{transform:rotate(90deg)}
+#continuityEditor details>div,#panelChecks details>div,#navPanelLore details>div{padding:10px 12px;display:grid;gap:8px}
+#panelChecks details>p,#navPanelLore details>p{margin:10px 12px 0}
+#panelChecks details>.toolbar,#navPanelLore details>.toolbar{display:flex;flex-wrap:wrap;padding:10px 12px 0}
 
 /* Cards, Findings, Timeline, Canon, Candidates & Reports */
 .item{padding:.6875rem;border:1px solid var(--field-line);border-radius:8px;cursor:pointer;margin-bottom:8px}
