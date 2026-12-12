@@ -653,6 +653,21 @@ body.typing .workspace-status:hover .status-divider,body.typing .workspace-statu
 }
 .inspector-tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);font-weight:700}
 
+/* Left Navigator tabs (Manuscript | Lore) */
+.nav-tabs{
+  display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:6px;
+  border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:10px;
+}
+.nav-tabs button{
+  width:100%;min-width:0;min-height:28px;padding:.5rem .375rem;
+  font-size:.75rem;line-height:1.25;background:var(--panel2);
+  border:1px solid var(--line);white-space:normal;overflow:visible;
+  text-overflow:clip;overflow-wrap:break-word;hyphens:auto;word-break:normal;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+}
+.nav-tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);font-weight:700}
+[data-nav-panel][hidden]{display:none}
+
 .inspector-panel{display:none;min-height:0;overflow:visible}
 .inspector-panel.active{display:grid;gap:12px;align-content:start;padding-bottom:16px}
 .inspector-panel .split{grid-template-columns:minmax(0,1fr)}
@@ -701,6 +716,21 @@ body.typing .workspace-status:hover .status-divider,body.typing .workspace-statu
 
 /* Cards, Findings, Timeline, Canon, Candidates & Reports */
 .item{padding:.6875rem;border:1px solid var(--field-line);border-radius:8px;cursor:pointer;margin-bottom:8px}
+
+/* Lore cards (left Navigator tab) */
+.lore-filters{display:flex;flex-wrap:wrap;gap:6px}
+.lore-filters button{min-height:28px}
+.lore-filters button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);font-weight:700;border-color:var(--accent)}
+.lore-card{
+  display:grid;gap:4px;width:100%;text-align:left;cursor:pointer;
+  padding:.6875rem;border:1px solid var(--field-line);border-radius:8px;
+  background:var(--panel2);color:var(--text);
+}
+.lore-card:hover{border-color:var(--accent)}
+.lore-card.active{border-color:var(--accent);background:var(--item-active-bg,var(--panel2));box-shadow:inset 3px 0 0 var(--accent)}
+.lore-card-title{font-weight:600;overflow-wrap:anywhere}
+.lore-card-id{font-size:.6875rem;overflow-wrap:anywhere}
+#loreCount{font-variant-numeric:tabular-nums}
 .item.active{border-color:var(--accent);background:var(--item-active-bg);box-shadow:inset 3px 0 0 var(--accent)}
 .item p{margin:4px 0 0}
 .item p,.item b{overflow-wrap:anywhere}
@@ -976,10 +1006,11 @@ body.typing .workspace-status:hover .status-divider,body.typing .workspace-statu
 }
 
 @media(forced-colors:active){
-  .writing-view-tabs button[aria-selected="true"],.inspector-tabs button[aria-selected="true"]{background:Highlight;color:HighlightText;border-color:Highlight}
-  .writing-view-tabs button:not([aria-selected="true"]),.inspector-tabs button:not([aria-selected="true"]){background:ButtonFace;color:ButtonText;border-color:ButtonText}
-  .writing-view-tabs button:focus-visible,.inspector-tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid Highlight;outline-offset:1px}
-  .item.active,.draft.selected{border-color:Highlight;box-shadow:inset 3px 0 0 Highlight}
+  .writing-view-tabs button[aria-selected="true"],.inspector-tabs button[aria-selected="true"],.nav-tabs button[aria-selected="true"]{background:Highlight;color:HighlightText;border-color:Highlight}
+  .writing-view-tabs button:not([aria-selected="true"]),.inspector-tabs button:not([aria-selected="true"]),.nav-tabs button:not([aria-selected="true"]){background:ButtonFace;color:ButtonText;border-color:ButtonText}
+  .writing-view-tabs button:focus-visible,.inspector-tabs button:focus-visible,.nav-tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid Highlight;outline-offset:1px}
+  .item.active,.draft.selected,.lore-card.active{border-color:Highlight;box-shadow:inset 3px 0 0 Highlight}
+  .lore-filters button[aria-pressed="true"]{background:Highlight;color:HighlightText;border-color:Highlight}
   .check-status.check-good{color:CanvasText;border-color:CanvasText}
   .check-status.check-bad{color:Highlight;border-color:Highlight}
   .finding-critical,.finding-warning,.finding-good{border-left-width:4px;border-style:solid}

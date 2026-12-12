@@ -224,7 +224,27 @@
       "scene": "Сцена"
     },
     "nodeName": "Название",
-    "branchVersion": "версия {version}"
+    "branchVersion": "версия {version}",
+    "tabs": {
+      "label": "Navigation views",
+      "manuscript": "Рукопись",
+      "lore": "Лор"
+    },
+    "lore": {
+      "searchLabel": "Поиск по лору",
+      "searchPlaceholder": "Поиск по имени или id…",
+      "listLabel": "Сущности лора",
+      "hint": "Справочник ветки: персонажи, локации, события и факты из индекса непрерывности. Выберите карточку, чтобы осмотреть её.",
+      "emptyNoBranch": "Выберите ветку, чтобы загрузить индекс лора.",
+      "emptyNoMatches": "Нет сущностей, подходящих под текущий фильтр.",
+      "kinds": {
+        "all": "Все",
+        "characters": "Персонажи",
+        "locations": "Локации",
+        "events": "События",
+        "facts": "Факты"
+      }
+    }
   },
   "inspector": {
     "title": "Инспектор",
@@ -572,7 +592,8 @@
   },
   "entity": {
     "popover": {
-      "references": "{count, plural, one {# декларативная ссылка} few {# декларативные ссылки} many {# декларативных ссылок}}"
+      "references": "{count, plural, one {# декларативная ссылка} few {# декларативные ссылки} many {# декларативных ссылок}}",
+      "openInLore": "Открыть в лоре"
     }
   },
   "common": {

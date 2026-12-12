@@ -5,6 +5,7 @@ import { createEditor } from "./modules/editor.js";
 import { createAgentFeature } from "./modules/agents.js";
 import { createEntityFeature } from "./modules/entities.js";
 import { createMentionFeature } from "./modules/mentions.js";
+import { createLoreFeature } from "./modules/lore.js";
 import { createCanonFeature } from "./modules/canon.js";
 import { createWorkspaceFeature } from "./modules/workspace.js";
 import { createPaletteFeature } from "./modules/palette.js";
@@ -184,8 +185,21 @@ const agents=createAgentFeature({api,$,$$,esc,status,state:uiState,captureNaviga
 const {loadAgentReports}=agents;
 agents.bind();
 
-const entities=createEntityFeature({$,esc});
+// Lore (left Navigator tab) and the entity popover reference each other:
+// lore cards reuse entities.show(), the popover's "Open in Lore" calls back
+// lore.openInLore(). Resolve the cycle with a late-bound delegate.
+let loreFeature=null;
+const entities=createEntityFeature({$,esc,openInLore:(entity)=>loreFeature?.openInLore(entity)});
 const mentions=createMentionFeature({$,api,state:uiState,esc,status,entities,captureNavigationContext,isNavigationContextCurrent});
+loreFeature=createLoreFeature({$,esc,mentions,entities,setNavTab:(name)=>workspace.setNavTab(name),ensureNavigatorVisible:()=>{
+  const w=$("workspace");
+  if(w && !w.classList.contains("zen-mode") && w.classList.contains("nav-collapsed")){
+    w.classList.remove("nav-collapsed");
+    syncPaneToggleButtons();
+    workspace.saveUIPrefs();
+  }
+}});
+loreFeature.bind();
 entities.bind();
 mentions.bind();
 canon.bind();
@@ -230,6 +244,7 @@ async function setLang(lang) {
     // notes/beats are re-read from server state by loadDetails.
     loadHierarchy();
     loadDocuments();
+    loreFeature?.render();
     if (uiState.targetType === "chapter" || uiState.targetType === "scene") {
       // loadDetails() rewrites the form from server state — preserve unsaved
       // metadata/outline text across the language switch.
@@ -340,6 +355,7 @@ async function selectBranch(uid, opts = {}) {
   await loadBranches();
   await loadHierarchy();
   await mentions.loadContinuityIndex();
+  loreFeature?.render();
   await loadDocuments();
   await canon.loadCanonProposals();
   await loadAgentReports();

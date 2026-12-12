@@ -224,7 +224,27 @@
       "scene": "Scene"
     },
     "nodeName": "Name",
-    "branchVersion": "version {version}"
+    "branchVersion": "version {version}",
+    "tabs": {
+      "label": "Navigation views",
+      "manuscript": "Manuskript",
+      "lore": "Lore"
+    },
+    "lore": {
+      "searchLabel": "Lore durchsuchen",
+      "searchPlaceholder": "Suche nach Name oder ID…",
+      "listLabel": "Lore-Entitäten",
+      "hint": "Branch-Referenzverzeichnis: Charaktere, Orte, Ereignisse und Fakten aus dem Kontinuitätsindex. Wählen Sie eine Karte zur Inspektion.",
+      "emptyNoBranch": "Wählen Sie einen Branch, um den Lore-Index zu laden.",
+      "emptyNoMatches": "Keine Entitäten entsprechen dem aktuellen Filter.",
+      "kinds": {
+        "all": "Alle",
+        "characters": "Charaktere",
+        "locations": "Orte",
+        "events": "Ereignisse",
+        "facts": "Fakten"
+      }
+    }
   },
   "inspector": {
     "title": "Inspector",
@@ -572,7 +592,8 @@
   },
   "entity": {
     "popover": {
-      "references": "{count, plural, one {# declaration reference} other {# declaration references}}"
+      "references": "{count, plural, one {# declaration reference} other {# declaration references}}",
+      "openInLore": "In Lore öffnen"
     }
   },
   "common": {

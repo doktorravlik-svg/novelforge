@@ -224,7 +224,27 @@
       "scene": "Scene"
     },
     "nodeName": "Name",
-    "branchVersion": "version {version}"
+    "branchVersion": "version {version}",
+    "tabs": {
+      "label": "Navigation views",
+      "manuscript": "Manuscript",
+      "lore": "Lore"
+    },
+    "lore": {
+      "searchLabel": "Search Lore",
+      "searchPlaceholder": "Search by name or id…",
+      "listLabel": "Lore entities",
+      "hint": "Branch reference directory: characters, locations, events and facts from the continuity index. Select a card to inspect it.",
+      "emptyNoBranch": "Select a branch to load the Lore index.",
+      "emptyNoMatches": "No entities match the current filter.",
+      "kinds": {
+        "all": "All",
+        "characters": "Characters",
+        "locations": "Locations",
+        "events": "Events",
+        "facts": "Facts"
+      }
+    }
   },
   "inspector": {
     "title": "Inspector",
@@ -572,7 +592,8 @@
   },
   "entity": {
     "popover": {
-      "references": "{count, plural, one {# declaration reference} other {# declaration references}}"
+      "references": "{count, plural, one {# declaration reference} other {# declaration references}}",
+      "openInLore": "Open in Lore"
     }
   },
   "common": {

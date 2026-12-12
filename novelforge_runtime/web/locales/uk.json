@@ -224,7 +224,27 @@
       "scene": "Сцена"
     },
     "nodeName": "Назва",
-    "branchVersion": "версія {version}"
+    "branchVersion": "версія {version}",
+    "tabs": {
+      "label": "Navigation views",
+      "manuscript": "Рукопис",
+      "lore": "Лор"
+    },
+    "lore": {
+      "searchLabel": "Пошук лору",
+      "searchPlaceholder": "Пошук за іменем або id…",
+      "listLabel": "Сутності лору",
+      "hint": "Довідник гілки: персонажі, локації, події та факти з індексу неперервності. Виберіть картку, щоб оглянути її.",
+      "emptyNoBranch": "Оберіть гілку, щоб завантажити індекс лору.",
+      "emptyNoMatches": "Немає сутностей, що відповідають поточному фільтру.",
+      "kinds": {
+        "all": "Усі",
+        "characters": "Персонажі",
+        "locations": "Локації",
+        "events": "Події",
+        "facts": "Факти"
+      }
+    }
   },
   "inspector": {
     "title": "Інспектор",
@@ -572,7 +592,8 @@
   },
   "entity": {
     "popover": {
-      "references": "{count, plural, one {# посилання} few {# посилання} many {# посилань} other {# посилання}}"
+      "references": "{count, plural, one {# посилання} few {# посилання} many {# посилань} other {# посилання}}",
+      "openInLore": "Відкрити в лорі"
     }
   },
   "common": {

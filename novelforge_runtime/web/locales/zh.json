@@ -224,7 +224,27 @@
       "scene": "Scene"
     },
     "nodeName": "Name",
-    "branchVersion": "version {version}"
+    "branchVersion": "version {version}",
+    "tabs": {
+      "label": "Navigation views",
+      "manuscript": "手稿",
+      "lore": "设定"
+    },
+    "lore": {
+      "searchLabel": "搜索 Lore",
+      "searchPlaceholder": "Lore 中按名称或 ID 搜索…",
+      "listLabel": "Lore 实体",
+      "hint": "分支参考目录：来自连续性索引的角色、地点、事件和事实。选择卡片查看详情。",
+      "emptyNoBranch": "请选择分支以加载 Lore 索引。",
+      "emptyNoMatches": "没有匹配当前过滤器的实体。",
+      "kinds": {
+        "all": "全部",
+        "characters": "角色",
+        "locations": "地点",
+        "events": "事件",
+        "facts": "事实"
+      }
+    }
   },
   "inspector": {
     "title": "Inspector",
@@ -572,7 +592,8 @@
   },
   "entity": {
     "popover": {
-      "references": "{count, plural, one {# declaration reference} other {# declaration references}}"
+      "references": "{count, plural, one {# declaration reference} other {# declaration references}}",
+      "openInLore": "在 Lore 中打开"
     }
   },
   "common": {

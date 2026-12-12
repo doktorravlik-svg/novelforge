@@ -3,6 +3,7 @@ export const UI_STORAGE_KEY = "novelforge.ui.v1";
 
 export const state = {
   inspectorTab: "scene",
+  navTab: "manuscript",
   navWidth: 260,
   inspectorWidth: 360,
   widthsCustomized: false,
@@ -28,6 +29,7 @@ export const state = {
 
 const THEMES = new Set(["obsidian", "paper", "sepia"]);
 const INSPECTOR_TABS = new Set(["scene", "agents", "candidates", "checks", "generate"]);
+const NAV_TABS = new Set(["manuscript", "lore"]);
 const WRITING_VIEWS = new Set(["editor", "diff", "timeline"]);
 
 function boundedNumber(value, fallback, min, max) {
@@ -45,6 +47,7 @@ export function normalizeUIPreferences(value) {
     zen: Boolean(input.zen),
     theme: THEMES.has(input.theme) ? input.theme : "obsidian",
     tab: INSPECTOR_TABS.has(input.tab) ? input.tab : "scene",
+    navTab: NAV_TABS.has(input.navTab) ? input.navTab : "manuscript",
     navWidth: boundedNumber(input.navWidth, 260, 200, 400),
     inspectorWidth: boundedNumber(input.inspectorWidth, 360, 280, 480),
     widthsCustomized: input.widthsCustomized === true,

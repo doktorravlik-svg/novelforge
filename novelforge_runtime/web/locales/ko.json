@@ -224,7 +224,27 @@
       "scene": "Scene"
     },
     "nodeName": "Name",
-    "branchVersion": "version {version}"
+    "branchVersion": "version {version}",
+    "tabs": {
+      "label": "Navigation views",
+      "manuscript": "원고",
+      "lore": "로어"
+    },
+    "lore": {
+      "searchLabel": "로어 검색",
+      "searchPlaceholder": "이름 또는 ID로 검색…",
+      "listLabel": "로어 엔터티",
+      "hint": "브랜치 참조 디렉터리: 연속성 인덱스의 등장인물, 장소, 이벤트, 사실. 카드를 선택하여 확인하세요.",
+      "emptyNoBranch": "로어 인덱스를 불러오려면 브랜치를 선택하세요.",
+      "emptyNoMatches": "현재 필터와 일치하는 엔터티가 없습니다.",
+      "kinds": {
+        "all": "모두",
+        "characters": "등장인물",
+        "locations": "장소",
+        "events": "이벤트",
+        "facts": "사실"
+      }
+    }
   },
   "inspector": {
     "title": "Inspector",
@@ -572,7 +592,8 @@
   },
   "entity": {
     "popover": {
-      "references": "{count, plural, one {# declaration reference} other {# declaration references}}"
+      "references": "{count, plural, one {# declaration reference} other {# declaration references}}",
+      "openInLore": "로어에서 열기"
     }
   },
   "common": {

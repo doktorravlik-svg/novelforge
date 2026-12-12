@@ -2,7 +2,7 @@
 // Uses the already-loaded continuity index (mentionItems) and never mutates the
 // editor DOM, so the WYSIWYG Candidate contract stays intact.
 export function createEntityFeature(deps) {
-  const { $, esc } = deps;
+  const { $, esc, openInLore } = deps;
   let byId = new Map();
   let byLabel = new Map();
 
@@ -33,7 +33,14 @@ export function createEntityFeature(deps) {
     const refs = (entity.source_refs || []).length;
     pop.innerHTML = '<div class="topline"><b>' + esc(entity.label || entity.id) + '</b><span class="pill">' + esc(entity.kind || "entity") + '</span></div>'
       + '<p class="muted">' + esc(entity.id) + '</p>'
-      + '<p class="muted">' + (window.NF_I18N?.t('entity.popover.references', {count: refs}) || (refs + ' declaration reference(s)')) + '</p>';
+      + '<p class="muted">' + (window.NF_I18N?.t('entity.popover.references', {count: refs}) || (refs + ' declaration reference(s)')) + '</p>'
+      + '<button type="button" class="secondary" data-lore-open-tab>' + esc(window.NF_I18N?.t('entity.popover.openInLore') || 'Open in Lore') + '</button>';
+    const loreBtn = pop.querySelector('[data-lore-open-tab]');
+    loreBtn?.addEventListener('click', () => {
+      hide();
+      if (openInLore) openInLore(entity);
+      else document.querySelector('[data-nav-tab="lore"]')?.click();
+    });
     pop.hidden = false;
     const w = pop.offsetWidth || 260, h = pop.offsetHeight || 120;
     pop.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + "px";
@@ -103,5 +110,5 @@ export function createEntityFeature(deps) {
     });
   }
 
-  return { refresh, resolve, bind, hide, wordFromPoint };
+  return { refresh, resolve, bind, hide, show, wordFromPoint };
 }

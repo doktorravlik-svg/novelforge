@@ -224,7 +224,27 @@
       "scene": "Scene"
     },
     "nodeName": "Name",
-    "branchVersion": "version {version}"
+    "branchVersion": "version {version}",
+    "tabs": {
+      "label": "Navigation views",
+      "manuscript": "原稿",
+      "lore": "ロア"
+    },
+    "lore": {
+      "searchLabel": "ロアを検索",
+      "searchPlaceholder": "名前またはIDで検索…",
+      "listLabel": "ロアエンティティ",
+      "hint": "ブランチ参照ディレクトリ：連続性インデックスの登場人物、場所、イベント、事実。カードを選択して確認してください。",
+      "emptyNoBranch": "ロアインデックスを読み込むためにブランチを選択してください。",
+      "emptyNoMatches": "現在のフィルターに一致するエンティティはありません。",
+      "kinds": {
+        "all": "すべて",
+        "characters": "登場人物",
+        "locations": "場所",
+        "events": "イベント",
+        "facts": "事実"
+      }
+    }
   },
   "inspector": {
     "title": "Inspector",
@@ -572,7 +592,8 @@
   },
   "entity": {
     "popover": {
-      "references": "{count, plural, one {# declaration reference} other {# declaration references}}"
+      "references": "{count, plural, one {# declaration reference} other {# declaration references}}",
+      "openInLore": "ロアで開く"
     }
   },
   "common": {

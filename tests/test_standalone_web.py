@@ -412,6 +412,7 @@ class AuthoringWebTests(unittest.TestCase):
             ("/modules/diagnostics-bootstrap.js", "text/javascript", "reportAssetFailure"),
             ("/modules/shortcuts.js", "text/javascript", "export function handleWorkspaceShortcut"),
             ("/modules/mentions.js", "text/javascript", "export function createMentionFeature"),
+            ("/modules/lore.js", "text/javascript", "export function createLoreFeature"),
             ("/modules/canon.js", "text/javascript", "export function createCanonFeature"),
             ("/modules/workspace.js", "text/javascript", "export function createWorkspaceFeature"),
             ("/modules/palette.js", "text/javascript", "export function createPaletteFeature"),

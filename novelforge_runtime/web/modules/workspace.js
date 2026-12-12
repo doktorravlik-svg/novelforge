@@ -74,6 +74,7 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
         zen: w.classList.contains("zen-mode"),
         theme: document.documentElement.dataset.theme || "obsidian",
         tab: state.inspectorTab,
+        navTab: state.navTab,
         navWidth: state.navWidth,
         inspectorWidth: state.inspectorWidth,
         widthsCustomized: state.widthsCustomized === true,
@@ -108,6 +109,24 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
       document.querySelectorAll("[data-inspector-tab]").forEach(x => { const el = /** @type {HTMLElement} */ (x); const a = el.dataset.inspectorTab === p.tab; el.setAttribute("aria-selected", String(a)); el.tabIndex = a ? 0 : -1; });
       document.querySelectorAll("[data-inspector-panel]").forEach(x => { const el = /** @type {HTMLElement} */ (x); const a = el.dataset.inspectorPanel === p.tab; el.classList.toggle("active", a); el.hidden = !a; });
     }
+    // Left-pane (Navigator) tab without triggering saveUIPrefs.
+    applyNavTab(["manuscript", "lore"].includes(p.navTab) ? p.navTab : "manuscript");
+  }
+
+  // Navigator tabs (Manuscript | Lore): same roving-tabindex pattern as the
+  // Inspector tabs. Lore is a branch-level reference directory, so it lives
+  // in the left pane; the Inspector keeps its five scene-action tabs.
+  function applyNavTab(name) {
+    if (!["manuscript", "lore"].includes(name)) name = "manuscript";
+    state.navTab = name;
+    document.querySelectorAll("[data-nav-tab]").forEach(x => { const el = /** @type {HTMLElement} */ (x); const a = el.dataset.navTab === name; el.setAttribute("aria-selected", String(a)); el.tabIndex = a ? 0 : -1; });
+    document.querySelectorAll("[data-nav-panel]").forEach(x => { const el = /** @type {HTMLElement} */ (x); const a = el.dataset.navPanel === name; el.hidden = !a; });
+  }
+
+  function setNavTab(name, focus = false) {
+    applyNavTab(name);
+    if (focus) /** @type {HTMLElement | null} */ (document.querySelector('[data-nav-tab="' + CSS.escape(state.navTab) + '"]'))?.focus();
+    saveUIPrefs();
   }
 
   function applyWritingView() {
@@ -171,6 +190,25 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
         }
       });
     });
+    // Navigator tabs (Manuscript | Lore): click + keyboard navigation.
+    document.querySelectorAll("[data-nav-tab]").forEach(tab => {
+      const el = /** @type {HTMLElement} */ (tab);
+      el.addEventListener("click", () => setNavTab(el.dataset.navTab));
+      el.addEventListener("keydown", e => {
+        if (e.isComposing || e.keyCode === 229) return;
+        const key = /** @type {KeyboardEvent} */ (e).key;
+        const tabs = [...document.querySelectorAll("[data-nav-tab]")];
+        const idx = tabs.indexOf(tab);
+        if (key === "Home" || key === "End") {
+          e.preventDefault();
+          setNavTab(tabs[key === "Home" ? 0 : tabs.length - 1].dataset.navTab, true);
+        } else if (key === "ArrowRight" || key === "ArrowLeft") {
+          e.preventDefault();
+          const next = key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+          setNavTab(/** @type {HTMLElement} */ (tabs[next]).dataset.navTab, true);
+        }
+      });
+    });
     // Writing-view tabs: click + arrow/Home/End navigation (inspector pattern).
     const viewTabs = [...document.querySelectorAll(".writing-view-tabs [role=\"tab\"]")];
     viewTabs.forEach(tab => {
@@ -194,5 +232,5 @@ export function createWorkspaceFeature({ $, state, uiKey, readUIPreferences, wri
     });
   }
 
-  return { bind, applyPaneWidths, resizePane, wireResize, saveUIPrefs, loadUIPrefs, applyWritingView, setInspectorTab, setWritingView, refresh: loadUIPrefs };
+  return { bind, applyPaneWidths, resizePane, wireResize, saveUIPrefs, loadUIPrefs, applyWritingView, setInspectorTab, setWritingView, applyNavTab, setNavTab, refresh: loadUIPrefs };
 }
