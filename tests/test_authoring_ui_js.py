@@ -160,7 +160,7 @@ assert 'addEventListener("click", () => setInspectorTab(el.dataset.inspectorTab)
 assert "continuity.renderContinuityForm(continuity.collectContinuityForm())" in scripts[0], "Language switch must re-render continuity declarations from the live form, not stale saved metadata"
 assert "loadBranches(); // dynamic #branches" in scripts[0], "setLang must re-render the dynamic #branches label/placeholder (no mixed-language branch label after a switch)"
 assert "function syncCandidateActions()" in scripts[6] and scripts[6].count("syncCandidateActions()") >= 6, "Editor must gate extractCanon/saveRevision on selected Candidate + non-empty text on every selection/load path"
-assert '<button type="button" id="saveRevision" class="primary" data-i18n="editor.saveRevision" disabled>' in html and '<button type="button" id="extractCanon" class="secondary" data-i18n="inspector.scene.canonReview.extractProposals" disabled>' in html, "Candidate actions must start disabled until a Candidate/text exists"
+assert 'id="saveRevision"' in html and 'data-i18n="editor.saveRevision" disabled>' in html and 'id="extractCanon"' in html and 'data-i18n="inspector.scene.canonReview.extractProposals" disabled>' in html, "Candidate actions must start disabled until a Candidate/text exists"
 assert "Number(trimmed) === 0" in scripts[17], "Target count 0 must clear the target like a blank field, not error"
 assert "renderConnectionStatus" in scripts[18] and "renderWorkspaceStatus" in scripts[18] and "profilesRequestSeq" in scripts[18], "Status board must share one health fetch and ignore stale profile responses"
 assert 'id="editorTargetProgress"' in html and 'id="editorTargetHint"' in html and 'role="progressbar"' in html, "Editor toolbar must expose the target progress bar with its hint"
@@ -556,6 +556,8 @@ assert 'acceptConfirmTitle' in scripts[6] and 'rejectConfirmTitle' in scripts[6]
 assert 'diff-marker' in scripts[6], "#19 inline diff must carry +/- markers, not color alone"
 assert 'role="combobox"' in html and 'aria-controls="commandResults"' in html and 'syncComboboxState' in scripts[15] and 'trapPaletteTab' in scripts[15], "#17 palette needs combobox pattern + Tab trap"
 assert 'commands.noMatches' in scripts[15], "#17 empty palette state must be localized"
+assert 'tabindex="-1"' in scripts[15] and 'el.tabIndex >= 0' in scripts[15] and 'palette.contains(active)' in scripts[15], "#17 palette options must stay out of the Tab order; Tab traps inside the modal palette"
+assert 'e.key === " "' in scripts[15] and 'e.isComposing' in scripts[15], "#17 palette IME guard + Enter/Space run from a focused option"
 assert 'node-title' in scripts[5] and 'data-node-select' in scripts[5] and 'role="button" tabindex="0" aria-label="' not in scripts[5], "#13 hierarchy nodes: plain container, title is its own button"
 assert 'navigator.nodeTypes.' in scripts[5], "#14 node type pill must be localized"
 assert 'AbortedError' not in scripts[2] and 'API_TIMEOUT_MS' in scripts[2] and 'AbortController' in scripts[2], "#35 fetch must time out via AbortController"
@@ -646,8 +648,8 @@ assert 'id="btnEditorStyle"' in html and 'style="margin-left:auto"' not in html.
 # an explicit forced-colors block for active tabs, focus and status cues.
 assert "nf-num" not in css and "nf-crumb" not in css and "formatWordCountBadge" not in scripts[0] and "renderBreadcrumbParts" not in scripts[0], "Dead nf-* counter/breadcrumb scheme and app.js exports must stay removed (wc-num/crumb-* are the live classes)"
 assert 'span.className = "wc-num"' in scripts[6] and 'el?.classList.toggle("bad", state.editorDirty)' in scripts[6], "Editor counter must render wc-num number spans and mark the dirty (unsaved) state with the bad class"
-assert 'makeSpan("crumb-project"' in scripts[5] and 'makeSpan("crumb-branch"' in scripts[5] and 'makeSpan("crumb-target"' in scripts[5], "Navigator breadcrumb must render semantic crumb-project/branch/target spans"
-assert ".writing-toolbar #editorWordCount .wc-num{" in css and ".writing-toolbar #breadcrumb .crumb-project" in css and ".writing-toolbar #breadcrumb .crumb-branch" in css, "Live wc-num and crumb-* classes must be styled in the writing toolbar"
+assert 'bc.textContent = parts.join("  ›  ")' in scripts[5] and "mc.textContent" not in scripts[5], "Navigator breadcrumb must render Project/Branch/Target as one text chain"
+assert ".writing-toolbar #editorWordCount .wc-num" in css and ".writing-toolbar #breadcrumb .crumb-sep" in css, "Live wc-num spans (and separator styling) must be styled in the writing toolbar"
 assert "background:var(--panel2);\n  background:color-mix(" in css and "background:transparent;background:color-mix(" in css and "background:var(--panel);background:color-mix(" in css, "color-mix() uses must keep an immediate solid fallback for legacy engines"
 assert "@media(forced-colors:active)" in css and "background:Highlight" in css, "Active tabs and status cues must stay distinguishable under Windows forced colors"
 

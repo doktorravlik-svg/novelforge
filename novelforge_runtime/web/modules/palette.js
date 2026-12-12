@@ -53,7 +53,7 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
     const items = [...base, ...searchResults];
     commandIndex = Math.min(commandIndex, Math.max(0, items.length - 1));
     $("commandResults").innerHTML = items.length
-      ? items.map((x, i) => '<button type="button" role="option" id="command-option-' + i + '" class="command-result' + (i === commandIndex ? " active" : "") + '" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
+      ? items.map((x, i) => '<button type="button" tabindex="-1" role="option" id="command-option-' + i + '" class="command-result' + (i === commandIndex ? " active" : "") + '" aria-selected="' + (i === commandIndex ? "true" : "false") + '" data-command-index="' + i + '"><b>' + esc(x.label) + '</b><span class="muted">' + esc(x.hint) + '</span></button>').join("")
       : '<div class="empty">' + esc(window.NF_I18N?.t("commands.noMatches")) + '</div>';
     syncComboboxState(items);
     $$("[data-command-index]", $("commandResults")).forEach(b => {
@@ -64,6 +64,7 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
           x.classList.toggle("active", i === commandIndex);
           x.setAttribute("aria-selected", String(i === commandIndex));
         });
+        syncComboboxState(items);
       };
     });
     return items;
@@ -83,11 +84,19 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
   function trapPaletteTab(event) {
     const palette = $("commandPalette");
     if (!palette || palette.hidden) return;
-    const focusables = [...palette.querySelectorAll("input, button:not([disabled])")].filter(el => el.offsetParent !== null || el === document.activeElement);
+    // Modal dialog: Tab must never leave the palette. Only tabIndex>=0
+    // controls participate (options are tabindex="-1" and stay out of the
+    // Tab order — selection moves with arrows, APG combobox pattern).
+    const focusables = [...palette.querySelectorAll("input, button:not([disabled])")]
+      .filter(el => el.tabIndex >= 0 && (el.offsetParent !== null || el === document.activeElement));
     if (!focusables.length) return;
     const first = focusables[0], last = focusables[focusables.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    const active = document.activeElement;
+    if (!palette.contains(active)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
   }
 
   /** @type {HTMLElement | null} */
@@ -117,6 +126,7 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
     if (searchInput) {
       searchInput.addEventListener("input", () => { commandIndex = 0; renderCommandResults(false); clearTimeout(searchTimer); searchTimer = setTimeout(() => renderCommandResults(true), 130); });
       searchInput.addEventListener("keydown", e => {
+        if (e.isComposing || e.keyCode === 229) return;
         const options = [...$("commandResults").querySelectorAll("[data-command-index]")];
         if (e.key === "Tab") { trapPaletteTab(e); }
         else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!options.length) return;
@@ -126,7 +136,27 @@ export function createPaletteFeature({ $, $$, api, state, esc, setWritingView, s
       });
     }
     const palette = $("commandPalette");
-    if (palette) palette.addEventListener("click", e => { if (e.target === palette) closeCommandPalette(); });
+    if (palette) {
+      palette.addEventListener("click", e => { if (e.target === palette) closeCommandPalette(); });
+      // Options keep DOM focus after a mouse click (tabindex=-1): Tab/Enter/
+      // Space from an option must trap or run just like from the input.
+      palette.addEventListener("keydown", e => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Tab") { trapPaletteTab(e); return; }
+        const opt = e.target?.closest?.("[data-command-index]");
+        if (opt && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          const idx = Number(opt.dataset.commandIndex);
+          commandIndex = idx;
+          $$("[data-command-index]", $("commandResults")).forEach((x, i) => {
+            x.classList.toggle("active", i === idx);
+            x.setAttribute("aria-selected", String(i === idx));
+          });
+          syncComboboxState([...$("commandResults").querySelectorAll("[data-command-index]")]);
+          opt.click();
+        }
+      });
+    }
     const searchBtn = $("openSearchPalette");
     if (searchBtn) searchBtn.onclick = openCommandPalette;
 
