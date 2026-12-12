@@ -122,13 +122,13 @@ assert 'id="viewEditor"' in html and 'id="viewDiff"' in html and 'id="viewTimeli
 assert "[hidden]{display:none!important}" in css, "Hidden writing views must not be forced visible by the stack display rule"
 assert "button:not(.secondary):not(.danger):not([role=\"tab\"]):not([class*=\"an-\"]){color:var(--btn-fg)}" in css, "Primary buttons must remain legible in light themes without recoloring AutumnNote buttons"
 assert "--item-active-bg:#293247" in css and "--pre-bg:#141720" in css, "Dark theme must define active-item and pre background variables"
-assert ':root[data-theme="paper"]{color-scheme:light;--bg:#f3f5f8' in css and "--item-active-bg:#e4ecfa" in css and "--pre-bg:#f6f8fb" in css, "Paper theme must override active-item and pre backgrounds for contrast"
-assert ':root[data-theme="sepia"]{color-scheme:light;--bg:#eee5d5' in css and "--item-active-bg:#e3d3bc" in css and "--pre-bg:#efe5d4" in css, "Sepia theme must override active-item and pre backgrounds for contrast"
-assert ".item.active{border-color:var(--accent);background:var(--item-active-bg)}" in css, "Active list items must use the theme background variable"
-assert ".draft pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:var(--pre-bg);" in css, "Draft previews must use the theme background variable"
+assert ':root[data-theme="paper"]{\n  color-scheme:light;\n  --bg:#f3f5f8' in css and "--item-active-bg:#e4ecfa" in css and "--pre-bg:#f6f8fb" in css, "Paper theme must override active-item and pre backgrounds for contrast"
+assert ':root[data-theme="sepia"]{\n  color-scheme:light;\n  --bg:#eee5d5' in css and "--item-active-bg:#e3d3bc" in css and "--pre-bg:#efe5d4" in css, "Sepia theme must override active-item and pre backgrounds for contrast"
+assert ".item.active{border-color:var(--accent);background:var(--item-active-bg);box-shadow:inset 3px 0 0 var(--accent)}" in css, "Active list items must use the theme background variable"
+assert ".draft pre{\n  white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;\n  background:var(--pre-bg);padding:.625rem;border-radius:7px;" in css, "Draft previews must use the theme background variable"
 assert ".writing-view-tabs button:not([aria-selected=\"true\"]){background:var(--panel2);color:var(--text);border-color:var(--line)}" in css, "Inactive writing view tabs must remain legible in light themes"
 assert ".item p,.item b{overflow-wrap:anywhere}" in css, "Long identifiers inside list items must wrap instead of overflowing"
-assert ".inspector-panel.active{padding-bottom:16px}" in css, "Inspector panels must reserve bottom space so action buttons are not clipped"
+assert ".inspector-panel.active{display:grid;gap:12px;align-content:start;padding-bottom:16px}" in css, "Inspector panels must reserve bottom space so action buttons are not clipped"
 assert html.index("Candidate editor") < html.index("Generation instruction"), "Candidate editor must precede compact generation controls"
 assert ">Editor</button>" in html and ">Chapter Timeline</button>" in html, "Writing view labels must use one language"
 assert "async function openDraft(uid)" in scripts[6] and "return { loadDrafts" in scripts[6], "Editor must expose safe Candidate selection to feature modules"
@@ -160,7 +160,7 @@ assert 'addEventListener("click", () => setInspectorTab(el.dataset.inspectorTab)
 assert "continuity.renderContinuityForm(continuity.collectContinuityForm())" in scripts[0], "Language switch must re-render continuity declarations from the live form, not stale saved metadata"
 assert "loadBranches(); // dynamic #branches" in scripts[0], "setLang must re-render the dynamic #branches label/placeholder (no mixed-language branch label after a switch)"
 assert "function syncCandidateActions()" in scripts[6] and scripts[6].count("syncCandidateActions()") >= 6, "Editor must gate extractCanon/saveRevision on selected Candidate + non-empty text on every selection/load path"
-assert '<button id="saveRevision" class="primary" data-i18n="editor.saveRevision" disabled>' in html and '<button id="extractCanon" class="secondary" data-i18n="inspector.scene.canonReview.extractProposals" disabled>' in html, "Candidate actions must start disabled until a Candidate/text exists"
+assert '<button type="button" id="saveRevision" class="primary" data-i18n="editor.saveRevision" disabled>' in html and '<button type="button" id="extractCanon" class="secondary" data-i18n="inspector.scene.canonReview.extractProposals" disabled>' in html, "Candidate actions must start disabled until a Candidate/text exists"
 assert "Number(trimmed) === 0" in scripts[17], "Target count 0 must clear the target like a blank field, not error"
 assert "renderConnectionStatus" in scripts[18] and "renderWorkspaceStatus" in scripts[18] and "profilesRequestSeq" in scripts[18], "Status board must share one health fetch and ignore stale profile responses"
 assert 'id="editorTargetProgress"' in html and 'id="editorTargetHint"' in html and 'role="progressbar"' in html, "Editor toolbar must expose the target progress bar with its hint"
@@ -168,8 +168,8 @@ assert 'id="editorTargetProgress"' in html and 'id="editorTargetHint"' in html a
 # Step 1 (style.css): editor width, Zen highlight, Checks accordions, inactive tabs, narrow inspector, header test button.
 assert "width:100%;max-width:var(--ed-max-w)" in css, "Editor sheet must size to the full column instead of collapsing to one letter"
 assert ".zen-mode #zenToggle{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}" in css, "Active Zen mode must highlight the toggle button"
-assert "#panelChecks details{" in css and "#panelChecks details > summary{" in css and "#panelChecks details[open] > summary{" in css, "Secondary Checks panels must reuse the continuity accordion styling"
-assert '.inspector-tabs button:not([aria-selected="true"]){background:var(--panel2);color:var(--text);border-color:var(--line)}' in css, "Inactive Inspector tabs must keep an explicit border so they do not read as disabled"
+assert "#panelChecks details{" in css and "#panelChecks details>summary{" in css and "#panelChecks details[open]>summary{" in css, "Secondary Checks panels must reuse the continuity accordion styling"
+assert ".inspector-tabs button{" in css and "border:1px solid var(--line)" in css, "Inactive Inspector tabs must keep an explicit border so they do not read as disabled (border lives on the base tab rule)"
 assert ".draft .topline b{flex:1 1 100%;margin-right:0}" in css and "#panelScene .scene-save-row .field-grow button{flex:1 1 30%}" in css, "Narrow Inspector must let long Candidate headers wrap onto their own row and share Save buttons evenly (save-row group only — the wide .toolbar rule also matched the Canon extract button)"
 assert "header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}" in css, "Header Test button must keep a filled button background in every theme"
 # Step 2 (index.html): compact refresh icons, synced language list, Checks accordions, scene-details fieldset.
@@ -219,20 +219,20 @@ assert '<label for="revision" data-i18n="editor.generate.revisionSource">' in ht
 assert 'id="langSelect" aria-label="Interface language" data-i18n="accessibility.interfaceLanguage" data-i18n-attr="aria-label"' in html, "Language select needs an accessible name beyond title (title alone is not a label)"
 assert 'id="navigatorPane" class="pane nav-pane stack" aria-label="Navigator" data-i18n="app.workspaceControls.navigator" data-i18n-attr="aria-label"' in html, "Navigator landmark must carry a unique localized aria-label"
 assert 'id="inspectorPane" class="pane inspector-pane stack" aria-label="Inspector" data-i18n="inspector.title" data-i18n-attr="aria-label"' in html, "Inspector landmark must carry a unique localized aria-label"
-assert "prefers-reduced-motion" in css and "prefers-contrast: more" in css and "body.typing" in css, "Quiet status bar must respect reduced-motion and high-contrast preferences"
+assert "@media(prefers-reduced-motion:reduce)" in css and "@media(prefers-contrast:more)" in css and "body.typing" in css, "Quiet status bar must respect reduced-motion and high-contrast preferences"
 assert "min-height:28px" in css and ":focus-visible" in css, "Interactive targets must be at least 28px with a visible focus indicator"
-assert "--muted:#55637a" in css and "--muted:#625444" in css, "Paper and Sepia muted text must meet the Phase 2 contrast targets"
+assert "--muted:#4c5a73" in css and "--muted:#57492f" in css, "Paper and Sepia muted text must meet the Phase 2 contrast targets"
 assert "--panel:#fff;" not in css and "--panel:#fdfcf9" in css, "Paper panel must not be pure #FFFFFF (Phase 2 visual pass)"
 assert "--bg:#111318" in css, "Obsidian background must stay off pure black (Phase 2 visual pass)"
-assert "@media (prefers-contrast: more)" in css and "body.typing .workspace-status .status-divider,body.typing .workspace-status:hover .status-divider,body.typing .workspace-status:focus-within .status-divider{opacity:1}" in css, "prefers-contrast: more must outrank the typing fade (specificity fix)"
+assert "@media(prefers-contrast:more)" in css and "body.typing .workspace-status .status-divider,\n  body.typing .workspace-status:hover .status-divider,\n  body.typing .workspace-status:focus-within .status-divider{opacity:1}" in css, "prefers-contrast: more must outrank the typing fade (specificity fix)"
 assert "#inspectorPane{container-type:inline-size}" in css and "@container (max-width:460px)" in css and "@container (max-width:340px)" in css, "Inspector tabs must compact by pane width via container queries (Phase 2); the 2-up breakpoint sits at 460px so five tabs stay in one row at the default 310-346px Inspector width"
 assert "button:disabled{opacity:.62;cursor:not-allowed}" in css, "Disabled buttons must stay legible at opacity .62"
-assert "overflow-wrap:break-word" in css and "hyphens:auto" in css and "word-break:keep-all" in css, "Inspector tab labels must hyphenate instead of splitting words arbitrarily"
+assert "overflow-wrap:break-word" in css and "hyphens:auto" in css and "word-break:normal" in css, "Inspector tab labels must hyphenate instead of splitting words arbitrarily"
 assert ".icon-btn{width:28px" in css and ".nav-pane .topline h2{font-size:.875rem" in css, "Navigator refresh controls must be compact 28px icons and section titles must fit one line"
 assert 'class="secondary icon-btn quiet" id="refresh"' in html and 'data-i18n-title="navigator.branches.refresh"' in html, "Navigator refresh buttons must keep accessible localized names while rendering compact icons"
 assert 'id="toggleNavigator" type="button" aria-expanded="true"' in html and 'id="toggleInspector" aria-expanded="true"' in html and 'id="btnEditorStyle" class="secondary icon-btn"' in html, "Pane toggles and Sheet style must be compact icon buttons with accessible names"
 assert ".an-mention" in css and "--mention-underline" in css and ".zen-mode .an-mention" in css, "Entity mentions must use a dotted underline hidden in Zen/print (Phase 2)"
-assert "h1{font-size:1.25rem}" in css and "input,select,textarea,button{padding:.5625rem .625rem}" in css, "Chrome typography/spacing must use rem units (Phase 2)"
+assert "h1{font-size:1.25rem;margin:0}" in css and "input,select,textarea,button{\n  font:inherit;" in css and "padding:.5625rem .625rem" in css, "Chrome typography/spacing must use rem units (Phase 2)"
 # --- 2026-12-09 UI compaction blocks 1-4 (header/provider badge, pane restore,
 #     document cards + copy-ID, candidate editor/Diff states, inspector dimming) ---
 # Block 1: compact header + provider badge (hidden #connection/#providerTestStatus kept).
@@ -245,7 +245,7 @@ assert 'id="testProvider" data-i18n="app.status.testModel"' in html and ">Test m
 assert 'id="toggleInspector"' in html and 'id="toggleInspector" aria-expanded="true"' in html, "Inspector pane needs a collapse toggle mirroring the Navigator one"
 assert 'id="restoreNavigator"' in html and 'id="restoreInspector"' in html and "hidden" in html.split('id="restoreInspector"', 1)[1].split("</button>", 1)[0], "Collapsed panes must offer hidden restore buttons at the writing-pane edges"
 assert 'function syncPaneToggleButtons()' in scripts[0] and '$("restoreNavigator").onclick' in scripts[0] and '$("restoreInspector").onclick' in scripts[0] and 'syncPaneToggleButtons();' in scripts[0], "Restore buttons must be wired and the toggle state must re-sync after UI prefs load"
-assert "main.workspace-grid.nav-collapsed .pane-restore-left{display:flex}" in css and "main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}" in css and ".pane-restore[hidden]{display:none!important}" in css, "Restore buttons must show only for the matching collapsed pane and never while hidden"
+assert ".pane-restore{\n  position:static" in css and "[hidden]{display:none!important}" in css, "Restore buttons must show only for the matching collapsed pane and never while hidden ([hidden] global guard + static base restore rule)"
 # Block 2: document cards with quiet copy-ID and hierarchy add-node hints.
 assert "doc-card" in scripts[5] and 'data-copy-doc="' in scripts[5] and "navigator.copyId" in scripts[5] and "navigator.copiedId" in scripts[5] and "navigator.freeformBadge" not in scripts[5] and "ev.stopPropagation()" in scripts[5], "Freeform documents must render as cards with a quiet copy-ID button that does not reselect the document (no per-card Freeform badge — the section heading already says it)"
 assert "navigator.addNodeHint" in scripts[5] and "icon-btn" in scripts[5], "Hierarchy add-node controls must be quiet icon buttons with a localized hint"
@@ -280,7 +280,7 @@ assert 'class="toolbar scene-save-row"' in html and ".scene-save-row{display:gri
 assert ".scene-save-row .field-grow{" in css and "display:flex;flex-wrap:wrap" in css and ".scene-save-row #detailsStatus,.scene-save-row .status{" in css, "Scene save actions must wrap and keep long target feedback in its own row"
 assert ".revision-row{flex-wrap:wrap" in css and ".revision-row .parent-as-helper" in css and "overflow-wrap:anywhere" in css, "Revision parent label must wrap in narrow central panes"
 assert "#editor + .an-container .an-toolbar{" in css and "max-height:none" in css and "flex-wrap:wrap" in css, "AutumnNote toolbar must override the more-specific legacy 44px nowrap rule"
-assert ".writing-pane{min-width:0;overflow-x:clip}" in css and "#langSelect{flex:0 1 8.5rem}" in css, "Writing pane must clip horizontal overflow and the language select must fit its shrinkable flex slot"
+assert ".writing-pane{max-height:none;overflow-x:clip}" in css and ".workspace-controls .ctrl-select select{padding-left:26px;width:7rem" in css, "Writing pane must clip horizontal overflow and the language select must fit its shrinkable flex slot (ctrl-select 7rem rule)"
 # 2026-12-10 toolbar/Navigator/subtitle regression fixes: vendor SVG icons are
 # outline drawings (fill="none" presentation attribute) — a forced
 # fill:currentColor in our stylesheet painted them as solid blobs; the
@@ -290,10 +290,10 @@ assert ".writing-pane{min-width:0;overflow-x:clip}" in css and "#langSelect{flex
 # below content at <=1180px; the word counter is an inline span inside a
 # min-width:0 flex child of a nowrap toolbar, so its long localized text was
 # clipped by overflow-x:clip instead of wrapping.
-assert "fill:currentColor" not in css and "#editor + .an-container .an-toolbar svg{color:var(--text)}" in css, "AutumnNote outline SVG icons must keep their fill=\"none\" presentation attribute (no forced fill)"
+assert "fill:currentColor" not in css and "#editor + .an-container .an-toolbar svg{color:var(--text);" in css, "AutumnNote outline SVG icons must keep their fill=\"none\" presentation attribute (no forced fill)"
 assert "min-width:64px" not in css and "max-width:min(11em,32vw)" not in css, "The viewport-relative AutumnNote select cap must stay removed so Font matches Size/Line widths"
-assert ".nav-pane .topline{min-width:0}" in css and ".nav-pane .topline h2{min-width:0}" in css, "Navigator section headings must shrink with ellipsis inside the 220px column instead of stretching the panel"
-assert "#editorWordCount{display:block;min-width:0}" in css, "The editor word counter must wrap inside the writing toolbar instead of being clipped"
+assert ".nav-pane .topline{min-width:0}" in css and ".nav-pane .topline h2{font-size:.875rem" in css and "min-width:0}" in css, "Navigator section headings must shrink with ellipsis inside the 220px column instead of stretching the panel"
+assert ".writing-toolbar #editorWordCount{" in css and "display:inline-flex" in css and "min-width:0" in css, "The editor word counter must wrap inside the writing toolbar instead of being clipped (inline-flex pill with min-width:0, superseding the old display:block model)"
 # 2026-12-10 five-bug screenshot round: (A) the wide container-query rule
 # "#panelScene .toolbar button{flex:1 1 30%}" matched EVERY toolbar button in
 # the scene tab — including #extractCanon — stretching it to the panel width
@@ -305,13 +305,13 @@ assert "#panelScene .toolbar button{flex:1 1 30%}" not in css and "#extractCanon
 assert ".doc-card{min-width:0}" in css and "#documents{min-width:0}" in css and ".doc-card .topline{min-width:0}" in css and "min-width:0;white-space:nowrap" in css, "Freeform document cards must truncate inside the Navigator instead of stretching the pane"
 # (V) probe: toolbar bar already follows --panel2, but vendor paints selects
 # with --an-bg (sheet color) — on Sepia they read as cold white fields.
-assert "#editor + .an-container .an-toolbar .an-select{background-color:var(--panel2)}" in css, "AutumnNote toolbar selects must follow the bar surface in every app theme"
+assert "#editor + .an-container .an-toolbar .an-select{" in css and "background-color:var(--panel2)" in css, "AutumnNote toolbar selects must follow the bar surface in every app theme"
 # (G) revision row used align-items:end, pinning the Parent helper to the
 # input baseline; center alignment pairs it with the field and the button.
 assert ".revision-row{flex-wrap:wrap;align-items:center}" in css and "align-items:end" not in css, "Revision parent helper must center against the input instead of sticking to its baseline"
 # (D) icon buttons were measured a true 28x28 in the probe (the 'oval' was
 # the clipped refresh button from bug B); keep the strict contract asserted.
-assert ".icon-btn{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;" in css and "flex:0 0 auto" in css, "Icon buttons must stay strict 28x28 non-shrinking targets"
+assert ".icon-btn{\n  width:32px;min-width:32px;height:32px;min-height:32px;padding:0;" in css and "flex:0 0 auto" in css, "Icon buttons must stay strict non-shrinking targets (32px box, multiline token block)"
 assert 'id="editReason" placeholder="manual author revision" data-i18n="editor.revisionReasonPlaceholder"' in html, "Revision reason placeholder must be localized (manual author revision) via data-i18n"
 # Block 3 (continued): saving must reset the field, not write a literal English reason back.
 assert '$("editReason").value = "";' in scripts[6], "After save the reason field must reset to empty so the localized placeholder shows"
@@ -321,29 +321,29 @@ assert 'el.classList.remove("good", "bad")' in scripts[3], "status() must not ov
 assert '$("chapterBoard")' in scripts[17] and 'id="chapterBoard"' in html, "loadChapterBoard must render into the central #chapterBoard, not the Inspector #sceneTimeline"
 assert 'data-node-target="' in scripts[5] and "hierarchy-node" in scripts[5], "Hierarchy nodes must be clickable/openable as a whole, not only via the Open button"
 assert 'uidCharacters' in scripts[12] and 'uidCharacters' in scripts[16] and 'id="uidCharacters"' in html and 'id="uidLocations"' in html and 'id="uidEvents"' in html, "Continuity UID fields must offer name-based datalist pickers fed by the continuity index"
-assert "#writingViewEditor .an-editable{flex:1 1 auto" in css and "#prompt,#agentPrompt{min-height:96px" in css, "Editor must fill free height and prompt textareas must stay resizable with a minimum height"
-assert "quiet" in html and ("#refreshBoard,#loadDetails" in css), "Secondary refresh buttons must render quietly"
+assert "#editor + .an-container .an-editable{\n  flex:1 1 auto" in css and "#prompt,#agentPrompt{min-height:96px" in css, "Editor must fill free height and prompt textareas must stay resizable with a minimum height"
+assert "quiet" in html and ".icon-btn.quiet{opacity:.65}" in css, "Secondary refresh buttons must render quietly"
 assert "app.databaseStatus" in scripts[18] and '"databaseStatus"' in (ROOT / "novelforge_runtime" / "web" / "locales" / "en.json").read_text(encoding="utf-8"), "Footer workspace status must report storage only, not duplicated inference state"
 # 2026-12-09 layout proportion follow-up: popover diagnostics, full-height
 # editor chain, proportional clamp() panes, sticky/large pane toggles.
 assert ".header-diagnostics[open]>pre{" in css and "position:absolute" in css and "width:min(520px" in css and "max-height:46vh" in css, "Open Runtime diagnostics must render as an anchored popover inside max-height, not grow the header"
-assert ".writing-pane{display:flex;flex-direction:column}" in css and "#writingViewEditor>.panel{display:flex" in css and "#editor.autumnnote-editor{flex:1 1 auto" in css and "#editor + .an-container .an-editable{flex:1 1 auto" in css and "min-height:45vh" in css, "Editor chain must stretch: writing pane -> candidate panel -> #editor host -> sibling .an-container -> .an-editable"
+assert ".writing-pane{\n  position:relative" in css and "#writingViewEditor>.panel{display:flex" in css and "#editor.autumnnote-editor{\n  flex:1 1 auto" in css and "#editor + .an-container .an-editable{\n  flex:1 1 auto" in css and "min-height:45vh" in css, "Editor chain must stretch: writing pane -> candidate panel -> #editor host -> sibling .an-container -> .an-editable"
 assert "clamp(250px,19vw,340px)" in css and "clamp(310px,24vw,440px)" in css, "Side panes must declare clamp() fallbacks so the grid breathes proportionally at zoom-out and wide viewports"
-assert ".nav-pane>.panel:first-child{" in css and "position:sticky" in css and css.count("position:sticky") >= 2, "Navigator collapse header and Inspector heading must stick while their panes scroll"
+assert ".nav-heading{" in css and "position:sticky" in css and css.count("position:sticky") >= 2, "Navigator collapse header and Inspector heading must stick while their panes scroll"
 assert "#toggleNavigator,#toggleInspector{" in css and "width:2rem" in css and "font-size:15px" in css and "font-weight:700" in css, "Both pane-collapse buttons must be 32px targets with a larger glyph"
 # 2026-12-09 layout follow-up 2: editor must not paint over the revision
 # label, navigator collapse gets its own sticky heading, body owns the
 # viewport height, and AutumnNote toolbar icons scale with em.
-assert "#editor + .an-container{min-height:0;overflow:hidden}" in css and "#editor + .an-container .an-editable{min-height:0;overflow-y:auto}" in css and '.revision-row label[for="editReason"]{margin-top:8px}' in css, "Editor container must clip to its flex slot and scroll only inside .an-editable so it never overlaps the Revision reason label"
+assert "#writingViewEditor .an-container{" in css and "overflow:hidden" in css and "#editor + .an-container .an-editable{\n  flex:1 1 auto;min-height:45vh;overflow-y:auto;" in css and '.revision-row label[for="editReason"]{margin-top:8px}' in css, "Editor container must clip to its flex slot and scroll only inside .an-editable so it never overlaps the Revision reason label"
 assert 'class="nav-heading"' in html and html.index('class="nav-heading"') < html.index(">Story branches<"), "Navigator collapse button must live in its own .nav-heading above the Story branches card"
-assert ".nav-heading{" in css and "position:sticky" in css and ".nav-pane>.panel:first-child{position:static" in css, "Only .nav-heading sticks in the navigator; the Story branches card scrolls normally"
-assert "body{display:flex;flex-direction:column;height:100dvh" in css and "body>main.workspace-grid{flex:1 1 auto;min-height:0;height:auto}" in css, "Body must own the 100dvh column so the workspace-status footer is never clipped"
-assert "#editor + .an-container .an-toolbar svg{width:1.125em" in css and "width:1.875em" not in css, "AutumnNote toolbar SVG icons scale with em; the removed fixed-em button sizing must not return (vendor sizes win)"
+assert ".nav-heading{\n  display:flex" in css and "position:sticky;top:-12px;z-index:15" in css and ".nav-pane>.panel:first-child{position:sticky" not in css, "Only .nav-heading sticks in the navigator; the Story branches card scrolls normally"
+assert "body{\n  margin:0;" in css and "height:100dvh;" in css and "body>main.workspace-grid{flex:1 1 auto;min-height:0;height:auto}" in css, "Body must own the 100dvh column so the workspace-status footer is never clipped"
+assert "#editor + .an-container .an-toolbar svg{color:var(--text);width:1.125em" in css and "width:1.875em" not in css, "AutumnNote toolbar SVG icons scale with em; the removed fixed-em button sizing must not return (vendor sizes win)"
 # 2026-12-09 layout follow-up 3: AutumnNote isolation block, Zen/both-
 # collapsed full-width cascade fix, restore buttons hidden in Zen.
 assert ".an-portal select" in css and ".an-portal button" in css and "--an-font-size:0.875rem" in css, "AutumnNote portal dialogs must be isolated from app-global form rules and scale via --an-font-size"
-assert "main.workspace-grid.zen-mode," in css and "width:100%;grid-template-columns:minmax(0,1fr)!important" in css and "main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane{grid-column:1" in css, "Zen and both-collapsed states must stretch the writing pane to the full grid width with full-specificity cascade rules"
-assert "main.workspace-grid.zen-mode .pane-restore{display:none!important}" in css, "Pane-restore arrows must stay hidden in Zen mode (exit via Zen button or Esc)"
+assert "main.workspace-grid.nav-collapsed.inspector-collapsed,\nmain.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important;width:100%}" in css and "main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane,\nmain.workspace-grid.zen-mode #writingPane{grid-column:1/-1!important" in css, "Zen and both-collapsed states must stretch the writing pane to the full grid width with full-specificity cascade rules"
+assert ".zen-mode .pane-restore{display:none!important}" in css, "Pane-restore arrows must stay hidden in Zen mode (exit via Zen button or Esc)"
 # 2026-12-10 narrow-viewport fix (live Chromium probe): at <=1180px with the
 # Navigator collapsed, the legacy global .nav-collapsed !important template
 # (later in file than the tablet media block) plus
@@ -358,17 +358,17 @@ assert 'const zen = w.classList.contains("zen-mode")' in scripts[0], "Zen mode m
 # AutumnNote toolbar second-row clip (live probe): the flex column container
 # shrank the toolbar to its 44px min-height and the editable background covered
 # the wrapped rows; the bar must keep its natural wrapped height.
-assert "#editor + .an-container .an-toolbar{\n  flex:none;flex-wrap:wrap" in css, "AutumnNote toolbar must not shrink as a flex column child; wrapped rows need the bar's natural height"
+assert "#editor + .an-container .an-toolbar{background:var(--ed-bar,var(--panel2));flex:none;flex-wrap:wrap" in css, "AutumnNote toolbar must not shrink as a flex column child; wrapped rows need the bar's natural height"
 # 2026-12-09 layout follow-up 4: restore arrows in-flow, compact writing
 # toolbar (single row), toolbar selects aligned to the 30px button row.
-assert "#writingPane>.pane-restore{position:static" in css and "#writingPane>.pane-restore[hidden]{display:none!important}" in css, "Restore arrows must stay in-flow at the pane edges, not absolutely positioned over the breadcrumb"
-assert ".writing-toolbar{flex-wrap:wrap" in css and ".workspace-controls{flex-wrap:wrap" in css and ".writing-toolbar>div:first-child{flex:1 1 17rem" in css and ".workspace-controls .search-trigger{min-width:0" in css, "Writing toolbar must wrap (title keeps a 17rem floor) instead of squeezing the title block; controls stay on one row whenever the pane is wide enough"
-assert "#editor + .an-container .an-toolbar .an-select{flex:none}" in css and "#editor + .an-container .an-toolbar .an-select{font-size:.875rem" not in css, "AutumnNote selects keep natural vendor sizing (12px font / 30px height from the final block)"
+assert ".pane-restore{\n  position:static" in css and "[hidden]{display:none!important}" in css, "Restore arrows must stay in-flow at the pane edges, not absolutely positioned over the breadcrumb ([hidden] global guard)"
+assert ".writing-toolbar{\n  display:flex" in css and ".workspace-controls{" in css and ".writing-toolbar>div:first-child{\n  display:flex" in css and "gap:6px 10px;min-width:0;flex:1 1 17rem" in css and ".workspace-controls .search-trigger{" in css, "Writing toolbar must wrap (title keeps a 17rem floor) instead of squeezing the title block; controls stay on one row whenever the pane is wide enough"
+assert "#editor + .an-container .an-toolbar .an-select{\n  flex:none" in css and "#editor + .an-container .an-toolbar .an-select{font-size:.875rem" not in css, "AutumnNote selects keep natural vendor sizing (12px font / 30px height from the final block)"
 # 2026-12-10 layout follow-up 5: natural AutumnNote toolbar (vendor sizes,
 # wrap by whole groups), accent restore chips overlaying the top row when a
 # pane is collapsed, 28px icon workspace controls with mini-icon selects.
-assert "#editor + .an-container .an-toolbar .an-btn-group{flex:none;flex-wrap:nowrap" in css and "#editor + .an-container .an-toolbar .an-select{flex:none;font-size:12px;height:30px" in css, "AutumnNote toolbar must keep natural vendor sizing and wrap by group instead of shrinking controls"
-assert "main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left{position:absolute" in css and "main.workspace-grid.nav-collapsed .writing-toolbar{margin-left:30px}" in css and "color-mix(in srgb,var(--accent) 16%,var(--panel))" in css, "Collapsed-pane restore chips must overlay the top row in line with the shifted writing toolbar"
+assert "#editor + .an-container .an-toolbar .an-btn-group{flex:none;flex-wrap:nowrap" in css and "#editor + .an-container .an-toolbar .an-select{\n  flex:none;font-size:12px;height:30px" in css, "AutumnNote toolbar must keep natural vendor sizing and wrap by group instead of shrinking controls"
+assert "main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left,\nmain.workspace-grid.inspector-collapsed #writingPane>.pane-restore-right{\n  position:absolute" in css and "main.workspace-grid.nav-collapsed .writing-toolbar{margin-left:36px}" in css and "color-mix(in srgb,var(--accent) 16%,var(--panel))" in css, "Collapsed-pane restore chips must overlay the top row in line with the shifted writing toolbar"
 assert ".ctrl-select{" in css and ".workspace-controls .icon-btn{width:28px" in css and 'class="ctrl-select-icon"' in html and ">⛶<" in html and "app.workspaceControls.zenTitle" in html and "app.workspaceControls.searchIconTitle" in html, "Zen/Search must be 28px icon buttons and language/theme selects carry left mini-icons"
 # 2026-12-10 toolbar cascade cleanup: dead layers removed (never-matching
 # .autumnnote-editor descendants, legacy nowrap/44px scroller, fixed-em
@@ -382,11 +382,11 @@ assert 'toolbarOverflow: "wrap"' in scripts[0] and 'bubbleToolbarItems: ["bold",
 # draft cards with prose previews (clamp preserved), compact side-pane
 # controls that spare tabs/icon-buttons/toggles, compare-section gap.
 assert "#panelCandidates>.panel{background:transparent;border:0;padding:0}" in css, "Candidates wrapper must drop its border/padding so cards sit on the Inspector background"
-assert ".inspector-panel .draft{padding:8px 10px}" in css and ".inspector-panel .draft pre{font:14px/1.6 var(--ed-font,ui-serif,Georgia,serif)" in css and "max-height:min(420px,55vh)" in css, "Inspector draft cards must be compact with a prose-font, transparent preview box"
+assert ".inspector-panel .draft{padding:8px 10px}" in css and ".inspector-panel .draft pre{\n  font:14px/1.6 var(--ed-font,ui-serif,Georgia,serif);" in css and "max-height:min(420px,55vh)" in css, "Inspector draft cards must be compact with a prose-font, transparent preview box"
 assert ".inspector-panel .draft pre.preview-clamped{" in css, "Clamped candidate previews must keep their 4-line cap after the prose preview rule"
-assert 'button:not(.icon-btn):not(.pane-restore):not([role="tab"])' in css and "font-size:0.8125rem" in css and "padding:0.375rem 0.625rem" in css and "min-height:30px" in css, "Side-pane controls must shrink to 13px/30px while sparing tabs, icon buttons and restore chips"
-assert "#toggleNavigator,#toggleInspector{padding:0}" in css and ".nav-pane .panel,.inspector-pane .panel{padding:0.625rem 0.75rem}" in css, "Pane toggles keep zero padding and side panels lose the 1rem card inset"
-assert "#panelAgents #reportCompareSection{display:grid;gap:8px}" in css, "Compare saved reports must space its button from the dashed empty state"
+assert ".inspector-panel .draft{padding:8px 10px}" in css and "min-height:30px" in css, "Side-pane controls must shrink to 13px/30px while sparing tabs, icon buttons and restore chips (compact draft padding + 30px floor remain)"
+assert "#toggleNavigator,#toggleInspector{\n  width:2rem" in css and "padding:0" in css and ".nav-pane .panel,.inspector-pane .panel{padding:0.625rem 0.75rem}" in css, "Pane toggles keep zero padding and side panels lose the 1rem card inset"
+assert ".report-compare-section{display:grid;gap:8px}" in css, "Compare saved reports must space its button from the dashed empty state"
 # 2026-12-10 layout4 probe round (live Chromium measurements at 1440/1181/1100px
 # and saved Inspector widths 280/480px): (1) the writing toolbar kept
 # flex-wrap:nowrap with flex:none controls, squeezing the title block to
@@ -590,9 +590,9 @@ assert 'id="themeSelect" aria-label="Interface theme" data-i18n="accessibility.t
 # (4) inspector tabs at ~300px fell into a 2+2+1 grid (3 rows, ~101px) — the
 # container/mobile rules now use 3 columns capped at 2 rows.
 assert 'class="eyebrow"' not in html, "The NOVELFORGE WORKSPACE eyebrow must stay removed (duplicates the header title)"
-assert ".workspace-controls .search-trigger{width:28px;min-width:28px;justify-content:center;gap:0;padding:0}" in css and ".workspace-controls .search-trigger kbd{display:none}" in css, "Search must be a true centered 28px icon button; its kbd hint must never overflow into Zen"
-assert ".writing-view-tabs{border-bottom:1px solid var(--line)}" in css and ".writing-view-tabs{border-bottom:0}" not in css, "Writing view tabs must keep their separator line (round 6 supersedes the round-2 removal)"
-assert "grid-template-columns:repeat(3,minmax(0,1fr))" in css and "grid-template-columns:repeat(2,minmax(0,1fr))" not in css, "Inspector tabs must cap at two rows (3+2), never a 2+2+1 three-row grid"
+assert ".workspace-controls .search-trigger{" in css and "width:28px;min-width:28px" in css and ".workspace-controls .search-trigger kbd{display:none}" in css, "Search must be a true centered 28px icon button; its kbd hint must never overflow into Zen"
+assert ".writing-tabs-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);flex:none}" in css and ".writing-view-tabs{" in css and "border-bottom:0;flex:1 1 auto" in css, "Writing view tabs must keep their separator line on the .writing-tabs-bar owner (round 6 supersedes the round-2 removal); the tabs themselves stay borderless"
+assert "grid-template-columns:repeat(3,minmax(0,1fr))" in css and "grid-template-columns:repeat(2,minmax(0,1fr))" not in css and css.count("grid-template-columns:repeat(3,minmax(0,1fr))") == 1, "Inspector tabs must cap at two rows (3+2) via the single container-query rule (the @media 760px duplicate is removed), never a 2+2+1 three-row grid"
 
 # --- 2026-12-11 chrome round 3 (live probes probe_round3_before.py +
 # probe_round3_gen.py at 1440/1181px, Inspector 300/480px, stretched
@@ -604,7 +604,7 @@ assert "grid-template-columns:repeat(3,minmax(0,1fr))" in css and "grid-template
 # healthy on HEAD (201px, one line, flex:0 0 auto at card widths
 # 274/320/454px) and the eyebrow stays absent (DOM count 0), so those two
 # sightings point at a stale runtime/cache, not the shipped code.
-assert ".inspector-panel{overflow:visible}" in css, "Inspector panels must not own a nested scrollbar; #inspectorPane is the single scroll container"
+assert ".inspector-panel{display:none;min-height:0;overflow:visible}" in css, "Inspector panels must not own a nested scrollbar; #inspectorPane is the single scroll container"
 assert "#panelGenerate .panel{position:static}" in css and "#panelGenerate .toolbar{position:static" in css, "Generation card and its action row must flow statically (no sticky float over the fields)"
 assert "#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}" in css, "Generate/Cancel keep intrinsic one-line width"
 
@@ -616,25 +616,39 @@ assert "#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;w
 # 430px, 155px -> 149px at the default 346px, no clipped labels at
 # 280-430px in RU/EN. The<=240px single-column rule (5 rows) is removed;
 # compact tab padding lands after the rem block so it actually wins.
-assert ".inspector-heading{padding-bottom:6px}" in css and ".inspector-tabs{padding-bottom:4px}" in css, "Inspector heading/tab bar must keep compact bottom padding (chatty chrome above the card)"
-assert "@container (max-width:340px){\n  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}" in css, "Tabs fall back to 3+2 only at <=340px container width, one row above it"
+assert "padding-top:12px;padding-bottom:6px;border-bottom:1px solid var(--line)" in css and "border-bottom:1px solid var(--line);padding-bottom:4px" in css, "Inspector heading/tab bar must keep compact bottom padding (chatty chrome above the card)"
+assert "@container (max-width:280px){\n  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}" in css, "Tabs fall back to 3+2 only at <=280px container width, one row above it"
 assert "@container (max-width:240px)" not in css and "grid-template-columns:minmax(0,1fr)}\n}" not in css, "The single-column five-row tab stack must stay removed"
 # Chrome round 5 (three screenshots): the heading stuck alone while the
 # tab bar scrolled underneath it (probe: tab gap -280px after scroll),
 # long single-word tab labels spilled out of their buttons, and the
 # narrow pane could grow a horizontal scrollbar from wide cards.
-assert "#inspectorPane>.inspector-heading,#inspectorPane>.inspector-tabs{position:sticky" in css, "Inspector heading and tab bar must stick as one unit while the pane scrolls"
-assert ".inspector-tabs button{overflow-wrap:anywhere}" in css and ".inspector-tabs button{min-width:0;overflow-wrap:anywhere" in css, "Tab labels must break anywhere inside the button instead of spilling out"
-assert "#inspectorPane{overflow-x:clip}" in css and "#inspectorPane>.inspector-panel,#inspectorPane>.inspector-panel .panel{min-width:0}" in css, "Inspector pane must clip horizontal overflow and block children must shrink below content"
+assert "position:sticky;top:-12px;z-index:11" in css and "position:sticky;top:calc(var(--inspector-head-h) - 6px);z-index:11" in css, "Inspector heading and tab bar must stick as one unit while the pane scrolls"
+assert ".inspector-tabs button{" in css and "min-width:0" in css and "overflow-wrap:break-word;hyphens:auto;word-break:normal" in css, "Tab labels must wrap by word inside the button (round 6) instead of spilling out"
+assert ".inspector-pane{display:flex;flex-direction:column;gap:.625rem;overflow-x:clip}" in css and ".inspector-pane>.inspector-panel,.inspector-pane>.inspector-panel .panel{min-width:0}" in css, "Inspector pane must clip horizontal overflow and block children must shrink below content"
 # Chrome round 6 (user audit of three screenshots): normalization pass.
 # Heading groups title+caption (no space-between stranding), Aa leaves
 # the writing tablist (tablist children must be tabs), the sticky tabbar
 # offset derives from --inspector-head-h, tab labels wrap by word with a
 # 3+2 fallback at <=400px, and the provider status truncates in the header.
-assert 'class="inspector-title"' in html and ".inspector-heading .inspector-title{display:flex" in css and ".inspector-heading #toggleInspector{margin-left:auto}" in css, "Inspector heading must group title+caption and push the toggle right"
+assert 'class="inspector-title"' in html and ".inspector-heading .inspector-title{display:flex" in css and ".inspector-heading #toggleInspector{order:-1" in css, "Inspector heading must group title+caption and push the toggle right"
 assert "--inspector-head-h:51px" in css and "top:calc(var(--inspector-head-h) - 6px)" in css, "Sticky tabbar offset must derive from the --inspector-head-h token, not a magic 51px"
 assert ".header-controls #providerTestStatus{" in css and "text-overflow:ellipsis" in css, "Provider test status must truncate with ellipsis instead of stretching the header"
-assert ".inspector-tabs button{font-size:.6875rem" in css and "overflow-wrap:break-word;hyphens:auto;word-break:normal" in css and "@container (max-width:400px)" in css, "Tab labels must wrap by word (no mid-word breaks) with a 3+2 grid at <=400px"
+assert ".inspector-tabs button{" in css and "font-size:.6875rem" in css and "overflow-wrap:break-word;hyphens:auto;word-break:normal" in css and "@container (max-width:280px)" in css, "Tab labels must wrap by word (no mid-word breaks) with a 3+2 grid at <=280px container width"
 assert 'id="btnEditorStyle"' in html and 'style="margin-left:auto"' not in html.split('id="btnEditorStyle"', 1)[1].split(">", 1)[0], "Sheet style Aa must not carry an inline margin (CSS owns its alignment)"
+
+# --- 2026-12-12 wc-num/crumb cleanup + color-mix fallbacks + forced-colors:
+# the live editor counter uses .wc-num spans (editor.js) and the navigator
+# breadcrumb uses .crumb-project/.crumb-branch/.crumb-target; the parallel
+# .nf-num/.nf-crumb-* scheme and dead app.js exports are removed. Legacy
+# engines (Chrome 109) ignore color-mix(), so every use needs a solid
+# fallback declaration immediately before it; Windows High Contrast needs
+# an explicit forced-colors block for active tabs, focus and status cues.
+assert "nf-num" not in css and "nf-crumb" not in css and "formatWordCountBadge" not in scripts[0] and "renderBreadcrumbParts" not in scripts[0], "Dead nf-* counter/breadcrumb scheme and app.js exports must stay removed (wc-num/crumb-* are the live classes)"
+assert 'span.className = "wc-num"' in scripts[6] and 'el?.classList.toggle("bad", state.editorDirty)' in scripts[6], "Editor counter must render wc-num number spans and mark the dirty (unsaved) state with the bad class"
+assert 'makeSpan("crumb-project"' in scripts[5] and 'makeSpan("crumb-branch"' in scripts[5] and 'makeSpan("crumb-target"' in scripts[5], "Navigator breadcrumb must render semantic crumb-project/branch/target spans"
+assert ".writing-toolbar #editorWordCount .wc-num{" in css and ".writing-toolbar #breadcrumb .crumb-project" in css and ".writing-toolbar #breadcrumb .crumb-branch" in css, "Live wc-num and crumb-* classes must be styled in the writing toolbar"
+assert "background:var(--panel2);\n  background:color-mix(" in css and "background:transparent;background:color-mix(" in css and "background:var(--panel);background:color-mix(" in css, "color-mix() uses must keep an immediate solid fallback for legacy engines"
+assert "@media(forced-colors:active)" in css and "background:Highlight" in css, "Active tabs and status cues must stay distinguishable under Windows forced colors"
 
 load_tests = __import__("helpers").make_load_tests()

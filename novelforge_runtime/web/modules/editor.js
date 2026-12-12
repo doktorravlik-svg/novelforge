@@ -254,7 +254,9 @@ export function createEditor(deps) {
         else right.push(e.value);
       }
       flush();
-      $("diffOutput").innerHTML = "<table class=diff-table><thead><tr><th>" + (window.NF_I18N?.t("editor.versionA") || "Version A") + "</th><th>" + (window.NF_I18N?.t("editor.versionB") || "Version B") + "</th></tr></thead><tbody>" + rows.join("") + "</tbody></table>";
+      const labelA = esc(window.NF_I18N?.t("editor.versionA") || "Version A");
+      const labelB = esc(window.NF_I18N?.t("editor.versionB") || "Version B");
+      $("diffOutput").innerHTML = "<table class=diff-table><thead><tr><th>" + labelA + "</th><th>" + labelB + "</th></tr></thead><tbody>" + rows.join("") + "</tbody></table>";
     } else {
       // Not color alone: every changed line carries a +/- marker (and the
       // .diff-line class preserves line breaks via white-space: pre-wrap).
@@ -381,7 +383,7 @@ export function createEditor(deps) {
     typingTimer = setTimeout(() => document.body.classList.remove("typing"), 1500);
   }
 
-  function updateEditorWordCount(fromInput = false) {
+function updateEditorWordCount(fromInput = false) {
     const content = getEditorContent();
     const trimmed = content.trim();
     const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
@@ -401,9 +403,20 @@ export function createEditor(deps) {
         // whose locale lacks the key must not render an empty counter.
         parts.push(charText && charText !== "app.editorCharCount" ? charText : chars + " characters · editor buffer");
       }
-      el.textContent = parts.join(" · ") || (words + " words · editor buffer");
+      const rawLabel = parts.join(" · ") || (words + " words · editor buffer");
+      const nodes = rawLabel.split(/(\b\d+\b)/g).filter(Boolean).map(chunk => {
+        if (/^\d+$/.test(chunk)) {
+          const span = document.createElement("span");
+          span.className = "wc-num";
+          span.textContent = chunk;
+          return span;
+        }
+        return document.createTextNode(chunk);
+      });
+      el.replaceChildren(...nodes);
     }
     state.editorDirty = content !== state.editorOriginalContent;
+    el?.classList.toggle("bad", state.editorDirty);
     syncCandidateActions(); // Save gates on non-empty text; keep it live while typing
     if (fromInput) markTypingActivity();
     // Optional target from writing_object_state metadata (no schema migration).

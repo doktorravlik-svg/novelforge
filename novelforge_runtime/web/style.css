@@ -1,66 +1,784 @@
+/* NovelForge · Authoring Desk stylesheet
+   Consolidated & deduplicated from style_2.css while preserving themes,
+   layout proportions, container queries, AutumnNote integration, and
+   visual states. */
 
-:root{color-scheme:dark;--bg:#111318;--panel:#1b1e26;--panel2:#222631;--line:#343a49;--text:#edf0f6;--muted:#a5adbd;--accent:#9bb8ff;--accent-fg:#101827;--danger:#ff9c9c;--good:#9cddb4;--item-active-bg:#293247;--pre-bg:#141720;--btn-bg:#2b354a;--btn-border:#435578;--btn-fg:#ffffff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,"Segoe UI",sans-serif}header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 12px}main{max-width:1440px;margin:auto;padding:20px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.stack{display:grid;gap:12px}.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.grow{flex:1}label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}input,select,textarea,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}textarea{resize:vertical;min-height:120px}button{cursor:pointer;width:auto;background:var(--btn-bg);border-color:var(--btn-border)}button.secondary{background:var(--panel2)}button.danger{color:var(--danger)}button:disabled{opacity:.62;cursor:not-allowed}.muted{color:var(--muted);font-size:12px}.status{font-size:12px;color:var(--muted)}.status.good{color:var(--good)}.status.bad{color:var(--danger)}.item{padding:11px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin-bottom:8px}.item.active{border-color:var(--accent);background:var(--item-active-bg)}.item p{margin:4px 0 0}.draft{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.draft.selected{border-color:var(--accent)}.draft pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:var(--pre-bg);padding:10px;border-radius:7px;font:13px/1.5 ui-monospace,monospace}.pill{font-size:11px;padding:2px 7px;border:1px solid var(--line);border-radius:20px;color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;gap:7px}.toolbar button{font-size:13px}.hidden{display:none}#editor{min-height:260px}#prompt{min-height:100px}.section{margin-bottom:16px}.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}.topline{display:flex;align-items:center;justify-content:space-between;gap:8px}.empty{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:8px}@media(max-width:850px){main{grid-template-columns:1fr;padding:12px}header{padding:14px}.split{grid-template-columns:1fr}}
+/* ---------- 1. Theme Tokens & Variables ---------- */
+:root{
+  color-scheme:dark;
+  --bg:#111318;
+  --panel:#1b1e26;
+  --panel2:#222631;
+  --line:#343a49;
+  --field-line:#556b8f;
+  --text:#edf0f6;
+  --muted:#a5adbd;
+  --accent:#9bb8ff;
+  --accent-fg:#101827;
+  --accent-2:#8fd6c0;
+  --info:#7fa8ff;
+  --warn:#d6a34a;
+  --danger:#ff9c9c;
+  --good:#9cddb4;
+  --item-active-bg:#293247;
+  --pre-bg:#141720;
+  --btn-bg:#2b354a;
+  --btn-border:#435578;
+  --btn-fg:#ffffff;
+  --shadow-2:0 12px 40px rgb(0 0 0 / .45);
+  --font-display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,ui-serif,serif;
+  --font-mono:ui-monospace,Consolas,monospace;
+  --scroll-track:#141720;
+  --scroll-thumb:#3d4a63;
+  --mention-underline:var(--accent);
+  --inspector-head-h:51px;
+  --ed-font:ui-serif,Georgia,serif;
+  --ed-size:16px;
+  --ed-line:1.75;
+  --ed-max-w:100%;
+  --ed-bg:var(--panel);
+  --ed-fg:var(--text);
+  --ed-bar:var(--panel2);
+}
 
-:root[data-theme="paper"]{color-scheme:light;--bg:#f3f5f8;--panel:#fdfcf9;--panel2:#f0f2f6;--line:#d9dee8;--text:#202634;--muted:#55637a;--accent:#355fa8;--accent-fg:#fff;--danger:#b43b45;--good:#26734c;--item-active-bg:#e4ecfa;--pre-bg:#f6f8fb;--btn-bg:#355fa8;--btn-border:#2c5191;--btn-fg:#ffffff}
-:root[data-theme="sepia"]{color-scheme:light;--bg:#eee5d5;--panel:#f8f1e5;--panel2:#eee4d4;--line:#d7c8b2;--text:#352c22;--muted:#625444;--accent:#8b5b31;--accent-fg:#fff;--danger:#a53e36;--good:#456b45;--item-active-bg:#e3d3bc;--pre-bg:#efe5d4;--btn-bg:#7a4e28;--btn-border:#633e1f;--btn-fg:#ffffff}
-main.workspace-grid{max-width:none;width:100%;height:calc(100vh - 126px);height:calc(100dvh - 126px);min-height:540px;margin:0;padding:12px;display:grid;grid-template-columns:var(--nav-width,260px) 6px minmax(420px,1fr) 6px var(--inspector-width,340px);gap:8px;align-items:stretch}
-.pane{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}.nav-pane,.inspector-pane{padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.writing-pane{padding:2px 0 12px;overflow:auto;align-content:start}
-.writing-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:2px 4px}.writing-toolbar h2{margin:0;font-size:18px}.eyebrow{font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:700}
-.workspace-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.workspace-controls button,.workspace-controls select{font-size:12px;padding:7px 9px;width:auto}
-.inspector-pane{display:flex;flex-direction:column;gap:10px}.inspector-heading{display:flex;justify-content:space-between;align-items:center}.inspector-heading h2{margin:0}
-.inspector-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}.inspector-tabs button{width:100%;padding:7px 3px;font-size:11px;background:var(--panel2);border:1px solid transparent}
-.inspector-tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);font-weight:700}.inspector-panel{display:none;min-height:0;overflow:auto}.inspector-panel.active{display:grid;gap:12px;align-content:start}.inspector-panel[hidden]{display:none}
-.workspace-status{min-height:30px;padding:4px 16px;display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
-#editor{min-height:48vh;font:16px/1.75 ui-serif,Georgia,serif;padding:16px}#prompt{min-height:86px}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:root[data-theme="paper"]{
+  color-scheme:light;
+  --bg:#f3f5f8;
+  --panel:#fdfcf9;
+  --panel2:#f0f2f6;
+  --line:#d9dee8;
+  --field-line:#9fb0c9;
+  --text:#202634;
+  --muted:#4c5a73;
+  --accent:#355fa8;
+  --accent-fg:#fff;
+  --accent-2:#2f7d63;
+  --info:#355fa8;
+  --warn:#8f6414;
+  --danger:#b43b45;
+  --good:#26734c;
+  --item-active-bg:#e4ecfa;
+  --pre-bg:#f6f8fb;
+  --btn-bg:#355fa8;
+  --btn-border:#2c5191;
+  --btn-fg:#ffffff;
+  --shadow-2:0 14px 44px rgb(31 41 60 / .18);
+  --scroll-track:#e6e9f0;
+  --scroll-thumb:#9fb0c9;
+}
 
-@media(max-width:760px){main.workspace-grid.nav-collapsed,main.workspace-grid.inspector-collapsed,main.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important}main.workspace-grid{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}.nav-pane,.writing-pane,.inspector-pane{grid-column:1;max-height:none}.nav-pane{max-height:42vh}.inspector-pane{max-height:55vh}.workspace-status{flex-wrap:wrap}.inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}#editor{min-height:40vh}}
+:root[data-theme="sepia"]{
+  color-scheme:light;
+  --bg:#eee5d5;
+  --panel:#f8f1e5;
+  --panel2:#eee4d4;
+  --line:#d7c8b2;
+  --field-line:#9a7f5c;
+  --text:#352c22;
+  --muted:#57492f;
+  --accent:#8b5b31;
+  --accent-fg:#fff;
+  --accent-2:#4e6e58;
+  --info:#4a6b8a;
+  --warn:#8a6a1c;
+  --danger:#a53e36;
+  --good:#456b45;
+  --item-active-bg:#e3d3bc;
+  --pre-bg:#efe5d4;
+  --btn-bg:#7a4e28;
+  --btn-border:#633e1f;
+  --btn-fg:#ffffff;
+  --shadow-2:0 14px 44px rgb(70 50 25 / .20);
+  --scroll-track:#e3d8c2;
+  --scroll-thumb:#9a7f5c;
+}
 
+/* ---------- 2. Base Reset & Typography ---------- */
+*,*::before,*::after{box-sizing:border-box}
+*{scrollbar-color:var(--line) transparent}
+[hidden]{display:none!important}
+
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font:15px/1.5 system-ui,"Segoe UI",sans-serif;
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+  height:100dvh;
+  overflow:hidden;
+}
+
+body>header{flex:none}
+body>main.workspace-grid{flex:1 1 auto;min-height:0;height:auto}
+body>.workspace-status{flex:none}
+
+header{
+  padding:1.125rem 1.5rem;
+  border-bottom:1px solid var(--line);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+
+header.header-compact{
+  padding:10px 20px;
+  gap:16px;
+  min-height:52px;
+}
+
+h1{font-size:1.25rem;margin:0}
+h2{font-size:1rem;margin:0 0 12px}
+
+label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:4px}
+
+input,select,textarea,button{
+  font:inherit;
+  color:var(--text);
+  background:var(--panel2);
+  border:1px solid var(--field-line);
+  border-radius:8px;
+  padding:.5625rem .625rem;
+  width:100%;
+}
+
+textarea{resize:vertical;min-height:120px}
+
+button{
+  cursor:pointer;
+  width:auto;
+  min-height:28px;
+  background:var(--btn-bg);
+  border-color:var(--btn-border);
+  transition:background-color .15s ease,border-color .15s ease;
+}
+
+button:not(.secondary):not(.danger):not([role="tab"]):not([class*="an-"]){color:var(--btn-fg)}
+button.primary{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg);font-weight:600}
+button.primary:hover:not(:disabled){border-color:var(--accent)}
+button.secondary{background:var(--panel2)}
+button.danger{color:var(--danger)}
+
+button:disabled{opacity:.62;cursor:not-allowed}
+button.danger:disabled{
+  color:var(--muted);
+  border-color:var(--line);
+  background:var(--panel2);
+  opacity:.72;
+}
+
+button:focus-visible,input:focus-visible,select:focus-visible,
+textarea:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+.sr-only{
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  white-space:nowrap;
+  border:0;
+}
+
+.hidden{display:none}
+.muted,.status{color:var(--muted);font-size:.75rem}
+.status.good{color:var(--good)}
+.status.bad{color:var(--danger)}
+.eyebrow{font-size:.625rem;letter-spacing:.14em;color:var(--muted);font-weight:700}
+.pill{font-size:11px;padding:2px 7px;border:1px solid var(--line);border-radius:20px;color:var(--muted)}
+.empty{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:8px}
+
+/* ---------- 3. Layout Primitives & Workspace Grid ---------- */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--field-line);
+  border-radius:.75rem;
+  padding:1rem;
+  min-width:0;
+}
+
+.stack{display:grid;gap:.75rem}
+.row{display:flex;gap:.5rem;align-items:center}
+.row>*{min-width:0}
+.grow{flex:1}
+.section{margin-bottom:16px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.toolbar{display:flex;flex-wrap:wrap;gap:7px}
+.toolbar button{font-size:13px}
+
+main.workspace-grid{
+  max-width:none;
+  width:100%;
+  height:calc(100vh - 126px);
+  height:calc(100dvh - 126px);
+  min-height:540px;
+  margin:0;
+  padding:.75rem;
+  display:grid;
+  grid-template-columns:var(--nav-width,260px) 6px minmax(420px,1fr) 6px var(--inspector-width,340px);
+  gap:8px;
+  align-items:stretch;
+}
+
+@media(min-width:1181px){
+  main.workspace-grid{
+    grid-template-columns:var(--nav-width,clamp(250px,19vw,340px)) 6px minmax(420px,1fr) 6px var(--inspector-width,clamp(310px,24vw,440px));
+  }
+  main.workspace-grid.nav-collapsed{
+    grid-template-columns:0 0 minmax(0,1fr) 6px var(--inspector-width,clamp(310px,24vw,440px))!important;
+  }
+  main.workspace-grid.inspector-collapsed{
+    grid-template-columns:var(--nav-width,clamp(250px,19vw,340px)) 6px minmax(0,1fr) 0 0!important;
+  }
+}
+
+.pane{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
+.nav-pane,.inspector-pane{padding:.75rem;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.nav-pane .panel,.inspector-pane .panel{padding:0.625rem 0.75rem}
+
+.writing-pane{
+  position:relative;
+  padding:2px 0 12px;
+  overflow:auto;
+  overflow-x:clip;
+  align-content:start;
+  align-items:stretch;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+}
+
+.inspector-pane{display:flex;flex-direction:column;gap:.625rem;overflow-x:clip}
+.inspector-pane>.inspector-panel,.inspector-pane>.inspector-panel .panel{min-width:0}
+
+/* Resize handles */
 .resize-handle{width:6px;min-width:6px;cursor:col-resize;touch-action:none;position:relative;border-radius:6px;outline:none}
-.resize-handle:after{content:"";position:absolute;top:8px;bottom:8px;left:2px;width:2px;background:var(--line);border-radius:2px}
-.resize-handle:hover:after,.resize-handle:focus-visible:after{background:var(--accent)}
+.resize-handle::after{content:"";position:absolute;top:8px;bottom:8px;left:2px;width:2px;background:var(--line);border-radius:2px}
+.resize-handle:hover::after,.resize-handle:focus-visible::after{background:var(--accent)}
+
+/* Pane collapse states */
 .nav-collapsed{grid-template-columns:0 0 minmax(0,1fr) 6px var(--inspector-width,340px)!important}
 .nav-collapsed #navigatorPane,.nav-collapsed #navResize{display:none}
-.nav-collapsed #writingPane{grid-column:3}.nav-collapsed #inspectorResize{grid-column:4}.nav-collapsed #inspectorPane{grid-column:5}
+.nav-collapsed #writingPane{grid-column:3}
+.nav-collapsed #inspectorResize{grid-column:4}
+.nav-collapsed #inspectorPane{grid-column:5}
+
 .inspector-collapsed{grid-template-columns:var(--nav-width,260px) 6px minmax(0,1fr) 0 0!important}
 .inspector-collapsed #inspectorPane,.inspector-collapsed #inspectorResize{display:none}
 .inspector-collapsed #writingPane{grid-column:3}
-.nav-collapsed.inspector-collapsed{grid-template-columns:minmax(0,1fr)!important}
-.nav-collapsed.inspector-collapsed #writingPane{grid-column:1}
-.zen-mode{grid-template-columns:minmax(0,1fr)!important}
+
+main.workspace-grid.nav-collapsed.inspector-collapsed,
+main.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important;width:100%}
+main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane,
+main.workspace-grid.zen-mode #writingPane{grid-column:1/-1!important;width:100%;max-width:none;min-width:0}
 .zen-mode #navigatorPane,.zen-mode #inspectorPane,.zen-mode #navResize,.zen-mode #inspectorResize{display:none}
-.zen-mode #writingPane{grid-column:1}
-@media(max-width:1180px){main.workspace-grid{grid-template-columns:220px minmax(0,1fr);height:auto;min-height:calc(100dvh - 126px)}.resize-handle{display:none!important}#navigatorPane{grid-column:1}#writingPane{grid-column:2}#inspectorPane{grid-column:1/-1;max-height:48vh}.inspector-panel{max-height:38vh}main.workspace-grid.nav-collapsed{grid-template-columns:minmax(0,1fr)!important}main.workspace-grid.nav-collapsed #writingPane{grid-column:1/-1}main.workspace-grid.inspector-collapsed{grid-template-columns:220px minmax(0,1fr)!important}main.workspace-grid.inspector-collapsed #writingPane{grid-column:2}main.workspace-grid.nav-collapsed.inspector-collapsed,main.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important}main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane,main.workspace-grid.zen-mode #writingPane{grid-column:1/-1}}
-@media(max-width:760px){main.workspace-grid.nav-collapsed,main.workspace-grid.inspector-collapsed,main.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important}.nav-collapsed #writingPane,.inspector-collapsed #writingPane,.zen-mode #writingPane{grid-column:1!important}}
+.zen-mode #zenToggle{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.zen-mode .pane-restore{display:none!important}
+.zen-mode .writing-toolbar{margin-left:0;margin-right:0}
 
+
+/* Collapse / restore / icon buttons */
+.icon-btn{
+  width:32px;min-width:32px;height:32px;min-height:32px;padding:0;
+  display:inline-grid;place-items:center;flex:0 0 auto;
+  font-size:15px;line-height:1;border-radius:8px;
+}
+.icon-btn.quiet{opacity:.65}
+.icon-btn.quiet:hover{opacity:1}
+
+#toggleNavigator,#toggleInspector{
+  width:2rem;min-width:2rem;height:2rem;min-height:2rem;
+  display:inline-grid;place-items:center;padding:0;
+  font-size:15px;font-weight:700;line-height:1;border-radius:8px;
+}
+.inspector-heading #toggleInspector{order:-1;margin-left:0;margin-right:4px}
+
+/* Collapse / restore / icon buttons */
+.pane-restore{
+  position:static;flex:none;align-self:flex-start;
+  width:24px;min-width:24px;height:26px;min-height:26px;
+  display:inline-grid;place-items:center;padding:0;
+  font-size:13px;font-weight:700;line-height:1;border-radius:6px;
+  z-index:6;
+}
+.pane-restore-left{margin-right:auto}
+.pane-restore-right{margin-left:auto}
+
+main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left,
+main.workspace-grid.inspector-collapsed #writingPane>.pane-restore-right{
+  position:absolute;
+  top:6px;
+  z-index:6;
+  width:28px;min-width:28px;height:28px;min-height:28px;
+  font-size:13px;
+  border:1px solid var(--accent);
+  background:var(--panel);
+  background:color-mix(in srgb,var(--accent) 16%,var(--panel));
+  color:var(--accent);
+  border-radius:8px;
+}
+main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left:hover,
+main.workspace-grid.inspector-collapsed #writingPane>.pane-restore-right:hover{
+  background:var(--panel);
+  background:color-mix(in srgb,var(--accent) 28%,var(--panel));
+}
+main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left{left:4px}
+main.workspace-grid.inspector-collapsed #writingPane>.pane-restore-right{right:4px}
+
+main.workspace-grid.nav-collapsed .writing-toolbar{margin-left:36px}
+main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:36px}
+
+/* ---------- 4. Header, Diagnostics & Footer ---------- */
+.header-controls{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;min-width:0}
+.header-controls button{font-size:12px;padding:7px 10px;width:auto;white-space:nowrap}
+.header-controls select{font-size:12px;padding:7px 9px;width:auto}
+.header-controls #providerTestStatus{
+  min-width:0;flex:0 1 auto;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;max-width:min(38ch,40vw);
+}
+header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}
+header #testProvider:hover{border-color:var(--accent)}
+
+header.header-compact #nfShortcutsBtn{
+  width:32px;min-width:32px;height:32px;min-height:32px;padding:0;
+  display:inline-grid;place-items:center;
+  background:var(--panel2);border:1px solid var(--field-line,var(--line));
+  border-radius:8px;color:var(--text);font-size:14px;line-height:1;
+}
+header.header-compact #nfShortcutsBtn:hover{border-color:var(--accent);color:var(--accent)}
+
+.provider-badge{
+  display:inline-flex;align-items:center;gap:7px;font-size:12px;
+  padding:6px 10px;min-height:30px;white-space:nowrap;
+  background:var(--panel2);border:1px solid var(--field-line,var(--line));
+  border-radius:20px;color:var(--muted);cursor:pointer;
+}
+.provider-badge .provider-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none;box-shadow:0 0 6px currentColor}
+.provider-badge.provider-online{color:var(--good);border-color:var(--good)}
+.provider-badge.provider-online .provider-dot{background:var(--good)}
+.provider-badge.provider-offline{color:var(--danger);border-color:var(--danger)}
+.provider-badge.provider-offline .provider-dot{background:var(--danger)}
+.provider-badge.provider-unchecked .provider-dot{background:var(--muted);opacity:.6}
+
+.header-diagnostics{position:relative;border:1px solid var(--field-line,var(--line));border-radius:8px;background:var(--panel2);padding:0 10px}
+.header-diagnostics>summary{cursor:pointer;padding:7px 2px;font-size:12px;font-weight:600;color:var(--muted);list-style:none}
+.header-diagnostics>summary::-webkit-details-marker{display:none}
+.header-diagnostics[open]{padding-bottom:10px}
+.header-diagnostics[open]>summary{border-bottom:0;margin-bottom:0}
+.header-diagnostics[open]>pre{
+  position:absolute;top:calc(100% + 8px);right:0;z-index:120;
+  width:min(520px,calc(100vw - 32px));max-height:46vh;overflow:auto;
+  margin:0;padding:10px 12px;border:1px solid var(--field-line,var(--line));
+  border-radius:8px;background:var(--panel2);color:var(--text);
+  box-shadow:0 12px 32px rgb(0 0 0 / .35);font-size:11px;
+  white-space:pre-wrap;overflow-wrap:anywhere;
+}
 .diagnostics-output{max-width:520px;max-height:220px;overflow:auto;white-space:pre-wrap}
+
+.workspace-status{
+  min-height:30px;padding:4px 16px;display:flex;align-items:center;
+  justify-content:space-between;gap:12px;border-top:1px solid var(--line);
+  color:var(--muted);font-size:.6875rem;
+}
+.status-divider{flex:0 0 1px;align-self:stretch;min-width:1px;background:var(--line);opacity:.45;transition:opacity 160ms ease}
+.workspace-status:hover .status-divider,.workspace-status:focus-within .status-divider{opacity:1}
+body.typing .workspace-status .status-divider{opacity:.15}
+body.typing .workspace-status:hover .status-divider,body.typing .workspace-status:focus-within .status-divider{opacity:.7}
+
+.workspace-status #editorWordCount{
+  display:inline-flex;align-items:center;gap:4px;min-width:0;
+  font-size:.6875rem;font-weight:500;font-variant-numeric:tabular-nums;
+  color:var(--muted);
+}
+.workspace-status #editorWordCount .wc-num{
+  display:inline-block;padding:0 6px;border-radius:999px;
+  font-weight:700;font-variant-numeric:tabular-nums;
+  color:var(--accent-fg);background:var(--accent);
+}
+.workspace-status #editorWordCount.bad{color:var(--warn)}
+.workspace-status #editorWordCount.bad .wc-num{color:var(--accent-fg);background:var(--warn)}
+
+
+/* ---------- 5. Navigator Pane ---------- */
+.nav-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  position:sticky;top:-12px;z-index:15;background:var(--panel);
+  padding:8px 0;border-bottom:1px solid var(--line);
+}
+.nav-heading h2{margin:0;font-size:.875rem}
+
+#navigatorPane .panel{
+  background:transparent;border:0;border-top:1px solid var(--line);
+  border-radius:0;padding:12px 2px;
+}
+#navigatorPane .panel:first-of-type{border-top:0;padding-top:6px}
+.nav-pane .panel>h2,.nav-pane .topline h2{font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.nav-pane .topline{min-width:0}
+
 .create-branch-fields{margin-top:10px}
+.hierarchy-node{cursor:pointer}
+.hierarchy-node:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.node-title{padding:2px 4px;background:transparent;border-color:transparent;font-weight:700;text-align:left;width:auto}
+.node-title:hover{border-color:var(--accent)}
 
-.diff-output{max-height:560px;overflow:auto;white-space:normal;padding:10px}.diff-line{display:flex;gap:9px;padding:2px 6px;font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.diff-marker{width:14px;flex:0 0 14px;color:var(--muted);user-select:none}.diff-insert{background:color-mix(in srgb,var(--good) 18%,transparent)}.diff-delete{background:color-mix(in srgb,var(--danger) 18%,transparent)}
-.diff-table-wrap{overflow:auto}.diff-table{width:100%;border-collapse:collapse;table-layout:fixed}.diff-table th,.diff-table td{width:50%;vertical-align:top;border:1px solid var(--line);padding:5px 8px;text-align:left;font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-.finding-card{border-left:4px solid var(--line)}.finding-badge{font-size:11px;font-weight:700;border-radius:20px;padding:3px 8px;background:var(--panel2)}.finding-critical{border-left-color:var(--danger)}.finding-critical .finding-badge{color:var(--danger)}.finding-warning{border-left-color:#d6a34a}.finding-warning .finding-badge{color:#d6a34a}.finding-good{border-left:4px solid var(--good)}.finding-good .finding-badge{color:var(--good)}
-.canon-fields{display:grid;gap:7px;margin:10px 0}.canon-fields div{display:grid;grid-template-columns:minmax(100px,30%) 1fr;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--line)}.canon-fields dt{color:var(--muted);font-size:12px}.canon-fields dd{margin:0;overflow-wrap:anywhere}
-.timeline{position:relative;margin:8px 0 8px 10px;padding-left:22px;border-left:2px solid var(--line);display:grid;gap:10px}.timeline-item{position:relative;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}.timeline-dot{position:absolute;left:-29px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}.timeline-item p{margin:5px 0 0}
+.doc-card{min-width:0}
+#documents{min-width:0}
+.doc-card .topline{min-width:0}
+.doc-card .topline b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.doc-card .doc-status{margin:2px 0 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-card .doc-copy{margin-top:6px;font-size:11px;padding:4px 8px;width:auto}
 
-.mention-menu{position:fixed;z-index:1000;left:50%;bottom:16px;transform:translateX(-50%);width:min(360px,calc(100vw - 16px));max-height:220px;overflow:auto;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 28px #0005}
-.mention-menu[hidden]{display:none}.mention-menu button{display:flex;align-items:center;gap:7px;width:100%;padding:7px 8px;text-align:left;background:transparent;border-color:transparent;font-size:12px}
-.mention-menu button[aria-selected="true"],.mention-menu button:hover{background:var(--panel2);border-color:var(--accent)}
+.pill.unsaved{
+  font-size:10px;padding:1px 5px;background:var(--danger);
+  border-color:var(--danger);color:var(--accent-fg);
+  animation:pulse-unsaved 1.5s ease-in-out infinite;
+}
+:root[data-theme="paper"] .pill.unsaved,:root[data-theme="sepia"] .pill.unsaved{color:var(--btn-fg)}
+@keyframes pulse-unsaved{0%,100%{opacity:1}50%{opacity:0.6}}
 
-.pipeline-step{border-left:4px solid var(--line)}.pipeline-running{border-left-color:var(--accent)}.pipeline-done{border-left-color:var(--good)}.pipeline-failed,.pipeline-cancelled{border-left-color:var(--danger)}
+/* ---------- 6. Writing Surface, Editor & Diff/Timeline ---------- */
+.writing-toolbar{
+  display:flex;align-items:flex-start;justify-content:space-between;
+  gap:8px;flex-wrap:wrap;padding:2px 4px 6px;min-width:0;
+}
+.writing-toolbar>div:first-child{
+  display:flex;flex-wrap:wrap;align-items:center;
+  gap:6px 10px;min-width:0;flex:1 1 17rem;
+}
+.writing-toolbar>div:first-child h2{
+  margin:0;font-size:1.125rem;font-weight:700;
+  line-height:1.25;color:var(--text);flex:0 1 auto;
+}
 
-.writing-view-tabs{display:flex;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
-.writing-view-tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.writing-toolbar #editorWordCount{
+  display:inline-flex;align-items:center;gap:6px;min-width:0;
+  padding:2px 10px;border-radius:999px;font-size:.75rem;
+  font-weight:600;line-height:1.35;font-variant-numeric:tabular-nums;
+  background:var(--panel2);
+  background:color-mix(in srgb,var(--accent) 18%,var(--panel2));
+  border:1px solid var(--field-line,var(--line));
+  border-color:color-mix(in srgb,var(--accent) 45%,var(--field-line,var(--line)));
+  color:var(--accent);flex:0 1 auto;
+}
+.writing-toolbar #editorWordCount::before{
+  content:"";width:6px;height:6px;border-radius:50%;
+  background:var(--accent);flex:none;
+}
+.writing-toolbar #editorWordCount.bad{
+  background:var(--panel2);
+  background:color-mix(in srgb,var(--warn,#d6a34a) 18%,var(--panel2));
+  border-color:var(--warn,#d6a34a);color:var(--warn,#d6a34a);
+}
+.writing-toolbar #editorWordCount.bad::before{background:var(--warn,#d6a34a)}
+
+.writing-toolbar #breadcrumb{
+  flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;
+  gap:6px;margin-top:2px;padding:3px 10px;border-radius:0 6px 6px 0;
+  background:var(--panel2);border:1px solid var(--line);
+  border-left:3px solid var(--accent);font-size:.75rem;
+  font-weight:500;line-height:1.35;color:var(--text);
+}
+.writing-toolbar #breadcrumb .crumb-sep{color:var(--accent);font-weight:700;opacity:1}
+
+.workspace-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;flex:0 1 auto}
+.workspace-controls button,.workspace-controls select{font-size:.75rem;padding:7px 9px;width:auto}
+.workspace-controls select{min-width:0;max-width:9rem}
+.workspace-controls .icon-btn{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;font-size:15px}
+.workspace-controls .search-trigger{
+  display:inline-flex;align-items:center;justify-content:center;gap:0;
+  width:28px;min-width:28px;padding:0;color:var(--muted);background:var(--bg);
+}
+.workspace-controls .search-trigger:hover{border-color:var(--accent);color:var(--text)}
+.workspace-controls .search-trigger kbd{display:none}
+
+.ctrl-select{position:relative;display:inline-flex;align-items:center;min-width:0}
+.ctrl-select-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;line-height:1;pointer-events:none}
+.workspace-controls .ctrl-select select{padding-left:26px;width:7rem;max-width:7rem;min-width:5.5rem;text-overflow:ellipsis}
+
+.writing-tabs-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);flex:none}
+.writing-view-tabs{display:flex;gap:6px;padding:6px 0;border-bottom:0;flex:1 1 auto;min-width:0}
+.writing-view-tabs button{min-height:28px}
+.writing-view-tabs button[aria-selected="true"]{background:var(--item-active-bg);color:var(--accent);border-color:var(--accent)}
+.writing-view-tabs button:not([aria-selected="true"]){background:var(--panel2);color:var(--text);border-color:var(--line)}
+#btnEditorStyle{margin-left:auto;flex:none}
+
+#writingViewEditor:not([hidden]){flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#writingViewDiff:not([hidden]),
+#writingViewTimeline:not([hidden]){display:block}
+#writingViewEditor>.panel{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#writingViewEditor>.panel>.topline{flex:none}
+#writingViewEditor>.panel>.topline.editor-topline{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#writingViewEditor>.panel>.topline.editor-topline .row{margin-left:0}
+#writingViewEditor .revision-row{flex:none;margin-top:auto}
+#writingViewEditor .revision-row label[for="editReason"]{margin-top:8px}
+.revision-row{flex-wrap:wrap;align-items:center}
+.revision-row>.grow{flex:1 1 6rem;min-width:min(100%,6rem)}
+.revision-row .parent-as-helper{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.revision-row #saveRevision{flex:0 1 auto;max-width:100%;margin-left:auto;white-space:nowrap}
+
+#editor{min-height:48vh;font:16px/1.75 ui-serif,Georgia,serif;padding:16px}
+#editor.autumnnote-editor{
+  flex:1 1 auto;min-height:45vh;display:flex;flex-direction:column;
+  background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));
+}
+
+#writingViewEditor .an-container{
+  flex:1 1 auto;min-height:0;overflow:hidden;max-width:100%;
+  display:flex;flex-direction:column;
+  background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));
+  border:1px solid var(--line);border-radius:10px;
+}
+:root[data-theme="paper"] #writingViewEditor .an-container{border-color:var(--field-line);background:#ffffff}
+:root[data-theme="paper"] #editor + .an-container .an-editable{background:#ffffff}
+
+#editor + .an-container .an-editable{
+  flex:1 1 auto;min-height:45vh;overflow-y:auto;
+  background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));
+  font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important;
+  width:100%;max-width:var(--ed-max-w);margin-left:auto;margin-right:auto;
+}
+#editor + .an-container .an-editable p,
+#editor + .an-container .an-editable div,
+#editor + .an-container .an-editable li{
+  font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important;
+}
+
+#editor + .an-container .an-toolbar{background:var(--ed-bar,var(--panel2));flex:none;flex-wrap:wrap;max-height:none;overflow-x:visible;overflow-y:visible;height:auto;min-height:44px;align-content:flex-start;font-size:inherit}
+#editor + .an-container .an-toolbar .an-btn-group{flex:none;flex-wrap:nowrap;align-items:center;min-width:0;max-width:100%}
+#editor + .an-container .an-toolbar button,
+#editor + .an-container .an-toolbar .an-btn{
+  flex:0 0 auto;width:auto;height:auto;min-width:30px;min-height:30px;
+  color:var(--text);background-color:var(--panel2);border-color:var(--line);
+}
+#editor + .an-container .an-toolbar .an-select{
+  flex:none;font-size:12px;height:30px;min-height:30px;
+  padding:0 24px 0 8px;background-color:var(--panel2);white-space:nowrap;
+}
+#editor + .an-container .an-toolbar .an-select-narrow,
+#editor + .an-container .an-toolbar .an-select-style{flex:none;min-width:4em;max-width:11em}
+#editor + .an-container .an-toolbar svg{color:var(--text);width:1.125em;height:1.125em;flex:none}
+#editor + .an-container .an-toolbar button:hover,
+#editor + .an-container .an-toolbar .an-btn:hover,
+#editor + .an-container .an-toolbar button:focus-visible,
+#editor + .an-container .an-toolbar .an-btn:focus-visible{
+  color:var(--accent-fg);
+  background-color:var(--accent);
+  background-color:color-mix(in srgb,var(--accent),var(--panel));
+  border-color:var(--accent);
+}
+
+.an-container select,.an-portal select{width:auto;min-width:0;display:inline-block;padding:2px 6px}
+.an-container button,.an-portal button{background:transparent;border-color:transparent;color:inherit;padding:4px;min-width:0}
+.an-container input,.an-portal input{width:auto;padding:4px 8px}
+.an-container,.an-portal{--an-font-size:0.875rem}
+.an-container .an-toolbar svg,.an-portal svg{width:1em;height:1em}
+.autumnnote-toolbar optgroup label::before{content:none}
+
+.autumnnote-editor .an-mention,.an-editable .an-mention{
+  text-decoration:underline dotted var(--mention-underline);
+  text-underline-offset:.1875rem;text-decoration-thickness:.0625rem;
+}
+.zen-mode .an-mention{text-decoration:none}
+
+/* Target progress */
+.target-progress{display:block;width:min(220px,100%);height:4px;border-radius:2px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.target-progress-fill{display:block;height:100%;width:var(--target-progress,0%);background:var(--accent);transition:width 160ms ease}
+.target-progress[aria-valuenow="100"] .target-progress-fill{background:var(--good)}
+
+/* Diff & Chapter Board */
+#writingViewDiff .row{align-items:center}
+#diffMode{flex:0 1 auto;width:auto;max-width:240px}
+#compare{flex:0 0 auto;white-space:nowrap}
+.diff-output{max-height:560px;overflow:auto;white-space:normal;padding:10px}
+.diff-line{display:flex;gap:9px;padding:2px 6px;font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.diff-marker{width:14px;flex:0 0 14px;color:var(--muted);user-select:none}
+.diff-insert{background:transparent;background:color-mix(in srgb,var(--good) 18%,transparent)}
+.diff-delete{background:transparent;background:color-mix(in srgb,var(--danger) 18%,transparent)}
+.diff-table-wrap{overflow:auto}
+.diff-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.diff-table th,.diff-table td{width:50%;vertical-align:top;border:1px solid var(--line);padding:5px 8px;text-align:left;font:13px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+
 .scene-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
-.scene-card{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);display:flex;flex-direction:column;gap:6px}
-.scene-card p{margin:0;font-size:13px}.check-status{font-size:12px;font-weight:700}.check-good{color:var(--good)}.check-warning{color:#d6a34a}.check-neutral{color:var(--muted)}
+.scene-card{padding:12px;border:1px solid var(--field-line);border-radius:10px;background:var(--panel);display:flex;flex-direction:column;gap:6px}
+.scene-card p{margin:0;font-size:13px}
 
-.command-palette{position:fixed;inset:0;z-index:2000;background:#0009;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
-.command-palette[hidden]{display:none}.command-palette-inner{width:min(620px,100%);max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 18px 60px #0008}
-.command-palette-inner input{width:100%;margin-bottom:8px}.command-palette-inner [role=listbox]{display:grid;gap:4px}
-.command-palette-inner [role=option]{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:9px;background:transparent;border-color:transparent}
-.command-palette-inner [role=option][aria-selected=true],.command-palette-inner [role=option]:hover{background:var(--panel2);border-color:var(--accent)}
-.command-palette-inner p{margin:8px 2px 0;font-size:11px}
+/* Highlighting numerical values in #editorWordCount (live DOM spans from editor.js) */
+.writing-toolbar #editorWordCount .wc-num {
+  display: inline-block;
+  padding: 0 6px;
+  margin: 0 2px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-fg);
+  background: var(--accent);
+}
+
+.writing-toolbar #editorWordCount.bad .wc-num {
+  color: var(--accent-fg);
+  background: var(--warn, #d6a34a);
+}
+
+/* ---------- 7. Inspector Pane & Tabs ---------- */
+#inspectorPane{container-type:inline-size}
+.inspector-heading{
+  display:flex;justify-content:flex-start;align-items:center;gap:8px;flex-wrap:wrap;
+  position:sticky;top:-12px;z-index:11;background:var(--panel);
+  padding-top:12px;padding-bottom:6px;border-bottom:1px solid var(--line);
+}
+.inspector-heading .inspector-title{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1 1 auto}
+.inspector-heading .inspector-title h2{margin:0}
+.inspector-heading .inspector-title .muted{min-width:0;overflow-wrap:anywhere}
+.inspector-heading>span{min-width:0;overflow-wrap:anywhere}
+
+.inspector-tabs{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;
+  border-bottom:1px solid var(--line);padding-bottom:4px;
+  position:sticky;top:calc(var(--inspector-head-h) - 6px);z-index:11;background:var(--panel);
+}
+.inspector-tabs button{
+  width:100%;min-width:0;min-height:28px;padding:.5rem .375rem;
+  font-size:.6875rem;line-height:1.25;background:var(--panel2);
+  border:1px solid var(--line);white-space:normal;overflow:visible;
+  text-overflow:clip;overflow-wrap:break-word;hyphens:auto;word-break:normal;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+}
+.inspector-tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);font-weight:700}
+
+.inspector-panel{display:none;min-height:0;overflow:visible}
+.inspector-panel.active{display:grid;gap:12px;align-content:start;padding-bottom:16px}
+.inspector-panel .split{grid-template-columns:minmax(0,1fr)}
+
+#panelScene input,#panelScene select,#panelScene textarea,
+#panelAgents input,#panelAgents select,#panelAgents textarea,
+#panelChecks input,#panelChecks select,#panelChecks textarea,
+#panelGenerate input,#panelGenerate select,#panelGenerate textarea{
+  background:var(--panel2);border:1px solid var(--field-line,var(--line));color:var(--text);
+}
+
+#sceneDetailsFieldset{border:0;margin:0;padding:0;display:grid;gap:var(--stack-gap,12px);min-width:0}
+#sceneDetailsFieldset:disabled{opacity:.62}
+
+.scene-save-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
+.scene-save-row .field-grow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.scene-save-row .field-grow button{flex:0 1 auto;max-width:100%}
+.scene-save-row #detailsStatus,.scene-save-row .status{min-width:0;max-width:100%;width:100%;white-space:normal;overflow-wrap:anywhere}
+.scene-save-row button{width:auto}
+#extractCanon{flex:0 0 auto;width:auto;max-width:100%;white-space:nowrap}
+
+.uid-hint,.uid-faint{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.uid-hint{margin-top:2px}
+
+/* Continuity & Checks accordions */
+#continuityEditor details,#panelChecks details{
+  margin:8px 0;border:1px solid var(--line);border-radius:8px;
+  background:var(--panel2);overflow:hidden;
+}
+#continuityEditor details>summary,#panelChecks details>summary{
+  cursor:pointer;padding:10px 12px;font-size:13px;font-weight:600;
+  display:flex;align-items:center;gap:8px;user-select:none;
+}
+#continuityEditor details>summary .pill,#panelChecks details>summary .pill{
+  font-size:11px;padding:2px 6px;background:var(--bg);border-color:var(--line);
+}
+#continuityEditor details[open]>summary,#panelChecks details[open]>summary{border-bottom:1px solid var(--line)}
+#continuityEditor details>summary::-webkit-details-marker,#panelChecks details>summary::-webkit-details-marker{display:none}
+#continuityEditor details>summary::before,#panelChecks details>summary::before{
+  content:"▶";font-size:10px;color:var(--muted);transition:transform 120ms ease-out;
+}
+#continuityEditor details[open]>summary::before,#panelChecks details[open]>summary::before{transform:rotate(90deg)}
+#continuityEditor details>div,#panelChecks details>div{padding:10px 12px;display:grid;gap:8px}
+#panelChecks details>p{margin:10px 12px 0}
+#panelChecks details>.toolbar{display:flex;flex-wrap:wrap;padding:10px 12px 0}
+
+/* Cards, Findings, Timeline, Canon, Candidates & Reports */
+.item{padding:.6875rem;border:1px solid var(--field-line);border-radius:8px;cursor:pointer;margin-bottom:8px}
+.item.active{border-color:var(--accent);background:var(--item-active-bg);box-shadow:inset 3px 0 0 var(--accent)}
+.item p{margin:4px 0 0}
+.item p,.item b{overflow-wrap:anywhere}
+
+.draft{border:1px solid var(--field-line);border-radius:.625rem;padding:.75rem;margin:10px 0}
+.draft.selected{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.draft .topline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.draft .topline b{margin-right:auto}
+.draft .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.draft .actions .primary{flex:0 0 auto}
+.draft .actions .secondary{flex:1 1 auto}
+.draft pre{
+  white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;
+  background:var(--pre-bg);padding:.625rem;border-radius:7px;
+  font:13px/1.5 ui-monospace,monospace;
+}
+.draft pre.preview-clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+
+#panelCandidates>.panel{background:transparent;border:0;padding:0}
+.inspector-panel .draft{padding:8px 10px}
+.inspector-panel .draft pre{
+  font:14px/1.6 var(--ed-font,ui-serif,Georgia,serif);
+  background:transparent;padding:2px 0;margin:8px 0 0;max-height:min(420px,55vh);
+}
+.inspector-panel .draft pre.preview-clamped{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;
+  overflow:hidden;max-height:min(420px,55vh);
+}
+.candidate-result-preview{max-height:7.5em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.pill.provenance{font-size:10px;padding:1px 6px;background:var(--panel);border-color:var(--accent);color:var(--accent)}
+.pill.provenance.prov-ai{border-style:solid;border-width:2px}
+.pill.provenance.prov-human{border-style:solid}
+.pill.provenance.prov-mixed{border-style:double;border-width:3px;padding:0 5px}
+.pill.provenance.prov-import{border-style:dashed}
+.pill.provenance.prov-unknown{border-style:dotted;color:var(--muted);border-color:var(--muted)}
+
+.finding-card{border-left:4px solid var(--line)}
+.finding-badge{font-size:.6875rem;font-weight:700;border-radius:20px;padding:3px 8px;background:var(--panel2)}
+.finding-critical{border-left-color:var(--danger);background:var(--panel);background:color-mix(in srgb,var(--danger) 12%,var(--panel))}
+.finding-critical .finding-badge{color:var(--danger)}
+.finding-warning{
+  border-left-color:var(--warn);
+  background:var(--panel);
+  background:color-mix(in srgb,var(--warn) 14%,var(--panel));
+}
+.finding-warning .finding-badge{
+  color:var(--warn);
+}
+.finding-good{border-left:4px solid var(--good);background:var(--panel);background:color-mix(in srgb,var(--good) 12%,var(--panel))}
+.finding-good .finding-badge{color:var(--good)}
+
+.check-status{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px;border:1px solid var(--field-line,var(--line));color:var(--muted);letter-spacing:.02em;white-space:nowrap}
+.check-status.check-good{color:var(--good);border-color:var(--good)}
+.check-status.check-bad{color:var(--danger);border-color:var(--danger)}
+.check-status.check-warn{color:var(--accent);border-color:var(--accent)}
+.check-status.check-neutral{color:var(--muted);border-color:var(--field-line,var(--line))}
+
+.canon-fields{display:grid;gap:.4375rem;margin:10px 0}
+.canon-fields div{display:grid;grid-template-columns:minmax(100px,30%) 1fr;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.canon-fields dt{color:var(--muted);font-size:12px}
+.canon-fields dd{margin:0;overflow-wrap:anywhere}
+
+.timeline{position:relative;margin:8px 0 8px 10px;padding-left:22px;border-left:2px solid var(--line);display:grid;gap:10px}
+.timeline-item{position:relative;padding:.625rem;border:1px solid var(--field-line);border-radius:8px;background:var(--panel)}
+.timeline-dot{position:absolute;left:-29px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+.timeline-item p{margin:5px 0 0}
+
+.pipeline-step{border-left:4px solid var(--line)}
+.pipeline-running{border-left-color:var(--accent)}
+.pipeline-done{border-left-color:var(--good)}
+.pipeline-failed,.pipeline-cancelled{border-left-color:var(--danger)}
+
+.agent-action-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.agent-meta-line{font-size:.6875rem;color:var(--muted);overflow-wrap:anywhere}
+.agent-role-output,.agent-role-output .item{min-width:0;overflow-wrap:anywhere}
+.agent-role-progress,.agent-role-progress *{min-width:0;overflow-wrap:anywhere}
+#agentRoleStatus,#agentRoleOutput{min-width:0;overflow-wrap:anywhere}
 
 .agent-report-preview{display:grid;gap:7px;margin:8px 0}
 .agent-report-body{min-width:0;overflow-wrap:anywhere}
@@ -78,408 +796,131 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .agent-report-markdown th,.agent-report-markdown td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
 .agent-report-markdown a{color:var(--accent);text-decoration:underline}
 
-/* UI 2.0 visual regression fixes: hidden views, theme contrast and narrow panes. */
-[hidden]{display:none!important}
-button:not(.secondary):not(.danger):not([role="tab"]):not([class*="an-"]){color:var(--btn-fg)}
-.inspector-tabs button[aria-selected="true"],
-.writing-view-tabs button[aria-selected="true"]{color:var(--accent-fg)}
-.inspector-tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;padding:7px 2px}
-.inspector-panel .split{grid-template-columns:minmax(0,1fr)}
-.agent-action-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.agent-meta-line{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
-.agent-role-output,.agent-role-output .item{min-width:0;overflow-wrap:anywhere}
-.candidate-result-preview{max-height:7.5em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.nav-pane{min-height:0;overflow:auto}
+.report-compare-section{display:grid;gap:8px}
+.report-compare-section.is-dimmed{opacity:.55}
+.report-compare-section.is-dimmed select,.report-compare-section.is-dimmed button{opacity:.75}
 
-#agentRoleStatus{min-width:0;overflow-wrap:anywhere}
-#agentRoleOutput{min-width:0;overflow-wrap:anywhere}
-.agent-role-progress,.agent-role-progress *{min-width:0;overflow-wrap:anywhere}
+#panelGenerate .panel{position:static}
+#panelGenerate .toolbar{position:static;background:transparent;padding-top:8px}
+#panelGenerate .topline{gap:8px;flex-wrap:wrap}
+#panelGenerate #targetInfo{min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:right}
+#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}
+#prompt,#agentPrompt{min-height:96px;resize:vertical}
 
-@media(max-height:650px){main.workspace-grid{min-height:0;height:calc(100vh - 126px);height:calc(100dvh - 126px)}}
+.advanced-details{border:1px solid var(--field-line);border-radius:8px;background:var(--panel2);padding:0 10px}
+.advanced-details>summary{cursor:pointer;padding:8px 2px;font-size:12px;font-weight:600;color:var(--muted);list-style:none}
+.advanced-details>summary::-webkit-details-marker{display:none}
+.advanced-details[open]{padding-bottom:10px}
+.advanced-details[open]>summary{border-bottom:1px solid var(--field-line);margin-bottom:8px}
 
-/* Sheet style customizer: typography + sheet colors (editor.js writes --ed-*) */
-:root{--ed-font:ui-serif,Georgia,serif;--ed-size:16px;--ed-line:1.75;--ed-max-w:100%;--ed-bg:var(--panel);--ed-fg:var(--text);--ed-bar:var(--panel2)}
-.autumnnote-editor{background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text))}
-/* Removed descendant rules scoped under .autumnnote-editor for the toolbar
-   and editable area: they never matched — the vendor mounts .an-container
-   as a SIBLING of #editor. Sheet colors reach the toolbar via the sibling
-   rule below / at the wrap block, and the sheet via the sibling editable. */
-/* Sheet style popover */
-.editor-style-popover{margin:0;inset:auto;width:270px;max-width:calc(100vw - 16px);padding:14px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0 / 45%)}
+/* ---------- 8. Overlays, Popovers & Dialogs ---------- */
+.mention-menu{
+  position:fixed;z-index:1000;left:50%;bottom:16px;transform:translateX(-50%);
+  width:min(360px,calc(100vw - 16px));max-height:220px;overflow:auto;
+  padding:5px;background:var(--panel);border:1px solid var(--line);
+  border-radius:9px;box-shadow:0 8px 28px #0005;
+}
+.mention-menu button{display:flex;align-items:center;gap:7px;width:100%;padding:7px 8px;text-align:left;background:transparent;border-color:transparent;font-size:12px}
+.mention-menu button[aria-selected="true"],.mention-menu button:hover{background:var(--panel2);border-color:var(--accent)}
+
+.entity-popover{
+  position:fixed;z-index:1500;width:min(260px,calc(100vw - 16px));
+  padding:10px 12px;background:var(--panel);color:var(--text);
+  border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 10px 30px #0006;font-size:13px;
+}
+.entity-popover p{margin:4px 0 0}
+
+.command-palette{
+  position:fixed;inset:0;z-index:2000;background:#0009;
+  display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;
+}
+.command-palette-inner{
+  width:min(620px,100%);max-height:70vh;overflow:auto;
+  background:var(--panel);border:1px solid var(--line);
+  border-radius:.75rem;padding:.5625rem 12px 12px;box-shadow:0 18px 60px #0008;
+}
+.command-palette-inner input{width:100%;margin-bottom:8px}
+.command-palette-inner [role=listbox]{display:grid;gap:4px}
+.command-palette-inner [role=option]{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:.5625rem;background:transparent;border-color:transparent}
+.command-palette-inner [role=option][aria-selected=true],.command-palette-inner [role=option]:hover{background:var(--panel2);border-color:var(--accent)}
+.command-palette-inner p{margin:8px 2px 0;font-size:11px}
+
+.editor-style-popover{
+  margin:0;inset:auto;width:270px;max-width:calc(100vw - 16px);
+  padding:14px;background:var(--panel);color:var(--text);
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0 / 45%);
+}
 .editor-style-popover::backdrop{background:transparent}
 .style-pop-grid{display:grid;gap:10px}
 .style-pop-grid label{font-size:12px;color:var(--muted)}
 .style-pop-grid select,.style-pop-grid input{font-size:13px;padding:7px 8px}
 
-/* Light-theme contrast + narrow-pane readability fixes. */
-.writing-view-tabs button:not([aria-selected="true"]){background:var(--panel2);color:var(--text);border-color:var(--line)}
-.item p,.item b{overflow-wrap:anywhere}
-.inspector-panel.active{padding-bottom:16px}
-
-/* Entity quick-look popover (non-destructive, click-to-inspect). */
-.entity-popover{position:fixed;z-index:1500;width:min(260px,calc(100vw - 16px));padding:10px 12px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0006;font-size:13px}
-.entity-popover[hidden]{display:none!important}
-.entity-popover p{margin:4px 0 0}
-
-/* Continuity editor collapsible sections */
-#continuityEditor details{margin:8px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel2);overflow:hidden}
-#continuityEditor details > summary{cursor:pointer;padding:10px 12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;user-select:none}
-#continuityEditor details > summary .pill{font-size:11px;padding:2px 6px;background:var(--bg);border-color:var(--line)}
-#continuityEditor details[open] > summary{border-bottom:1px solid var(--line)}
-#continuityEditor details > summary::-webkit-details-marker{display:none}
-#continuityEditor details > summary::before{content:"▶";font-size:10px;color:var(--muted);transition:transform 120ms ease-out}
-#continuityEditor details[open] > summary::before{transform:rotate(90deg)}
-#continuityEditor details > div{padding:10px 12px;display:grid;gap:8px}
-
-/* Search trigger button in workspace controls */
-.search-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 150px;
-  justify-content: space-between;
-  color: var(--muted);
-  background: var(--bg);
+.prompt-dialog{
+  width:min(26rem,calc(100vw - 2rem));
+  border:1px solid var(--field-line,var(--line));border-radius:.75rem;
+  background:var(--panel);color:var(--text);padding:0;
 }
-.search-trigger:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
-.search-trigger kbd {
-  font: 11px/1 ui-monospace, Consolas, monospace;
-  padding: 2px 5px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel2);
-  color: var(--muted);
-}
-@media (max-width: 960px) {
-  .search-trigger { min-width: auto; }
-  .search-trigger kbd { display: none; }
-}
+.prompt-dialog::backdrop{background:rgb(0 0 0/.45)}
+.prompt-dialog form{padding:1rem;display:grid;gap:.625rem}
+.prompt-dialog h2{margin:0;font-size:1rem}
+.prompt-dialog-actions{justify-content:flex-end}
 
-/* Provenance badges: one accent base, origin distinguished by border style
-   + dash pattern (not color alone) so paper/obsidian/sepia stay legible. */
-.pill.provenance { font-size: 10px; padding: 1px 6px; background: var(--panel); border-color: var(--accent); color: var(--accent); }
-.pill.provenance.prov-ai { border-style: solid; border-width: 2px; }
-.pill.provenance.prov-human { border-style: solid; }
-.pill.provenance.prov-mixed { border-style: double; border-width: 3px; padding: 0 5px; }
-.pill.provenance.prov-import { border-style: dashed; }
-.pill.provenance.prov-unknown { border-style: dotted; color: var(--muted); border-color: var(--muted); }
-.draft .topline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.draft .topline b { margin-right: auto; }
-
-/* Unsaved marker in tree */
-.pill.unsaved { font-size: 10px; padding: 1px 5px; background: var(--danger); border-color: var(--danger); color: var(--accent-fg); animation: pulse-unsaved 1.5s ease-in-out infinite; }
-:root[data-theme="paper"] .pill.unsaved,:root[data-theme="sepia"] .pill.unsaved{color:var(--btn-fg)}
-@keyframes pulse-unsaved { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
-
-/* Phase 2 Wave A: quiet status bar, tabular numbers, target progress, focus. */
-.workspace-status{align-items:center}
-.status-divider{flex:0 0 1px;align-self:stretch;min-width:1px;background:var(--line);opacity:.45;transition:opacity 160ms ease}
-.workspace-status:hover .status-divider,.workspace-status:focus-within .status-divider{opacity:1}
-body.typing .workspace-status .status-divider{opacity:.15}
-body.typing .workspace-status:hover .status-divider,body.typing .workspace-status:focus-within .status-divider{opacity:.7}
-@media (prefers-contrast: more){
-  .workspace-status .status-divider,body.typing .workspace-status .status-divider,body.typing .workspace-status:hover .status-divider,body.typing .workspace-status:focus-within .status-divider{opacity:1}
-}
-.target-progress{display:block;width:min(220px,100%);height:4px;border-radius:2px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
-.target-progress-fill{display:block;height:100%;width:var(--target-progress,0%);background:var(--accent);transition:width 160ms ease}
-.target-progress[aria-valuenow="100"] .target-progress-fill{background:var(--good)}
-#editorWordCount,#editorTargetHint,.pill,.check-status,.diff-old,.diff-new,.timeline-meta,input[type="number"]{font-variant-numeric:tabular-nums}
-#editorWordCount{display:block;min-width:0}
-button{min-height:28px}
-.tab,.inspector-tabs button,.writing-view-tabs button{min-height:28px}
-.inspector-tabs button{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  .target-progress-fill,.status-divider,.pill.unsaved{animation:none;transition:none}
-}
-
-/* Phase 2 remainder (2026-12-09 browser probe): container queries for the
-   resizable Inspector (pane width, not window width, drives compact tabs),
-   entity-mention underline via CSS variable (hidden in Zen/print), and rem
-   units for chrome typography/spacing. Hairline 1px borders and JS-driven
-   pane widths intentionally stay in px per plan. Paragraph Focus stays
-   unimplemented: AutumnNote focuses the contenteditable root, so
-   :has(> div:focus-within) never matches its block children (browser probe);
-   a JS loop over paragraphs is forbidden by the plan. */
-#inspectorPane{container-type:inline-size}
-/* 5 tabs in one row need ~86px each incl. padding (longest RU labels);
-   only below that do they stack 2-up, and single-column only truly narrow. */
+/* ---------- 9. Container Queries & Responsive Breakpoints ---------- */
 @container (max-width:460px){
-  .inspector-tabs button{font-size:.625rem;padding:.4375rem .375rem;white-space:normal}
+  .inspector-tabs button{font-size:.625rem;padding:.375rem .25rem;white-space:normal}
   #panelScene .scene-save-row .field-grow button{flex:1 1 30%}
+  #panelGenerate .topline #workTitle{flex:1 1 100%}
 }
-@container (max-width:340px){
-  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-:root{--mention-underline:var(--accent)}
-.autumnnote-editor .an-mention,.an-editable .an-mention{text-decoration:underline dotted var(--mention-underline);text-underline-offset:.1875rem;text-decoration-thickness:.0625rem}
-.zen-mode .an-mention{text-decoration:none}
-@media print{
-  .an-mention{text-decoration:none!important}
-}
-h1{font-size:1.25rem}
-h2{font-size:1rem}
-label{font-size:.75rem}
-.muted,.status{font-size:.75rem}
-.eyebrow{font-size:.625rem}
-.inspector-tabs button{font-size:.6875rem}
-.finding-badge{font-size:.6875rem}
-.agent-meta-line{font-size:.6875rem}
-.workspace-controls button,.workspace-controls select{font-size:.75rem}
-.writing-toolbar h2{font-size:1.125rem}
-input,select,textarea,button{padding:.5625rem .625rem}
-.inspector-tabs button{padding:.4375rem .1875rem}
-.nav-pane,.inspector-pane{padding:.75rem}
-.panel{padding:1rem}
-.item{padding:.6875rem}
-.draft{padding:.75rem}
-.draft pre{padding:.625rem}
-.command-palette-inner [role=option]{padding:.5625rem}
-.timeline-item{padding:.625rem}
-#continuityEditor details > summary{padding:.625rem .75rem}
-.search-trigger kbd{font-size:.6875rem}
-.workspace-status{font-size:.6875rem}
-button,textarea{border-radius:.5rem}
-.panel{border-radius:.75rem}
-.draft{border-radius:.625rem}
-.command-palette-inner{border-radius:.75rem}
-.inspector-tabs{gap:.25rem}
-.row{gap:.5rem}
-.stack{gap:.75rem}
-.canon-fields{gap:.4375rem}
-.inspector-pane{gap:.625rem}
-header{padding:1.125rem 1.5rem}
-main{padding:1.25rem}
-
-/* Compact controls + inspector tab wrapping (2026-12-09 follow-up). */
-.icon-btn{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:1}
-.nav-pane .panel>h2,.nav-pane .topline h2{font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nav-pane .topline{min-width:0}
-.nav-pane .topline h2{min-width:0}
-.inspector-tabs button{min-width:0;overflow-wrap:anywhere;hyphens:auto;word-break:keep-all;display:flex;align-items:center;justify-content:center;text-align:center}
-@container (max-width:340px){.inspector-tabs button{padding:.375rem .25rem}}
-/* AutumnNote mounts .an-container as the next sibling of #editor (not inside
-   it) and stamps inline font-family/font-size defaults on .an-editable, so
-   Sheet style needs the sibling selector + !important to take effect. */
-#editor + .an-container .an-editable{background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important;width:100%;max-width:var(--ed-max-w);margin-left:auto;margin-right:auto}
-#editor + .an-container .an-editable p,#editor + .an-container .an-editable div,#editor + .an-container .an-editable li{font-family:var(--ed-font)!important;font-size:var(--ed-size)!important;line-height:var(--ed-line)!important}
-/* Toolbar chrome: sheet bar background only. Wrap/overflow is owned by the
-   later wrap block (and vendor toolbarOverflow:"wrap"); the legacy
-   nowrap/44px scroller that lived here was dead weight once it landed. */
-#editor + .an-container .an-toolbar{background:var(--ed-bar,var(--panel2))}
-#editor + .an-container .an-toolbar button,#editor + .an-container .an-toolbar .an-btn{flex:0 0 auto}
-#editor + .an-container .an-toolbar svg{color:var(--text)}
-
-/* AutumnNote toolbar buttons – force theme‑aware colors for Sepia / Paper / Obsidian (Phase 2) */
-#editor + .an-container .an-toolbar button,
-#editor + .an-container .an-toolbar .an-btn {
-  color: var(--text);
-  background-color: var(--panel2);
-  border-color: var(--line);
-}
-/* Toolbar selects follow the bar surface, not the sheet background
-   (vendor paints them with --an-bg, which reads as a cold white field
-   against a warm Sepia bar). */
-#editor + .an-container .an-toolbar .an-select{background-color:var(--panel2)}
-#editor + .an-container .an-toolbar button:hover,
-#editor + .an-container .an-toolbar .an-btn:hover,
-#editor + .an-container .an-toolbar button:focus-visible,
-#editor + .an-container .an-toolbar .an-btn:focus-visible {
-  color: var(--accent-fg);
-  background-color: color-mix(in srgb, var(--accent), var(--panel));
-  border-color: var(--accent);
-}
-
-
-main.workspace-grid{padding:.75rem}
-
-/* 2026-12-09 UX follow-up 2: Zen active highlight, inactive-tab borders,
-   secondary Checks accordions, narrow-Inspector breathing room, header test button.
-   zen-mode is toggled on the GRID (#workspace), which is an ANCESTOR of #zenToggle,
-   so the plain descendant selector matches. */
-.zen-mode #zenToggle{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
-.inspector-tabs button:not([aria-selected="true"]){background:var(--panel2);color:var(--text);border-color:var(--line)}
-.writing-view-tabs button:not([aria-selected="true"]){border-color:var(--line)}
-#panelChecks details{margin:8px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel2);overflow:hidden}
-#panelChecks details > summary{cursor:pointer;padding:10px 12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;user-select:none}
-#panelChecks details > summary .pill{font-size:11px;padding:2px 6px;background:var(--bg);border-color:var(--line)}
-#panelChecks details[open] > summary{border-bottom:1px solid var(--line)}
-#panelChecks details > summary::-webkit-details-marker{display:none}
-#panelChecks details > summary::before{content:"▶";font-size:10px;color:var(--muted);transition:transform 120ms ease-out}
-#panelChecks details[open] > summary::before{transform:rotate(90deg)}
-#panelChecks details > div{padding:10px 12px;display:grid;gap:8px}
-#panelChecks details > p{margin:10px 12px 0}
-#panelChecks details > .toolbar{display:flex;flex-wrap:wrap;padding:10px 12px 0}
 @container (max-width:340px){
   .inspector-panel select,.inspector-panel input,.inspector-panel textarea{font-size:.8125rem}
   .draft .topline b{flex:1 1 100%;margin-right:0}
   #panelScene .toolbar{gap:.5rem}
   #pipelineProgress .empty{margin-top:.5rem}
 }
-header #testProvider{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg)}
-header #testProvider:hover{border-color:var(--accent)}
-#sceneDetailsFieldset{border:0;margin:0;padding:0;display:grid;gap:var(--stack-gap,12px);min-width:0}
-#sceneDetailsFieldset:disabled{opacity:.62}
+@container (max-width:280px){
+  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .inspector-tabs button{padding:.375rem .25rem}
+}
 
-/* UX round 3: field borders, quieter secondary text, advanced disclosure,
-   breadcrumb, primary buttons. --line stays for decorative hairlines;
-   --field-line is the (stronger) border of form controls/cards. */
-:root{--field-line:#3d4a63}
-:root[data-theme="paper"]{--field-line:#9fb0c9;--muted:#4c5a73}
-:root[data-theme="sepia"]{--field-line:#9a7f5c;--muted:#5a4a38}
-:root[data-theme="obsidian"]{--field-line:#556b8f}
-input,select,textarea{border-color:var(--field-line)}
-.panel,.item,.draft,.scene-card,.timeline-item{border-color:var(--field-line)}
-button.primary{background:var(--btn-bg);border-color:var(--btn-border);color:var(--btn-fg);font-weight:600}
-button.primary:hover:not(:disabled){border-color:var(--accent)}
-.advanced-details{border:1px solid var(--field-line);border-radius:8px;background:var(--panel2);padding:0 10px}
-.advanced-details>summary{cursor:pointer;padding:8px 2px;font-size:12px;font-weight:600;color:var(--muted);list-style:none}
-.advanced-details>summary::-webkit-details-marker{display:none}
-.advanced-details[open]{padding-bottom:10px}
-.advanced-details[open]>summary{border-bottom:1px solid var(--field-line);margin-bottom:8px}
-.breadcrumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;color:var(--muted);margin-top:2px}
-.breadcrumb .crumb-sep{opacity:.7}
-.uid-hint{font-size:11px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
-.uid-faint{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
-/* UI compaction blocks 1-4: header badge + pane chrome, quiet navigator,
-   compact revision row, clamped candidate previews, aligned scene save row. */
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-header.header-compact{padding:10px 20px;gap:16px;min-height:52px}
-.header-controls{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;min-width:0}
-.provider-badge{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:6px 10px;min-height:30px;white-space:nowrap;background:var(--panel2);border:1px solid var(--field-line,var(--line));border-radius:20px;color:var(--muted);cursor:pointer}
-.provider-badge .provider-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
-.provider-badge.provider-online{color:var(--good);border-color:var(--good)}
-.provider-badge.provider-online .provider-dot{background:var(--good)}
-.provider-badge.provider-offline{color:var(--danger);border-color:var(--danger)}
-.provider-badge.provider-offline .provider-dot{background:var(--danger)}
-.provider-badge.provider-unchecked .provider-dot{background:var(--muted);opacity:.6}
-.header-controls button{font-size:12px;padding:7px 10px;width:auto;white-space:nowrap}
-.header-controls select{font-size:12px;padding:7px 9px;width:auto}
-.header-diagnostics{border:1px solid var(--field-line,var(--line));border-radius:8px;background:var(--panel2);padding:0 10px}
-.header-diagnostics>summary{cursor:pointer;padding:7px 2px;font-size:12px;font-weight:600;color:var(--muted);list-style:none}
-.header-diagnostics>summary::-webkit-details-marker{display:none}
-.header-diagnostics[open]{padding-bottom:10px}
-.header-diagnostics[open]>summary{border-bottom:1px solid var(--field-line,var(--line));margin-bottom:8px}
-.header-diagnostics pre{max-height:140px;overflow:auto;margin:0;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
-.pane-toggle-btn{flex:none;padding:4px 8px;font-size:13px;line-height:1}
-.pane-restore{position:absolute;top:96px;z-index:6;width:30px;height:44px;min-width:30px;padding:0;display:none;align-items:center;justify-content:center;font-size:15px;font-weight:700;background:var(--panel)}
-.pane-restore[hidden]{display:none!important}
-.pane-restore-left{left:0;border-radius:0 8px 8px 0;border-left:none}
-.pane-restore-right{right:0;border-radius:8px 0 0 8px;border-right:none}
-main.workspace-grid.nav-collapsed .pane-restore-left{display:flex}
-main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
-.writing-pane{position:relative}
-.revision-row .parent-as-helper{font-size:12px}
-.check-status{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px;border:1px solid var(--field-line,var(--line));color:var(--muted);letter-spacing:.02em;white-space:nowrap}
-.check-status.check-good{color:var(--good);border-color:var(--good)}
-.check-status.check-bad{color:var(--danger);border-color:var(--danger)}
-.check-status.check-warn{color:var(--accent);border-color:var(--accent)}
-.check-status.check-neutral{color:var(--muted);border-color:var(--field-line,var(--line))}
-.doc-card{min-width:0}
-#documents{min-width:0}
-.doc-card .topline{min-width:0}
-.doc-card .topline b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.doc-card .doc-status{margin:2px 0 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.doc-card .doc-copy{margin-top:6px;font-size:11px;padding:4px 8px;width:auto}
-.draft pre.preview-clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-.report-compare-section.is-dimmed{opacity:.55}
-.report-compare-section.is-dimmed select,.report-compare-section.is-dimmed button{opacity:.75}
-/* scene save row stretches to the full panel width (Generate parity) */
-.scene-save-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
-.scene-save-row .field-grow{min-width:0}
-.scene-save-row button{width:auto}
-#extractCanon{flex:0 0 auto;width:auto;max-width:100%;white-space:nowrap}
-@media(prefers-reduced-motion:reduce){.provider-badge,.pane-restore{transition:none}}
-@media(prefers-contrast:more){.provider-badge,.check-status{border-width:2px}}
-.autumnnote-toolbar optgroup label::before{content:none}
+@media(max-width:1180px){
+  main.workspace-grid{grid-template-columns:220px minmax(0,1fr);height:auto;min-height:calc(100dvh - 126px)}
+  .resize-handle{display:none!important}
+  #navigatorPane{grid-column:1}
+  #writingPane{grid-column:2}
+  #inspectorPane{grid-column:1/-1;max-height:48vh}
+  .inspector-panel{max-height:38vh}
+  main.workspace-grid.nav-collapsed{grid-template-columns:minmax(0,1fr)!important}
+  main.workspace-grid.nav-collapsed #writingPane,
+  main.workspace-grid.nav-collapsed #inspectorPane{grid-column:1/-1}
+  main.workspace-grid.inspector-collapsed{grid-template-columns:220px minmax(0,1fr)!important}
+  main.workspace-grid.inspector-collapsed #writingPane{grid-column:2}
+  main.workspace-grid.nav-collapsed.inspector-collapsed,
+  main.workspace-grid.zen-mode{grid-template-columns:minmax(0,1fr)!important}
+  main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane,
+  main.workspace-grid.zen-mode #writingPane{grid-column:1/-1}
+}
 
-/* 2026-12-09 audit follow-up: editor fills free height, dark fields,
-   compact candidate actions, quiet refresh buttons. */
-#writingViewEditor{display:flex;flex-direction:column}
-#writingViewEditor > .split{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-#writingViewEditor .autumnnote-editor{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-#writingViewEditor .an-container{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-#writingViewEditor .an-editable{flex:1 1 auto;min-height:0;overflow-y:auto}
-#panelScene input,#panelScene select,#panelScene textarea,
-#panelAgents input,#panelAgents select,#panelAgents textarea,
-#panelChecks input,#panelChecks select,#panelChecks textarea,
-#panelGenerate input,#panelGenerate select,#panelGenerate textarea{background:var(--panel2);border:1px solid var(--field-line,var(--line));color:var(--text)}
-/* Shared prompt/confirm dialog (#promptDialog): native <dialog>, themed by
-   app tokens; backdrop + surface stay above the command palette tier. */
-.prompt-dialog{width:min(26rem,calc(100vw - 2rem));border:1px solid var(--field-line,var(--line));border-radius:.75rem;background:var(--panel);color:var(--text);padding:0}
-.prompt-dialog::backdrop{background:rgb(0 0 0/.45)}
-.prompt-dialog form{padding:1rem;display:grid;gap:.625rem}
-.prompt-dialog h2{margin:0;font-size:1rem}
-.prompt-dialog-actions{justify-content:flex-end}
-.node-title{padding:2px 4px;background:transparent;border-color:transparent;font-weight:700;text-align:left;width:auto}
-.node-title:hover{border-color:var(--accent)}
-#prompt,#agentPrompt{min-height:96px;resize:vertical}
-.hierarchy-node{cursor:pointer}
-.hierarchy-node:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.draft .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.draft .actions .primary{flex:0 0 auto}
-.draft .actions .secondary{flex:1 1 auto}
-.icon-btn.quiet{opacity:.65}
-.icon-btn.quiet:hover{opacity:1}
-#refreshBoard,#loadDetails,#refreshAgentReports,#refreshTimeline{opacity:.65}
-#refreshBoard:hover,#loadDetails:hover,#refreshAgentReports:hover,#refreshTimeline:hover{opacity:1}
-
-
-/* 2026-12-09 responsive editor and metadata-row fixes. */
-.writing-pane{min-width:0;overflow-x:clip}
-.writing-toolbar{min-width:0}
-.writing-toolbar>div:first-child{min-width:0;flex:1 1 16rem}
-.workspace-controls{min-width:0;max-width:100%;flex:0 1 auto}
-.workspace-controls select{min-width:0;max-width:min(9rem,32vw)}
-#langSelect{flex:0 1 8.5rem}
-#themeSelect{flex:0 1 7.5rem}
-#writingViewEditor .an-container{
-  min-width:0;max-width:100%;overflow:visible;
-  background:var(--ed-bg,var(--panel));color:var(--ed-fg,var(--text));
-  border:1px solid var(--line);border-radius:10px
-}
-/* Match the specificity of the original #editor sibling toolbar rule.
-   The lower-specificity #writingViewEditor selector did not override its
-   nowrap/44px/overflow-x:auto declarations in Chromium. */
-#editor + .an-container .an-toolbar{
-  flex:none;flex-wrap:wrap;max-height:none;overflow-x:visible;overflow-y:visible;
-  height:auto;min-height:44px;align-content:flex-start;
-  background:var(--ed-bar,var(--panel2))
-}
-#editor + .an-container .an-toolbar .an-btn-group{
-  flex:0 1 auto;flex-wrap:wrap;min-width:0;max-width:100%
-}
-#editor + .an-container .an-toolbar .an-select{
-  flex:none
-}
-.revision-row{flex-wrap:wrap;align-items:center}
-.revision-row>.grow{flex:1 1 6rem;min-width:min(100%,6rem)}
-.revision-row .parent-as-helper{
-  flex:0 1 auto;min-width:0;max-width:100%;
-  white-space:normal;overflow-wrap:anywhere
-}
-.revision-row #saveRevision{flex:0 1 auto;max-width:100%;margin-left:auto;white-space:nowrap}
-.scene-save-row .field-grow{
-  display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0
-}
-.scene-save-row .field-grow button{flex:0 1 auto;max-width:100%}
-.scene-save-row #detailsStatus,.scene-save-row .status{
-  min-width:0;max-width:100%;width:100%;white-space:normal;overflow-wrap:anywhere
-}
 @media(max-width:980px){
   .writing-toolbar{align-items:flex-start;flex-wrap:wrap}
   .writing-toolbar>div:first-child{min-width:min(100%,17rem)}
   .workspace-controls{flex:1 1 auto;justify-content:flex-start}
 }
 
-/* Final mobile layout override: keep this AFTER the <=1180px tablet rule.
-   The earlier <=760px rule was overridden by the later tablet grid and left
-   the fixed 220px navigator beside a narrow writing column on phones. */
-@media (max-width:760px){
+@media(max-width:960px){
+  .search-trigger{min-width:auto}
+  .search-trigger kbd{display:none}
+}
+
+@media(max-width:850px){
+  main{grid-template-columns:1fr;padding:12px}
+  header{padding:14px}
+  .split{grid-template-columns:1fr}
+}
+
+@media(max-width:760px){
+  body{height:auto;overflow:visible}
+  body>main.workspace-grid{flex:none;height:auto}
   header.header-compact{
     display:flex;flex-direction:column;align-items:stretch;gap:8px;
     padding:10px 12px;min-width:0;
@@ -489,11 +930,13 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
     display:flex;flex-wrap:wrap;align-items:center;width:100%;
     min-width:0;gap:6px;white-space:normal;
   }
-  .header-controls #providerTestStatus{
-    flex:1 1 100%;min-width:0;overflow-wrap:anywhere;
-  }
+  .header-controls #providerTestStatus{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
   .header-controls .header-diagnostics{max-width:100%;min-width:0}
-  main.workspace-grid{
+  .header-diagnostics[open]>pre{right:auto;left:0}
+  main.workspace-grid,
+  main.workspace-grid.nav-collapsed,
+  main.workspace-grid.inspector-collapsed,
+  main.workspace-grid.zen-mode{
     width:100%;height:auto;min-height:0;
     grid-template-columns:minmax(0,1fr)!important;
     padding:8px;gap:8px;
@@ -507,308 +950,125 @@ main.workspace-grid.inspector-collapsed .pane-restore-right{display:flex}
   .writing-pane{max-height:none;overflow-x:clip}
   .inspector-pane{max-height:55vh}
   .workspace-status{flex-wrap:wrap}
+  #editor{min-height:40vh}
 }
 
-/* 2026-12-09 layout proportion follow-up.
-   1) Open Runtime diagnostics as an anchored popover so the header height
-      never grows; 2) editor flex chain reaches the real .panel card and the
-      #editor host (AutumnNote inserts .an-container as its sibling);
-   3) side panes get viewport-proportional widths via clamp() until the
-      user drags a resize handle (then the inline px width wins);
-   4) navigator collapse stays visible on a sticky header and both collapse
-      buttons are 32px targets. */
-.header-diagnostics{position:relative}
-.header-diagnostics[open]{padding-bottom:10px}
-.header-diagnostics[open]>pre{
-  position:absolute;top:calc(100% + 8px);right:0;z-index:120;
-  width:min(520px,calc(100vw - 32px));max-height:46vh;overflow:auto;
-  margin:0;padding:10px 12px;border:1px solid var(--field-line,var(--line));
-  border-radius:8px;background:var(--panel2);color:var(--text);
-  box-shadow:0 12px 32px rgb(0 0 0 / .35);font-size:11px;
-  white-space:pre-wrap;overflow-wrap:anywhere
-}
-.header-diagnostics[open]>summary{border-bottom:0;margin-bottom:0}
-@media(pointer:coarse){
-  #toggleNavigator,#toggleInspector,.pane-restore{width:44px;min-width:44px;height:44px;min-height:44px}
-}
-@media(max-width:760px){
-  .header-diagnostics[open]>pre{right:auto;left:0}
-}
-.writing-pane{display:flex;flex-direction:column}
-.writing-pane>.writing-view-tabs{flex:none}
-#writingViewEditor{flex:1 1 auto;min-height:0}
-#writingViewEditor>.panel{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-#writingViewEditor>.panel>.topline{flex:none}
-#writingViewEditor>.panel>.topline.editor-topline{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#writingViewEditor>.panel>.topline.editor-topline .row{margin-left:0}
-#editor.autumnnote-editor{flex:1 1 auto;min-height:45vh;display:flex;flex-direction:column}
-#editor + .an-container{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-#editor + .an-container .an-editable{flex:1 1 auto;min-height:45vh;overflow-y:auto}
-#writingViewEditor .revision-row{flex:none;margin-top:auto}
-@media(min-width:1181px){
-main.workspace-grid{grid-template-columns:var(--nav-width,clamp(250px,19vw,340px)) 6px minmax(420px,1fr) 6px var(--inspector-width,clamp(310px,24vw,440px))}
-main.workspace-grid.nav-collapsed{grid-template-columns:0 0 minmax(0,1fr) 6px var(--inspector-width,clamp(310px,24vw,440px))!important}
-main.workspace-grid.inspector-collapsed{grid-template-columns:var(--nav-width,clamp(250px,19vw,340px)) 6px minmax(0,1fr) 0 0!important}
-}
-.nav-pane>.panel:first-child{
-  position:sticky;top:-12px;z-index:10;background:var(--panel);
-  padding-top:12px;margin-bottom:0;border-bottom:0;border-radius:12px 12px 0 0
-}
-.inspector-heading{
-  position:sticky;top:-12px;z-index:10;background:var(--panel);
-  padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--line);
-  gap:8px;flex-wrap:wrap
-}
-.inspector-heading>span{min-width:0;overflow-wrap:anywhere}
-#toggleNavigator,#toggleInspector{
-  width:2rem;min-width:2rem;height:2rem;min-height:2rem;
-  font-size:15px;font-weight:700;line-height:1
-}
-.pane-restore{width:2rem;min-width:2rem;height:2.75rem;min-height:2.75rem;font-size:15px;font-weight:700}
-
-
-
-/* 2026-12-09 layout follow-up 2.
-   1) Editor must not paint over the Revision reason label: the flex column
-      clips at its own slot, only .an-editable scrolls; the label keeps a
-      clear top gap. 2) Navigator collapse lives in its own sticky heading
-      (.nav-heading), the Story branches card is a normal scrolling card.
-   3) body is a 100dvh flex column so header + status bar are never clipped.
-   4) AutumnNote toolbar icons scale with em/rem (vendor file untouched). */
-body{display:flex;flex-direction:column;height:100dvh;height:100vh;overflow:hidden}
-body>header{flex:none}
-body>main.workspace-grid{flex:1 1 auto;min-height:0;height:auto}
-body>.workspace-status{flex:none}
-@media(max-width:760px){
-  body{height:auto;overflow:visible}
-  body>main.workspace-grid{flex:none;height:auto}
-}
-#editor + .an-container{min-height:0;overflow:hidden}
-#editor + .an-container .an-editable{min-height:0;overflow-y:auto}
-#writingViewEditor .revision-row label[for="editReason"]{margin-top:8px}
-.nav-heading{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  position:sticky;top:-12px;z-index:15;background:var(--panel);
-  padding:8px 0;border-bottom:1px solid var(--line)
-}
-.nav-heading h2{margin:0;font-size:.875rem}
-.nav-pane>.panel:first-child{position:static;background:transparent;padding-top:16px}
-
-/* 2026-12-09 layout follow-up 3.
-   1) AutumnNote isolation (.an-container + .an-portal): neutralise the app's
-      global input/select/button rules inside the editor, scale via the
-      vendor token --an-font-size. 2) Zen / both-panes-collapsed: the bare
-      .zen-mode/.nav-collapsed rules lose the cascade to later !important
-      rules, so state it with full specificity at the end of the file.
-   3) Restore buttons: hidden in Zen, and in-flow aligned with the title. */
-.an-container select,.an-portal select{width:auto;min-width:0;display:inline-block;padding:2px 6px}
-.an-container button,.an-portal button{background:transparent;border-color:transparent;color:inherit;padding:4px;min-width:0}
-.an-container input,.an-portal input{width:auto;padding:4px 8px}
-.an-container,.an-portal{--an-font-size:0.875rem}
-.an-container .an-toolbar svg,.an-portal svg{width:1em;height:1em}
-main.workspace-grid.zen-mode,
-main.workspace-grid.nav-collapsed.inspector-collapsed{
-  width:100%;grid-template-columns:minmax(0,1fr)!important
-}
-main.workspace-grid.zen-mode #writingPane,
-main.workspace-grid.nav-collapsed.inspector-collapsed #writingPane{grid-column:1;width:100%;min-width:0}
-main.workspace-grid.zen-mode .pane-restore{display:none!important}
-.pane-restore-left,.pane-restore-right{align-self:flex-start}
-#writingPane>.pane-restore{position:absolute}
-.writing-pane{align-items:stretch}
-#restoreNavigator,#restoreInspector{z-index:6}
-
-#editor + .an-container .an-toolbar svg{width:1.125em;height:1.125em;flex:none}
-
-
-
-/* 2026-12-09 layout follow-up 4.
-   1) Restore arrows ride in-flow at the edge of the writing pane (they are
-      flex children of the column now, so position:absolute/top:96px from the
-      legacy block must not win). 2) Compact writing toolbar: no 150px search
-      trigger, no wrap of theme/language into a second row. 3) Toolbar
-      selects share the 30px row height with icon buttons. */
-#writingPane>.pane-restore{position:static;flex:none;align-self:flex-start}
-.pane-restore-left{margin-right:auto}
-.pane-restore-right{margin-left:auto}
-#writingPane>.pane-restore[hidden]{display:none!important}
-.writing-toolbar{flex-wrap:wrap;gap:8px;padding:0 4px}
-.writing-toolbar>div:first-child{flex:1 1 17rem;min-width:min(100%,17rem)}
-.workspace-controls{flex-wrap:wrap;flex:0 1 auto}
-.workspace-controls .search-trigger{min-width:0;gap:6px}
-.workspace-controls select{max-width:9rem}
-#editor + .an-container .an-toolbar .an-select{flex:none}
-#editor + .an-container .an-toolbar .an-btn-group{align-items:center}
-
-/* 2026-12-10 layout follow-up 5.
-   1) AutumnNote toolbar returns to natural vendor sizing (30px buttons /
-      12px selects) with wrap-by-group instead of the forced shrink; the
-      line-height select stays a touch narrower. The toolbar font-size reset
-      below only restores inheritance for any custom groups - vendor sizes win.
-   2) Writing-pane restore arrows become small accent-highlighted chips that
-      overlay the top row when their pane is collapsed; the writing toolbar
-      shifts 30px so the title sits in line with the arrow chip.
-   3) Top-right controls: Zen/Search are square 28px icon buttons, language /
-      theme selects get a left mini-icon and shrink to ~80px. */
-#editor + .an-container .an-toolbar{font-size:inherit}
-#editor + .an-container .an-toolbar .an-btn,
-#editor + .an-container .an-toolbar button{width:auto;height:auto;min-width:30px;min-height:30px}
-#editor + .an-container .an-toolbar .an-select{flex:none;font-size:12px;height:30px;min-height:30px;padding:0 24px 0 8px}
-#editor + .an-container .an-toolbar .an-select-narrow,#editor + .an-container .an-toolbar .an-select-style{flex:none;min-width:4em;max-width:11em}
-#editor + .an-container .an-toolbar .an-btn-group{flex:none;flex-wrap:nowrap;min-width:0;max-width:100%}
-#writingPane>.pane-restore{width:22px;height:24px;min-width:22px;min-height:24px;font-size:13px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent)}
-#writingPane>.pane-restore:hover{background:color-mix(in srgb,var(--accent) 28%,var(--panel))}
-main.workspace-grid.nav-collapsed #writingPane>.pane-restore-left{position:absolute;left:4px;top:4px}
-main.workspace-grid.inspector-collapsed #writingPane>.pane-restore-right{position:absolute;right:4px;top:4px}
-main.workspace-grid.nav-collapsed .writing-toolbar{margin-left:30px}
-main.workspace-grid.inspector-collapsed .writing-toolbar{margin-right:30px}
-.workspace-controls .icon-btn{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;font-size:15px}
-.workspace-controls .search-trigger{min-width:28px}
-.ctrl-select{position:relative;display:inline-flex;align-items:center;min-width:0}
-.ctrl-select-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;line-height:1;pointer-events:none}
-.workspace-controls .ctrl-select select{padding-left:26px;width:7rem;max-width:7rem;min-width:5.5rem;text-overflow:ellipsis}
-.writing-view-tabs #btnEditorStyle{margin-left:auto;flex:none}
-.workspace-controls .search-trigger{width:28px;min-width:28px;justify-content:center;gap:0;padding:0}
-.workspace-controls .search-trigger kbd{display:none}
-.writing-view-tabs{border-bottom:0}
 @media(max-width:560px){
   #editor + .an-container .an-toolbar .an-btn-group{flex-wrap:wrap;max-width:100%}
 }
 
-/* 2026-12-09 follow-up (matryoshka frames + compact side controls):
-   candidates lost width to inspector padding -> panel border/padding ->
-   draft border/padding -> boxed mono preview; side controls were full-size.
-   Card borders come from the round-3 --field-line rule above (this block
-   only removes the wrapper, it does not redraw borders).
-   - #panelCandidates .panel becomes a frameless carrier: cards sit straight
-     on the inspector background (its transparent bg already matches, so
-     dropping the border is enough).
-   - Draft previews read as prose: the Sheet-style serif (var(--ed-font),
-     defined at :root with a Georgia fallback that always resolves), a
-     transparent background (no grey box) and a taller cap. The clamp
-     preview (.preview-clamped, editor.js renderDrafts) keeps its line-clamp but
-     inherits font/transparent bg from here; .candidate-result-preview keeps
-     its tighter 7.5em cap for the same reason (inline-card density).
-   - Side-pane controls shrink to 13px/30px minimum; tabs, icon buttons,
-     pane toggles/restores are explicitly preserved (their 28px hit targets
-     and sticky-header glyphs are asserted in test_authoring_ui_js.py).
-     The global input,select,textarea,button padding/background stays:
-     .workspace-controls/.dn-select/.an-* all outrank this block by
-     specificity, which is exactly the protection the narrow rules need.
-   - Compare saved reports: section becomes a grid with an 8px gap so the
-     button no longer sticks to the dashed .empty state below it. */
-#panelCandidates>.panel{background:transparent;border:0;padding:0}
-.inspector-panel .draft{padding:8px 10px}
-.inspector-panel .draft pre{font:14px/1.6 var(--ed-font,ui-serif,Georgia,serif);background:transparent;padding:2px 0;margin:8px 0 0;max-height:min(420px,55vh)}
-.nav-pane .panel,.inspector-pane .panel{padding:0.625rem 0.75rem}
-.nav-pane input,.nav-pane select,.nav-pane textarea,.nav-pane button:not(.icon-btn):not(.pane-restore):not([role="tab"]),
-.inspector-pane input,.inspector-pane select,.inspector-pane textarea,.inspector-pane button:not(.icon-btn):not(.pane-restore):not([role="tab"]){font-size:0.8125rem;padding:0.375rem 0.625rem;min-height:30px}
-#toggleNavigator,#toggleInspector{padding:0}
-.inspector-panel .draft pre.preview-clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;max-height:min(420px,55vh)}
-#panelAgents #reportCompareSection{display:grid;gap:8px}
-/* Diff toolbar row: mode select keeps intrinsic width (cap 240px per SKILL
-   §4 Intrinsic Sizing), the Compare button never wraps to two lines or grows
-   taller than the select. */
-#writingViewDiff .row{align-items:center}
-#diffMode{flex:0 1 auto;width:auto;max-width:240px}
-#compare{flex:0 0 auto;white-space:nowrap}
-/* Inspector scrolls as ONE container (#inspectorPane via .pane overflow):
-   nested scrollbars inside .inspector-panel produced a second vertical
-   scrollbar in the Generation card, and the formerly sticky action row
-   floated over the Writing mode / Revision selects while scrolling.
-   The action row now flows in-document after the fields (SKILL §4/§6:
-   no nested scrollers, primary actions reachable by plain panel scroll). */
-.inspector-panel{overflow:visible}
-#panelGenerate .panel{position:static}
-#panelGenerate .toolbar{position:static;background:transparent;padding-top:8px}
-#panelGenerate .topline{gap:8px;flex-wrap:wrap}
-#panelGenerate #targetInfo{min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:right}
-#panelGenerate .toolbar button{flex:0 1 auto;width:auto;max-width:100%;white-space:nowrap}
-@container (max-width:460px){
-  #panelGenerate .topline #workTitle{flex:1 1 100%}
-}
-/* Chrome round 4 (screenshot: Sepia Inspector, ~430px): the sticky heading
-   (53px) + two tab rows pushed the Generation card ~155px down. Tabs now
-   stay ONE row (repeat(5), labels may wrap inside the button) down to
-   340px container width, and only then fall back to 3+2; the former
-   <=240px single-column rule (5 rows) is gone. Heading/tab-bar bottom
-   padding and the compact tab padding land here, after the rem block at
-   .inspector-tabs button{padding:.4375rem .1875rem}, so they actually win. */
-.inspector-heading{padding-bottom:6px}
-.inspector-tabs{padding-bottom:4px}
-/* Chrome round 5 (screenshots: tabs slid under the sticky heading while
-   scrolling; long tab labels spilled out of their buttons; the narrow
-   pane grew a horizontal scrollbar). The heading+tabbar pair now sticks
-   together as one unit (tabs get a solid --panel backing so cards slide
-   underneath), tab labels may break anywhere inside the button, and the
-   pane block children may shrink below content so wide cards wrap/clip
-   inside instead of stretching the pane. */
-#inspectorPane>.inspector-heading,#inspectorPane>.inspector-tabs{position:sticky;top:-12px;z-index:11;background:var(--panel)}
-#inspectorPane>.inspector-tabs{top:calc(51px - 12px + 6px)}
-#inspectorPane{overflow-x:clip}
-#inspectorPane>.inspector-panel,#inspectorPane>.inspector-panel .panel{min-width:0}
-.inspector-tabs button{overflow-wrap:anywhere}
-@container (max-width:460px){
-  .inspector-tabs button{padding:.375rem .25rem}
+@media(max-height:650px){
+  main.workspace-grid{min-height:0;height:calc(100vh - 126px);height:calc(100dvh - 126px)}
 }
 
-/* 2026-12-10 narrow-viewport cascade guard (<=1180px): the legacy global
-   .nav-collapsed/.inspector-collapsed !important templates (lines 23/26)
-   outrank the tablet media block (equal importance, later in file), and
-   .nav-collapsed #inspectorPane{grid-column:5} (ID+class) outranks the
-   tablet #inspectorPane{grid-column:1/-1} (ID alone) — the Inspector landed
-   in an implicit 5th column as a 26px clipped sliver. Restate the tablet
-   placements with full specificity at end-of-file, where the zen/both-
-   collapsed rules already live; the collapsed pane itself stays display:none,
-   so grid-column on it never shows. */
-@media(max-width:1180px){
-  main.workspace-grid.nav-collapsed{grid-template-columns:minmax(0,1fr)!important}
-  main.workspace-grid.nav-collapsed #inspectorPane{grid-column:1/-1}
-  main.workspace-grid.inspector-collapsed{grid-template-columns:220px minmax(0,1fr)!important}
+@media(pointer:coarse){
+  #toggleNavigator,#toggleInspector,.pane-restore{width:44px;min-width:44px;height:44px;min-height:44px}
 }
 
-/* Chrome round 6 (2026-12-11, user audit of three screenshots):
-   normalization of the Inspector/writing chrome. Lands last so it wins
-   equal-specificity ties against the layered follow-up rules above;
-   the dead layers themselves are left in place (full style.css rebuild
-   is a separate decision, see Plan journal). Key points:
-   - heading+tabbar stick as ONE unit; the tabbar offset derives from
-     --inspector-head-h instead of a magic 51px, so a wrapped heading
-     (long RU caption) can no longer push the tabs under the heading.
-   - "Selected target" caption groups with the h2 (flex-start), the
-     collapse toggle is pushed right with margin-left:auto — the old
-     space-between stranded the caption mid-bar.
-   - tab labels wrap by WORD (overflow-wrap:break-word, hyphens:auto):
-     "Candidates"/"Generate" move whole instead of breaking mid-word;
-     at <=400px container the grid falls back to 3+2 before it gets tight.
-   - #providerTestStatus truncates with ellipsis instead of stretching
-     the header; Aa sits outside the writing tablist (ARIA: tablist
-     children must be tabs) and aligns in the row via margin-left:auto;
-     writing tabs regain their border-bottom separator.
-   - toggles/restore/icon buttons share one 32px box, glyphs centered
-     with grid place-items; sepia muted darkened #5a4a38 -> #57492f
-     (~5.5:1 on --panel) for small captions. */
-:root{--inspector-head-h:51px}
-#inspectorPane>.inspector-heading{position:sticky;top:-12px;z-index:11;background:var(--panel);justify-content:flex-start;gap:8px}
-.inspector-heading .inspector-title{display:flex;align-items:baseline;gap:8px;min-width:0}
-.inspector-heading .inspector-title h2{margin:0}
-.inspector-heading .inspector-title .muted{min-width:0;overflow-wrap:anywhere}
-.inspector-heading #toggleInspector{margin-left:auto}
-#inspectorPane>.inspector-tabs{position:sticky;top:calc(var(--inspector-head-h) - 6px);z-index:11;background:var(--panel)}
-.header-controls #providerTestStatus{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(38ch,40vw)}
-#toggleNavigator,#toggleInspector,.pane-restore,.icon-btn{width:32px;min-width:32px;height:32px;min-height:32px;display:inline-grid;place-items:center;padding:0;font-size:15px;line-height:1;border-radius:8px}
-#toggleNavigator:hover:not(:disabled),#toggleInspector:hover:not(:disabled),.pane-restore:hover,.icon-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
-.inspector-tabs{gap:6px}
-.inspector-tabs button{font-size:.6875rem;padding:.5rem .375rem;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;hyphens:auto;word-break:normal}
-@container (max-width:400px){
-  .inspector-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* ---------- 10. Accessibility & Motion Preferences ---------- */
+#editorWordCount,#editorTargetHint,.pill,.check-status,.diff-old,.diff-new,.timeline-meta,input[type="number"]{
+  font-variant-numeric:tabular-nums;
 }
-.writing-view-tabs{border-bottom:1px solid var(--line)}
-.writing-view-tabs button[aria-selected="true"]{background:var(--item-active-bg);color:var(--accent);border-color:var(--accent)}
-#btnEditorStyle{margin-left:auto;flex:none}
-:root[data-theme="sepia"]{--muted:#57492f}
-*{scrollbar-color:var(--line) transparent}
-button{transition:background-color .15s ease,border-color .15s ease}
-@media(prefers-reduced-motion:reduce){button{transition:none}}
+
+@media(prefers-reduced-motion:reduce){
+  .target-progress-fill,.status-divider,.pill.unsaved,
+  .provider-badge,.pane-restore,button{animation:none;transition:none}
+}
+
+@media(forced-colors:active){
+  .writing-view-tabs button[aria-selected="true"],.inspector-tabs button[aria-selected="true"]{background:Highlight;color:HighlightText;border-color:Highlight}
+  .writing-view-tabs button:not([aria-selected="true"]),.inspector-tabs button:not([aria-selected="true"]){background:ButtonFace;color:ButtonText;border-color:ButtonText}
+  .writing-view-tabs button:focus-visible,.inspector-tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid Highlight;outline-offset:1px}
+  .item.active,.draft.selected{border-color:Highlight;box-shadow:inset 3px 0 0 Highlight}
+  .check-status.check-good{color:CanvasText;border-color:CanvasText}
+  .check-status.check-bad{color:Highlight;border-color:Highlight}
+  .finding-critical,.finding-warning,.finding-good{border-left-width:4px;border-style:solid}
+  header.header-compact #providerTestStatus.good{border-color:CanvasText;color:CanvasText;border-style:solid}
+  header.header-compact #providerTestStatus.bad{border-color:Highlight;color:Highlight;border-style:solid}
+  .target-progress-fill{background:Highlight}
+}
+
+@media(prefers-contrast:more){
+  .provider-badge,.check-status{border-width:2px}
+  .workspace-status .status-divider,
+  body.typing .workspace-status .status-divider,
+  body.typing .workspace-status:hover .status-divider,
+  body.typing .workspace-status:focus-within .status-divider{opacity:1}
+}
+
+/* ---------- Семантические акценты для 3 тем (WCAG AA >= 4.5:1) ---------- */
+:root{--accent-2:#8fd6c0;--warn:#e3b34c;--info:#8ab4ff}
+:root[data-theme="paper"]{--accent-2:#1d6b52;--warn:#8a5a00;--info:#264f96}
+:root[data-theme="sepia"]{--accent-2:#2d6146;--warn:#7d4e12;--info:#2c527a}
+
+/* 1. Шапка: телеметрический тег статуса (кнопка #testProvider остаётся залитой под тест :174) */
+header.header-compact #providerTestStatus{
+  display:inline-block;
+  vertical-align:middle;
+  line-height:1.3;
+  padding:4px 9px;
+  border-radius:6px;
+  background:var(--panel2);
+  border:1px dashed var(--line);
+  font-family:var(--font-mono,ui-monospace,Consolas,monospace);
+  font-size:.6875rem;
+  color:var(--muted);
+  max-width:min(34ch,32vw);
+}
+header.header-compact #providerTestStatus.good{
+  border-style:solid;
+  border-color:var(--good);
+  color:var(--good);
+}
+header.header-compact #providerTestStatus.bad{
+  border-style:solid;
+  border-color:var(--danger);
+  color:var(--danger);
+}
+
+/* 2. Подсветка счётчика слов в .writing-toolbar */
+.writing-toolbar #editorWordCount{
+  background:var(--panel2);
+  background:color-mix(in srgb,var(--accent-2) 15%,var(--panel2));
+  border:1px solid var(--line);
+  border-color:color-mix(in srgb,var(--accent-2) 42%,var(--line));
+  color:var(--text);
+}
+.writing-toolbar #editorWordCount::before{
+  background:var(--accent-2);
+}
+.writing-toolbar #editorWordCount .wc-num{
+  display:inline-block;
+  padding:0 6px;
+  border-radius:999px;
+  font-weight:700;
+  font-family:var(--font-mono,ui-monospace,Consolas,monospace);
+  color:var(--accent-fg);
+  background:var(--accent-2);
+}
+.writing-toolbar #editorWordCount.bad{
+  background:var(--panel2);
+  background:color-mix(in srgb,var(--warn) 18%,var(--panel2));
+  border-color:var(--warn);
+  color:var(--warn);
+}
+.writing-toolbar #editorWordCount.bad::before,
+.writing-toolbar #editorWordCount.bad .wc-num{
+  color:var(--accent-fg);
+  background:var(--warn);
+}
 
 
+/* 3. Цветовое разделение Project / Branch / Target в хлебных крошках */
+.writing-toolbar #breadcrumb{
+  padding:3px 8px;
+  border-radius:6px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  border-left:3px solid var(--warn);
+  color:var(--muted);
+}
+.writing-toolbar #breadcrumb .crumb-project{color:var(--info);font-weight:600}
+.writing-toolbar #breadcrumb .crumb-branch{color:var(--warn);font-weight:700}
+.writing-toolbar #breadcrumb .crumb-target{color:var(--text);font-weight:600}
+.writing-toolbar #breadcrumb .crumb-sep{color:var(--warn);font-weight:700}

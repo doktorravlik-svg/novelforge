@@ -137,8 +137,6 @@ function initEditor() {
     notify("Editor unavailable: " + e.message, true);
   }
 }
-
-
 async function cancelActiveRoleForNavigation() {
   const generationUid = uiState.activeRequestUid;
   uiState.activeRequestUid = null;
@@ -235,14 +233,20 @@ async function setLang(lang) {
     if (uiState.targetType === "chapter" || uiState.targetType === "scene") {
       // loadDetails() rewrites the form from server state — preserve unsaved
       // metadata/outline text across the language switch.
+      // 1. В setLang(): не перезатирать поля, если пользователь начал их править после запуска loadDetails()
       const formIds = ["metaTitle", "metaPov", "metaLocation", "metaTime", "metaTargetWords", "metaTargetChars", "outline"];
       const savedForm = Object.fromEntries(formIds.map(id => [id, $(id)?.value ?? ""]));
+      const touchedIds = new Set();
+      for (const id of formIds) {
+        const el = $(id);
+        if (el) el.addEventListener("input", () => touchedIds.add(id), { once: true });
+      }
       const langContext = captureNavigationContext(uiState);
       loadDetails().finally(() => {
-        // User navigated elsewhere while loading: never write the old scene's
-        // values into the new scene's form.
         if (!isNavigationContextCurrent(uiState, langContext)) return;
-        for (const [id, v] of Object.entries(savedForm)) if ($(id)) $(id).value = v;
+        for (const [id, v] of Object.entries(savedForm)) {
+          if ($(id) && !touchedIds.has(id)) $(id).value = v;
+        }
       });
     }
     loadDrafts();
