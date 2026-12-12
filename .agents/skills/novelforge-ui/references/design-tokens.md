@@ -23,6 +23,19 @@ Define literal color values only inside theme variable blocks (`:root` / `:root[
 | `--good` (tint/border) | `--good` / `--text` | Enabled / active / ready / valid indicators |
 | `--danger` (tint/border) | `--danger` / `--text` | Error / forbidden / conflict / destructive indicators |
 
+### Extended Semantic, Typography & Scrollbar Tokens
+All extended tokens must stay synchronized across `:root` (`obsidian`), `:root[data-theme="paper"]`, and `:root[data-theme="sepia"]`:
+
+| Token | Role & Usage |
+|---|---|
+| `--warn` | Caution badges, open narrative threads, non-critical warnings |
+| `--info` | Informational highlights, Text Lens / analytics neutral charts |
+| `--accent-2` | Secondary chart/timeline accent distinct from primary `--accent` |
+| `--shadow-2` | Elevated overlays, floating docks, and modal drop shadows |
+| `--font-display` | Editorial display serif stack for headings (`"Iowan Old Style", Georgia, ui-serif, serif`) |
+| `--font-mono` | Technical metadata, IDs, diffs, and `tabular-nums` counters (`ui-monospace, Consolas, monospace`) |
+| `--scroll-track` / `--scroll-thumb` | Theme-matched custom scrollbar colors (`scrollbar-color`) |
+
 ### Borders & Dynamic Sizing Tokens
 * `--line`: Subtle structural dividers (`header`, tab bars, status bars, internal separators).
 * `--field-line`: Higher-contrast borders (`>= 3:1` boundary contrast) for form controls (`input`, `select`, `textarea`) and card outlines.
@@ -45,7 +58,7 @@ Never rely on color alone for states — pair color with text, icon, badge, or s
 |---|---|---|
 | Enabled / Active / Ready | Clear `:hover`, `:focus-visible`, `[aria-selected="true"]` / `.active` | `aria-selected="true"` on active tab or treeitem |
 | Attention / Warning | Noticeable, non-intrusive marker (unsaved edits, open plot threads) | `role="status"` or `aria-live="polite"` |
-| Forbidden / Error / Conflict | Clear blocked/error cue + explanation and recovery path (preserve unsaved text) | `role="alert"` for error banners; `aria-invalid="true"` on invalid form inputs |
+| Forbidden / Error / Conflict | Clear blocked/error cue + explanation and recovery path (preserve unsaved text) | `role="alert"` for error/conflict banners; `aria-invalid="true"` + `aria-describedby` on invalid inputs |
 | Confirmation | Explicit confirmation step before destructive or state-applying action | `<dialog>` with `aria-labelledby` and explicit confirm/cancel buttons |
 | Relationships | Explicit structural/semantic tie (label↔field, tab↔panel, treeitem↔state) | `aria-controls`, `aria-describedby`, `for`/`id` |
 
@@ -61,6 +74,7 @@ Define component contrast through semantic theme token pairs (`>= 4.5:1` for nor
 
 ### Browser Zoom (50%–200%) & Viewport / Window Adaptation
 * **Flex/Grid Shrink & Reflow:** Allow flex/grid children and scroll containers to shrink (`min-width: 0`, `min-height: 0`) and support zooming up to 200% and narrow/short windows without horizontal overflow or lost primary actions.
+* **Target Size:** Keep interactive controls at `>= 28×28 px` across desktop and touch viewports (exceeding the `24×24 px` WCAG 2.2 AA minimum).
 * **Avoid Fragile Height Math:** Prefer flex/grid growth (`flex: 1 1 auto; min-height: 0`) over hardcoded `calc(100vh - ...)` / `calc(100dvh - ...)` offsets.
 * **Wide & Ultrawide Bounds:** Cap side panels with `clamp(...)` upper limits and keep prose/form measure comfortable (`<= 72ch` for prose; bounded width or grouped alignment for wide toolbars) instead of stretching lines endlessly.
 * **Header & Tab Strips:** Keep headers compact so they do not crowd the workspace at zoom or with long translations; use proper tablist semantics (`role="tablist"`, `role="tab"`, `aria-selected`, `role="tabpanel"`).
@@ -84,3 +98,5 @@ Define component contrast through semantic theme token pairs (`>= 4.5:1` for nor
 Keep layout anchors stable across structural changes and reuse existing primitives first (verify exact class/ID names in `index.html` and `style.css` when editing):
 * **Skeleton Landmarks:** Compact top header, main multi-pane workspace (left navigation pane, central editing/view area, right inspector pane, collapse/zen state modifiers), status footer, and tab panels.
 * **Reusable Primitives:** Surface cards/panels, flex/grid stack & row helpers, `.topline` headers, typography micro-labels (`.eyebrow`, `.muted`, `.status`, `.empty`, breadcrumbs), list/tree items, status/provenance pills, buttons (`.primary`, `.secondary`, `.danger`, `.icon-btn`), accordions/details, diff/timeline blocks, and overlays/popovers.
+* **Tab-Strip + Action Wrapper (`.tabbar-row`):** Flex wrapper (`display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line)`) pairing a borderless `[role="tablist"]` with trailing non-tab buttons (such as `#btnEditorStyle` `Aa`).
+* **Flat Sidebar Sections:** Inside `#navigatorPane` and `#inspectorPane`, separate blocks with `1px solid var(--line)` dividers instead of nested bordered `.panel` wrappers.

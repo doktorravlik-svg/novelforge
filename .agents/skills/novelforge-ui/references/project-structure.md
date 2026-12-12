@@ -16,6 +16,8 @@ Reference for the core skeleton, directory layout, and rules for connecting opti
   * `vendor/` — audited standalone local libraries (`AutumnNote Plus v4.3.1`, `marked`, `DOMPurify`, editor toolbar i18n bundles) tracked in `vendor-manifest.json`.
 * **Backend Server & Whitelist (`novelforge_runtime/`):**
   * `web.py` — local loopback server (`127.0.0.1:8765`), CSP headers, API routing, and the explicit `_STATIC_FILES` asset whitelist.
+  * `modern-layer.js` + `modern-layer.css` & `companion.js` + `companion.css` — additive classic scripts loaded after `app.js` providing toast notifications (`NF_TOAST`), shortcuts `<dialog>`, Pulse productivity dock, Text Lens, and TTS controls without mutating `app.js` internals. **Rule:** Do not add new classic global scripts; implement all future features as ES2022 modules under `modules/*.js`.
+
 
 ## 2. Pluggable & Feature Modules (`novelforge_runtime/web/modules/*.js`)
 Feature logic is split out of `app.js` into native browser ES2022 modules (zero bundlers, zero relative bare imports to unwhitelisted files):
