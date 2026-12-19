@@ -1,0 +1,114 @@
+/* nf-patch-mobile: touch/narrow compatibility overlay (media-gated). */
+/* ============================================================
+   NovelForge · patch-mobile.css
+   Compatibility overlay for touch / narrow viewports ONLY.
+
+   Linked in <head> with
+     media="(pointer: coarse), (max-width: 760px)"
+   so modern desktops never download or apply it. Additive, non-
+   destructive overrides: no grid/layout restructuring, no global resets.
+   ============================================================ */
+
+/* 1. Neutralize sticky :hover on touch pointers (no hover capability). */
+@media (hover: none) {
+  .icon-btn:hover,
+  button:hover,
+  .workspace-controls button:hover,
+  .writing-toolbar button:hover,
+  .nav-tabs button:hover,
+  .inspector-tabs button:hover {
+    transform: none;
+    box-shadow: none;
+  }
+  /* Keep :active feedback, drop the persistent hover lift. */
+  .icon-btn:active,
+  button:active {
+    transform: none;
+  }
+}
+
+/* 2. iOS auto-zoom guard + WCAG 2.2 tap targets + invisible hit-area expansion. */
+@media (pointer: coarse) {
+  /* iOS Safari zooms on focus for form controls below 16px. */
+  input,
+  select,
+  textarea,
+  .an-editable {
+    font-size: 16px;
+  }
+
+  /* Invisible hit-area expansion via ::after — the button box is NOT resized. */
+  .icon-btn,
+  .workspace-controls .icon-btn,
+  .writing-toolbar .icon-btn,
+  .pane-restore,
+  #toggleNavigator,
+  #toggleInspector,
+  .nav-tabs button,
+  .inspector-tabs button,
+  [data-continuity-remove] {
+    position: relative;
+  }
+  .icon-btn::after,
+  .workspace-controls .icon-btn::after,
+  .writing-toolbar .icon-btn::after,
+  .pane-restore::after,
+  #toggleNavigator::after,
+  #toggleInspector::after,
+  .nav-tabs button::after,
+  .inspector-tabs button::after,
+  [data-continuity-remove]::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    /* Invisible; extends the clickable region without changing layout size. */
+  }
+
+  /* 8px gaps between controls (target spacing) — buttons keep their size. */
+  .workspace-controls,
+  .writing-toolbar,
+  .nav-tabs,
+  .inspector-tabs,
+  .preset-module-row {
+    gap: 8px;
+  }
+}
+
+/* 3. One-line horizontally scrollable editor toolbar on narrow screens. */
+@media (max-width: 640px) {
+  .an-toolbar,
+  .writing-toolbar .an-toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 2px;
+  }
+  .an-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .an-toolbar > * {
+    flex: 0 0 auto;
+  }
+}
+
+/* 4. Respect safe-area-inset-* (notch / home indicator). */
+@supports (padding: max(0px)) {
+  .writing-toolbar,
+  .workspace-controls,
+  .an-toolbar {
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+  @media (max-width: 640px) {
+    .writing-toolbar,
+    .an-toolbar {
+      padding-left: max(8px, env(safe-area-inset-left));
+      padding-right: max(8px, env(safe-area-inset-right));
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
+    }
+  }
+}

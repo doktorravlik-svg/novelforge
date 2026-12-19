@@ -1,0 +1,7 @@
+COMMAND: python.exe tests/test_writing_hierarchy_api.py
+
+STDOUT:
+Writing hierarchy API tests passed
+
+
+STDERR:

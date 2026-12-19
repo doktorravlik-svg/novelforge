@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_authoring_lists.py
+
+STDOUT:
+
+
+STDERR:
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.077s
+
+OK

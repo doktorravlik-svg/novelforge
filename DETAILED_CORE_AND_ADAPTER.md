@@ -223,6 +223,8 @@ init_cards`.
 `pov_filtered`; сортировка `rank` (NEVER_DROP выше, P1>P2, transient ниже), `reverse=True`;
 отсечение по `budget` (NEVER_DROP не отбрасывается); `est_tokens`.
 
+> **Аддендум (2026-12-13, `a318e1a`; §13 выше описывает исторический Adapter 0.1.4):** ACL/POV-фильтрация применяется раньше budget-отсечения. Авторские `pinned_facts` (`type:id:field` в project `metadata`) получают never-budget-drop защиту наравне с `NEVER_DROP` только после ACL — pinned secret POV-чужим не попадает в контекст. Tier-0 `fold_diacritics()` — comparison-only ключ без транслитерации и без использования для индексации/отображения.
+
 ## 14. Инварианты (проверяются тестами)
 - `expected_version` обязателен; конфликт версий не молчит.
 - UPSERT сохраняет `record_uid`, инкрементит `record_version`.

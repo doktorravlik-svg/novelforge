@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_8 import Adapter, StorageError, sha256
+from novelforge_adapter import Adapter, StorageError, sha256
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
@@ -240,3 +240,5 @@ if __name__ == "__main__":
     test_invalid_parent_legacy_branch_and_atomic_rollback()
     test_snapshot_is_immutable()
     print("All Adapter 0.1.6 Branch Manager tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

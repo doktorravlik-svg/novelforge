@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NovelForge — Authoring Desk</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/modern-layer.css">
+<link rel="stylesheet" href="/companion.css">
+<link rel="stylesheet" href="/vendor/autumnnote.css">
+<link rel="stylesheet" href="/patch-mobile.css" media="(pointer: coarse), (max-width: 760px)">
+</head>
+<body>
+<header class="header-compact"><h1>NovelForge <span class="muted" data-i18n="app.title">/ Authoring Desk</span></h1><div class="row header-controls"><span id="providerBadge" class="provider-badge provider-unchecked" role="status" aria-label="Provider status" data-i18n="app.status.providerStatus" data-i18n-attr="aria-label" data-i18n-title="app.status.providerHint" title="Local SQLite database. Inference may use a local or remote provider. Candidate acceptance is explicit."><span class="provider-dot" aria-hidden="true"></span><span id="providerBadgeLabel">unchecked</span></span><button type="button" class="secondary icon-btn" id="testProvider" aria-label="Test model" title="Test model" data-i18n="app.status.testModel" data-i18n-attr="aria-label" data-i18n-title="app.status.providerHint"><span aria-hidden="true">⚡</span></button><span id="providerTestStatus" class="sr-only" role="status" aria-live="polite" data-i18n="app.status.providerTestStatus.idle">No inference test run yet</span><span id="connection" class="sr-only" aria-hidden="true"></span><button type="button" class="secondary icon-btn" id="helpBtn" aria-haspopup="dialog" aria-controls="helpDialog" aria-label="Help" title="Help" data-i18n="help.button" data-i18n-attr="aria-label" data-i18n-title="help.button"><span aria-hidden="true">?</span></button><button type="button" class="secondary icon-btn" id="settingsBtn" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="Settings" title="Settings" data-i18n="settings.button" data-i18n-attr="aria-label" data-i18n-title="settings.button"><span aria-hidden="true">⚙</span></button><button type="button" class="secondary icon-btn" id="presetsBtn" aria-haspopup="dialog" aria-controls="presetsDialog" aria-label="Presets" title="Presets" data-i18n="presets.button" data-i18n-attr="aria-label" data-i18n-title="presets.button"><span aria-hidden="true">📋</span></button><details id="projectMenu" class="header-project-menu"><summary id="projectMenuButton" class="secondary" data-i18n="app.projectMenu.label" aria-haspopup="true">Project ▾</summary><div class="project-menu-items stack"><button type="button" class="secondary" id="projectMenuExport" data-i18n="app.projectMenu.export">Compile / Export</button><button type="button" class="secondary" id="projectMenuImport" data-i18n="app.projectMenu.import">Import manuscript</button><button type="button" class="secondary" id="projectMenuBackup" data-i18n="app.projectMenu.backup">Download backup (.db)</button><button type="button" class="secondary" id="projectMenuFindReplace" disabled data-i18n="app.projectMenu.findReplace" data-i18n-title="app.projectMenu.findReplaceHint" title="Global Find & Replace arrives in a later phase">Find & Replace</button></div></details><details class="header-diagnostics"><summary aria-label="Диагностика рантайма" title="Диагностика рантайма" data-i18n="app.status.runtimeDiagnostics" data-i18n-attr="aria-label" data-i18n-title="app.status.runtimeDiagnostics"><span aria-hidden="true">🩺</span></summary><div class="diagnostics-popover stack"><div class="toolbar"><button type="button" class="secondary" id="downloadBackup" data-i18n="app.backup.download">Download project backup (.db)</button><span id="backupStatus" class="status" role="status" aria-live="polite"></span></div><p class="muted" data-i18n="app.backup.restoreHint">To restore: close NovelForge, then run the CLI restore command with the backup file (the current database is kept as .pre-restore). Restore never runs under the live server.</p><pre id="diagnosticsOutput" class="diagnostics-output"></pre></div></details></div></header>
+<main id="workspace" class="workspace-grid"><aside id="navigatorPane" class="pane nav-pane stack" aria-label="Navigator" data-i18n="app.workspaceControls.navigator" data-i18n-attr="aria-label">
+<div class="nav-heading"><h2 data-i18n="app.workspaceControls.navigator">Navigator</h2><button class="secondary icon-btn" id="toggleNavigator" type="button" aria-expanded="true" aria-controls="navigatorPane" aria-label="Collapse Navigator" title="Collapse Navigator" data-i18n="app.workspaceControls.collapseNavigator" data-i18n-attr="aria-label" data-i18n-title="app.workspaceControls.collapseNavigator"><span aria-hidden="true">«</span></button></div><div class="nav-tabs" role="tablist" aria-label="Navigator views" data-i18n="navigator.tabs.label" data-i18n-attr="aria-label"><button id="navTabManuscript" type="button" role="tab" aria-selected="true" aria-controls="navPanelManuscript" data-nav-tab="manuscript" data-i18n="navigator.tabs.manuscript">Manuscript</button><button id="navTabLore" type="button" role="tab" aria-selected="false" aria-controls="navPanelLore" data-nav-tab="lore" tabindex="-1" data-i18n="navigator.tabs.lore">Lore</button></div>
+<section class="panel stack">
+<div class="topline"><h2 data-i18n="navigator.branches.title">Story branches</h2><button type="button" class="secondary icon-btn quiet" id="refresh" aria-label="Refresh" title="Refresh" data-i18n="navigator.branches.refresh" data-i18n-attr="aria-label" data-i18n-title="navigator.branches.refresh"><span aria-hidden="true">↻</span></button></div>
+<div id="branches" class="stack"><div class="empty" data-i18n="navigator.branches.empty">Loading branches…</div></div>
+<details><summary data-i18n="navigator.branches.create.createButton">Create branch</summary><div class="stack create-branch-fields">
+<div><label for="newBranch" data-i18n="navigator.branches.create.branchUid">Branch UID</label><input id="newBranch" placeholder="my-story-main" autocomplete="off" spellcheck="false" translate="no"></div>
+<details class="advanced-details"><summary data-i18n="navigator.showAdvanced">Show advanced fields</summary><div class="stack">
+<div><label for="newStory" data-i18n="navigator.branches.create.storyUid">Story UID</label><input id="newStory" placeholder="my-story" autocomplete="off" spellcheck="false" translate="no"></div>
+<div><label for="newChat" data-i18n="navigator.branches.create.chatUid">Chat UID</label><input id="newChat" value="standalone" autocomplete="off" spellcheck="false" translate="no"></div>
+</div></details>
+<button type="button" id="createBranch" data-i18n="navigator.branches.create.createButton">Create branch</button></div></details>
+</section>
+
+<div id="navPanelManuscript" role="tabpanel" aria-labelledby="navTabManuscript" data-nav-panel="manuscript">
+<section class="panel stack">
+<div class="topline"><h2 data-i18n="navigator.hierarchy.title">Manuscript hierarchy</h2><button type="button" class="secondary icon-btn quiet" id="refreshHierarchy" aria-label="Refresh" title="Refresh" data-i18n="navigator.hierarchy.refresh" data-i18n-attr="aria-label" data-i18n-title="navigator.hierarchy.refresh"><span aria-hidden="true">↻</span></button></div>
+<div id="hierarchy"><div class="empty" data-i18n="navigator.hierarchy.empty">Select a branch to load its manuscript tree.</div></div>
+<div class="muted" data-i18n="navigator.hierarchy.hint">Select a Chapter or Scene to write into it. Add nodes with the controls beside each parent.</div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2 data-i18n="navigator.documents.title">Freeform documents</h2><button type="button" class="secondary icon-btn quiet" id="refreshDocs" aria-label="Refresh" title="Refresh" data-i18n="navigator.documents.refresh" data-i18n-attr="aria-label" data-i18n-title="navigator.documents.refresh"><span aria-hidden="true">↻</span></button></div>
+<div id="documents"><div class="empty" data-i18n="navigator.documents.empty">Select a branch</div></div>
+<div class="stack"><div><label for="newDocument" data-i18n="navigator.documents.newTitle">New document title</label><input id="newDocument" placeholder="Chapter draft / Working notes" data-i18n="accessibility.chapterDraftWorkingNotes" data-i18n-attr="placeholder"></div><button type="button" id="createDocument" data-i18n="navigator.documents.createButton">Create document</button></div>
+</section>
+<section class="panel stack" id="exportPanel">
+<div class="topline"><h2 data-i18n="navigator.export.title">Compile / Export</h2><span class="pill" data-i18n="navigator.export.subtitle">Read-only · server compile</span></div>
+<p class="muted" data-i18n="navigator.export.hint">Compiles the selected branch on the server. A selected Chapter or Freeform document narrows the scope; no target exports the whole branch.</p>
+<details name="export-options"><summary><span data-i18n="navigator.export.options">Export options</span></summary><div class="stack">
+<div><label for="exportPreset" data-i18n="navigator.export.preset">Preset</label><select id="exportPreset"><option value="" data-i18n="navigator.export.presetCustom">Custom</option><option value="beta_readers" data-i18n="navigator.export.presetBetaReaders">Для бета-ридеров</option><option value="manuscript" data-i18n="navigator.export.presetManuscript">Рукопись</option><option value="epub_reader" data-i18n="navigator.export.presetEpubReader">Читалка EPUB</option><option value="full_story_bible" data-i18n="navigator.export.presetFullStoryBible">Full Story Bible</option></select></div>
+<div class="split"><div><label for="exportFormat" data-i18n="navigator.export.format">Format</label><select id="exportFormat"><option value="md">Markdown (.md)</option><option value="txt">Text (.txt)</option><option value="html">HTML (.html)</option><option value="epub">EPUB (.epub)</option></select></div>
+<div><label for="exportMode" data-i18n="navigator.export.mode">Text mode</label><select id="exportMode"><option value="accepted" data-i18n="navigator.export.modeAccepted">Accepted</option><option value="latest" data-i18n="navigator.export.modeLatest">Latest Candidates</option><option value="freeform" data-i18n="navigator.export.modeFreeform">Freeform documents</option></select></div></div>
+<div class="stack export-checks">
+<label class="check-row" for="exportIncludeTitles"><input type="checkbox" id="exportIncludeTitles" checked> <span data-i18n="navigator.export.includeTitles">Include Book / Chapter / Scene titles</span></label>
+<label class="check-row" for="exportMarkMissing"><input type="checkbox" id="exportMarkMissing"> <span data-i18n="navigator.export.markMissing">Mark targets without text</span></label>
+<label class="check-row" for="exportExpandMentions"><input type="checkbox" id="exportExpandMentions"> <span data-i18n="navigator.export.expandMentions">Expand @mentions to entity names</span></label>
+<label class="check-row" for="exportIncludeProvenance"><input type="checkbox" id="exportIncludeProvenance"> <span data-i18n="navigator.export.includeProvenance">Include authorship map (provenance-summary.md)</span></label>
+</div>
+</div></details>
+<div class="stack"><div class="topline"><h3 data-i18n="navigator.export.statsTitle">Manuscript statistics</h3><span class="pill" data-i18n="navigator.export.statsSubtitle">Accepted text · compile gaps</span></div><p class="muted" data-i18n="navigator.export.statsHint">Volumes per chapter over accepted drafts. Scenes without accepted text are compile gaps — review them before exporting.</p><button type="button" class="secondary" id="exportStats" data-i18n="navigator.export.statsLoad">Load statistics</button><div id="exportStatsOutput" class="stack" tabindex="0"><div class="empty" data-i18n="navigator.export.statsEmpty">No statistics loaded yet.</div></div></div><div class="toolbar"><button type="button" class="secondary" id="exportPreview" data-i18n="navigator.export.preview">Preview compile</button><button type="button" id="exportDownload" data-i18n="navigator.export.download">Download export</button><span id="exportStatus" class="status" role="status" aria-live="polite"></span></div>
+<div id="exportPreviewOutput" class="export-preview agent-report-markdown" tabindex="0"><div class="empty" data-i18n="navigator.export.emptyPreview">Nothing to export yet.</div></div>
+</section>
+<section class="panel stack" id="importPanel">
+<div class="topline"><h2 data-i18n="navigator.import.title">Import manuscript</h2><span class="pill" data-i18n="navigator.import.subtitle">Freeform · [Import]</span></div>
+<p class="muted" data-i18n="navigator.import.hint">Imports a .md or .txt file as new Freeform documents (Candidates, never auto-accepted). Preview the structure first, then confirm explicitly.</p>
+<div><label for="importFile" data-i18n="navigator.import.file">File (.md / .txt)</label><input type="file" id="importFile" accept=".md,.txt,text/markdown,text/plain"></div>
+<div><label for="importMode" data-i18n="navigator.import.mode">Split mode</label><select id="importMode"><option value="headings" data-i18n="navigator.import.modeHeadings">By headings (# / ## / ***)</option><option value="whole" data-i18n="navigator.import.modeWhole">Whole text as one document</option></select></div>
+<div><label for="importReason" data-i18n="navigator.import.reason">Import reason (audit)</label><input id="importReason" placeholder="Manuscript import" data-i18n="navigator.import.defaultReason" data-i18n-attr="placeholder"></div>
+<div class="toolbar"><button type="button" class="secondary" id="importPreview" data-i18n="navigator.import.preview">Preview import</button><button type="button" id="importConfirm" data-i18n="navigator.import.confirm" disabled>Import</button><span id="importStatus" class="status" role="status" aria-live="polite"></span></div>
+<div id="importPreviewOutput" class="import-preview" tabindex="0"><div class="empty" data-i18n="navigator.import.emptyPreview">No import preview yet.</div></div>
+</section>
+
+</div>
+<div id="navPanelLore" role="tabpanel" aria-labelledby="navTabLore" data-nav-panel="lore" hidden>
+<section class="panel stack">
+<div class="topline"><h2 data-i18n="navigator.tabs.lore">Lore</h2><span class="pill" id="loreCount">0</span><button type="button" class="secondary" id="loreAddEntity" data-i18n="navigator.lore.entityForm.newEntity">+ New Entity</button><button type="button" class="secondary" id="loreExportBible" data-i18n="navigator.lore.exportBible">Export Story Bible (.md)</button></div>
+<p class="muted" data-i18n="navigator.lore.hint">Branch reference directory: characters, locations, events and facts from the continuity index. Select a card to inspect it.</p>
+<div><label for="loreSearch" data-i18n="navigator.lore.searchLabel">Search Lore</label><input id="loreSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Search by name or id…" data-i18n="navigator.lore.searchPlaceholder" data-i18n-attr="placeholder"></div><div><label for="loreSubcategoryFilter" data-i18n="navigator.lore.subcategoryLabel">Subcategory</label><select id="loreSubcategoryFilter"><option value="" data-i18n="navigator.lore.subcategoryAll">All subcategories</option></select></div>
+<div class="lore-filters" id="loreKindFilters"><button type="button" class="secondary" data-lore-kind="all" aria-pressed="true"><span data-i18n="navigator.lore.kinds.all">All</span> <span class="pill" data-lore-count>0</span></button><button type="button" class="secondary" data-lore-kind="characters" aria-pressed="false"><span data-i18n="navigator.lore.kinds.characters">Characters</span> <span class="pill" data-lore-count>0</span></button><button type="button" class="secondary" data-lore-kind="locations" aria-pressed="false"><span data-i18n="navigator.lore.kinds.locations">Locations</span> <span class="pill" data-lore-count>0</span></button><button type="button" class="secondary" data-lore-kind="items" aria-pressed="false"><span data-i18n="navigator.lore.kinds.items">Items</span> <span class="pill" data-lore-count>0</span></button><button type="button" class="secondary" data-lore-kind="events" aria-pressed="false"><span data-i18n="navigator.lore.kinds.events">Events</span> <span class="pill" data-lore-count>0</span></button><button type="button" class="secondary" data-lore-kind="facts" aria-pressed="false"><span data-i18n="navigator.lore.kinds.facts">Facts</span> <span class="pill" data-lore-count>0</span></button></div>
+<div id="loreList" class="stack" role="list" aria-label="Lore entities" data-i18n="navigator.lore.listLabel" data-i18n-attr="aria-label"><div class="empty" data-i18n="navigator.lore.emptyNoBranch">Select a branch to load the Lore index.</div></div><button type="button" class="secondary" id="loreShowMore" hidden data-i18n="navigator.lore.showMore">Show more</button><details name="lore-tools"><summary><span data-i18n="navigator.lore.registry.title">Entity registry</span><span class="pill" data-i18n="navigator.lore.registry.subtitle">Continuity index · read-only</span></summary><p class="muted" data-i18n="navigator.lore.registry.hint">Names, aliases and short references from the loaded continuity index. Click a row to open its card above.</p><div class="diff-table-wrap" tabindex="0"><table class="entity-registry"><thead><tr><th scope="col" data-i18n="navigator.lore.registry.name">Name</th><th scope="col" data-i18n="navigator.lore.registry.aliases">Aliases / id</th><th scope="col" data-i18n="navigator.lore.registry.kind">Kind</th></tr></thead><tbody id="loreRegistryBody"><tr><td colspan="3" class="empty" data-i18n="navigator.lore.registry.empty">No entities loaded.</td></tr></tbody></table></div></details>
+<details name="lore-tools"><summary><span data-i18n="navigator.lore.audit.title">Lore audit (preflight)</span><span class="pill" data-i18n="navigator.lore.audit.subtitle">Read-only · deterministic</span></summary><p class="muted" data-i18n="navigator.lore.audit.hint">Checks duplicates, empty cards and overlapping names over the loaded continuity index, plus key hits on the current editor text. Nothing is changed.</p><button type="button" class="secondary" id="runLoreAudit" data-i18n="navigator.lore.audit.run">Run Lore audit</button><span id="loreAuditStatus" class="status"></span><div id="loreAuditOutput" class="stack"><div class="empty" data-i18n="navigator.lore.audit.emptyState">Run the audit to see findings.</div></div></details>
+<details name="lore-tools"><summary><span data-i18n="navigator.worldinfo.title">SillyTavern World Info</span><span class="pill" data-i18n="navigator.worldinfo.subtitle">Lorebook JSON · below Canon</span></summary><p class="muted" data-i18n="navigator.worldinfo.hint">Import a SillyTavern lorebook (.json) or export the stored one. World Info sits below Canon and never overrides it; unknown fields are preserved and reported in the preview.</p><div><label for="worldInfoFile" data-i18n="navigator.worldinfo.file">Lorebook file (.json)</label><input type="file" id="worldInfoFile" accept=".json,application/json"></div><div><label for="worldInfoReason" data-i18n="navigator.worldinfo.reason">Import reason (audit)</label><input id="worldInfoReason" placeholder="World Info import" data-i18n="navigator.worldinfo.defaultReason" data-i18n-attr="placeholder"></div><div class="toolbar"><button type="button" class="secondary" id="worldInfoPreview" data-i18n="navigator.worldinfo.preview">Preview import</button><button type="button" id="worldInfoConfirm" data-i18n="navigator.worldinfo.confirm" disabled>Import lorebook</button><button type="button" class="secondary" id="worldInfoExport" data-i18n="navigator.worldinfo.export">Export lorebook</button><span id="worldInfoStatus" class="status" role="status" aria-live="polite"></span></div><div id="worldInfoPreviewOutput" class="import-preview" tabindex="0"><div class="empty" data-i18n="navigator.worldinfo.emptyPreview">No World Info preview yet.</div></div></details>
+<details name="lore-tools"><summary><span data-i18n="navigator.lore.ooc.title">World assistant (OOC)</span><span class="pill" data-i18n="navigator.lore.ooc.subtitle">Read-only questions</span></summary><p class="muted" data-i18n="navigator.lore.ooc.hint">Ask the model about world consistency or new entities. Answers are read-only reports; saving a fact creates a pending Canon Proposal.</p><div><label for="loreOocQuestion" data-i18n="navigator.lore.ooc.questionLabel">OOC question</label><textarea id="loreOocQuestion" rows="3" spellcheck="true" data-i18n="navigator.lore.ooc.questionPlaceholder" data-i18n-attr="placeholder" placeholder="e.g. Does this location contradict earlier chapters?"></textarea></div><div class="toolbar"><button type="button" class="secondary" id="runLoreOoc" data-i18n="navigator.lore.ooc.run">Ask assistant</button><button type="button" class="secondary" id="saveOocAsFact" hidden data-i18n="navigator.lore.ooc.saveAsFact">Save as Canon Proposal…</button><span id="loreOocStatus" class="status"></span></div><div id="loreOocOutput" class="stack"><div class="empty" data-i18n="navigator.lore.ooc.emptyState">No OOC answer yet.</div></div></details>
+</section>
+<section class="panel stack"><div class="topline"><h2 data-i18n="inspector.scene.canonReview.title">Canon Review</h2><button type="button" class="secondary icon-btn" id="refreshCanon" aria-label="Refresh" title="Refresh" data-i18n-title="inspector.scene.canonReview.refresh" data-i18n-attr="aria-label"><span aria-hidden="true">↻</span></button></div><p class="muted" data-i18n="inspector.scene.canonReview.subtitle">Review is separate from Canon. Apply is an explicit commit.</p><div class="toolbar"><button type="button" id="extractCanon" class="secondary" data-i18n="inspector.scene.canonReview.extractProposals" disabled>Create proposals from selected Candidate</button><button type="button" id="extractCanonLlm" class="secondary" data-i18n="inspector.scene.canonReview.extractLlm" disabled>Extract facts with LLM…</button><button type="button" id="createCardFromSelection" class="secondary" data-i18n="inspector.scene.canonReview.createCardFromSelection">Create card from selection…</button><span id="canonStatus" class="status"></span></div><div id="canonProposals"><div class="empty" data-i18n="inspector.scene.canonReview.empty">Select a branch.</div></div></section><section class="panel stack"><details name="lore-reference">
+<summary><span data-i18n="inspector.checks.locationTimeline.title">Character Location Timeline</span><span class="pill" data-i18n="inspector.checks.locationTimeline.subtitle">Explicit declarations · evidence-linked</span></summary>
+<div class="split"><div><label for="locationTimelineCharacter" data-i18n="inspector.checks.locationTimeline.character">Character UID</label><input id="locationTimelineCharacter" placeholder="character_uid" autocomplete="off" spellcheck="false" translate="no"></div><div><label for="locationTimelineBook" data-i18n="inspector.checks.locationTimeline.book">Optional Book UID</label><input id="locationTimelineBook" placeholder="book_uid (all books if blank)" autocomplete="off" spellcheck="false" translate="no"></div></div>
+<button type="button" class="secondary" id="loadLocationTimeline" data-i18n="inspector.checks.locationTimeline.load">Load location history</button><div id="locationTimelineOutput" class="stack"><div class="empty" data-i18n="inspector.checks.locationTimeline.empty">Enter a character UID to inspect declared movements.</div></div>
+</details></section>
+<section class="panel stack"><details name="lore-reference">
+<summary><span data-i18n="inspector.checks.eventLinks.title">Event Linking</span><span class="pill" data-i18n="inspector.checks.eventLinks.subtitle">Character · location · story-time</span></summary>
+<div><label for="eventLinkFilter" data-i18n="inspector.checks.eventLinks.filter">Optional Event ID filter</label><input id="eventLinkFilter" placeholder="event_id (blank = all declared events)" autocomplete="off" spellcheck="false" translate="no"></div>
+<button type="button" class="secondary" id="loadEventLinks" data-i18n="inspector.checks.eventLinks.load">Load event links</button><div id="eventLinksOutput" class="stack"><div class="empty" data-i18n="inspector.checks.eventLinks.empty">No event links loaded.</div></div>
+</details></section>
+</div>
+</aside><div id="navResize" class="resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize Project Navigator" data-i18n="accessibility.resizeProjectNavigator" data-i18n-attr="aria-label" aria-valuemin="200" aria-valuemax="400" aria-valuenow="260" tabindex="0"></div><section id="writingPane" class="pane writing-pane stack"><button type="button" class="secondary icon-btn pane-restore pane-restore-left" id="restoreNavigator" aria-expanded="false" aria-controls="navigatorPane" aria-label="Show Navigator" title="Show Navigator" data-i18n="app.workspaceControls.expandNavigator" data-i18n-attr="aria-label" data-i18n-title="app.workspaceControls.expandNavigator" hidden><span aria-hidden="true">»</span></button><button type="button" class="secondary icon-btn pane-restore pane-restore-right" id="restoreInspector" aria-expanded="false" aria-controls="inspectorPane" aria-label="Show Inspector" title="Show Inspector" data-i18n="app.workspaceControls.expandInspector" data-i18n-attr="aria-label" data-i18n-title="app.workspaceControls.expandInspector" hidden><span aria-hidden="true">«</span></button><div class="writing-toolbar"><div><h2 data-i18n="app.writingSurface">Writing Surface</h2><span id="editorWordCount" class="status">0 words · editor buffer</span><span id="editorBufferStatus" class="status" title="Draft buffer status"></span><span id="editorTargetProgress" class="target-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Target progress" data-i18n="accessibility.targetProgress" data-i18n-attr="aria-label" hidden><span class="target-progress-fill"></span></span><span id="editorTargetHint" class="muted" hidden></span><nav id="breadcrumb" class="breadcrumb" aria-label="breadcrumb"></nav></div><div class="workspace-controls"><button type="button" class="secondary icon-btn" id="zenToggle" aria-label="Zen mode (Esc to exit)" title="Zen mode (Esc to exit)" data-i18n="app.workspaceControls.zenTitle" data-i18n-attr="aria-label" data-i18n-title="app.workspaceControls.zenTitle"><span aria-hidden="true">⛶</span></button><button type="button" id="openSearchPalette" class="secondary search-trigger icon-btn" aria-label="Search (Ctrl+K)" title="Search (Ctrl+K)" data-i18n="app.workspaceControls.searchIconTitle" data-i18n-attr="aria-label" data-i18n-title="app.workspaceControls.searchIconTitle"><span aria-hidden="true">🔍</span></button><span class="ctrl-select"><span class="ctrl-select-icon" aria-hidden="true">🌐</span><select id="langSelect" aria-label="Interface language" data-i18n="accessibility.interfaceLanguage" data-i18n-attr="aria-label" title="Interface language" data-i18n-title="accessibility.interfaceLanguage"><option value="en" data-i18n="app.langSelect.en">English</option><option value="en-US" data-i18n="app.langSelect.en-US">American English</option><option value="en-AU" data-i18n="app.langSelect.en-AU">Australian English</option><option value="en-GB" data-i18n="app.langSelect.en-GB">British English</option><option value="en-CA" data-i18n="app.langSelect.en-CA">Canadian English</option><option value="ru" data-i18n="app.langSelect.ru">Русский</option><option value="uk" data-i18n="app.langSelect.uk">Українська</option><option value="de" data-i18n="app.langSelect.de">Deutsch (EN)</option><option value="fr" data-i18n="app.langSelect.fr">Français (EN)</option><option value="ja" data-i18n="app.langSelect.ja">日本語 (EN)</option><option value="ko" data-i18n="app.langSelect.ko">한국어 (EN)</option><option value="zh" data-i18n="app.langSelect.zh">中文 (EN)</option></select></span><span class="ctrl-select"><span class="ctrl-select-icon" aria-hidden="true">🎨</span><select id="themeSelect" aria-label="Interface theme" data-i18n="accessibility.theme" data-i18n-attr="aria-label"><option value="obsidian" data-i18n="app.workspaceControls.themeSelect.obsidian">Obsidian</option><option value="paper" data-i18n="app.workspaceControls.themeSelect.paper">Paper</option><option value="sepia" data-i18n="app.workspaceControls.themeSelect.sepia">Sepia</option></select></span></div></div><div class="writing-tabs-bar"><div class="writing-view-tabs" role="tablist" aria-label="Writing views" data-i18n="accessibility.writingViews" data-i18n-attr="aria-label"><button type="button" id="viewEditor" role="tab" aria-selected="true" aria-controls="writingViewEditor" data-i18n="app.writingViews.tabs.editor">Editor</button><button type="button" id="viewDiff" role="tab" aria-selected="false" aria-controls="writingViewDiff" data-i18n="app.writingViews.tabs.diff">Diff</button><button type="button" id="viewTimeline" role="tab" aria-selected="false" aria-controls="writingViewTimeline" data-i18n="app.writingViews.tabs.timeline">Chapter Timeline</button><button type="button" id="viewCorkboard" role="tab" aria-selected="false" aria-controls="writingViewCorkboard" data-i18n="app.writingViews.tabs.corkboard">Corkboard</button><button type="button" id="viewPlotGrid" role="tab" aria-selected="false" aria-controls="writingViewPlotGrid" data-i18n="app.writingViews.tabs.plotgrid">Plot Grid</button><button type="button" id="viewBranchGraph" role="tab" aria-selected="false" aria-controls="writingViewBranchGraph" data-i18n="app.writingViews.tabs.branchgraph">Branch Graph</button></div><button type="button" id="btnEditorStyle" class="secondary icon-btn" popovertarget="editorStylePopover" aria-label="Aa Sheet style" title="Sheet background, font, size, column width, and editor toolbar language." data-i18n="app.writingViews.sheetStyle" data-i18n-attr="aria-label" data-i18n-title="editor.sheetStyleHint"><span aria-hidden="true">Aa</span></button></div><div id="writingViewEditor" role="tabpanel" aria-labelledby="viewEditor">
+
+<section class="panel stack">
+<div class="topline editor-topline"><h2 data-i18n="app.writingViews.candidateEditor">Candidate editor</h2><div class="row" style="margin-left:auto;gap:8px"><span id="editInfo" class="sr-only" data-i18n="editor.editInfoHint" data-i18n-title="editor.editInfoHint" title="Edits create a new immutable version linked to the parent Candidate. The accepted manuscript is not changed.">Edits create a new immutable version linked to the parent Candidate. The accepted manuscript is not changed.</span></div></div>
+<div id="editorStylePopover" popover="auto" class="editor-style-popover">
+<div class="style-pop-grid">
+<label for="cfgEditorPreset"><span data-i18n="editor.sheetStyle.preset">Sheet preset</span>
+<select id="cfgEditorPreset">
+<option value="" data-i18n="editor.sheetStyle.custom">Custom</option>
+<option value="manuscript" data-i18n="editor.sheetStyle.manuscript">Manuscript</option>
+<option value="bookPage" data-i18n="editor.sheetStyle.bookPage">Book page</option>
+<option value="webNovel" data-i18n="editor.sheetStyle.webNovel">Web novel</option>
+</select>
+</label>
+<label for="cfgEditorBg"><span data-i18n="editor.sheetStyle.bg">Sheet background</span>
+<select id="cfgEditorBg">
+<option value="theme" data-i18n="editor.sheetStyle.theme">Match interface theme</option>
+<option value="sepia" data-i18n="editor.sheetStyle.sepia">Warm paper (#f8f1e5)</option>
+<option value="paper" data-i18n="editor.sheetStyle.paper">Clean sheet (#fcfbf8)</option>
+<option value="slate" data-i18n="editor.sheetStyle.slate">Soft graphite (#1b1e26)</option>
+<option value="oled" data-i18n="editor.sheetStyle.oled">Deep night (#0d0f12)</option>
+</select>
+</label>
+<label for="cfgEditorFont"><span data-i18n="editor.sheetStyle.font">Text font</span>
+<select id="cfgEditorFont">
+<option value="Literata, ui-serif, Georgia, serif" data-i18n="editor.sheetStyle.literary">Literary (Serif)</option>
+<option value="system-ui, -apple-system, sans-serif" data-i18n="editor.sheetStyle.modern">Modern (Sans)</option>
+<option value="ui-monospace, Consolas, monospace" data-i18n="editor.sheetStyle.typewriter">Typewriter (Mono)</option>
+</select>
+</label>
+<div class="split"><div><label for="cfgEditorSize" data-i18n="editor.sheetStyle.fontSize">Font size (px)</label><input type="number" id="cfgEditorSize" min="13" max="24" value="16"></div><div><label for="cfgEditorLine" data-i18n="editor.sheetStyle.lineHeight">Line height</label><select id="cfgEditorLine"><option value="1.5" data-i18n="editor.sheetStyle.compact">1.5 (Compact)</option><option value="1.75" selected data-i18n="editor.sheetStyle.book">1.75 (Book)</option><option value="2.0" data-i18n="editor.sheetStyle.airy">2.0 (Airy)</option></select></div></div>
+<label for="cfgEditorLang"><span data-i18n="editor.sheetStyle.lang">Editor toolbar language</span>
+<select id="cfgEditorLang"><option value="en">English</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="id">Bahasa Indonesia</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="vi">Tiếng Việt</option><option value="zh">中文</option></select>
+</label>
+<label for="cfgEditorWidth"><span data-i18n="editor.sheetStyle.width">Text width</span>
+<select id="cfgEditorWidth">
+<option value="680px" data-i18n="editor.sheetStyle.bookColumn">Book column (680px)</option>
+<option value="860px" data-i18n="editor.sheetStyle.wideColumn">Wide column (860px)</option>
+<option value="100%" data-i18n="editor.sheetStyle.fullWidth">Full width</option>
+<option value="375px" data-i18n="editor.sheetStyle.mobileReader">Mobile reader (375px)</option>
+</select>
+</label>
+<label for="cfgEditorParaIndent"><span data-i18n="editor.sheetStyle.paraIndent">Paragraph indent (first line)</span>
+<select id="cfgEditorParaIndent">
+<option value="0em" data-i18n="editor.sheetStyle.indentNone">None (web novel)</option>
+<option value="1.5em" data-i18n="editor.sheetStyle.indentBook">First-line indent 1.5em (book)</option>
+</select>
+</label>
+<label for="cfgEditorParaSpacing"><span data-i18n="editor.sheetStyle.paraSpacing">Paragraph spacing</span>
+<select id="cfgEditorParaSpacing">
+<option value="0em" data-i18n="editor.sheetStyle.spacingNone">None</option>
+<option value="0.5em" data-i18n="editor.sheetStyle.spacingHalf">0.5em</option>
+<option value="1em" data-i18n="editor.sheetStyle.spacingOne">1em (web novel)</option>
+</select>
+</label>
+<details class="style-profiles">
+<summary><span data-i18n="editor.sheetStyle.profiles">Saved profiles</span><span class="pill" id="styleProfileCount">0</span></summary>
+<div><label for="cfgEditorProfile" data-i18n="editor.sheetStyle.profileSelect">Profile</label><select id="cfgEditorProfile"></select></div>
+<div><label for="styleProfileName" data-i18n="editor.sheetStyle.profile.nameLabel">Profile name</label><input id="styleProfileName" type="text" autocomplete="off" spellcheck="false" placeholder="My profile" data-i18n="editor.sheetStyle.profile.namePlaceholder" data-i18n-attr="placeholder"></div>
+<div class="toolbar">
+<button type="button" class="secondary" id="btnStyleProfileSave" data-i18n="editor.sheetStyle.profile.save">Save as profile</button>
+<button type="button" class="secondary" id="btnStyleProfileRename" data-i18n="editor.sheetStyle.profile.rename">Rename</button>
+<button type="button" class="secondary danger" id="btnStyleProfileDelete" data-i18n="editor.sheetStyle.profile.delete">Delete</button>
+</div>
+<div class="toolbar">
+<button type="button" class="secondary" id="btnStyleProfileExport" data-i18n="editor.sheetStyle.profile.export">Export</button>
+<button type="button" class="secondary" id="btnStyleProfileImport" data-i18n="editor.sheetStyle.profile.import">Import</button>
+<input type="file" id="styleProfileImportFile" accept="application/json,.json" hidden>
+</div>
+<span id="styleProfileStatus" class="status" role="status" aria-live="polite"></span>
+</details>
+<button type="button" id="btnResetEditorStyle" class="secondary" data-i18n="editor.sheetStyle.reset">Reset to defaults</button>
+</div>
+</div>
+<section id="sceneHud" class="scene-hud" aria-label="Scene HUD" data-i18n="sceneHud.toggle" data-i18n-attr="aria-label" hidden>
+<details id="sceneHudDetails" open>
+<summary><span data-i18n="sceneHud.toggle">Scene HUD</span></summary>
+<dl class="scene-hud-grid">
+<div><dt data-i18n="sceneHud.who">In frame</dt><dd id="sceneHudWho" data-i18n="sceneHud.notSet">Not set</dd></div>
+<div><dt data-i18n="sceneHud.location">Location</dt><dd id="sceneHudLocation" data-i18n="sceneHud.notSet">Not set</dd></div>
+<div><dt data-i18n="sceneHud.time">Story time</dt><dd id="sceneHudTime" data-i18n="sceneHud.notSet">Not set</dd></div>
+<div><dt data-i18n="sceneHud.status">State</dt><dd id="sceneHudStatus" data-i18n="sceneHud.notSet">Not set</dd></div>
+<div><dt data-i18n="sceneHud.inventory">Inventory / notes</dt><dd id="sceneHudInventory" data-i18n="sceneHud.notSet">Not set</dd></div>
+<div><dt data-i18n="sceneHud.forgotten.title">Forgotten characters</dt><dd id="sceneHudForgotten" data-i18n="sceneHud.forgotten.none">None</dd></div>
+</dl>
+<p id="sceneHudStatusLine" class="status" role="status" aria-live="polite"></p>
+</details>
+</section>
+<section class="panel stack" id="exportReadinessPanel">
+<div class="topline"><h2 data-i18n="exportReadiness.title">Pre-export readiness</h2><span class="muted" data-i18n="exportReadiness.subtitle">Read-only checklist of export prerequisites · nothing is changed</span></div>
+<button type="button" class="secondary" id="exportReadinessRun" data-i18n="exportReadiness.run">Re-check</button>
+<ul id="exportReadinessList" class="readiness-list" role="region" aria-label="Export readiness checklist"></ul>
+<p id="exportReadinessVerdict" class="readiness-verdict" role="status" aria-live="polite"></p>
+<span id="exportReadinessStatus" class="status" role="status" aria-live="polite"></span>
+</section>
+<section class="panel stack" id="chronologyPanel">
+<div class="topline"><h2 data-i18n="chronology.title">Chronology jump warning</h2><span class="muted" data-i18n="chronology.subtitle">Flags story-time anchors that go backward or have large gaps between adjacent scenes · read-only</span></div>
+<div><label for="chronologyChapter" data-i18n="chronology.chapterLabel">Chapter</label><select id="chronologyChapter"></select></div>
+<button type="button" class="secondary" id="chronologyRun" data-i18n="chronology.run">Check chronology</button>
+<ul id="chronologyList" class="chronology-list" role="region" aria-label="Chronology check results"></ul>
+<p id="chronologyVerdict" class="chronology-verdict" role="status" aria-live="polite"></p>
+<span id="chronologyStatus" class="status" role="status" aria-live="polite"></span>
+</section>
+<div id="editorSplitWrap" class="editor-split-wrap">
+<div id="editor" class="autumnnote-editor"></div>
+<section id="editorSplitPane" class="editor-split-pane" aria-label="Split preview" data-i18n="editor.splitScreen.title" data-i18n-attr="aria-label" hidden>
+<div class="topline"><h3 data-i18n="editor.splitScreen.title">Split preview</h3><button type="button" class="secondary icon-btn" id="editorSplitClose" aria-label="Close split preview" title="Close split preview" data-i18n="editor.splitScreen.close" data-i18n-attr="aria-label" data-i18n-title="editor.splitScreen.close"><span aria-hidden="true">×</span></button></div>
+<div><label for="editorSplitSelect" data-i18n="editor.splitScreen.select">Other scene or entity for the read-only pane</label><select id="editorSplitSelect"></select></div>
+<p class="muted" data-i18n="editor.splitScreen.readOnly">Read-only preview — the editable buffer stays in the main editor.</p>
+<div id="editorSplitBody" class="editor-split-body" tabindex="0"><div class="empty" data-i18n="editor.splitScreen.empty">Nothing to preview yet.</div></div>
+</section>
+</div>
+<div class="row revision-row"><div class="grow"><label for="editReason" data-i18n="editor.revisionReason">Revision reason</label><input id="editReason" placeholder="manual author revision" data-i18n="editor.revisionReasonPlaceholder" data-i18n-attr="placeholder" data-i18n-title="editor.editInfoHint" title="Edits create a new immutable version linked to the parent Candidate. The accepted manuscript is not changed."></div><span id="editParentLabel" class="muted parent-as-helper">Parent: new root</span><span id="swipePicker" class="swipe-picker" role="group" aria-label="Candidate" data-i18n="editor.swipe.label" data-i18n-attr="aria-label"><button type="button" class="secondary icon-btn" id="swipePrev" aria-label="Previous Candidate" title="Previous Candidate" data-i18n="editor.swipe.prev" data-i18n-attr="aria-label" data-i18n-title="editor.swipe.prev" disabled><span aria-hidden="true">‹</span></button><span id="swipeCount" class="muted" aria-live="polite" data-i18n="editor.swipe.empty">No Candidates</span><button type="button" class="secondary icon-btn" id="swipeNext" aria-label="Next Candidate" title="Next Candidate" data-i18n="editor.swipe.next" data-i18n-attr="aria-label" data-i18n-title="editor.swipe.next" disabled><span aria-hidden="true">›</span></button></span><button type="button" class="secondary" id="editorSplitToggle" aria-expanded="false" aria-controls="editorSplitPane" data-i18n="editor.splitScreen.toggle">Split editor</button><button type="button" id="saveRevision" class="primary" data-i18n="editor.saveRevision" disabled>Save as new Candidate</button></div>
+</section></div><section id="writingViewDiff" class="panel stack" role="tabpanel" aria-labelledby="viewDiff" hidden><div class="topline"><h2 data-i18n="app.writingViews.diff.title">Candidate Diff</h2><span class="muted" data-i18n="app.writingViews.diff.subtitle" data-i18n-title="editor.diffHint" title="Read-only comparison of two immutable versions. Inline (track-changes style) or side-by-side.">Read-only · immutable versions</span></div><div class="split"><div><label for="compareA" data-i18n="app.writingViews.diff.versionA">Version A</label><select id="compareA"></select></div><div><label for="compareB" data-i18n="app.writingViews.diff.versionB">Version B</label><select id="compareB"></select></div></div><div class="row"><label for="diffMode" data-i18n="app.writingViews.diff.diffMode">Diff mode</label><select id="diffMode"><option value="inline" data-i18n="app.writingViews.diff.inline">Inline</option><option value="side-by-side" data-i18n="app.writingViews.diff.sideBySide">Side-by-side</option></select><button type="button" class="secondary" id="compare" data-i18n="app.writingViews.diff.compare" data-i18n-title="editor.diffHint" title="Read-only comparison of two immutable versions. Inline (track-changes style) or side-by-side.">Compare versions</button></div><div id="compareHint" class="muted"></div><div id="diffOutput" class="draft diff-output"><div class="empty" data-i18n="editor.needTwoVersionsInitial">Select two versions to compare.</div></div><div class="branch-compare"><div class="topline"><h3 data-i18n="app.writingViews.diff.branch.title">Cross-branch compare</h3><span class="muted" data-i18n="app.writingViews.diff.branch.hint">Accepted text of this target in another branch of the same story, word-level diff. Picking paragraphs creates a new Candidate here — both branch versions stay unchanged.</span></div><div class="row"><label for="branchCompareSelect" data-i18n="app.writingViews.diff.branch.selectLabel">Other branch</label><select id="branchCompareSelect"></select><button type="button" class="secondary" id="compareBranchesBtn" data-i18n="app.writingViews.diff.branch.compareButton">Compare branches</button></div><div id="branchCompareStatus" class="muted" role="status" aria-live="polite"></div><div id="branchDiffOutput" class="draft diff-output"><div class="empty" data-i18n="app.writingViews.diff.branch.emptyInitial">Pick another branch, then Compare branches.</div></div><div class="row"><button type="button" class="secondary" id="applyBranchMergeBtn" data-i18n="app.writingViews.diff.branch.applyButton" hidden>New Candidate from picked paragraphs</button></div></div></section><section id="writingViewTimeline" class="panel stack" role="tabpanel" aria-labelledby="viewTimeline" hidden><div class="topline"><h2 data-i18n="app.writingViews.timeline.title">Chapter Board / Timeline</h2><button type="button" class="secondary icon-btn quiet" id="refreshBoard" aria-label="Refresh" title="Refresh" data-i18n="app.writingViews.timeline.refresh" data-i18n-title="app.writingViews.timeline.refresh" data-i18n-attr="aria-label" disabled><span aria-hidden="true">↻</span></button></div><p class="muted" data-i18n="app.writingViews.timeline.subtitle">Scene order, story time, POV, Beats, authoring status and deterministic declared-continuity checks. No prose inference.</p><div id="chapterBoard"><div class="empty" data-i18n="app.writingViews.timeline.empty">Select a Chapter or Scene to view its chapter board.</div></div></section><section id="writingViewCorkboard" class="panel stack" role="tabpanel" aria-labelledby="viewCorkboard" hidden><div class="topline"><h2 data-i18n="app.writingViews.corkboard.title">Corkboard</h2><span class="muted" data-i18n="app.writingViews.corkboard.subtitle">Scene cards for the current chapter, book or project. Drag a card to propose a new order — nothing moves until you confirm.</span></div><div class="row"><label for="corkboardScope" data-i18n="app.writingViews.corkboard.scope">Scope</label><select id="corkboardScope"><option value="chapter" data-i18n="app.writingViews.corkboard.scopeChapter">Chapter</option><option value="book" data-i18n="app.writingViews.corkboard.scopeBook">Book</option><option value="project" data-i18n="app.writingViews.corkboard.scopeProject">Project</option></select><button type="button" class="secondary" id="refreshCorkboard" data-i18n="app.writingViews.timeline.refresh">Refresh</button></div><div id="corkboardBoard" class="corkboard-board"><div class="empty" data-i18n="app.writingViews.corkboard.empty">Select a Chapter or Scene to view its scenes as cards.</div></div><div id="corkboardStatus" class="status" role="status"></div></section><section id="writingViewPlotGrid" class="panel stack" role="tabpanel" aria-labelledby="viewPlotGrid" hidden><div class="topline"><h2 data-i18n="app.writingViews.plotgrid.title">Plot Grid</h2><button type="button" class="secondary" id="refreshPlotGrid" data-i18n="app.writingViews.timeline.refresh">Refresh</button></div><p class="muted" data-i18n="app.writingViews.plotgrid.subtitle">Chapters across, arcs and characters down. Event links, unpaid threads and hanging Chekhov guns from explicit declarations and accepted text only — read-only.</p><div id="plotGridSpark" class="plotgrid-spark-wrap"><div class="empty" data-i18n="app.writingViews.plotgrid.empty">Select a branch to view its Plot Grid.</div></div><div id="plotGridMatrix"><div class="empty" data-i18n="app.writingViews.plotgrid.empty">Select a branch to view its Plot Grid.</div></div><div id="plotGridGuns" class="stack"></div><div id="plotGridStatus" class="status" role="status"></div></section><section id="writingViewBranchGraph" class="panel stack" role="tabpanel" aria-labelledby="viewBranchGraph" hidden><div class="topline"><h2 data-i18n="app.writingViews.branchgraph.title">Branch Graph</h2><button type="button" class="secondary" id="refreshBranchGraph" data-i18n="app.writingViews.timeline.refresh">Refresh</button></div><p class="muted" data-i18n="app.writingViews.branchgraph.subtitle">Branch tree by parent links. Open a node to switch branches — read-only layout, no graph library.</p><div id="branchGraphCanvas"><div class="empty" data-i18n="app.writingViews.branchgraph.empty">No branches yet.</div></div><div id="branchGraphStatus" class="status" role="status"></div></section></section><div id="inspectorResize" class="resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize Inspector" data-i18n="accessibility.resizeInspector" data-i18n-attr="aria-label" aria-valuemin="280" aria-valuemax="480" aria-valuenow="360" tabindex="0"></div><aside id="inspectorPane" class="pane inspector-pane stack" aria-label="Inspector" data-i18n="inspector.title" data-i18n-attr="aria-label"><div class="inspector-heading"><div class="inspector-title"><h2 data-i18n="inspector.title">Inspector</h2><span class="muted" data-i18n="inspector.selectedTarget">Selected target</span></div><button type="button" class="secondary icon-btn" id="toggleInspector" aria-expanded="true" aria-controls="inspectorPane" aria-label="Collapse Inspector" title="Collapse Inspector" data-i18n="app.workspaceControls.collapseInspector" data-i18n-attr="aria-label" data-i18n-title="app.workspaceControls.collapseInspector"><span aria-hidden="true">»</span></button></div><div class="inspector-tabs" role="tablist" aria-label="Inspector"><button type="button" id="tabScene" role="tab" aria-selected="true" aria-controls="panelScene" data-inspector-tab="scene" data-i18n="inspector.tabs.scene">Scene &amp; Canon</button><button type="button" id="tabAgents" role="tab" aria-selected="false" aria-controls="panelAgents" data-inspector-tab="agents" data-i18n="inspector.tabs.agents">Agents</button><button type="button" id="tabCandidates" role="tab" aria-selected="false" aria-controls="panelCandidates" data-inspector-tab="candidates" data-i18n="inspector.tabs.candidates">Candidates</button><button type="button" id="tabChecks" role="tab" aria-selected="false" aria-controls="panelChecks" data-inspector-tab="checks" data-i18n="inspector.tabs.checks">Checks</button><button type="button" id="tabGenerate" role="tab" aria-selected="false" aria-controls="panelGenerate" data-inspector-tab="generate" data-i18n="inspector.tabs.generate">Generate</button></div><section id="panelScene" class="inspector-panel active" role="tabpanel" aria-labelledby="tabScene" data-inspector-panel="scene"><section class="panel stack">
+<div class="topline"><h2 data-i18n="inspector.scene.details.title">Chapter / Scene details</h2><button type="button" class="secondary icon-btn quiet" id="loadDetails" aria-label="Load details" title="Load details" data-i18n="inspector.scene.details.load" data-i18n-title="inspector.scene.details.load" data-i18n-attr="aria-label" disabled><span aria-hidden="true">↻</span></button></div><fieldset id="sceneDetailsFieldset" class="stack" disabled>
+<div class="split"><div><label for="metaTitle" data-i18n="inspector.scene.details.fields.title">Title</label><input id="metaTitle"></div><div><label for="metaPov" data-i18n="inspector.scene.details.fields.pov">POV character</label><input id="metaPov" aria-describedby="metaPovHint" autocomplete="off" spellcheck="false"><div id="metaPovHint" class="uid-hint"></div></div></div>
+<div class="split"><div><label for="metaLocation" data-i18n="inspector.scene.details.fields.location">Location (Scene)</label><input id="metaLocation" aria-describedby="metaLocationHint" autocomplete="off" spellcheck="false"><div id="metaLocationHint" class="uid-hint"></div></div><div><label for="metaTime" data-i18n="inspector.scene.details.fields.storyTime">Story time (Scene anchor / Chapter start)</label><input id="metaTime"></div></div>
+<div><label for="outline" data-i18n="inspector.scene.details.outline.label">Outline / author intent for this target</label><textarea id="outline" placeholder="What must this chapter or scene accomplish?" data-i18n="inspector.scene.details.outline.placeholder" data-i18n-attr="placeholder"></textarea></div>
+<div class="split"><div><label for="metaTargetWords" data-i18n="inspector.scene.details.fields.targetWords">Target words (blank = none)</label><input id="metaTargetWords" type="number" min="1" max="1000000" step="1" inputmode="numeric"></div><div><label for="metaTargetChars" data-i18n="inspector.scene.details.fields.targetChars">Target characters (blank = none)</label><input id="metaTargetChars" type="number" min="1" max="1000000" step="1" inputmode="numeric"></div></div>
+<div class="muted" data-i18n="inspector.scene.details.fields.targetHint">Compared with the current editor buffer, not the accepted manuscript.</div>
+<div class="toolbar scene-save-row"><div class="field-grow"><button type="button" id="saveMetadata" data-i18n="inspector.scene.details.actions.saveDetails">Save details</button><button type="button" class="secondary" id="saveOutline" data-i18n="inspector.scene.details.actions.saveOutline">Save outline</button><button type="button" class="secondary" id="saveTargetCount" data-i18n="inspector.scene.details.actions.saveTargetCount">Save target</button></div><span id="detailsStatus" class="status"></span></div>
+<div class="stack" id="authorNoteBlock"><div><label for="authorNoteText" data-i18n="inspector.scene.details.authorNote.label">Author's Note (standing instruction)</label><textarea id="authorNoteText" placeholder="Always keep the prose strictly past-tense…" data-i18n="inspector.scene.details.authorNote.placeholder" data-i18n-attr="placeholder"></textarea></div><div class="split"><div><label for="authorNoteDepth" data-i18n="inspector.scene.details.authorNote.depth">Depth (0–4)</label><select id="authorNoteDepth"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select></div><div><label for="authorNoteRole" data-i18n="inspector.scene.details.authorNote.role">Role</label><select id="authorNoteRole"><option value="system" data-i18n="inspector.scene.details.authorNote.roleSystem">System</option><option value="user" data-i18n="inspector.scene.details.authorNote.roleUser">User</option></select></div></div><div class="toolbar"><button type="button" class="secondary" id="saveAuthorNote" data-i18n="inspector.scene.details.authorNote.save">Save Author's Note</button><button type="button" class="secondary" id="clearAuthorNote" data-i18n="inspector.scene.details.authorNote.clear">Clear</button></div><p class="muted" data-i18n="inspector.scene.details.authorNote.hint">Injected as the last message of every generation for this Chapter/Scene. Blank text on save clears the note.</p></div><div class="stack" id="summaryBlock"><div><label for="summaryText" data-i18n="inspector.scene.details.summary.label">Summary of accepted text</label><textarea id="summaryText" placeholder="Generate a summary or paste your own…" data-i18n="inspector.scene.details.summary.placeholder" data-i18n-attr="placeholder"></textarea></div><div class="split"><div><label for="summaryRole" data-i18n="inspector.scene.details.summary.role">Role</label><select id="summaryRole"><option value="planner" data-i18n="inspector.scene.details.summary.rolePlanner">Planner</option><option value="line_editor" data-i18n="inspector.scene.details.summary.roleLineEditor">Line editor</option></select></div><div><span class="muted" id="summaryStatus" role="status"></span></div></div><div class="toolbar"><button type="button" class="secondary" id="generateSummary" data-i18n="inspector.scene.details.summary.generate">Generate summary</button><button type="button" class="secondary" id="saveSummary" data-i18n="inspector.scene.details.summary.save">Save summary</button><button type="button" class="secondary" id="clearSummary" data-i18n="inspector.scene.details.summary.clear">Clear</button></div><p class="muted" data-i18n="inspector.scene.details.summary.hint">Used as context for later chapters and scenes while it still matches the accepted text. Saving requires a reason; generation alone never writes to the project.</p></div>
+<div id="sceneExtras" class="stack hidden">
+<div class="split"><div><label for="noteType" data-i18n="inspector.scene.details.notes.type">New scene note</label><input id="noteType" value="general"></div><div><label for="noteContent" data-i18n="inspector.scene.details.notes.content">Note text</label><input id="noteContent" placeholder="Author-only continuity note" data-i18n="accessibility.authorOnlyContinuityNote" data-i18n-attr="placeholder"></div></div>
+<button type="button" class="secondary" id="addNote" data-i18n="inspector.scene.details.notes.add">Add note</button>
+<div id="notesList"></div>
+<div class="split"><div><label for="beatType" data-i18n="inspector.scene.details.beats.type">Beat type</label><input id="beatType" value="custom"></div><div><label for="beatContent" data-i18n="inspector.scene.details.beats.content">Beat text</label><input id="beatContent" placeholder="What changes in this beat?" data-i18n="inspector.scene.details.beats.placeholder" data-i18n-attr="placeholder"></div></div>
+<button type="button" class="secondary" id="addBeat" data-i18n="inspector.scene.details.beats.add">Add beat</button>
+<div id="beatsList"></div>
+<div id="sceneBlueprintPanel" class="stack" hidden>
+<div class="topline"><h3 data-i18n="sceneBlueprint.title">Scene blueprint</h3><span class="pill" data-i18n="sceneBlueprint.subtitle">Beats · pace · critique checklists</span></div>
+<p class="muted" data-i18n="sceneBlueprint.hint">Template beats are added to the existing Scene Beats on explicit gaps only; pace is a deterministic suggestion, never a rewrite.</p>
+<p class="status" role="status" aria-live="polite"><span data-i18n="sceneBlueprint.pace">Pace</span>: <b id="sceneBlueprintPace" data-i18n="sceneBlueprint.paceEmpty">Not set</b> <span id="sceneBlueprintPaceHint" class="muted"></span></p>
+<div id="sceneBlueprintTemplates" class="stack"></div>
+<div class="stack">
+<div><label for="sceneBlueprintChecklist" data-i18n="sceneBlueprint.checklistReader">Reader critique checklist</label><select id="sceneBlueprintChecklist"><option value="reader" data-i18n="sceneBlueprint.checklistReader">Reader critique checklist</option><option value="line_editor" data-i18n="sceneBlueprint.checklistLineEditor">Line Editor critique checklist</option></select></div>
+<span id="sceneBlueprintStatus" class="status" role="status" aria-live="polite"></span>
+<div class="toolbar"><button type="button" class="secondary" id="runSceneBlueprintChecklist" data-i18n="sceneBlueprint.checklistRun">Run read-only checklist</button></div>
+<p class="muted" data-i18n="sceneBlueprint.checklistHint">Checklists run existing report roles only; results are reports, never Candidates, and never rewrite prose.</p>
+</div>
+</div>
+<datalist id="uidCharacters"></datalist><datalist id="uidLocations"></datalist><datalist id="uidItems"></datalist><datalist id="uidEvents"></datalist><div class="stack" id="continuityEditor">
+<h3 data-i18n="inspector.scene.details.continuity.knowledge">Knowledge</h3>
+<div class="muted" data-i18n="inspector.scene.details.continuity.knowledgeHint">Facts a character already knows, or learns in this scene. Use stable IDs from your project.</div>
+<details open>
+<summary><span data-i18n="inspector.scene.details.continuity.knowledge">Knowledge</span> <span class="pill" id="continuityKnowledgeCount">0</span></summary>
+<div id="continuity-requires" class="stack"></div><button type="button" class="secondary" data-continuity-add="requires" data-i18n="inspector.scene.details.continuity.requires">+ Required knowledge</button>
+<div id="continuity-establishes" class="stack"></div><button type="button" class="secondary" data-continuity-add="establishes" data-i18n="inspector.scene.details.continuity.establishes">+ Established knowledge</button>
+</details>
+<details>
+<summary><span data-i18n="inspector.scene.details.continuity.presenceTitle">Character presence and movement</span> <span class="pill" id="continuityPresenceCount">0</span></summary>
+<div id="continuity-requires_presence" class="stack"></div><button type="button" class="secondary" data-continuity-add="requires_presence" data-i18n="inspector.scene.details.continuity.presence.requires">+ Required presence</button>
+<div id="continuity-establishes_presence" class="stack"></div><button type="button" class="secondary" data-continuity-add="establishes_presence" data-i18n="inspector.scene.details.continuity.presence.establishes">+ Established presence</button>
+<div id="continuity-arrivals" class="stack"></div><button type="button" class="secondary" data-continuity-add="arrivals" data-i18n="inspector.scene.details.continuity.movement.arrivals">+ Character arrival</button>
+<div id="continuity-departures" class="stack"></div><button type="button" class="secondary" data-continuity-add="departures" data-i18n="inspector.scene.details.continuity.movement.departures">+ Character departure</button>
+</details>
+<details>
+<summary><span data-i18n="inspector.scene.details.continuity.eventsTitle">Events</span> <span class="pill" id="continuityEventsCount">0</span></summary>
+<div id="continuity-requires_events" class="stack"></div><button type="button" class="secondary" data-continuity-add="requires_events" data-i18n="inspector.scene.details.continuity.events.requires">+ Required event</button>
+<div id="continuity-establishes_events" class="stack"></div><button type="button" class="secondary" data-continuity-add="establishes_events" data-i18n="inspector.scene.details.continuity.events.establishes">+ Established event</button>
+<div id="continuity-event_links" class="stack"></div><button type="button" class="secondary" data-continuity-add="event_links" data-i18n="inspector.scene.details.continuity.eventLinks">+ Link event to character / location / story-time</button>
+</details>
+<details>
+<summary data-i18n="inspector.scene.details.continuity.advancedJson">Advanced: edit continuity JSON</summary>
+<label for="continuityJson" class="sr-only" data-i18n="inspector.scene.details.continuity.advancedJson">Advanced: edit continuity JSON</label>
+<textarea id="continuityJson" rows="10" spellcheck="false" placeholder='{"requires":[{"character_uid":"char_uid","fact_id":"knows_secret"}]}' translate="no"></textarea>
+<button type="button" class="secondary" id="applyContinuityJson" data-i18n="inspector.scene.details.continuity.applyJson">Apply JSON to visual editor</button>
+</details>
+<div class="muted" data-i18n="inspector.scene.details.continuity.note">These are author-declared facts only. Requirements are checked against earlier scenes in the same book. Event links connect stable event IDs to a character, location and/or story-time. NovelForge does not infer events or movement from prose.</div>
+<button type="button" class="secondary" id="saveContinuity" data-i18n="inspector.scene.details.continuity.save">Save continuity declarations</button>
+</div>
+</div></fieldset>
+</section></section><section id="panelAgents" class="inspector-panel" role="tabpanel" aria-labelledby="tabAgents" data-inspector-panel="agents" hidden><section class="panel stack" id="agentRolesPanel">
+<div class="topline"><h2 data-i18n="inspector.agents.roles.title">Agent Roles</h2><span class="pill" data-i18n="inspector.agents.roles.subtitle">Explicit · provider-neutral</span></div><div class="section" id="pipelinePanel"><div class="topline"><h3 data-i18n="inspector.agents.roles.pipelines.title">Agent Pipelines</h3><span class="pill" data-i18n="inspector.agents.roles.pipelines.subtitle">Sequential · explicit</span></div><label for="pipelinePreset" data-i18n="inspector.agents.roles.pipelines.preset">Pipeline preset</label><select id="pipelinePreset" data-i18n-title="inspector.agents.roles.pipelines.hint" title="Sequential explicit pipeline: roles run in order and results surface in the progress list."><option value="scene" data-i18n="inspector.agents.roles.pipelines.scene">Scene draft (Planner → Writer → Continuity)</option><option value="review" data-i18n="inspector.agents.roles.pipelines.review">Deep review (Line Editor → Reader)</option></select><div class="toolbar"><button type="button" id="runPipeline" class="primary" data-i18n="inspector.agents.roles.pipelines.run">Run pipeline</button><button type="button" id="cancelPipeline" class="secondary danger" disabled data-i18n="inspector.agents.roles.pipelines.cancel">Cancel pipeline</button><span id="pipelineStatus" class="status"></span></div><div id="pipelineProgress" class="stack"><div class="empty" data-i18n="inspector.agents.roles.pipelines.empty">Pipeline does not start automatically. Check the selected scene, Candidate, and instruction before launching.</div></div></div>
+<p class="muted" data-i18n="inspector.agents.roles.hint">Run one specialist at a time. Writer creates a Candidate; review roles return reports only and never modify the manuscript or Canon.</p>
+<div class="split"><div><label for="agentRole" data-i18n="inspector.agents.roles.run.role">Role</label><select id="agentRole"><option value="planner" data-i18n="inspector.agents.roles.run.planner">Planner</option><option value="writer" data-i18n="inspector.agents.roles.run.writer">Writer</option><option value="continuity_editor" data-i18n="inspector.agents.roles.run.continuityEditor">Continuity Editor</option><option value="line_editor" data-i18n="inspector.agents.roles.run.lineEditor">Line Editor</option><option value="reader" data-i18n="inspector.agents.roles.run.reader">Reader</option></select></div><div><label for="agentSourceDraft" data-i18n="inspector.agents.roles.run.sourceCandidate">Source Candidate (review roles)</label><select id="agentSourceDraft"><option value="" data-i18n="inspector.agents.roles.run.selectSource">Select source Candidate…</option></select></div></div>
+<div><label for="agentPrompt" data-i18n="inspector.agents.roles.run.instruction">Role instruction</label><textarea id="agentPrompt" data-i18n="inspector.agents.roles.run.instructionPlaceholder" data-i18n-attr="placeholder" placeholder="Describe the planning task or what the role should inspect…"></textarea></div>
+<div class="toolbar"><button type="button" id="runAgentRole" data-i18n="inspector.agents.roles.run.run">Run selected role</button><button type="button" id="cancelAgentRole" class="secondary danger" disabled data-i18n="inspector.agents.roles.run.cancel">Cancel role</button><button type="button" id="saveAgentReport" class="secondary" hidden data-i18n="inspector.agents.roles.run.saveReport">Save report</button><span id="agentRoleStatus" class="status"></span></div>
+<div id="agentRoleProgress" class="item hidden"><div class="topline"><b id="agentRoleProgressLabel" data-i18n="inspector.agents.roles.run.progressLabel">Preparing role…</b><span id="agentRoleProgressCount" class="muted">0 chars</span></div><pre id="agentRoleProgressPreview" class="draft"></pre></div>
+<div id="agentRoleOutput" class="stack"><div class="empty" data-i18n="inspector.agents.roles.run.empty">Select a branch and target, then run a role.</div></div>
+<div class="topline"><h3 data-i18n="inspector.agents.reports.title">Saved Agent Reports</h3><button type="button" class="secondary icon-btn quiet" id="refreshAgentReports" aria-label="Refresh" title="Refresh" data-i18n="inspector.agents.reports.refresh" data-i18n-title="inspector.agents.reports.refresh" data-i18n-attr="aria-label"><span aria-hidden="true">↻</span></button></div><div id="agentReportsHistory" class="stack"><div class="empty" data-i18n="inspector.agents.reports.empty">Select a branch to view saved reports.</div></div><div class="section report-compare-section" id="reportCompareSection"><h3 data-i18n="inspector.agents.reports.compare.title">Compare saved reports</h3><p class="muted" data-i18n="inspector.agents.reports.compare.hint">Compares two saved Agent Reports side by side. Read-only; no model call.</p><div class="split"><div><label for="agentReportCompareA" data-i18n="inspector.agents.reports.compare.reportA">Report A</label><select id="agentReportCompareA"><option value="">Select report A…</option></select></div><div><label for="agentReportCompareB" data-i18n="inspector.agents.reports.compare.reportB">Report B</label><select id="agentReportCompareB"><option value="">Select report B…</option></select></div></div><button type="button" class="secondary" id="compareAgentReports" data-i18n="inspector.agents.reports.compare.compareButton">Compare side by side</button><div id="agentReportComparison" class="stack"><div class="empty" data-i18n="inspector.agents.reports.compare.needsTwo">Save a second report to compare. The comparison appears once two reports are saved.</div></div></div>
+</section></section><section id="panelCandidates" class="inspector-panel" role="tabpanel" aria-labelledby="tabCandidates" data-inspector-panel="candidates" hidden><section class="panel stack">
+<div class="topline"><h2 data-i18n="inspector.tabs.candidates">Candidates</h2><span id="draftCount" class="muted" data-i18n="inspector.candidates.countZero">0 versions</span></div>
+<div id="drafts"><div class="empty" data-i18n="inspector.candidates.empty">Select a document to view its Candidates.</div></div>
+</section></section><section id="panelChecks" class="inspector-panel" role="tabpanel" aria-labelledby="tabChecks" data-inspector-panel="checks" hidden><section class="panel stack">
+<div class="topline"><h2 data-i18n="inspector.checks.timeline.title">Chapter scene timeline</h2><button type="button" class="secondary icon-btn quiet" id="refreshTimeline" aria-label="Refresh" title="Refresh" data-i18n="inspector.checks.timeline.refresh" data-i18n-title="inspector.checks.timeline.refresh" data-i18n-attr="aria-label" disabled><span aria-hidden="true">↻</span></button></div>
+<div class="muted" data-i18n="inspector.checks.timeline.subtitle">Ordered scene list with branch status, story-time anchor, notes, Beats and Candidate counts.</div>
+<div id="sceneTimeline"><div class="empty" data-i18n="inspector.checks.timeline.empty">Select a Chapter or Scene to inspect its chapter timeline.</div></div>
+</section>
+<section class="panel stack"><details>
+<summary><span data-i18n="inspector.checks.impact.title">Impact / Stale Analysis</span><span class="pill" data-i18n="inspector.checks.impact.subtitle">Read-only preview</span></summary>
+<p class="muted" data-i18n="inspector.checks.impact.note">Shows continuity checks that may be affected from the selected Scene / Chapter forward and saved reports whose source or context may be stale.</p>
+<button type="button" class="secondary" id="runImpactAnalysis" data-i18n="inspector.checks.impact.run">Analyze selected Scene / Chapter</button><div id="impactOutput" class="stack"><div class="empty" data-i18n="inspector.checks.impact.empty">Select a Scene or Chapter to analyze impact.</div></div>
+</details></section>
+<section class="panel stack"><details>
+<summary><span data-i18n="inspector.checks.contextPack.title">Context Pack inspector</span><span class="pill" data-i18n="inspector.checks.contextPack.subtitle">Preview only — does not call the model</span></summary>
+<div class="split"><div><label for="contextBudget" data-i18n="inspector.checks.contextPack.budget">Context budget (tokens)</label><input id="contextBudget" type="number" min="256" max="50000" value="6000"></div><div><label for="contextMode" data-i18n="inspector.checks.contextPack.mode">Preview mode</label><select id="contextMode"><option value="universal" data-i18n="editor.generate.modes.universal">Universal</option><option value="novel" data-i18n="editor.generate.modes.novel">Novel</option><option value="co_writer" data-i18n="editor.generate.modes.coWriter">Co-writer</option></select></div></div>
+<div class="toolbar"><button type="button" class="secondary" id="previewContext" data-i18n="inspector.checks.contextPack.preview">Preview context</button><span id="contextStatus" class="status"></span></div>
+<div id="contextOutput" class="stack"></div>
+</details></section>
+<section class="panel stack">
+<div class="topline"><h2 data-i18n="editor.highlights.title">Editor highlights</h2><span class="muted" data-i18n="editor.highlights.subtitle">Overlays only — text is never changed</span></div>
+<label class="check-row"><input type="checkbox" id="toggleHighlightRepeats"> <span data-i18n="editor.highlights.repeatsToggle">Highlight repeated phrases</span></label>
+<label class="check-row"><input type="checkbox" id="toggleHighlightEntities"> <span data-i18n="editor.highlights.entitiesToggle">Highlight Lore names (characters &amp; locations)</span></label>
+<label class="check-row"><input type="checkbox" id="toggleHighlightCliches"> <span data-i18n="editor.cliches.toggle">Highlight clichés &amp; overused words</span></label>
+<label class="check-row"><input type="checkbox" id="toggleHighlightStyle"> <span data-i18n="editor.styleRadar.toggle">Filter-word &amp; adverb radar</span></label>
+<label class="check-row"><input type="checkbox" id="toggleParagraphFocus"> <span data-i18n="editor.paragraphFocus.toggle">Paragraph focus (dim other paragraphs)</span></label>
+<span id="highlightsStatus" class="status" role="status" aria-live="polite"></span>
+<span id="paragraphFocusStatus" class="status" role="status" aria-live="polite"></span>
+<details class="advanced-details">
+<summary><span data-i18n="editor.cliches.panelTitle">Clichés &amp; overused words</span></summary>
+<div class="stack"><label data-i18n="editor.cliches.addLabel">Add term</label>
+<div class="split"><input type="text" id="clicheNewTerm" placeholder="suddenly, very, shrugged"><button type="button" id="clicheAddBtn" data-i18n="editor.cliches.addBtn">Add</button></div></div>
+<button type="button" id="clicheAddSelected" class="secondary small" data-i18n="editor.cliches.addSelected">Add selection</button>
+<button type="button" id="clicheResetBtn" class="secondary small" data-i18n="editor.cliches.resetBtn">Reset to defaults</button>
+<div class="stack"><label data-i18n="editor.cliches.listLabel">Tracked terms</label></div>
+<div id="clicheList" class="cliche-list"></div>
+<div id="clicheRowTemplate" style="display:none" class="check-row cliche-row">
+<input type="checkbox" data-cliche-index="0">
+<span></span>
+<button type="button" class="secondary small" data-cliche-index="0"></button>
+</div>
+</details>
+</section>
+<section class="panel stack" id="rewritePanel">
+<div class="topline"><h2 data-i18n="editor.rewrite.title">Inline rewrite</h2><span class="muted" data-i18n="editor.rewrite.subtitle">Selection → new patch Candidate</span></div>
+<label for="rewriteDial"><span data-i18n="editor.rewrite.dialLabel">AI intervention level</span>
+<select id="rewriteDial">
+<option value="proofread" data-i18n="editor.rewrite.dialProofread">Proofread</option>
+<option value="polish" selected data-i18n="editor.rewrite.dialPolish">Light polish</option>
+<option value="coauthor" data-i18n="editor.rewrite.dialCoauthor">Co-author</option>
+<option value="expand" data-i18n="editor.rewrite.dialExpand">Expand</option>
+<option value="describe" data-i18n="editor.rewrite.dialDescribe">Describe</option>
+</select>
+</label>
+<button type="button" class="secondary" id="rewriteSelectionBtn" disabled data-i18n="editor.rewrite.run">Rewrite selection</button>
+<button type="button" class="secondary" id="synonymReplaceBtn" disabled data-i18n="editor.rewrite.synonymReplace">Replace with synonym</button>
+<span id="rewriteStatus" class="status" role="status" aria-live="polite"></span>
+<p class="muted" data-i18n="editor.rewrite.hint">With no selection, the paragraph at the caret is rewritten. The result is saved as a new child Candidate — the editor buffer and accepted text stay untouched.</p>
+</section>
+<section class="panel stack" id="sceneSplitMergePanel">
+<div class="topline"><h2 data-i18n="sceneSplitMerge.title">Split / merge scene</h2><span class="muted" data-i18n="sceneSplitMerge.subtitle">Accepted text · audit reason required</span></div>
+<div class="toolbar"><button type="button" class="secondary" id="splitSceneBtn" disabled data-i18n="sceneSplitMerge.splitRun">Split at caret</button><button type="button" class="secondary" id="mergeSceneBtn" disabled data-i18n="sceneSplitMerge.mergeRun">Merge with previous</button></div>
+<span id="sceneSplitMergeStatus" class="status" role="status" aria-live="polite"></span>
+<p class="muted" data-i18n="sceneSplitMerge.hint">Split at the editor caret creates a new Scene right after this one; merge joins this scene with the previous one. The editor buffer is never changed; unsaved edits block split.</p>
+</section>
+<section class="panel stack" id="findReplacePanel">
+<div class="topline"><h2 data-i18n="findReplace.title">Find &amp; Replace</h2><span class="muted" data-i18n="findReplace.subtitle">Buffer or whole book · preview first</span></div>
+<label for="findReplaceFind"><span data-i18n="findReplace.findLabel">Find</span>
+<input id="findReplaceFind" type="text" autocomplete="off" spellcheck="false" enterkeyhint="search" data-i18n-attr="placeholder" data-i18n-placeholder="findReplace.findPlaceholder" placeholder="Name or text to replace…">
+</label>
+<label for="findReplaceReplace"><span data-i18n="findReplace.replaceLabel">Replace with</span>
+<input id="findReplaceReplace" type="text" autocomplete="off" spellcheck="false" placeholder="">
+</label>
+<label class="check-row"><input type="checkbox" id="findReplaceWholeWord"> <span data-i18n="findReplace.wholeWord">Whole word only</span></label>
+<label class="check-row"><input type="checkbox" id="findReplaceRegex"> <span data-i18n="findReplace.regexMode">Regex pattern (advanced)</span></label>
+<label class="check-row"><input type="checkbox" id="findReplaceFreeform"> <span data-i18n="findReplace.includeFreeform">Include Freeform documents</span></label>
+<div class="toolbar"><button type="button" class="secondary" id="findReplacePreviewBtn" data-i18n="findReplace.previewRun">Preview in book</button><button type="button" class="secondary" id="findReplaceApply" disabled data-i18n="findReplace.applyRun">Create Candidates</button><button type="button" class="secondary" id="findReplaceLocal" data-i18n="findReplace.localRun">Replace in editor buffer</button></div>
+<span id="findReplaceStatus" class="status" role="status" aria-live="polite"></span>
+<div id="findReplacePreview"><div class="empty" data-i18n="findReplace.previewEmpty">No accepted text matches. Nothing to preview.</div></div>
+<p class="muted" data-i18n="findReplace.hint">Global apply creates one new child Candidate per scene — accepted text is never edited in place. Local replace touches only the editor buffer (no server write); save explicitly as a new Candidate to keep it.</p>
+</section>
+<section class="panel stack" id="knowledgeGraphPanel">
+<div class="topline"><h2 data-i18n="knowledgeGraph.title">Knowledge graph</h2><button type="button" class="secondary icon-btn quiet" id="refreshKnowledgeGraph" aria-label="Refresh" title="Refresh" data-i18n="app.writingViews.timeline.refresh" data-i18n-attr="aria-label" data-i18n-title="app.writingViews.timeline.refresh"><span aria-hidden="true">↻</span></button></div>
+<p class="muted" data-i18n="knowledgeGraph.subtitle">Who knows whose secrets (Ledger + known_by). Read-only; open a character for the quick-look card.</p>
+<div id="knowledgeGraph"><div class="empty" data-i18n="knowledgeGraph.selectBranch">Select a branch to view its knowledge graph.</div></div>
+<span id="knowledgeGraphStatus" class="status" role="status" aria-live="polite"></span>
+</section>
+<section class="panel stack">
+<div class="topline"><h2 data-i18n="inspector.checks.editorialReview.title">Editorial Review</h2><span class="muted" data-i18n="inspector.checks.editorialReview.subtitle">Evidence-backed · read-only</span></div>
+<p class="muted" data-i18n="inspector.checks.editorialReview.note">Aggregates deterministic integrity and author-declared continuity checks. It does not judge prose, call the model, rewrite Candidates, or change Canon.</p>
+<button type="button" class="secondary" id="runEditorialReview" data-i18n="inspector.checks.editorialReview.run">Review selected Chapter / Scene</button>
+<div id="editorialOutput" class="stack"></div>
+<div id="receiptSliceEditorial" class="receipt-slice-slot" hidden></div>
+</section>
+<section class="panel stack">
+<div class="topline"><h2 data-i18n="inspector.checks.audit.title">Continuity / integrity check</h2><span class="muted" data-i18n="inspector.checks.audit.subtitle">Deterministic checks only</span></div>
+<button type="button" class="secondary" id="runAudit" data-i18n="inspector.checks.audit.run">Check selected Chapter / Scene</button>
+<div id="auditOutput" class="stack"></div>
+<div id="receiptSliceAudit" class="receipt-slice-slot" hidden></div>
+</section>
+<section class="panel stack" id="relationshipMatrixPanel">
+<div class="topline"><h2 data-i18n="relationshipMatrix.title">Relationship Matrix</h2><span class="muted" data-i18n="relationshipMatrix.subtitle">Character co-occurrence over the loaded continuity index · read-only</span></div>
+<button type="button" class="secondary icon-btn quiet" id="refreshRelationshipMatrix" aria-label="Refresh" title="Refresh" data-i18n="app.writingViews.timeline.refresh" data-i18n-attr="aria-label" data-i18n-title="app.writingViews.timeline.refresh"><span aria-hidden="true">↻</span></button>
+<p class="muted" data-i18n="relationshipMatrix.hint">Cells show how many scenes two characters share, derived from declared scene presence in the continuity index. Darker cells co-occur more often.</p>
+<div id="relationshipMatrix" class="stack" role="region" aria-label="Relationship matrix"></div>
+<span id="relationshipMatrixStatus" class="status" role="status" aria-live="polite"></span>
+</section>
+<section class="panel stack" id="tensionCurvePanel">
+<div class="topline"><h2 data-i18n="tensionCurve.title">Tension Curve</h2><span class="muted" data-i18n="tensionCurve.subtitle">Per-scene tension from beats and status · read-only</span></div>
+<button type="button" class="secondary icon-btn quiet" id="refreshTensionCurve" aria-label="Refresh" title="Refresh" data-i18n="app.writingViews.timeline.refresh" data-i18n-attr="aria-label" data-i18n-title="app.writingViews.timeline.refresh"><span aria-hidden="true">↻</span></button>
+<div><label for="tensionCurveBranch" data-i18n="tensionCurve.branchLabel">Branch</label><select id="tensionCurveBranch"></select></div>
+<div><label for="tensionCurveBook" data-i18n="tensionCurve.bookLabel">Optional Book</label><select id="tensionCurveBook"><option value="" data-i18n="tensionCurve.bookAll">All books</option></select></div>
+<svg id="tensionCurveSvg" class="tension-curve" role="img" aria-label="Tension curve" tabindex="0"></svg>
+<span id="tensionCurveStatus" class="status" role="status" aria-live="polite"></span>
+</section>
+<section class="panel stack" id="semanticSearchPanel">
+<div class="topline"><h2 data-i18n="semanticSearch.title">Semantic Search</h2><span class="muted" data-i18n="semanticSearch.subtitle">Alias-boosted full-text search over accepted text · read-only</span></div>
+<div><label for="semanticSearchInput" data-i18n="semanticSearch.queryLabel">Query</label><input id="semanticSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Search by name, character alias, or phrase…" data-i18n="semanticSearch.queryPlaceholder" data-i18n-attr="placeholder"></div>
+<button type="button" class="secondary" id="semanticSearchRun" data-i18n="semanticSearch.run">Search</button>
+<div id="semanticSearchResults" class="stack" role="region" aria-label="Search results"></div>
+<span id="semanticSearchStatus" class="status" role="status" aria-live="polite"></span>
+<p class="muted" data-i18n="semanticSearch.hint">Short names expand to known character aliases (e.g. "artem" → chr_artem) so you can find references by either form. Nothing is changed.</p>
+</section>
+</section></section><section id="panelGenerate" class="inspector-panel" role="tabpanel" aria-labelledby="tabGenerate" data-inspector-panel="generate" hidden><section class="panel stack">
+<div class="topline"><h2 id="workTitle" data-i18n="editor.generate.title">Generation</h2><span id="targetInfo" class="pill" data-i18n="editor.generate.targetInfo">No document selected</span></div>
+<div><label for="prompt" data-i18n="editor.generate.instruction">Generation instruction</label><textarea id="prompt" placeholder="Describe what should happen next, the scene's purpose, tone, constraints…" data-i18n="editor.generate.instructionPlaceholder" data-i18n-attr="placeholder"></textarea></div>
+<div class="split" id="promptHistoryRow" hidden>
+  <div class="stack">
+    <label for="promptHistory" data-i18n="editor.generate.history.label">Instruction history</label>
+    <div id="promptHistory" class="chip-row"></div>
+    <div class="toolbar"><button type="button" id="promptHistoryClear" class="secondary" data-i18n="editor.generate.history.clear">Clear history</button></div>
+  </div>
+  <div class="stack">
+    <label data-i18n="editor.generate.quick.label">Quick directives</label>
+    <div id="promptQuickChips" class="chip-row"></div>
+  </div>
+</div>
+<div class="split">
+<div><label for="mode" data-i18n="editor.generate.mode">Writing mode</label><select id="mode"><option value="novel" data-i18n="editor.generate.modes.novel" data-i18n-title="editor.generate.modes.novelHint" title="Novel mode: full narrative contract with tracker updates and scene context.">Novel</option><option value="co_writer" data-i18n="editor.generate.modes.coWriter" data-i18n-title="editor.generate.modes.coWriterHint" title="Co-writer mode: lighter collaborative drafting; the author keeps control of structure.">Co-writer</option><option value="universal" data-i18n="editor.generate.modes.universal" data-i18n-title="editor.generate.modes.universalHint" title="Universal mode: freeform-friendly drafting without the full novel contract.">Universal</option></select></div>
+<div><label for="revision" data-i18n="editor.generate.revisionSource">Revision source Candidate</label><select id="revision"><option value="" data-i18n="editor.generate.newGeneration">New generation (no revision source)</option></select></div>
+</div>
+<div class="split">
+<div><label for="generatePov" data-i18n="editor.generate.pov">POV character</label><input id="generatePov" type="text" placeholder="Omniscient / none" data-i18n="editor.generate.povPlaceholder" data-i18n-attr="placeholder"></div>
+<div><label for="generateOutputLang" data-i18n="editor.generate.outputLang">Prose language</label><select id="generateOutputLang"><option value="" data-i18n="editor.generate.outputLangDefault">Project default</option><option value="English">English</option><option value="Russian">Russian</option><option value="Ukrainian">Ukrainian</option><option value="German">German</option><option value="French">French</option><option value="Spanish">Spanish</option><option value="Japanese">Japanese</option><option value="Korean">Korean</option><option value="Chinese">Chinese</option></select></div>
+</div>
+<div class="split">
+<div><label for="authorVoiceSample" data-i18n="editor.generate.authorVoiceSample">Author voice sample</label><textarea id="authorVoiceSample" data-i18n="editor.generate.authorVoiceSamplePlaceholder" data-i18n-attr="placeholder" rows="3"></textarea><span id="authorVoiceSampleLimit" class="muted" style="font-size:11px;margin-left:6px"></span></div>
+<div><button type="button" id="saveAuthorVoiceSample" class="secondary" data-i18n="editor.generate.authorVoiceSampleSave">Save to project</button><span id="authorVoiceSampleStatus" class="muted" aria-live="polite"></span></div>
+</div>
+<div class="split">
+<div><label for="generatePreset" data-i18n="editor.generate.preset">Prompt preset</label><select id="generatePreset"><option value="" data-i18n="editor.generate.presetDefault">Project default</option></select></div>
+<div><label for="presetRoleGenerate" data-i18n="editor.generate.presetRole">Preset binding role</label><select id="presetRoleGenerate"><option value="writer">Writer</option><option value="planner">Planner</option><option value="editor">Editor</option></select></div>
+</div>
+<div id="generateEffective" class="muted" aria-live="polite"></div>
+<div id="plannerVectors" class="stack" hidden>
+  <div class="topline"><button type="button" id="plannerVectorsRun" class="secondary" data-i18n="editor.generate.plannerVectors.run">Planner vectors</button><span id="plannerVectorsStatus" class="muted" aria-live="polite"></span></div>
+  <div id="plannerVectorsList" class="stack"></div>
+</div>
+<div class="split"><div><label for="runtimeProfile" data-i18n="editor.generate.runtimeProfile">Runtime profile</label><select id="runtimeProfile"><option value="">Loading profiles…</option></select></div><details class="advanced-details"><summary data-i18n="app.advancedParameters">Model parameters (advanced)</summary><div id="runtimeProfileStatus" class="muted" aria-live="polite">Loading available sampling profiles…</div></details></div>
+<div class="toolbar"><button type="button" id="generate" class="primary" data-i18n="editor.generate.generate" data-i18n-title="editor.generateHint" title="Generate creates a new immutable Candidate from the selected target; it never modifies the accepted manuscript.">Generate Candidate</button><button type="button" id="generateVariants" class="secondary" data-i18n="editor.generate.variants" data-i18n-title="editor.generate.variantsHint" title="Generate three variant Candidates in one go, then swipe between them.">Generate 3 Variants</button><span id="tokenBudgetBadge" class="muted" hidden aria-live="polite"></span><button type="button" id="contextInspectorBtn" class="secondary" data-i18n="inspector.checks.context.button">Context X-Ray</button><button type="button" id="continueGenerate" class="secondary" hidden data-i18n="editor.generate.continue">Continue (truncated)</button><button type="button" id="cancelGenerate" class="secondary danger" disabled data-i18n="editor.generate.cancel">Cancel generation</button><span id="genStatus" class="status"></span></div>
+<details id="regexPostPanel" class="advanced-details"><summary><span data-i18n="editor.regexPost.title">Generation regex rules</span></summary><div class="stack"><p class="muted" data-i18n="editor.regexPost.hint">Own rules only (localStorage), applied linearly before a generated Candidate is saved. Invalid patterns are disabled with a visible error; the provider's raw response is preserved in provenance.</p><div id="regexPostRules" class="stack"></div><div id="regexPostErrors" class="stack" role="alert"></div><button type="button" class="secondary" id="regexPostAdd" data-i18n="editor.regexPost.add">Add rule</button></div></details>
+</section></section></aside></main><footer class="workspace-status"><span id="workspaceStatus"></span><span class="status-divider" aria-hidden="true"></span><span id="appStatus" class="status good" role="status" aria-live="polite"></span><span id="appAlert" class="status bad" role="alert"></span><span data-i18n="app.workspaceControls.status">Candidate-first authoring</span></footer>
+<div id="mentionMenu" class="mention-menu" role="listbox" aria-label="Continuity references" data-i18n="accessibility.continuityReferences" data-i18n-attr="aria-label" hidden></div>
+<div id="entityPopover" class="entity-popover" role="dialog" aria-label="Entity quick-look" data-i18n="accessibility.entityQuickLook" data-i18n-attr="aria-label" hidden></div>
+<section id="entityPinCard" class="entity-pin-card" aria-label="Pinned reference" data-i18n="entity.pin.title" data-i18n-attr="aria-label" hidden></section>
+<div id="commandPalette" class="command-palette" hidden role="dialog" aria-modal="true" aria-label="Command palette" data-i18n="accessibility.commandPalette" data-i18n-attr="aria-label"><div class="command-palette-inner command-palette-split"><div class="command-palette-main"><label for="commandSearch" class="sr-only" data-i18n="commands.placeholder">Search scenes and commands…</label><input id="commandSearch" type="search" role="combobox" aria-expanded="false" aria-controls="commandResults" aria-autocomplete="list" placeholder="Search scenes and commands…" data-i18n="commands.placeholder" data-i18n-attr="placeholder" autocomplete="off"><div id="commandResults" role="listbox"></div><p class="muted" data-i18n="commands.footerHint">Esc to close · ↑ ↓ to navigate · Enter to run</p></div><aside id="commandPreview" class="command-preview" aria-label="Preview" data-i18n="commands.previewTitle" data-i18n-attr="aria-label"><h3 data-i18n="commands.previewTitle">Preview</h3><div id="commandPreviewBody" class="command-preview-body" aria-live="polite"><p class="muted" data-i18n="commands.previewEmpty">No preview</p></div><p class="muted" data-i18n="commands.previewOpenHint">Enter opens this result; the editor buffer is untouched.</p></aside></div></div>
+<dialog id="promptDialog" class="prompt-dialog">
+<form id="promptDialogForm" method="dialog">
+<h2 id="promptDialogTitle"></h2>
+<p id="promptDialogMessage" class="muted"></p>
+<label id="promptDialogFieldLabel" for="promptDialogInput" hidden><span id="promptDialogFieldText"></span><input id="promptDialogInput"></label>
+<div class="toolbar prompt-dialog-actions"><button type="button" class="secondary" id="promptDialogCancel"></button><button type="submit" id="promptDialogOk"></button></div>
+</form>
+</dialog>
+<dialog id="moveNodeDialog" class="prompt-dialog">
+<form id="moveNodeForm" method="dialog">
+<h2 id="moveNodeTitle"></h2>
+<p id="moveNodeMessage" class="muted"></p>
+<label for="moveNodeParent"><span id="moveNodeParentLabel"></span><select id="moveNodeParent"></select></label>
+<label for="moveNodePosition"><span id="moveNodePositionLabel"></span><select id="moveNodePosition"></select></label>
+<div class="toolbar prompt-dialog-actions"><button type="button" class="secondary" id="moveNodeCancel"></button><button type="submit" id="moveNodeOk"></button></div>
+</form>
+</dialog>
+<dialog id="helpDialog" class="prompt-dialog help-dialog" aria-labelledby="helpTitle">
+<div class="help-dialog-inner">
+<div class="topline"><h2 id="helpTitle" data-i18n="help.title">Help</h2><button type="button" class="secondary icon-btn" id="helpClose" aria-label="Close help" data-i18n="help.close" data-i18n-attr="aria-label" title="Close help"><span aria-hidden="true">×</span></button></div>
+<div id="helpBody" class="help-body"></div>
+</div>
+</dialog>
+<dialog id="settingsDialog" class="prompt-dialog settings-dialog" closedby="any" aria-labelledby="settingsDialogTitle">
+<div class="settings-dialog-inner">
+<div class="topline"><h2 id="settingsDialogTitle" data-i18n="settings.title">Settings</h2><button type="button" class="secondary icon-btn" id="settingsClose" aria-label="Close settings" data-i18n="settings.close" data-i18n-attr="aria-label" title="Close settings"><span aria-hidden="true">×</span></button></div>
+
+<!-- Tab list (WAI-ARIA) -->
+<div class="settings-tabs" role="tablist" aria-label="Settings sections">
+  <button id="tabConnection" type="button" role="tab" aria-selected="true" aria-controls="panelConnection" data-tab="connection" data-i18n="settings.tabs.connection">Подключение</button>
+  <button id="tabModelParams" type="button" role="tab" aria-selected="false" aria-controls="panelModelParams" tabindex="-1" data-tab="modelParams" data-i18n="settings.tabs.modelParams">Параметры модели</button>
+  <button id="tabSystemStats" type="button" role="tab" aria-selected="false" aria-controls="panelSystemStats" tabindex="-1" data-tab="systemStats" data-i18n="settings.tabs.systemStats">Система и статистика</button>
+</div>
+
+<!-- Tab panels -->
+<div class="settings-body stack">
+
+  <!-- Tab 1: Подключение (Kilo Code style) -->
+  <section id="panelConnection" role="tabpanel" aria-labelledby="tabConnection" data-tab-panel="connection">
+    <div class="settings-section">
+      <div class="topline"><h3 data-i18n="settings.connection.activeProvider">Активная модель</h3></div>
+      <div class="split">
+        <div>
+          <label for="settingsProviderActive" data-i18n="settings.providerModel.activeProvider">Провайдер</label>
+          <div class="provider-select-row">
+            <select id="settingsProviderActive"></select>
+            <button type="button" class="secondary icon-btn" id="settingsProviderRefresh" data-i18n="settings.providerModel.refresh" data-i18n-attr="aria-label" title="Refresh catalog">↻</button>
+          </div>
+        </div>
+        <div>
+          <label for="settingsProviderModel" data-i18n="settings.providerModel.activeModel">Модель</label>
+          <div class="model-input-row">
+            <input id="settingsProviderModel" type="text" list="settingsProviderModelList" autocomplete="off" spellcheck="false">
+            <button type="button" class="secondary icon-btn" id="settingsProviderRefreshModels" data-i18n="settings.providerModel.fetchModels" data-i18n-attr="aria-label" title="Reload models">↻</button>
+            <button type="button" class="secondary icon-btn" id="settingsProviderModelClear" aria-label="Clear model" title="Clear model">✕</button>
+          </div>
+          <datalist id="settingsProviderModelList"></datalist>
+        </div>
+      </div>
+      <div id="settingsProviderMeta" class="muted settings-meta" aria-live="polite"></div>
+      <div class="settings-footer"><span id="settingsProviderStatus" class="status" role="status" aria-live="polite"></span><button type="button" class="primary" id="settingsProviderApply" data-i18n="settings.providerModel.apply">Применить</button></div>
+    </div>
+
+    <!-- Role routing (spoiler) -->
+    <details class="advanced-details settings-advanced">
+      <summary><span data-i18n="settings.connection.roleRouting">Маршрутизация ролей</span></summary>
+      <div class="stack" id="settingsRoleRouting">
+        <p class="muted" data-i18n="settings.connection.roleRoutingHint">Назначение отдельных провайдеров для Writer, Planner, Line Editor.</p>
+      </div>
+    </details>
+
+    <!-- Direct connection (spoiler) -->
+    <details class="advanced-details settings-advanced">
+      <summary><span data-i18n="settings.directConnection.title">Прямое подключение</span><span id="settingsDirectEffective" class="muted"></span></summary>
+      <div class="stack">
+        <div class="toolbar"><span id="settingsDirectStatus" class="status" role="status" aria-live="polite"></span></div>
+        <div><label for="settingsDirectBaseUrl" data-i18n="settings.directConnection.baseUrl">Base URL</label><input id="settingsDirectBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:8000/v1" data-i18n-attr="placeholder" data-i18n="settings.directConnection.baseUrlPlaceholder"></div>
+        <div><label for="settingsDirectModel" data-i18n="settings.directConnection.model">Model</label><input id="settingsDirectModel" type="text" autocomplete="off" spellcheck="false" placeholder="qwen2.5-coder-7b-instruct" data-i18n-attr="placeholder" data-i18n="settings.directConnection.modelPlaceholder"></div>
+        <div><label for="settingsDirectApiKeyEnv" data-i18n="settings.directConnection.apiKeyEnv">API key (env var)</label><input id="settingsDirectApiKeyEnv" type="text" autocomplete="off" spellcheck="false" placeholder="MY_LLM_API_KEY" data-i18n-attr="placeholder" data-i18n="settings.directConnection.apiKeyEnvPlaceholder"></div>
+        <div><label class="check-row" for="settingsDirectReasoning"><input type="checkbox" id="settingsDirectReasoning"> <span data-i18n="settings.directConnection.reasoning">Reasoning-модель</span></label></div>
+        <div class="toolbar"><button type="button" class="primary" id="settingsDirectConnect" data-i18n="settings.directConnection.connect">Подключить</button><button type="button" class="secondary" id="settingsDirectClear" data-i18n="settings.directConnection.clear">Сбросить</button></div>
+        <p class="muted" data-i18n="settings.directConnection.hint">Подключение к любому OpenAI-совместимому эндпоинту без записи в data/providers.json. Нельзя менять во время генерации.</p>
+      </div>
+    </details>
+  </section>
+
+  <!-- Tab 2: Параметры модели (LM Studio style) -->
+  <section id="panelModelParams" role="tabpanel" aria-labelledby="tabModelParams" data-tab-panel="modelParams" hidden>
+    <div class="settings-section">
+      <div class="topline"><h3 data-i18n="settings.modelParams.samplingProfile">Профиль сэмплинга</h3></div>
+      <div class="split">
+        <div>
+          <label for="settingsProfileSelect" data-i18n="settings.modelParams.profileSelect">Профиль</label>
+          <select id="settingsProfileSelect"></select>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="secondary" id="settingsProfileSave" data-i18n="settings.modelParams.saveProfile">Сохранить профиль</button>
+          <button type="button" class="secondary danger" id="settingsProfileDelete" data-i18n="settings.modelParams.deleteProfile">Удалить</button>
+        </div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="topline"><h3 data-i18n="settings.modelParams.basic">Базовые параметры</h3></div>
+      <div class="grid-2" id="settingsBasicParams"></div>
+    </div>
+    <details class="advanced-details settings-advanced">
+      <summary><span data-i18n="settings.modelParams.advanced">Продвинутые (DRY, XTC, Rep Pen)</span></summary>
+      <div class="stack" id="settingsAdvancedParams"></div>
+    </details>
+  </section>
+
+  <!-- Tab 3: Система и статистика -->
+  <section id="panelSystemStats" role="tabpanel" aria-labelledby="tabSystemStats" data-tab-panel="systemStats" hidden>
+    <div class="settings-section">
+      <div class="topline"><h3 data-i18n="settings.system.tokenUsage">Расход токенов и кэш</h3></div>
+      <div class="toolbar">
+        <button type="button" class="secondary" id="settingsTokenUsageRefresh" data-i18n="settings.system.refresh">Обновить</button>
+      </div>
+      <div id="settingsTokenUsageTable" class="stack"></div>
+    </div>
+    <div class="settings-section">
+      <div class="topline"><h3 data-i18n="settings.system.backup">Резервное копирование</h3></div>
+      <div class="toolbar">
+        <button type="button" class="primary" id="settingsBackupDownload" data-i18n="settings.system.downloadBackup">Скачать бэкап базы (.db)</button>
+      </div>
+      <p class="muted" data-i18n="settings.system.backupHint">Скачивает верифицированный бэкап текущего проекта через /api/backup/download.</p>
+    </div>
+  </section>
+
+</div>
+</div>
+</dialog>
+<dialog id="presetsDialog" class="prompt-dialog presets-dialog" aria-labelledby="presetsTitle">
+<div class="presets-dialog-inner">
+<div class="topline"><h2 id="presetsTitle" data-i18n="navigator.presets.title">Prompt presets</h2><span class="pill" data-i18n="navigator.presets.subtitle">data/presets · local only</span><button type="button" class="secondary icon-btn" id="presetsClose" aria-label="Close presets" data-i18n="settings.close" data-i18n-attr="aria-label" title="Close presets"><span aria-hidden="true">×</span></button></div>
+
+<!-- Sticky header: always visible preset selector + budget + close -->
+<div class="presets-header sticky" role="toolbar" aria-label="Preset selection">
+  <div class="split">
+    <div class="preset-select-wrap"><label for="presetSelect" data-i18n="navigator.presets.select">Preset</label><select id="presetSelect"></select></div>
+    <div class="preset-category-wrap"><label for="presetCategory" data-i18n="navigator.presets.category">Category</label><select id="presetCategory"><option value="all" data-i18n="navigator.presets.catAll">All categories</option></select></div>
+  </div>
+  <div class="preset-header-actions">
+    <div id="presetBudget" class="muted preset-budget" role="status" aria-live="polite"></div>
+    <button type="button" class="secondary icon-btn" id="presetsCloseHeader" aria-label="Close presets" data-i18n="settings.close" data-i18n-attr="aria-label" title="Close presets"><span aria-hidden="true">×</span></button>
+  </div>
+</div>
+
+<!-- Tab list (WAI-ARIA) -->
+<div class="presets-tabs" role="tablist" aria-label="Preset editor sections">
+  <button id="tabModules" type="button" role="tab" aria-selected="true" aria-controls="panelModules" data-tab="modules" data-i18n="navigator.presets.tabs.modules">Модули</button>
+  <button id="tabEditor" type="button" role="tab" aria-selected="false" aria-controls="panelEditor" tabindex="-1" data-tab="editor" data-i18n="navigator.presets.tabs.editor">Редактор</button>
+  <button id="tabMixer" type="button" role="tab" aria-selected="false" aria-controls="panelMixer" tabindex="-1" data-tab="mixer" data-i18n="navigator.presets.tabs.mixer">Микшер</button>
+  <button id="tabBindings" type="button" role="tab" aria-selected="false" aria-controls="panelBindings" tabindex="-1" data-tab="bindings" data-i18n="navigator.presets.tabs.bindings">Привязка</button>
+</div>
+
+<!-- Tab panels -->
+<div class="presets-body stack">
+
+  <!-- Tab 1: Модули -->
+  <section id="panelModules" role="tabpanel" aria-labelledby="tabModules" data-tab-panel="modules">
+    <p class="muted" data-i18n="navigator.presets.hint">Pick a built-in template or your own preset, tune modules and sampling, then save a delta or a full standalone file. Generation uses the preset bound below (project metadata, no schema change).</p>
+    <div><label for="presetSearch" data-i18n="navigator.presets.searchLabel">Search modules</label><input id="presetSearch" type="search" autocomplete="off" spellcheck="false" placeholder="core_, tracker_, …" data-i18n="navigator.presets.searchPlaceholder" data-i18n-attr="placeholder"></div>
+    <div class="toolbar">
+      <button type="button" class="secondary" id="presetRefreshModules" data-i18n="navigator.presets.refreshModules">Refresh modules</button>
+      <button type="button" class="secondary" id="presetDiffBtn" data-i18n="navigator.presets.diff">Diff vs baseline</button>
+      <button type="button" class="secondary" id="presetPreviewBtn" data-i18n="navigator.presets.preview">Dry-run preview</button>
+      <button type="button" id="presetSave" data-i18n="navigator.presets.save">Save as user preset</button>
+      <button type="button" class="secondary danger" id="presetDelete" data-i18n="navigator.presets.delete">Delete user preset</button>
+      <button type="button" class="secondary" id="presetNew" data-i18n="navigator.presets.new">New / duplicate</button>
+      <span id="presetStatus" class="status" role="status" aria-live="polite"></span>
+    </div>
+    <div id="presetModules" class="preset-modules"></div>
+  </section>
+
+  <!-- Tab 2: Редактор -->
+  <section id="panelEditor" role="tabpanel" aria-labelledby="tabEditor" data-tab-panel="editor" hidden>
+    <div class="preset-identity stack">
+      <div><label for="presetName" data-i18n="navigator.presets.nameLabel">Name for save</label><input id="presetName" type="text" autocomplete="off" spellcheck="false" placeholder="My preset" data-i18n="navigator.presets.namePlaceholder" data-i18n-attr="placeholder"></div>
+      <div class="split">
+        <div><label for="presetSampling" data-i18n="navigator.presets.sampling">Sampling quick profile</label><select id="presetSampling"><option value="" data-i18n="navigator.presets.samplingCustom">Preset defaults</option><option value="stable" data-i18n="navigator.presets.samplingStable">Stable 0.75</option><option value="balanced" data-i18n="navigator.presets.samplingBalanced">Balanced 0.95</option><option value="creative" data-i18n="navigator.presets.samplingCreative">Creative 1.05</option></select></div>
+        <div><label for="presetRuntimeProfile" data-i18n="navigator.presets.runtimeProfile">Runtime profile</label><select id="presetRuntimeProfile"><option value="" data-i18n="navigator.presets.runtimeProfileDefault">(configured)</option></select></div>
+      </div>
+      <div><label class="check-row" for="presetFull"><input type="checkbox" id="presetFull"> <span data-i18n="navigator.presets.fullFile">Save as full standalone file</span></label></div>
+    </div>
+    <div class="preset-editor-toolbar toolbar">
+      <label for="presetModuleSelect" data-i18n="navigator.presets.editor.moduleSelect">Module</label>
+      <select id="presetModuleSelect"></select>
+      <button type="button" class="secondary" id="presetPreviewBtn" data-i18n="navigator.presets.preview">Preview</button>
+      <button type="button" class="secondary" id="presetDiffBtn" data-i18n="navigator.presets.diff">Diff vs baseline</button>
+    </div>
+    <div class="preset-editor-content">
+      <label for="presetPromptContent" class="sr-only" data-i18n="navigator.presets.editor.promptContent">Prompt content</label>
+      <textarea id="presetPromptContent" class="preset-prompt-textarea" spellcheck="true" placeholder="Prompt text…" data-i18n="navigator.presets.editor.contentPlaceholder" data-i18n-attr="placeholder"></textarea>
+    </div>
+  </section>
+
+  <!-- Tab 3: Микшер -->
+  <section id="panelMixer" role="tabpanel" aria-labelledby="tabMixer" data-tab-panel="mixer" hidden>
+    <p class="muted" data-i18n="navigator.presets.mixer.hint">Combine a primary style with secondary flavors and a weirdness dial; the mix is saved through the same delta/full switch above.</p>
+    <div class="split">
+      <div><label for="mixPrimary" data-i18n="navigator.presets.mixer.primary">Primary style</label><select id="mixPrimary"></select></div>
+      <div><label for="mixWeirdness" data-i18n="navigator.presets.mixer.weirdness.label">Weirdness dial</label><select id="mixWeirdness"><option value="low" data-i18n="presets.mixer.weirdness.low">Low</option><option value="medium" data-i18n="presets.mixer.weirdness.medium" selected>Medium</option><option value="high" data-i18n="presets.mixer.weirdness.high">High</option></select></div>
+    </div>
+    <div class="split">
+      <div><label for="mixModel" data-i18n="navigator.presets.mixer.model.label">Model class</label><select id="mixModel"><option value="local_12b_32b" data-i18n="presets.mixer.model.local">Local 12B–32B</option><option value="cloud_reasoning" data-i18n="presets.mixer.model.cloud">Cloud reasoning</option></select></div>
+      <div><label for="mixBaseMode" data-i18n="navigator.presets.mixer.baseMode.label">Base mode</label><select id="mixBaseMode"><option value="mode_novel_pure" data-i18n="navigator.presets.mixer.baseMode.novel">Novel (pure)</option><option value="mode_cowriter" data-i18n="navigator.presets.mixer.baseMode.cowriter">Co-writer</option><option value="mode_deep_roleplay" data-i18n="navigator.presets.mixer.baseMode.deepRoleplay">Deep Roleplay</option></select></div>
+    </div>
+    <div id="mixFlavors" class="stack"></div>
+    <div class="toolbar"><button type="button" class="secondary" id="mixApply" data-i18n="navigator.presets.mixer.apply">Compose mix</button><span id="mixStatus" class="status" role="status" aria-live="polite"></span></div>
+  </section>
+
+  <!-- Tab 4: Привязка -->
+  <section id="panelBindings" role="tabpanel" aria-labelledby="tabBindings" data-tab-panel="bindings" hidden>
+    <div class="preset-binding-section stack">
+      <p class="muted" data-i18n="navigator.presets.binding.hint">Bind the selected preset as this project default, or per agent role. Stored in existing project metadata (no schema change); explicit Generate selection always wins.</p>
+      <div><label for="presetRole" data-i18n="navigator.presets.binding.role">Agent role</label><select id="presetRole"><option value="" data-i18n="navigator.presets.binding.projectDefault">Project default</option><option value="writer">Writer</option><option value="planner">Planner</option><option value="editor">Editor</option></select></div>
+      <div class="toolbar"><button type="button" class="secondary" id="presetBind" data-i18n="navigator.presets.binding.bind">Bind selected preset</button><button type="button" class="secondary" id="presetUnbind" data-i18n="navigator.presets.binding.unbind">Clear binding</button><span id="presetBindingStatus" class="status" role="status" aria-live="polite"></span></div>
+    </div>
+    <details name="preset-tools" class="preset-exchange-section"><summary><span data-i18n="navigator.presets.exchange.title">SillyTavern exchange</span><span class="pill" data-i18n="navigator.presets.exchange.subtitle">ST 1.19.1 JSON / PNG card</span></summary>
+      <p class="muted" data-i18n="navigator.presets.exchange.hint">Export the selected preset as SillyTavern Prompt Manager JSON (round-trip safe), or import an ST preset file as a new user preset. PNG cards stay available through the Phase 6 endpoint.</p>
+      <div><label for="presetFile" data-i18n="navigator.presets.exchange.file">SillyTavern preset file (.json)</label><input type="file" id="presetFile" accept=".json,application/json"></div>
+      <div><label class="check-row" for="presetCleanImport"><input type="checkbox" id="presetCleanImport" checked> <span data-i18n="navigator.presets.exchange.cleanImport">Clean import (disable NovelForge base styles; keep only parser contracts)</span></label></div>
+      <div class="toolbar"><button type="button" class="secondary" id="presetStExport" data-i18n="navigator.presets.exchange.export">Export as SillyTavern JSON</button><button type="button" id="presetStImport" data-i18n="navigator.presets.exchange.import">Import ST preset</button><span id="presetExchangeStatus" class="status" role="status" aria-live="polite"></span></div>
+    </details>
+  </section>
+
+  <!-- Preview output (shared, shown when preview/diff is run) -->
+  <div id="presetPreviewOutput" class="import-preview" tabindex="0"><div class="empty" data-i18n="navigator.presets.emptyPreview">No preset preview yet.</div></div>
+</div>
+</div>
+</dialog>
+<dialog id="loreEntityFormDialog" class="prompt-dialog lore-entity-form" aria-labelledby="loreEntityFormTitle">
+  <div class="topline">
+    <h2 id="loreEntityFormTitle" data-i18n="navigator.lore.entityForm.newTitle">New Lore Entity</h2>
+    <button type="button" class="secondary icon-btn" id="loreEntityFormClose" aria-label="Close" data-i18n="help.close" data-i18n-attr="aria-label" title="Close"><span aria-hidden="true">×</span></button>
+  </div>
+  <div class="stack">
+    <form id="loreEntityForm">
+      <div class="row">
+        <div class="split">
+          <div><label for="loreEntityKind" data-i18n="navigator.lore.entityForm.kind">Kind</label>
+              <select id="loreEntityKind">
+              <option value="characters" data-i18n="navigator.lore.kinds.characters">Characters</option>
+              <option value="locations" data-i18n="navigator.lore.kinds.locations">Locations</option>
+              <option value="items" data-i18n="navigator.lore.kinds.items">Items</option>
+              <option value="events" data-i18n="navigator.lore.kinds.events">Events</option>
+              <option value="facts" data-i18n="navigator.lore.kinds.facts">Facts</option>
+            </select>
+          </div>
+          <div><label for="loreEntityId" data-i18n="navigator.lore.entityForm.id">ID</label><input id="loreEntityId" type="text" autocomplete="off" spellcheck="false" placeholder="E.g. E001"></div>
+        </div>
+        <div class="split">
+          <div><label for="loreEntityLabel" data-i18n="navigator.lore.entityForm.label">Name / Label</label><input id="loreEntityLabel" type="text" autocomplete="off" spellcheck="false" placeholder="Display name"></div>
+          <div><label for="loreEntityAliases" data-i18n="navigator.lore.entityForm.aliases">Aliases (comma-separated)</label><input id="loreEntityAliases" type="text" autocomplete="off" spellcheck="false" placeholder="Aliases…"></div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="split">
+          <div><label for="loreEntitySubcategory" data-i18n="navigator.lore.entityForm.subcategory">Subcategory</label>
+            <input id="loreEntitySubcategory" type="text" list="loreEntitySubcategoryList" autocomplete="off" spellcheck="false" placeholder="Subcategory…">
+            <datalist id="loreEntitySubcategoryList"></datalist>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kind-specific fields (shown/hidden via updateKindSpecificFields) -->
+      <div class="row" id="loreKindSpecificFields">
+        <div class="split">
+          <div id="loreFieldOwner" style="display:none;">
+            <label for="loreEntityOwner" data-i18n="navigator.lore.entityForm.owner">Owner</label>
+            <input id="loreEntityOwner" type="text" list="uidCharacters" autocomplete="off" spellcheck="false" placeholder="Owner character E-id…">
+            <datalist id="uidCharacters"></datalist>
+          </div>
+          <div id="loreFieldCondition" style="display:none;">
+            <label for="loreEntityCondition" data-i18n="navigator.lore.entityForm.condition">Condition</label>
+            <input id="loreEntityCondition" type="text" autocomplete="off" spellcheck="false" placeholder="Condition…">
+          </div>
+          <div id="loreFieldLocation" style="display:none;">
+            <label for="loreEntityLocation" data-i18n="navigator.lore.entityForm.location">Location (E-id)</label>
+            <input id="loreEntityLocation" type="text" list="uidLocations" autocomplete="off" spellcheck="false" placeholder="Location E-id…">
+            <datalist id="uidLocations"></datalist>
+          </div>
+          <div id="loreFieldWhen" style="display:none;">
+            <label for="loreEntityWhen" data-i18n="navigator.lore.entityForm.when">When</label>
+            <input id="loreEntityWhen" type="text" autocomplete="off" spellcheck="false" placeholder="Day N, HH:MM">
+          </div>
+          <div id="loreFieldDetails" style="display:none;">
+            <label for="loreEntityDetails" data-i18n="navigator.lore.entityForm.details">Details</label>
+            <textarea id="loreEntityDetails" rows="3" spellcheck="true" placeholder="Additional details…"></textarea>
+          </div>
+          <div id="loreFieldVoiceMarkers" style="display:none;">
+            <label for="loreEntityVoiceMarkers" data-i18n="navigator.lore.entityForm.voiceMarkers">Voice markers</label>
+            <textarea id="loreEntityVoiceMarkers" rows="2" spellcheck="true" placeholder="Distinctive speech patterns, tics, recurring phrases…"></textarea>
+            <span class="muted" style="font-size:11px;margin-left:6px" data-i18n="navigator.lore.entityForm.voiceMarkersHint">Stored on the character card; used for voice consistency across drafts.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="split">
+          <div><label for="loreEntityStatus" data-i18n="navigator.lore.entityForm.status">Status</label>
+            <select id="loreEntityStatus">
+              <option value="active" data-i18n="navigator.lore.statuses.active">Active</option>
+              <option value="superseded" data-i18n="navigator.lore.statuses.superseded">Superseded</option>
+              <option value="retracted" data-i18n="navigator.lore.statuses.retracted">Retracted</option>
+            </select>
+          </div>
+          <div><label for="loreEntityDescription" data-i18n="navigator.lore.entityForm.description">Description / Cause</label><textarea id="loreEntityDescription" rows="3" spellcheck="true" placeholder="Why this entity? Description for the Canon Proposal…"></textarea></div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button type="submit" class="primary" id="loreEntityFormSave" data-i18n="navigator.lore.entityForm.save">Create proposal</button>
+        <button type="button" class="secondary" id="loreEntityFormCancel" data-i18n="help.close">Cancel</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+<dialog id="contextInspector" class="prompt-dialog context-inspector" aria-labelledby="contextInspectorTitle">
+  <div class="topline">
+    <h2 id="contextInspectorTitle" data-i18n="inspector.checks.context.title">Prompt Inspector / Context X-Ray</h2>
+    <button type="button" class="secondary icon-btn" id="contextInspectorClose" aria-label="Close context inspector" data-i18n="help.close" data-i18n-attr="aria-label" title="Close context inspector"><span aria-hidden="true">×</span></button>
+  </div>
+  <div class="stack">
+    <p class="muted" data-i18n="inspector.checks.context.hint">Ephemeral per-launch mutes live only in memory; they reset on branch/target change and never write to Canon or project metadata.</p>
+    <div class="toolbar">
+      <button type="button" class="secondary" id="contextInspectorRefresh" data-i18n="inspector.checks.context.refresh">Refresh context</button>
+      <button type="button" class="secondary" id="contextInspectorDryRun" data-i18n="inspector.checks.context.dryRun">Dry-Run preview</button>
+      <button type="button" class="secondary danger" id="contextInspectorClearMute" data-i18n="inspector.checks.context.clearMute">Clear mutes</button>
+      <span id="contextInspectorMutedCount" class="muted"></span>
+    </div>
+    <div id="contextInspectorBlocks" class="stack"></div>
+    <details id="contextInspectorDryRunDetails" class="context-inspector-dry-run" hidden>
+      <summary data-i18n="inspector.checks.context.dryRunTitle">Dry-Run — assembled system prompt</summary>
+      <pre id="contextInspectorDryRunOutput" class="draft"></pre>
+      <div class="toolbar">
+        <button type="button" class="secondary" id="contextInspectorCopyPrompt" data-i18n="agents.copyReport">Copy prompt</button>
+      </div>
+    </details>
+  </div>
+</dialog>
+<script src="/modules/diagnostics-bootstrap.js"></script>
+<script src="/vendor/marked-18.4.0.umd.js"></script>
+<script src="/vendor/purify-3.5.1.min.js"></script>
+<script src="/vendor/autumnnote.umd.js"></script>
+<script src="/vendor/i18n/uk.umd.js"></script>
+<script src="/vendor/i18n/ru.umd.js"></script>
+<script src="/vendor/i18n/de.umd.js"></script>
+<script src="/vendor/i18n/fr.umd.js"></script>
+<script src="/vendor/i18n/es.umd.js"></script>
+<script src="/vendor/i18n/id.umd.js"></script>
+<script src="/vendor/i18n/ja.umd.js"></script>
+<script src="/vendor/i18n/ko.umd.js"></script>
+<script src="/vendor/i18n/vi.umd.js"></script>
+<script src="/vendor/i18n/zh.umd.js"></script>
+<script type="module" src="/app.js"></script>
+<script src="/modules/modern-layer.js"></script>
+<script src="/modules/companion.js"></script>
+</body></html>
+

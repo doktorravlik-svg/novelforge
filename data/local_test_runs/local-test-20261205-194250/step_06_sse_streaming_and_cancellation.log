@@ -1,0 +1,20 @@
+COMMAND: python.exe tests/test_provider_streaming.py
+
+STDOUT:
+
+
+STDERR:
+F.
+======================================================================
+FAIL: test_cancel_closes_a_blocked_sse_socket_read (__main__.ProviderStreamingTests.test_cancel_closes_a_blocked_sse_socket_read)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\novel\novelforge\tests\test_provider_streaming.py", line 100, in test_cancel_closes_a_blocked_sse_socket_read
+    self.assertFalse(worker.is_alive(), "cancel did not interrupt blocked SSE read")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : cancel did not interrupt blocked SSE read
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.542s
+
+FAILED (failures=1)

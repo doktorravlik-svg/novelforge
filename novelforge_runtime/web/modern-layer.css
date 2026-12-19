@@ -1,0 +1,160 @@
+/* ============================================================
+   NovelForge · UI 3.1 «Modern layer»
+   Аддитивный слой поверх style.css (подключать ПОСЛЕ него).
+   Корректно работает с [hidden], allow-discrete, @starting-style,
+   View Transitions, тостами, справкой хоткеев и печатью.
+   ============================================================ */
+
+/* ---------- 1. Типографика и стабильность скролла ---------- */
+h1,h2,h3,.nav-heading h2{text-wrap:balance}
+.muted,.empty,.agent-report-markdown p,.timeline-item p,.scene-card p{text-wrap:pretty}
+.pane{scrollbar-gutter:stable}
+.panel{transition:border-color .16s ease}
+@supports selector(:has(*)){
+  .panel:has(:focus-visible),.draft:has(:focus-visible),.item:has(:focus-visible){
+    border-color:var(--field-line,var(--line));
+    border-color:color-mix(in srgb,var(--accent) 60%,var(--field-line,var(--line)));
+  }
+}
+input:user-invalid,textarea:user-invalid,
+input[aria-invalid="true"],textarea[aria-invalid="true"]{
+  border-color:var(--danger);
+  box-shadow:0 0 0 3px var(--panel2);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 18%,transparent);
+}
+input:user-invalid:focus-visible,textarea:user-invalid:focus-visible,
+input[aria-invalid="true"]:focus-visible,textarea[aria-invalid="true"]:focus-visible{outline-color:var(--danger)}
+.agent-report-markdown{content-visibility:auto;contain-intrinsic-size:auto 300px}
+
+/* ---------- 2. View Transitions: морфинг панелей при смене вкладок ---------- */
+.inspector-panel.active{view-transition-name:nf-inspector}
+#writingViewEditor,#writingViewDiff,#writingViewTimeline{view-transition-name:nf-writing}
+::view-transition-old(nf-inspector),::view-transition-new(nf-inspector),
+::view-transition-old(nf-writing),::view-transition-new(nf-writing){animation-duration:.24s}
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+
+/* ---------- 3. Дискретные переходы и @starting-style для оверлеев ---------- */
+@supports (transition-behavior:allow-discrete){
+  .command-palette{
+    display:flex;
+    transition:opacity .2s ease,display .2s allow-discrete;
+  }
+  .command-palette[hidden]{
+    display:none!important;
+    opacity:0;
+  }
+
+  .mention-menu,.entity-popover{
+    display:block;
+    transition:opacity .18s ease,translate .18s ease,display .18s allow-discrete;
+  }
+  .mention-menu[hidden],.entity-popover[hidden]{
+    display:none!important;
+    opacity:0;
+    translate:0 6px;
+  }
+
+  .editor-style-popover{
+    transition:opacity .18s ease,translate .18s ease,display .18s allow-discrete,overlay .18s allow-discrete;
+  }
+  .editor-style-popover:not(:popover-open){
+    opacity:0;
+    translate:0 -6px;
+  }
+  .editor-style-popover:popover-open{opacity:1;translate:0 0}
+
+  dialog.prompt-dialog{
+    transition:opacity .2s ease,display .2s allow-discrete,overlay .2s allow-discrete;
+  }
+  dialog.prompt-dialog:not([open]){opacity:0}
+  dialog.prompt-dialog::backdrop{
+    transition:opacity .2s ease,display .2s allow-discrete,overlay .2s allow-discrete;
+  }
+  dialog.prompt-dialog:not([open])::backdrop{opacity:0}
+  @starting-style{
+    .command-palette{opacity:0}
+    .command-palette[hidden]{opacity:0}
+    .mention-menu,.entity-popover{opacity:0;translate:0 6px}
+    .mention-menu[hidden],.entity-popover[hidden]{opacity:0;translate:0 6px}
+    dialog.prompt-dialog[open]{opacity:0}
+    dialog.prompt-dialog[open]::backdrop{opacity:0}
+  }
+}
+
+@media (prefers-reduced-motion:reduce){
+  .command-palette,.mention-menu,.entity-popover,.editor-style-popover,
+  dialog.prompt-dialog,dialog.prompt-dialog::backdrop{transition:none}
+}
+
+/* ---------- 4. Тосты (визуальное зеркало #appAlert) ---------- */
+.nf-toast-stack{
+  position:fixed;right:16px;bottom:44px;z-index:2200;
+  display:grid;gap:8px;pointer-events:none;max-width:min(360px,calc(100vw - 32px));
+}
+.nf-toast{
+  pointer-events:auto;display:flex;align-items:flex-start;gap:10px;
+  padding:10px 12px;border-radius:10px;
+  border:1px solid var(--field-line,var(--line));
+  background:var(--panel);
+  background:color-mix(in srgb,var(--info,#7fa8ff) 10%,var(--panel));
+  color:var(--text);
+  box-shadow:var(--shadow-2,0 12px 40px rgb(0 0 0 / .45));
+  font-size:.8125rem;animation:nf-toast-in .22s ease both;
+}
+.nf-toast--bad{border-color:var(--danger);background:var(--panel);background:color-mix(in srgb,var(--danger) 12%,var(--panel))}
+.nf-toast--good{border-color:var(--good);background:var(--panel);background:color-mix(in srgb,var(--good) 12%,var(--panel))}
+.nf-toast-act{flex:none;min-height:28px;padding:2px 10px}
+.nf-toast-msg{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+button.nf-toast-x{
+  flex:none;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;
+  border-radius:6px;background:transparent;background-image:none;
+  border-color:transparent;color:var(--muted);font-size:14px;line-height:1;
+}
+button.nf-toast-x:hover{color:var(--danger);border-color:var(--danger);box-shadow:none}
+.nf-toast-act:focus-visible,button.nf-toast-x:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nf-toast-out{animation:nf-toast-out .2s ease both}
+@keyframes nf-toast-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+@keyframes nf-toast-out{from{opacity:1}to{opacity:0;translate:0 6px}}
+@media (prefers-reduced-motion:reduce){.nf-toast,.nf-toast-out{animation:none}}
+@media (forced-colors:active){
+  .nf-toast{border:1px solid CanvasText}
+  .nf-toast-act:focus-visible,button.nf-toast-x:focus-visible{outline:2px solid Highlight;outline-offset:2px}
+}
+
+/* ---------- 5. Справка хоткеев ---------- */
+.nf-shortcuts table{width:100%;border-collapse:collapse;font-size:.8125rem}
+.nf-shortcuts th,.nf-shortcuts td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.nf-shortcuts th{width:42%;font-weight:600;color:var(--text)}
+.nf-shortcuts td{color:var(--muted)}
+.nf-shortcuts kbd{
+  font:.6875rem/1.4 var(--font-mono,ui-monospace,Consolas,monospace);padding:2px 6px;
+  border:1px solid var(--field-line,var(--line));border-bottom-width:2px;border-radius:5px;
+  background:var(--panel2);color:var(--text);white-space:nowrap;
+}
+
+/* ---------- 6. Печать рукописи: Ctrl+P → книжные страницы ---------- */
+@media print{
+  @page{margin:2cm}
+  body{display:block;height:auto;overflow:visible;background:#fff;color:#000}
+  body::before{display:none}
+  header,.workspace-status,.nav-pane,.inspector-pane,.resize-handle,
+  .writing-toolbar,.writing-view-tabs,.revision-row,.pane-restore,
+  #mentionMenu,#entityPopover,#commandPalette,.nf-toast-stack,
+  .nf-companion-dock,.nf-companion-chip,
+  #nfShortcutsBtn,#nfShortcutsDialog{display:none!important}
+  main.workspace-grid{display:block;height:auto;min-height:0;padding:0;margin:0;max-width:none}
+  .writing-pane{display:block;overflow:visible;padding:0}
+  #writingViewDiff,#writingViewTimeline,#writingViewCorkboard,#writingViewPlotGrid,#writingViewBranchGraph{display:none!important}
+  #writingViewEditor{display:block!important}
+  #writingViewEditor>.panel{display:block;border:0;box-shadow:none;background:#fff;background-image:none;padding:0}
+  #editor{display:none!important}
+  #editor + .an-container{display:block;border:0;box-shadow:none;overflow:visible;background:#fff}
+  #editor + .an-container .an-toolbar{display:none!important}
+  #editor + .an-container .an-editable{overflow:visible;height:auto;max-width:none;width:100%;background:#fff;color:#000;font-size:12pt!important;line-height:1.6!important}
+  #editor + .an-container .an-editable p,
+  #editor + .an-container .an-editable div,
+  #editor + .an-container .an-editable li{font-family:Georgia,"Times New Roman",serif!important;font-size:12pt!important;line-height:1.6!important;color:#000!important;orphans:3;widows:3}
+  .an-mention{text-decoration:none!important}
+}

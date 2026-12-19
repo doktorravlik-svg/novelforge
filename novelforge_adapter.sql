@@ -442,7 +442,7 @@ CREATE TABLE IF NOT EXISTS writing_audit (
     branch_uid TEXT NOT NULL REFERENCES branches(branch_uid) ON DELETE RESTRICT,
     object_type TEXT NOT NULL CHECK(object_type IN ('scene','chapter')),
     object_uid TEXT NOT NULL, draft_uid TEXT,
-    action TEXT NOT NULL CHECK(action IN ('candidate_created','patch_created','reviewed','rejected','accepted','fork_baseline')),
+    action TEXT NOT NULL CHECK(action IN ('candidate_created','patch_created','reviewed','rejected','accepted','fork_baseline','scene_split','scene_merge','chapter_moved','scene_moved')),
     before_hash TEXT, after_hash TEXT, reason TEXT NOT NULL DEFAULT '',
     actor TEXT NOT NULL DEFAULT 'user', source_message_uid TEXT, source_swipe_uid TEXT,
     source_revision INTEGER, is_baseline INTEGER NOT NULL DEFAULT 0 CHECK(is_baseline IN (0,1)),

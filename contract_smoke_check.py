@@ -4,9 +4,12 @@ import json, sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-core = json.load(open(BASE_DIR / "NovelForge_v2.2.4.json", encoding="utf-8"))
-schema = json.load(open(BASE_DIR / "novelforge_contract.schema.json", encoding="utf-8"))
-registry = json.load(open(BASE_DIR / "novelforge_fields.registry.json", encoding="utf-8"))
+with open(BASE_DIR / "NovelForge_v2.2.4.json", encoding="utf-8") as fh:
+    core = json.load(fh)
+with open(BASE_DIR / "novelforge_contract.schema.json", encoding="utf-8") as fh:
+    schema = json.load(fh)
+with open(BASE_DIR / "novelforge_fields.registry.json", encoding="utf-8") as fh:
+    registry = json.load(fh)
 
 # Adapter 0.1.6 expected vocabularies (single source of truth for the check)
 ADAPTER = {

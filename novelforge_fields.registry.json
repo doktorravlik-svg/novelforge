@@ -10,6 +10,8 @@
 "character.identity.birth_place": "immutable",
 "character.history.injury_event": "immutable",
 "character.body.left_arm_present": "mutable",
+"character.name": "mutable",
+"location.name": "mutable",
 "character.current_location": "mutable",
 "character.allegiance": "mutable",
 "item.owner": "mutable",

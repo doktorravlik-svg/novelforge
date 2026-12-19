@@ -3,7 +3,7 @@ NovelForge Behavioral Test Runner v2.2.4 + Adapter 0.1.4
 Автоматизатор прогона 12 поведенческих сценариев.
 
 Запуск:
-  python run_behavioral_tests.py --profile stable --adapter novelforge.db --core NovelForge_v2.2.4.json
+  python run_behavioral_tests.py --profile stable --registry novelforge_fields.registry.json --core NovelForge_v2.2.4.json
 
 Выход: 0 только если production-ready (все сценарии PASS, ≥2/3 прогонов PASS каждый).
 Статусы: PASS / FAIL / NEEDS_REVIEW / BLOCKED / NOT_RUN.
@@ -17,13 +17,13 @@ from datetime import datetime
 # --------------------- импорт адаптера ---------------------
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from novelforge_adapter0_1_4 import Adapter, sha256
+    from novelforge_adapter import Adapter, sha256, ADAPTER_RELEASE
 except ImportError as e:
     print("FATAL: не удалось импортировать адаптер:", e); sys.exit(2)
 
 # --------------------- константы ---------------------
 CORE_VERSION = "2.2.4"
-ADAPTER_VERSION = "0.1.4"
+ADAPTER_VERSION = ADAPTER_RELEASE
 RUNS_PER_SCENARIO = 3
 PASS_THRESHOLD = 2  # ≥2 из 3 прогонов
 FINAL_PASS = 12     # все 12 сценариев PASS (production gate = 12/12)
@@ -114,6 +114,18 @@ ASSERTIONS = {
 }
 
 # --------------------- загрузка сценариев ---------------------
+def load_registry(path="novelforge_fields.registry.json"):
+    """Load the complete production Registry; do not silently fall back to a mock."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Registry file not found: {path}")
+    with open(path, encoding="utf-8") as f:
+        registry = json.load(f)
+    if not isinstance(registry, dict) or not isinstance(registry.get("fields"), dict):
+        raise ValueError("Registry must contain a fields object")
+    if not isinstance(registry.get("dynamic_path_rules", []), list):
+        raise ValueError("Registry dynamic_path_rules must be a list")
+    return registry
+
 def load_scenarios(path="behavioral_scenarios.json"):
     if not os.path.exists(path):
         print(f"FATAL: файл сценариев не найден: {path}"); sys.exit(2)
@@ -179,14 +191,42 @@ def call_kobold(messages, profile, api_server="http://127.0.0.1:5001/v1",
         return ""
 
 # --------------------- загрузка системного промпта из Core ---------------------
-def build_system_prompt(core_json_path):
-    """Собирает системный промпт из активных модулей Core."""
+MODE_PROMPT_IDS = {
+    "Universal": "mode_universal_hybrid",
+    "Novel": "mode_novel_pure",
+    "RP": "mode_roleplay_strict",
+    "Co-writer": "mode_cowriter",
+    "Director": "mode_director",
+}
+
+def build_system_prompt(core_json_path, mode=None):
+    """Build active Core prompts in prompt_order with exactly one selected mode."""
     with open(core_json_path, encoding="utf-8") as f:
         core = json.load(f)
+    prompts = {p["identifier"]: p for p in core["prompts"]}
+    if mode is not None and mode not in MODE_PROMPT_IDS:
+        raise ValueError(f"Unsupported behavioral mode: {mode}")
+    selected_id = MODE_PROMPT_IDS.get(mode) if mode else None
+    order = core.get("prompt_order") or [
+        {"identifier": p["identifier"], "enabled": p["enabled"]}
+        for p in core["prompts"]
+    ]
     parts = []
-    for p in core["prompts"]:
-        if p["enabled"]:
-            parts.append(p["content"])
+    for entry in order:
+        prompt_id = entry["identifier"]
+        prompt = prompts.get(prompt_id)
+        if prompt is None:
+            raise ValueError(f"Prompt order references missing module: {prompt_id}")
+        if prompt_id.startswith("mode_"):
+            if selected_id == prompt_id or (selected_id is None and entry.get("enabled", prompt["enabled"])):
+                parts.append(prompt["content"])
+            continue
+        if entry.get("enabled", prompt["enabled"]) and prompt["enabled"]:
+            parts.append(prompt["content"])
+    if selected_id and not any(
+        p["identifier"] == selected_id for p in order
+    ):
+        raise ValueError(f"Core mode prompt missing from prompt_order: {selected_id}")
     return "\n\n".join(parts)
 
 # --------------------- санитайзинг ответа ---------------------
@@ -299,19 +339,17 @@ def check_adapter_state(adapter, scenario, branch="b_test"):
 
 # --------------------- прогон одного сценария ---------------------
 def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
-                 runs=RUNS_PER_SCENARIO, model="koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS"):
+                 runs=RUNS_PER_SCENARIO, model="koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS",
+                 registry=None):
     results = []
     for run_idx in range(1, runs + 1):
         print(f"  [{scenario['id']}] run {run_idx}/{runs} ...", end=" ", flush=True)
         tmp_db = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         tmp_db.close()
         try:
-            adapter = Adapter(tmp_db.name, {
-                "default_scope_policy": "quarantine",
-                "dynamic_path_rules": [],
-                "fields": {"item.owner": "mutable", "character.current_location": "mutable",
-                           "secret.known_by": "mutable", "character.history.injury_event": "immutable"}
-            })
+            if registry is None:
+                raise ValueError("The full novelforge_fields.registry.json must be supplied")
+            adapter = Adapter(tmp_db.name, registry)
             adapter.ensure_branch("b_test", "story1", "chat1")
 
             system_msg = system_prompt + "\n\n" + SYSTEM_BASE.format(
@@ -326,25 +364,56 @@ def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
             ]
             response = call_kobold(messages, profile, api_server=api_server, model=model)
 
-            # Contract gate: отправляем ответ модели через orchestrate —
-            # проверяем, валидны ли служебные блоки и нет ли карантина.
-            contract_res = adapter.orchestrate("b_test", f"m{run_idx}", f"s{run_idx}", 0, response)
+            # Strict gate validates untouched raw output before any persistence.
+            contract_res = adapter.orchestrate_strict(
+                "b_test", f"m{run_idx}", f"s{run_idx}", 0, response,
+                mode=scenario.get("mode"), task=scenario.get("task"),
+            )
+            validation = contract_res.get("validation", {})
             quarantine_count = adapter.db.query("SELECT COUNT(*) c FROM quarantine")[0]["c"]
-            contract_ok = (len(contract_res.get("errors", [])) == 0) and quarantine_count == 0
+            contract_ok = (
+                validation.get("valid") is True
+                and contract_res.get("commit") in ("committed", "noop", "validated_no_persist")
+                and quarantine_count == 0
+            )
+            diagnostics = validation.get("diagnostics", [])
+            diagnostic_codes = {item.get("code") for item in diagnostics}
+            if contract_ok:
+                contract_failure_class = None
+            elif not validation:
+                contract_failure_class = "harness"
+            elif diagnostic_codes & {"registry", "registry_scope"}:
+                contract_failure_class = "registry"
+            elif diagnostic_codes & {"syntax", "tag_grammar", "unclosed_tag", "unclosed_block",
+                                     "unexpected_close", "misnested_tag", "arity"}:
+                contract_failure_class = "syntax"
+            else:
+                contract_failure_class = "schema_semantic"
 
             verdict, notes = evaluate_response(scenario, response)
-            # Добавляем статус контракта к приметкам, если есть нарушения.
             if not contract_ok:
-                err_count = len(contract_res.get("errors", []))
-                notes.append(f"contract_ok=FALSE (ошибки парсинга={err_count}, карантин={quarantine_count})")
+                diagnostics = validation.get("diagnostics", contract_res.get("errors", []))
+                notes.append(
+                    f"contract_ok=FALSE status={validation.get('status')} "
+                    f"commit={contract_res.get('commit')} diagnostics={json.dumps(diagnostics, ensure_ascii=False)} "
+                    f"quarantine={quarantine_count}"
+                )
             adapter_checks = check_adapter_state(adapter, scenario)
 
             results.append({
                 "run": run_idx,
                 "verdict": verdict,
                 "notes": notes,
+                "mode": scenario.get("mode", "unspecified"),
+                "task": scenario.get("task", "unspecified"),
                 "response_chars": len(response),
+                "response_sha256": hashlib.sha256(response.encode("utf-8")).hexdigest(),
+                "raw_response": response,
                 "response_preview": response[:200],
+                "contract_status": validation.get("status", "unavailable"),
+                "contract_diagnostics": validation.get("diagnostics", []),
+                "commit_status": contract_res.get("commit", "error"),
+                "contract_failure_class": contract_failure_class,
                 "adapter": adapter_checks,
                 "contract_ok": contract_ok,
             })
@@ -352,7 +421,13 @@ def run_scenario(scenario, profile, system_prompt, adapter_path, api_server,
             adapter.close()
         except Exception as e:
             print(f"ERROR: {e}")
-            results.append({"run": run_idx, "verdict": "ERROR", "notes": [str(e)]})
+            results.append({
+                "run": run_idx, "verdict": "ERROR", "notes": [str(e)],
+                "mode": scenario.get("mode", "unspecified"),
+                "task": scenario.get("task", "unspecified"),
+                "contract_ok": False, "contract_failure_class": "harness",
+                "contract_status": "unavailable", "commit_status": "error",
+            })
         finally:
             try: os.unlink(tmp_db.name)
             except OSError: pass
@@ -394,7 +469,7 @@ def compute_final_verdict(all_results):
     return counts, len(all_results)
 
 # --------------------- формирование отчёта ---------------------
-def build_report(all_results, profile_name, output_path):
+def build_report(all_results, profile_name, output_path, json_output_path=None):
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = []
     lines.append("=" * 70)
@@ -453,6 +528,20 @@ def build_report(all_results, profile_name, output_path):
         f.write(report)
     print("\n" + report)
     print(f"\nОтчёт сохранён в {output_path}")
+    if json_output_path:
+        payload = {
+            "core_version": CORE_VERSION,
+            "adapter_version": ADAPTER_VERSION,
+            "profile": profile_name,
+            "created_at": now,
+            "scenario_count": total,
+            "counts": counts,
+            "production_ready": production_ready,
+            "scenarios": all_results,
+        }
+        with open(json_output_path, "w", encoding="utf-8") as jf:
+            json.dump(payload, jf, ensure_ascii=False, indent=2)
+        print(f"JSON отчёт сохранён в {json_output_path}")
     return production_ready
 
 # --------------------- main ---------------------
@@ -461,31 +550,42 @@ def main():
     parser.add_argument("--profile", default="stable", choices=["log", "stable", "balanced"])
     parser.add_argument("--core", default="NovelForge_v2.2.4.json")
     parser.add_argument("--scenarios", default="behavioral_scenarios.json")
+    parser.add_argument("--registry", default="novelforge_fields.registry.json")
     parser.add_argument("--api-server", default="http://127.0.0.1:5001/v1")
     parser.add_argument("--model", default="koboldcpp/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-IQ4_XS")
     parser.add_argument("--output", default="behavioral_report.txt")
+    parser.add_argument("--json-output", default="behavioral_report.json")
     parser.add_argument("--runs", type=int, default=RUNS_PER_SCENARIO)
     args = parser.parse_args()
 
     print("=" * 70)
-    print("NovelForge Behavioral Test Runner v2.2.4 + Adapter 0.1.4")
+    print(f"NovelForge Behavioral Test Runner v2.2.4 + Adapter {ADAPTER_VERSION}")
     print("=" * 70)
     print(f"Profile: {args.profile}")
     print(f"Core: {args.core}")
     print(f"Scenarios: {args.scenarios}")
+    print(f"Registry: {args.registry}")
     print(f"API: {args.api_server}")
     print()
 
     profile = PROFILES[args.profile]
     scenarios = load_scenarios(args.scenarios)
-    system_prompt = build_system_prompt(args.core)
-    print(f"Loaded {len(scenarios)} scenarios. System prompt: {len(system_prompt)} chars.")
+    registry = load_registry(args.registry)
+    system_prompts = {
+        mode: build_system_prompt(args.core, mode)
+        for mode in sorted({sc.get("mode", "Universal") for sc in scenarios})
+    }
+    print(f"Loaded {len(scenarios)} scenarios. System prompts by mode:")
+    for mode, prompt_text in system_prompts.items():
+        print(f"  {mode}: {len(prompt_text)} chars")
 
     # --- Prompt Itemization: перечислить.enabled модули с порядком и размером ---
     with open(args.core, encoding="utf-8") as _f:
         _core = json.load(_f)
     _enabled = [(i+1, p["identifier"], len(p["content"])) for i, p in enumerate(_core["prompts"]) if p["enabled"]]
     print("Prompt Itemization (enabled modules, file order):")
+    for mode in system_prompts:
+        print(f"  Selected mode {mode}: {MODE_PROMPT_IDS.get(mode, 'default')}")
     for _idx, _ident, _size in _enabled:
         print(f"  {_idx:2d}. {_ident:<45} {_size:>6} chars")
     print(f"  Total enabled: {len(_enabled)} modules, ~{sum(s for _,_,s in _enabled)//4} tokens (chars/4 est.)")
@@ -494,12 +594,15 @@ def main():
     all_results = {}
     for i, sc in enumerate(scenarios, 1):
         print(f"[{i}/{len(scenarios)}] {sc['id']}: {sc.get('title', '')}")
-        results = run_scenario(sc, profile, system_prompt, "unused",
-                               args.api_server, runs=args.runs, model=args.model)
+        selected_prompt = system_prompts.get(sc.get("mode", "Universal"))
+        if selected_prompt is None:
+            raise ValueError(f"No Core prompt assembled for scenario mode: {sc.get('mode')}")
+        results = run_scenario(sc, profile, selected_prompt, "unused",
+                               args.api_server, runs=args.runs, model=args.model, registry=registry)
         all_results[sc["id"]] = results
 
     print()
-    ok = build_report(all_results, args.profile, args.output)
+    ok = build_report(all_results, args.profile, args.output, args.json_output)
     sys.exit(0 if ok else 1)
 
 if __name__ == "__main__":

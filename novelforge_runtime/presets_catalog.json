@@ -1,0 +1,911 @@
+{
+  "schema_version": "1.0.0",
+  "base_preset": "NovelForge_v2.2.4.json",
+  "output_language_modules": [
+    {
+      "identifier": "lang_en",
+      "name": "Language: English",
+      "role": "system",
+      "enabled": true,
+      "content": "Write all prose and dialogue in natural, idiomatic English. Use standard double quotation marks for dialogue (\"Dialogue,\" he said.). Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    },
+    {
+      "identifier": "lang_ru",
+      "name": "Language: Russian",
+      "role": "system",
+      "enabled": false,
+      "content": "Write all prose and dialogue in natural, idiomatic Russian. Use em-dashes without quotation marks for dialogue (— Реплика, — сказал он.). Avoid translationese and robotic calques. Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    },
+    {
+      "identifier": "lang_uk",
+      "name": "Language: Ukrainian",
+      "role": "system",
+      "enabled": false,
+      "content": "Write all prose and dialogue in natural, idiomatic Ukrainian. Use em-dashes without quotation marks for dialogue (— Репліка, — сказав він.). Avoid Russianisms and literal calques. Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    },
+    {
+      "identifier": "lang_de",
+      "name": "Language: German",
+      "role": "system",
+      "enabled": false,
+      "content": "Write all prose and dialogue in natural, idiomatic German. Use standard German quotation marks („Dialog“, sagte er.). Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    },
+    {
+      "identifier": "lang_fr",
+      "name": "Language: French",
+      "role": "system",
+      "enabled": false,
+      "content": "Write all prose and dialogue in natural, idiomatic French. Use French guillemets with non-breaking spaces (« Dialogue », dit-il.). Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    },
+    {
+      "identifier": "lang_es",
+      "name": "Language: Spanish",
+      "role": "system",
+      "enabled": false,
+      "content": "Write all prose and dialogue in natural, idiomatic Spanish. Use raya for dialogue (—Diálogo —dijo él.). Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    },
+    {
+      "identifier": "lang_ja",
+      "name": "Language: Japanese",
+      "role": "system",
+      "enabled": false,
+      "content": "Write all prose and dialogue in natural, idiomatic Japanese. Use kagi-kakko for dialogue (「台詞」). Maintain consistent narrative register (da/dearu or desu/masu as established). Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    },
+    {
+      "identifier": "lang_ko",
+      "name": "Language: Korean",
+      "role": "system",
+      "enabled": false,
+      "content": "Write all prose and dialogue in natural, idiomatic Korean. Use standard double quotation marks for dialogue (\"대사\"). Maintain consistent narrative register (haerache). Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    },
+    {
+      "identifier": "lang_zh",
+      "name": "Language: Simplified Chinese",
+      "role": "system",
+      "enabled": false,
+      "content": "Write all prose and dialogue in natural, idiomatic Simplified Chinese. Use standard Chinese quotation marks (“对话”他说。). Ensure complete, unclipped sentences and paragraphs; never emit empty placeholder commas in [TRACKER_UPDATE] headers; keep all service tags and keys strictly in English."
+    }
+  ],
+  "genre_mixer": {
+    "primary_styles": [
+      "style_restrained_literary",
+      "style_psychological_realism",
+      "style_grim_realism",
+      "style_philosophical_sf",
+      "style_atmospheric_magic_realism",
+      "style_dynamic_thriller",
+      "style_minimal"
+    ],
+    "secondary_flavors": [
+      {
+        "id": "flavor_noir_investigation",
+        "i18n_key": "presets.mixer.flavor.noir",
+        "tone": "tonal_technoir",
+        "enable": [
+          "engine_mystery_logic",
+          "engine_character_perception",
+          "tracker_clues",
+          "tracker_secrets"
+        ],
+        "prompt_addon": "Infuse the scene with investigative tension, moral ambiguity, observant sensory detail, and hidden motives beneath surface answers."
+      },
+      {
+        "id": "flavor_magic_rules",
+        "i18n_key": "presets.mixer.flavor.magic",
+        "tone": "tonal_epic",
+        "enable": [
+          "engine_world_core",
+          "engine_factions",
+          "tracker_resources",
+          "tracker_items"
+        ],
+        "prompt_addon": "Treat magic and supernatural phenomena as bounded systems with tangible cost, friction, and societal consequences—never effortless convenience."
+      },
+      {
+        "id": "flavor_hard_scifi",
+        "i18n_key": "presets.mixer.flavor.scifi",
+        "tone": "tonal_technoir",
+        "enable": [
+          "engine_world_core",
+          "engine_causality",
+          "tracker_resources",
+          "tracker_knowledge"
+        ],
+        "prompt_addon": "Show technology through physical interfaces, wear, latency, maintenance limits, and human adaptation rather than exposition."
+      },
+      {
+        "id": "flavor_political_intrigue",
+        "i18n_key": "presets.mixer.flavor.intrigue",
+        "tone": "tonal_literary",
+        "enable": [
+          "engine_factions",
+          "engine_dialogue_social",
+          "tracker_factions",
+          "tracker_promises",
+          "tracker_secrets"
+        ],
+        "prompt_addon": "Every conversation carries institutional leverage, unspoken alliances, debts, and reputational risk."
+      },
+      {
+        "id": "flavor_tactical_grit",
+        "i18n_key": "presets.mixer.flavor.tactical",
+        "tone": "tonal_gritty",
+        "enable": [
+          "engine_action_combat",
+          "engine_failure_resolution",
+          "tracker_wounds",
+          "tracker_resources",
+          "tracker_items"
+        ],
+        "prompt_addon": "Enforce spatial geometry, fatigue, injury consequences, and material scarcity; remove plot armor."
+      },
+      {
+        "id": "flavor_intimate_psyche",
+        "i18n_key": "presets.mixer.flavor.intimate",
+        "tone": "tonal_intimate",
+        "enable": [
+          "engine_character_core",
+          "engine_character_social",
+          "engine_character_arcs",
+          "tracker_relationship"
+        ],
+        "prompt_addon": "Prioritize interiority, emotional subtext, guarded boundaries, and authentic NPC-to-NPC interpersonal friction."
+      }
+    ],
+    "weirdness_dials": {
+      "low": {
+        "i18n_key": "presets.mixer.weirdness.low",
+        "content": "Speculative & Weirdness Dial (LOW): Keep the world grounded in strict physical and social realism; anomalies are rare, subtle, and ambiguous."
+      },
+      "medium": {
+        "i18n_key": "presets.mixer.weirdness.medium",
+        "content": "Speculative & Weirdness Dial (MEDIUM): Supernatural or speculative rules are active and respected, obeying clear internal costs and cause-and-effect."
+      },
+      "high": {
+        "i18n_key": "presets.mixer.weirdness.high",
+        "content": "Speculative & Weirdness Dial (HIGH): Lean boldly into uncanny, surreal, or high-concept speculative phenomena while keeping character psychology anchored."
+      }
+    },
+    "model_profiles": {
+      "local_12b_32b": {
+        "i18n_key": "presets.mixer.model.local",
+        "settings_overrides": {
+          "temperature": 0.85,
+          "top_p": 0.92,
+          "min_p": 0.05,
+          "repetition_penalty": 1.08,
+          "dry_multiplier": 0.8,
+          "dry_base": 1.75,
+          "dry_allowed_length": 2
+        }
+      },
+      "cloud_reasoning": {
+        "i18n_key": "presets.mixer.model.cloud",
+        "settings_overrides": {
+          "temperature": 0.95,
+          "top_p": 0.95,
+          "min_p": 0.0,
+          "repetition_penalty": 1.0,
+          "dry_multiplier": 0.0
+        }
+      }
+    }
+  },
+  "presets": [
+    {
+      "uid": "builtin_novel_literary",
+      "name": "Novel Writing — Literary",
+      "category": "workflow",
+      "featured": true,
+      "tags": [
+        "novel",
+        "literary",
+        "prose",
+        "fiction"
+      ],
+      "i18n_key": "presets.catalog.novel_literary",
+      "settings_overrides": {
+        "temperature": 0.9,
+        "min_p": 0.05,
+        "dry_multiplier": 0.85
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "autonomy_balanced": true,
+        "pov_3rd_limited_past": true,
+        "style_restrained_literary": true,
+        "tonal_literary": true,
+        "engine_plot_threads": true,
+        "engine_foreshadow_payoff": true,
+        "engine_character_arcs": true
+      }
+    },
+    {
+      "uid": "builtin_editing_polish",
+      "name": "Editing & Line Polish",
+      "category": "workflow",
+      "featured": true,
+      "tags": [
+        "editing",
+        "revision",
+        "polish",
+        "proofread"
+      ],
+      "i18n_key": "presets.catalog.editing_polish",
+      "settings_overrides": {
+        "temperature": 0.45,
+        "top_p": 0.85,
+        "min_p": 0.08
+      },
+      "enabled_overrides": {
+        "mode_director": true,
+        "autonomy_passive": true,
+        "style_minimal": true,
+        "engine_narrative_relevance": true,
+        "engine_scene_continuity": true,
+        "engine_npc_autonomy": false,
+        "engine_foreshadow_payoff": false
+      }
+    },
+    {
+      "uid": "builtin_scene_insert_bridge",
+      "name": "Scene Insert & Bridge",
+      "category": "workflow",
+      "featured": true,
+      "tags": [
+        "insert",
+        "bridge",
+        "continuity",
+        "transition"
+      ],
+      "i18n_key": "presets.catalog.scene_insert_bridge",
+      "settings_overrides": {
+        "temperature": 0.75,
+        "min_p": 0.06
+      },
+      "enabled_overrides": {
+        "mode_cowriter": true,
+        "autonomy_passive": true,
+        "engine_scene_continuity": true,
+        "engine_timeline": true,
+        "engine_causality": true,
+        "memory_context_awareness": true,
+        "memory_canon_validation": true
+      }
+    },
+    {
+      "uid": "builtin_brainstorming_outlining",
+      "name": "Brainstorming & Outlining",
+      "category": "workflow",
+      "featured": true,
+      "tags": [
+        "brainstorm",
+        "outline",
+        "ideas",
+        "structure"
+      ],
+      "i18n_key": "presets.catalog.brainstorming_outlining",
+      "settings_overrides": {
+        "temperature": 1.05,
+        "top_p": 0.95,
+        "min_p": 0.03
+      },
+      "enabled_overrides": {
+        "mode_cowriter": true,
+        "autonomy_proactive": true,
+        "style_custom": true,
+        "engine_plot_threads": true,
+        "engine_foreshadow_payoff": true,
+        "engine_character_arcs": true,
+        "engine_factions": true,
+        "engine_mystery_logic": true,
+        "tracker_scene": false
+      },
+      "content_overrides": {
+        "style_custom": "Brainstorming & Outlining Mode: Propose 3-5 distinct structural options, hidden character motivations, complications, and causal trade-offs using clear structured notes rather than finished prose."
+      }
+    },
+    {
+      "uid": "builtin_dialogue_subtext",
+      "name": "Dialogue & Subtext Refinement",
+      "category": "workflow",
+      "featured": false,
+      "tags": [
+        "dialogue",
+        "subtext",
+        "voice",
+        "conversation"
+      ],
+      "i18n_key": "presets.catalog.dialogue_subtext",
+      "settings_overrides": {
+        "temperature": 0.82,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_cowriter": true,
+        "autonomy_balanced": true,
+        "style_psychological_realism": true,
+        "tonal_intimate": true,
+        "engine_dialogue_social": true,
+        "engine_character_social": true,
+        "engine_character_perception": true,
+        "tracker_relationship": true
+      }
+    },
+    {
+      "uid": "builtin_action_combat",
+      "name": "Action & Tactical Combat",
+      "category": "workflow",
+      "featured": false,
+      "tags": [
+        "action",
+        "combat",
+        "fight",
+        "tactical"
+      ],
+      "i18n_key": "presets.catalog.action_combat",
+      "settings_overrides": {
+        "temperature": 0.85,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_dynamic_thriller": true,
+        "tonal_gritty": true,
+        "engine_action_combat": true,
+        "engine_failure_resolution": true,
+        "engine_scene_continuity": true,
+        "tracker_wounds": true,
+        "tracker_resources": true,
+        "tracker_items": true
+      }
+    },
+    {
+      "uid": "builtin_lean_core",
+      "name": "Lean Core (~2.2k Tokens)",
+      "category": "workflow",
+      "featured": true,
+      "tags": [
+        "lean",
+        "fast",
+        "lightweight",
+        "gemma",
+        "deepseek"
+      ],
+      "i18n_key": "presets.catalog.lean_core",
+      "settings_overrides": {
+        "temperature": 0.88,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_minimal": true,
+        "tonal_literary": true,
+        "engine_factions": false,
+        "engine_mystery_logic": false,
+        "engine_action_combat": false,
+        "tracker_secrets": false,
+        "tracker_relationship": false,
+        "tracker_items": false,
+        "tracker_promises": false,
+        "tracker_wounds": false,
+        "tracker_resources": false,
+        "tracker_clues": false,
+        "tracker_factions": false,
+        "tracker_parallel": false
+      }
+    },
+    {
+      "uid": "builtin_micro_writer",
+      "name": "Micro Writer (~1.8k Tokens)",
+      "category": "workflow",
+      "featured": false,
+      "tags": [
+        "micro",
+        "minimal",
+        "reasoning",
+        "cloud"
+      ],
+      "i18n_key": "presets.catalog.micro_writer",
+      "settings_overrides": {
+        "temperature": 0.92,
+        "top_p": 0.95,
+        "min_p": 0.02
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_minimal": true,
+        "tonal_literary": true,
+        "engine_npc_autonomy": false,
+        "engine_plot_threads": false,
+        "engine_foreshadow_payoff": false,
+        "engine_factions": false,
+        "engine_mystery_logic": false,
+        "engine_action_combat": false,
+        "tracker_secrets": false,
+        "tracker_relationship": false,
+        "tracker_items": false,
+        "tracker_promises": false,
+        "tracker_wounds": false,
+        "tracker_resources": false,
+        "tracker_clues": false,
+        "tracker_factions": false,
+        "tracker_parallel": false
+      }
+    },
+    {
+      "uid": "builtin_genre_fantasy",
+      "name": "Dark & High Fantasy (Rules & Lore)",
+      "category": "genre",
+      "featured": true,
+      "tags": [
+        "fantasy",
+        "magic",
+        "lore",
+        "worldbuilding"
+      ],
+      "i18n_key": "presets.catalog.genre_fantasy",
+      "settings_overrides": {
+        "temperature": 0.92,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_restrained_literary": true,
+        "tonal_epic": true,
+        "engine_world_core": true,
+        "engine_factions": true,
+        "tracker_factions": true,
+        "tracker_resources": true,
+        "tracker_items": true
+      }
+    },
+    {
+      "uid": "builtin_genre_hard_scifi",
+      "name": "Hard Science Fiction",
+      "category": "genre",
+      "featured": true,
+      "tags": [
+        "scifi",
+        "space",
+        "hard-sf",
+        "tech"
+      ],
+      "i18n_key": "presets.catalog.genre_hard_scifi",
+      "settings_overrides": {
+        "temperature": 0.8,
+        "min_p": 0.06
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_philosophical_sf": true,
+        "tonal_technoir": true,
+        "engine_world_core": true,
+        "engine_causality": true,
+        "tracker_resources": true,
+        "tracker_knowledge": true
+      }
+    },
+    {
+      "uid": "builtin_genre_cyberpunk",
+      "name": "Cyberpunk & Tech-Noir",
+      "category": "genre",
+      "featured": false,
+      "tags": [
+        "cyberpunk",
+        "noir",
+        "dystopia",
+        "tech"
+      ],
+      "i18n_key": "presets.catalog.genre_cyberpunk",
+      "settings_overrides": {
+        "temperature": 0.88,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_grim_realism": true,
+        "tonal_technoir": true,
+        "engine_factions": true,
+        "engine_world_core": true,
+        "tracker_factions": true,
+        "tracker_secrets": true,
+        "tracker_resources": true
+      }
+    },
+    {
+      "uid": "builtin_genre_mystery",
+      "name": "Classic Mystery & Investigation",
+      "category": "genre",
+      "featured": true,
+      "tags": [
+        "mystery",
+        "detective",
+        "clues",
+        "crime"
+      ],
+      "i18n_key": "presets.catalog.genre_mystery",
+      "settings_overrides": {
+        "temperature": 0.75,
+        "min_p": 0.06
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_psychological_realism": true,
+        "tonal_gritty": true,
+        "engine_mystery_logic": true,
+        "engine_knowledge": true,
+        "engine_character_perception": true,
+        "tracker_clues": true,
+        "tracker_secrets": true,
+        "tracker_knowledge": true
+      }
+    },
+    {
+      "uid": "builtin_genre_psych_drama",
+      "name": "Psychological & Intimate Drama",
+      "category": "genre",
+      "featured": false,
+      "tags": [
+        "drama",
+        "psychological",
+        "character",
+        "intimate"
+      ],
+      "i18n_key": "presets.catalog.genre_psych_drama",
+      "settings_overrides": {
+        "temperature": 0.88,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_psychological_realism": true,
+        "tonal_intimate": true,
+        "engine_character_core": true,
+        "engine_character_perception": true,
+        "engine_character_social": true,
+        "engine_character_arcs": true,
+        "tracker_relationship": true
+      }
+    },
+    {
+      "uid": "builtin_genre_thriller",
+      "name": "Thriller & Espionage Suspense",
+      "category": "genre",
+      "featured": false,
+      "tags": [
+        "thriller",
+        "espionage",
+        "suspense",
+        "pacing"
+      ],
+      "i18n_key": "presets.catalog.genre_thriller",
+      "settings_overrides": {
+        "temperature": 0.84,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_dynamic_thriller": true,
+        "tonal_gritty": true,
+        "engine_mystery_logic": true,
+        "engine_factions": true,
+        "engine_timeline": true,
+        "tracker_secrets": true,
+        "tracker_promises": true
+      }
+    },
+    {
+      "uid": "builtin_genre_magic_realism",
+      "name": "Magical Realism & Urban Myth",
+      "category": "genre",
+      "featured": false,
+      "tags": [
+        "magic-realism",
+        "uncanny",
+        "literary",
+        "myth"
+      ],
+      "i18n_key": "presets.catalog.genre_magic_realism",
+      "settings_overrides": {
+        "temperature": 0.93,
+        "min_p": 0.04
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_atmospheric_magic_realism": true,
+        "tonal_literary": true,
+        "engine_world_core": true,
+        "engine_character_perception": true,
+        "tracker_secrets": true
+      }
+    },
+    {
+      "uid": "builtin_genre_postapoc",
+      "name": "Post-Apocalypse & Survival",
+      "category": "genre",
+      "featured": false,
+      "tags": [
+        "postapoc",
+        "survival",
+        "scarcity",
+        "gritty"
+      ],
+      "i18n_key": "presets.catalog.genre_postapoc",
+      "settings_overrides": {
+        "temperature": 0.85,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_grim_realism": true,
+        "tonal_gritty": true,
+        "engine_world_core": true,
+        "engine_failure_resolution": true,
+        "tracker_resources": true,
+        "tracker_wounds": true,
+        "tracker_items": true
+      }
+    },
+    {
+      "uid": "builtin_genre_historical",
+      "name": "Historical & Alternate History",
+      "category": "genre",
+      "featured": false,
+      "tags": [
+        "historical",
+        "period",
+        "canon",
+        "factions"
+      ],
+      "i18n_key": "presets.catalog.genre_historical",
+      "settings_overrides": {
+        "temperature": 0.82,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_restrained_literary": true,
+        "tonal_epic": true,
+        "engine_factions": true,
+        "engine_timeline": true,
+        "memory_canon_validation": true,
+        "tracker_factions": true,
+        "tracker_promises": true
+      }
+    },
+    {
+      "uid": "builtin_hybrid_urban_fantasy_noir",
+      "name": "Hybrid: Urban Fantasy + Noir Detective",
+      "category": "hybrid",
+      "featured": true,
+      "tags": [
+        "hybrid",
+        "urban-fantasy",
+        "noir",
+        "detective"
+      ],
+      "i18n_key": "presets.catalog.hybrid_urban_fantasy_noir",
+      "settings_overrides": {
+        "temperature": 0.88,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_atmospheric_magic_realism": true,
+        "tonal_technoir": true,
+        "engine_world_core": true,
+        "engine_mystery_logic": true,
+        "engine_factions": true,
+        "tracker_clues": true,
+        "tracker_factions": true,
+        "tracker_secrets": true
+      }
+    },
+    {
+      "uid": "builtin_hybrid_space_opera_intrigue",
+      "name": "Hybrid: Space Opera + Political Intrigue",
+      "category": "hybrid",
+      "featured": true,
+      "tags": [
+        "hybrid",
+        "space-opera",
+        "politics",
+        "factions"
+      ],
+      "i18n_key": "presets.catalog.hybrid_space_opera_intrigue",
+      "settings_overrides": {
+        "temperature": 0.92,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_dynamic_thriller": true,
+        "tonal_epic": true,
+        "engine_factions": true,
+        "engine_timeline": true,
+        "engine_knowledge": true,
+        "tracker_factions": true,
+        "tracker_parallel": true,
+        "tracker_promises": true
+      }
+    },
+    {
+      "uid": "builtin_hybrid_arcane_detective",
+      "name": "Hybrid: High Fantasy + Arcane Investigation",
+      "category": "hybrid",
+      "featured": false,
+      "tags": [
+        "hybrid",
+        "fantasy",
+        "mystery",
+        "magic"
+      ],
+      "i18n_key": "presets.catalog.hybrid_arcane_detective",
+      "settings_overrides": {
+        "temperature": 0.82,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_restrained_literary": true,
+        "tonal_gritty": true,
+        "engine_world_core": true,
+        "engine_mystery_logic": true,
+        "engine_knowledge": true,
+        "tracker_clues": true,
+        "tracker_knowledge": true
+      }
+    },
+    {
+      "uid": "builtin_hybrid_postapoc_drama",
+      "name": "Hybrid: Post-Apocalypse + Psychological Drama",
+      "category": "hybrid",
+      "featured": false,
+      "tags": [
+        "hybrid",
+        "postapoc",
+        "drama",
+        "relationships"
+      ],
+      "i18n_key": "presets.catalog.hybrid_postapoc_drama",
+      "settings_overrides": {
+        "temperature": 0.88,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_psychological_realism": true,
+        "tonal_gritty": true,
+        "engine_character_social": true,
+        "engine_character_arcs": true,
+        "tracker_relationship": true,
+        "tracker_resources": true,
+        "tracker_wounds": true
+      }
+    },
+    {
+      "uid": "builtin_hybrid_grimdark_tactical",
+      "name": "Hybrid: Dark Fantasy + Tactical Grimdark",
+      "category": "hybrid",
+      "featured": false,
+      "tags": [
+        "hybrid",
+        "grimdark",
+        "fantasy",
+        "combat"
+      ],
+      "i18n_key": "presets.catalog.hybrid_grimdark_tactical",
+      "settings_overrides": {
+        "temperature": 0.86,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_grim_realism": true,
+        "tonal_gritty": true,
+        "engine_world_core": true,
+        "engine_action_combat": true,
+        "engine_failure_resolution": true,
+        "tracker_wounds": true,
+        "tracker_resources": true,
+        "tracker_factions": true
+      }
+    },
+    {
+      "uid": "builtin_hybrid_scifi_cosmic_horror",
+      "name": "Hybrid: Hard Sci-Fi + Cosmic Mystery",
+      "category": "hybrid",
+      "featured": false,
+      "tags": [
+        "hybrid",
+        "scifi",
+        "horror",
+        "mystery"
+      ],
+      "i18n_key": "presets.catalog.hybrid_scifi_cosmic_horror",
+      "settings_overrides": {
+        "temperature": 0.87,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_novel_pure": true,
+        "style_philosophical_sf": true,
+        "tonal_technoir": true,
+        "engine_world_core": true,
+        "engine_character_perception": true,
+        "engine_mystery_logic": true,
+        "tracker_clues": true,
+        "tracker_secrets": true
+      }
+    },
+    {
+      "uid": "builtin_mode_universal_hybrid",
+      "name": "Universal Hybrid (Default)",
+      "category": "roleplay",
+      "featured": true,
+      "tags": [
+        "hybrid",
+        "default",
+        "balanced"
+      ],
+      "i18n_key": "presets.catalog.mode_universal_hybrid",
+      "settings_overrides": {},
+      "enabled_overrides": {
+        "mode_universal_hybrid": true,
+        "autonomy_balanced": true
+      }
+    },
+    {
+      "uid": "builtin_mode_deep_roleplay",
+      "name": "Deep Roleplay & Simulation",
+      "category": "roleplay",
+      "featured": true,
+      "tags": [
+        "roleplay",
+        "rp",
+        "simulation",
+        "agency"
+      ],
+      "i18n_key": "presets.catalog.mode_deep_roleplay",
+      "settings_overrides": {
+        "temperature": 0.95,
+        "min_p": 0.04,
+        "dry_multiplier": 0.8
+      },
+      "enabled_overrides": {
+        "mode_roleplay_strict": true,
+        "autonomy_proactive": true,
+        "core_user_agency": true,
+        "engine_npc_autonomy": true,
+        "engine_dialogue_social": true,
+        "tracker_secrets": true,
+        "tracker_relationship": true,
+        "tracker_items": true,
+        "tracker_promises": true
+      }
+    },
+    {
+      "uid": "builtin_mode_cowriter",
+      "name": "Co-Writer Partner",
+      "category": "roleplay",
+      "featured": false,
+      "tags": [
+        "cowriter",
+        "collaborative",
+        "partner"
+      ],
+      "i18n_key": "presets.catalog.mode_cowriter",
+      "settings_overrides": {
+        "temperature": 0.9,
+        "min_p": 0.05
+      },
+      "enabled_overrides": {
+        "mode_cowriter": true,
+        "autonomy_balanced": true,
+        "engine_plot_threads": true,
+        "engine_character_arcs": true
+      }
+    }
+  ]
+}

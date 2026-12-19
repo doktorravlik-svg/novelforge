@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from novelforge_adapter0_1_6 import Adapter, parse_known
+from novelforge_adapter import Adapter, parse_known
 
 REGISTRY = {
     "default_scope_policy": "quarantine",
@@ -172,6 +172,40 @@ def test_swipe_edit_delete_lifecycle_across_all_layers():
 
 
 
+def test_swipe_delete_tombstones_only_removed_swipe():
+    adapter, path = new_adapter()
+    try:
+        swipe_a = (
+            "[EVENT|E1|Day 1, 10:00|chr_a|opens door|door opens|guard hears|P1]\n"
+            "[TRACKER_UPDATE]\ntype: item\nid: key_1\nfield: owner\nscope: mutable\n"
+            "ref: E1\nwas: none\nnow: chr_a\ncause: found\nwhen: Day 1, 10:00\n"
+            "certainty: confirmed\nstatus: active\n[/TRACKER_UPDATE]"
+        )
+        swipe_b = (
+            "[EVENT|E2|Day 1, 10:05|chr_a|closes door|door closes|guard leaves|P1]\n"
+            "[TRACKER_UPDATE]\ntype: item\nid: key_1\nfield: owner\nscope: mutable\n"
+            "ref: E2\nwas: none\nnow: chr_b\ncause: alternate outcome\nwhen: Day 1, 10:05\n"
+            "certainty: confirmed\nstatus: active\n[/TRACKER_UPDATE]"
+        )
+        assert adapter.orchestrate("b1", "m1", "swipe-a", 0, swipe_a)["commit"] == "committed"
+        assert adapter.orchestrate("b1", "m1", "swipe-b", 1, swipe_b)["commit"] == "committed"
+        adapter.on_swipe_delete("m1", "swipe-a", "swipe-b")
+        a = adapter.db.query(
+            "SELECT lifecycle_state FROM events WHERE source_message_uid='m1' AND source_swipe_uid='swipe-a'")
+        b = adapter.db.query(
+            "SELECT lifecycle_state FROM events WHERE source_message_uid='m1' AND source_swipe_uid='swipe-b'")
+        assert a and all(row["lifecycle_state"] == "tombstoned" for row in a)
+        assert b and all(row["lifecycle_state"] == "active" for row in b)
+        revisions = adapter.db.query(
+            "SELECT swipe_uid,lifecycle_state FROM message_revisions WHERE message_uid='m1' ORDER BY swipe_uid")
+        assert {row["swipe_uid"]: row["lifecycle_state"] for row in revisions} == {
+            "swipe-a":"tombstoned", "swipe-b":"active"}
+        assert adapter.db.query(
+            "SELECT current_swipe_uid FROM messages WHERE message_uid='m1'")[0]["current_swipe_uid"] == "swipe-b"
+    finally:
+        cleanup(adapter, path)
+
+
 def test_context_builder_restores_l1_to_l5_with_pov_filters():
     adapter, path = new_adapter()
     try:
@@ -228,10 +262,58 @@ def test_context_builder_restores_l1_to_l5_with_pov_filters():
         cleanup(adapter, path)
 
 
+def test_soft_entity_name_resolution_in_stage():
+    """Human-readable character/location names in TRACKER_UPDATE ids are softly
+    resolved to technical uids; ambiguous or unknown names are left untouched
+    (no silent substitution)."""
+    adapter, path = new_adapter()
+    try:
+        # Character ledger entry with technical id chr_artem.
+        adapter.db.exec(
+            "INSERT INTO ledger(branch_uid,lifecycle_state,record_uid,idempotency_key,rec_type,field_path,scope,"
+            "ref_event_uid,was_value,now_value,cause,when_day,when_clock,certainty,assertion_status,"
+            "known_by,links,source,reveal_condition,record_version,source_message_uid,source_swipe_uid,"
+            "source_revision,source_state_version,content_hash) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("b1","active","r1","b1|character:chr_artem|known_by|E1|","character","known_by","mutable",
+             None,"","artem","intro",None,None,"confirmed","active","[]","[]","","",0,None,None,1,1,"h"))
+        # Location init card with canonical entity_id.
+        adapter.db.exec(
+            "INSERT INTO init_cards(card_uid,branch_uid,card_type,entity_id,content_hash,payload,lifecycle_state) "
+            "VALUES(?,?,?,?,?,?,?)",
+            ("card-1","b1","location","Главные ворота","h","{}","active"))
+        adapter.db.commit()
+
+        # 1. Character name resolves to technical uid.
+        rid, ok = adapter._resolve_entity_id("b1", "character", "artem")
+        assert rid == "chr_artem" and ok
+
+        # 2. Already a technical uid stays as-is.
+        rid, ok = adapter._resolve_entity_id("b1", "character", "chr_artem")
+        assert rid == "chr_artem" and ok
+
+        # 3. Unknown character name → ambiguous, left untouched, not resolved.
+        rid, ok = adapter._resolve_entity_id("b1", "character", "Неизвестный")
+        assert rid == "Неизвестный" and not ok
+
+        # 4. Location name resolves to canonical entity_id (case-insensitive).
+        rid, ok = adapter._resolve_entity_id("b1", "location", "главные ворота")
+        assert rid == "Главные ворота" and ok
+
+        # 5. Empty id → untouched, not resolved.
+        rid, ok = adapter._resolve_entity_id("b1", "character", "")
+        assert rid == "" and not ok
+    finally:
+        cleanup(adapter, path)
+
+
 if __name__ == "__main__":
     test_all_layers_have_source_identity()
     test_revision_two_does_not_overwrite_revision_one_ledger()
     test_revision_identity_collision_is_rejected_atomically()
     test_swipe_edit_delete_lifecycle_across_all_layers()
     test_context_builder_restores_l1_to_l5_with_pov_filters()
+    test_soft_entity_name_resolution_in_stage()
     print("All P0-B/C/D tests passed.")
+
+load_tests = __import__("helpers").make_load_tests()

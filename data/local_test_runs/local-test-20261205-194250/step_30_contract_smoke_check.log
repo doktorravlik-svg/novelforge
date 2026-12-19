@@ -1,0 +1,7 @@
+COMMAND: python.exe contract_smoke_check.py
+
+STDOUT:
+COMPAT OK: Core 2.2.4 <-> Adapter 0.1.4 vocabularies and required fields aligned
+
+
+STDERR:

@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_sillytavern_worker.py
+
+STDOUT:
+
+
+STDERR:
+....
+----------------------------------------------------------------------
+Ran 4 tests in 30.716s
+
+OK

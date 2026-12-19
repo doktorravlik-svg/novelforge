@@ -1,0 +1,39 @@
+# Machine-specific launcher settings
+novelforge.local.bat
+
+# Local NovelForge runtime data and backups
+data/novelforge.db
+data/novelforge.db-wal
+data/novelforge.db-shm
+# User presets (§6.2): local delta/full JSON, never committed
+data/presets/
+# User provider config: created by saving provider/model in settings dialog
+data/providers.json
+# Portable embeddable Python build (built by build_portable_runtime.bat)
+runtime_py/
+data/runtime_profiles.json
+backups/
+# Rolling snapshots (Phase 6 slice 7) — local noise, never committed
+data/backups/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local diagnostic and test artifacts (may contain machine-specific metadata)
+data/runtime_diagnostics.jsonl
+data/runtime_diagnostics.jsonl.1
+# Local token-usage telemetry journal (Phase 6 slice 9)
+data/token_usage.jsonl
+data/local_test_runs/
+
+# Noise / scratch files — never committed per AGENTS.md §5
+.kilo/
+UI_integration_and_stabilization_plan.md
+обдумать.txt
+баен.txt
+проверить.txt
+novelforge_runtime/NovelForge_v2.2.4.json
+провенр.txt
+*.mhtml
+варианти.txt

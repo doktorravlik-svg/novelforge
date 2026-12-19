@@ -8,9 +8,13 @@ NOTE (не ошибка): enabled-флаги — SillyTavern при импорт
 сбрасывать enabled:false обратно в true (известное ограничение ST).
 """
 import json, sys
+from pathlib import Path
 
-orig = json.load(open("NovelForge_v2.2.4.json", encoding="utf-8"))
-exp = json.load(open("exported.json", encoding="utf-8"))
+BASE_DIR = Path(__file__).resolve().parent
+with open(BASE_DIR / "NovelForge_v2.2.4.json", encoding="utf-8") as fh:
+    orig = json.load(fh)
+with open(BASE_DIR / "exported.json", encoding="utf-8") as fh:
+    exp = json.load(fh)
 
 def ids_of(preset):
     return [p["identifier"] for p in preset["prompts"]]

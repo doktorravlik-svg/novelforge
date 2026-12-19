@@ -1,0 +1,197 @@
+/* NovelForge · Writing companion (Pulse + Text Lens + TTS listen).
+   Additive layer over style.css; theme tokens inherited, no light leaks. */
+
+/* ---------- Статус-бар чип ---------- */
+.nf-companion-chip{
+  display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:3px 9px 3px 4px;
+  border:1px solid var(--field-line,var(--line));border-radius:20px;
+  background:var(--panel2);background-image:none;color:var(--text);
+  font-size:.6875rem;font-variant-numeric:tabular-nums;cursor:pointer;
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+.nf-companion-chip:hover{border-color:var(--accent);box-shadow:0 0 0 3px var(--panel2);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.nf-companion-chip svg{display:block;flex:none}
+.nf-companion-chip .nf-companion-chip-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:14rem}
+.nf-companion-chip .nf-companion-chip-spark{opacity:.85}
+.nf-companion-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Док ---------- */
+.nf-companion-dock{
+  position:fixed;z-index:1400;top:64px;right:12px;bottom:40px;
+  width:min(400px,calc(100vw - 24px));
+  display:flex;flex-direction:column;min-height:0;
+  background:var(--panel);border:1px solid var(--field-line,var(--line));
+  border-radius:14px;box-shadow:var(--shadow-2,0 12px 40px rgb(0 0 0/.45));
+  animation:nf-companion-dock-in .24s ease both;
+}
+.nf-companion-dock[hidden]{display:none!important}
+.nf-companion-dock:focus{outline:none}
+.nf-companion-dock:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@keyframes nf-companion-dock-in{from{opacity:0;translate:14px 0}to{opacity:1;translate:0 0}}
+
+@supports (transition-behavior:allow-discrete){
+  .nf-companion-dock{
+    display:flex;
+    transition:opacity .22s ease,translate .22s ease,display .22s allow-discrete;
+  }
+  .nf-companion-dock[hidden]{
+    display:none!important;
+    opacity:0;
+    translate:14px 0;
+  }
+}
+@starting-style{
+  .nf-companion-dock{opacity:0;translate:14px 0}
+  .nf-companion-dock[hidden]{opacity:0;translate:14px 0}
+}
+
+.nf-companion-head{
+  flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:10px 12px;border-bottom:1px solid var(--line);
+}
+.nf-companion-head h2{margin:0;font-size:.9375rem;font-family:var(--font-display,Georgia,serif)}
+.nf-companion-head .nf-companion-streak{margin-left:auto;font-size:.6875rem;color:var(--warn);white-space:nowrap;font-variant-numeric:tabular-nums}
+.nf-companion-iconbtn{
+  width:28px;min-width:28px;height:28px;min-height:28px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:7px;background:var(--panel2);background-image:none;
+  border:1px solid var(--field-line,var(--line));color:var(--text);font-size:13px;line-height:1;
+}
+.nf-companion-iconbtn:hover{border-color:var(--accent);box-shadow:none}
+.nf-companion-iconbtn[aria-pressed="true"]{background:var(--panel2);background:color-mix(in srgb,var(--accent) 22%,var(--panel2));border-color:var(--accent)}
+.nf-companion-iconbtn:focus-visible,.nf-companion-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nf-companion-iconbtn:disabled{opacity:.5;cursor:not-allowed}
+.nf-companion-tabs{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--field-line,var(--line));border-radius:9px;background:var(--panel2)}
+.nf-companion-tabs button{
+  width:auto;min-width:0;min-height:28px;padding:3px 12px;font-size:.6875rem;font-weight:600;
+  border-radius:6px;border:1px solid transparent;background:transparent;background-image:none;color:var(--muted);
+}
+.nf-companion-tabs button[aria-selected="true"]{
+  background:var(--panel2);background:color-mix(in srgb,var(--accent) 20%,var(--panel2));
+  border-color:var(--accent);color:var(--text);
+  font-weight: 700;
+}
+.nf-companion-body{
+  flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;display:grid;gap:12px;align-content:start;
+  overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb,var(--muted)) var(--scroll-track,var(--panel2));
+}
+.nf-companion-body[hidden]{display:none!important}
+.nf-companion-body::-webkit-scrollbar{width:9px}
+.nf-companion-body::-webkit-scrollbar-track{background:var(--scroll-track,var(--panel2))}
+.nf-companion-body::-webkit-scrollbar-thumb{background:var(--scroll-thumb,var(--muted));border-radius:8px;border:2px solid var(--scroll-track,var(--panel2))}
+.nf-companion-body::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* ---------- Плитки ---------- */
+.nf-companion-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.nf-companion-tile{
+  border:1px solid var(--field-line,var(--line));border-radius:9px;
+  background:var(--panel2);padding:7px 8px;min-width:0;
+}
+.nf-companion-tile b{display:block;font-size:.9375rem;font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:anywhere}
+.nf-companion-tile span{display:block;font-size:.625rem;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-top:2px}
+
+/* ---------- Живые контролы ---------- */
+.nf-companion-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nf-companion-controls label{display:block;font-size:.625rem;color:var(--muted);margin-bottom:3px;letter-spacing:.04em;text-transform:uppercase;overflow-wrap:anywhere}
+.nf-companion-controls input,.nf-companion-controls select{
+  width:100%;max-width:100%;font-size:.75rem;padding:5px 7px;min-height:28px;
+  background:var(--panel2);border:1px solid var(--field-line,var(--line));
+  border-radius:7px;color:var(--text);
+}
+.nf-companion-controls input[type="range"]{padding:0;background:transparent;border-color:transparent}
+.nf-companion-controls input:focus,.nf-companion-controls select:focus{border-color:var(--accent)}
+.nf-companion-controls input:focus-visible,.nf-companion-controls select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.nf-companion-controls output{font-size:.6875rem;color:var(--accent);font-variant-numeric:tabular-nums;margin-left:6px}
+
+/* ---------- График / легенда ---------- */
+.nf-companion-chart-head{display:flex;align-items:center;gap:8px}
+.nf-companion-chart-head h3{margin:0;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nf-companion-chart{border:1px solid var(--field-line,var(--line));border-radius:10px;background:var(--panel2);padding:8px}
+.nf-companion-chart svg{display:block;width:100%;height:auto}
+.nf-companion-legend{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:7px;font-size:.625rem;color:var(--muted)}
+.nf-companion-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:var(--nf-dot-c,var(--accent))}
+.nf-companion-legend .nf-companion-lg-line i{height:3px;border-radius:2px;vertical-align:2px}
+
+/* ---------- Сессии ---------- */
+.nf-companion-sessions h3{margin:0 0 6px;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nf-companion-session{
+  display:flex;align-items:center;gap:8px;padding:6px 8px;margin-bottom:5px;
+  border:1px solid var(--field-line,var(--line));border-radius:8px;background:var(--panel2);
+  font-size:.75rem;font-variant-numeric:tabular-nums;
+}
+.nf-companion-session time{color:var(--muted);flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nf-companion-session b{color:var(--good)}
+.nf-companion-session span{color:var(--muted)}
+.nf-companion-empty{font-size:.75rem;color:var(--muted);font-style:italic;padding:6px 2px;overflow-wrap:anywhere}
+
+/* ---------- Действия ---------- */
+.nf-companion-actions{display:flex;flex-wrap:wrap;gap:6px}
+.nf-companion-actions button{
+  flex:1 1 45%;font-size:.75rem;padding:6px 8px;min-height:28px;width:auto;
+  background:var(--panel2);background-image:none;border:1px solid var(--field-line,var(--line));
+  border-radius:7px;color:var(--text);
+}
+.nf-companion-actions button:hover{border-color:var(--accent);box-shadow:none}
+.nf-companion-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nf-companion-actions .nf-companion-danger{color:var(--danger);border-color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,var(--field-line,var(--line)))}
+
+/* ---------- Lens блоки ---------- */
+.nf-companion-block{border:1px solid var(--field-line,var(--line));border-radius:10px;background:var(--panel2);padding:8px;min-width:0}
+.nf-companion-block h3{margin:0 0 6px;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nf-companion-block svg{display:block;width:100%;height:auto}
+.nf-companion-share{display:flex;height:16px;border-radius:8px;overflow:hidden;border:1px solid var(--field-line,var(--line))}
+.nf-companion-share i{display:block;height:100%;width:var(--nf-bar-w,0%);background:var(--nf-bar-c,var(--accent))}
+.nf-companion-share-labels{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:.625rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.nf-companion-word{display:grid;grid-template-columns:minmax(0,42%) 1fr auto;align-items:center;gap:8px;padding:3px 2px;font-size:.75rem;min-width:0}
+.nf-companion-word b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;min-width:0}
+.nf-companion-word i{display:block;height:7px;border-radius:4px;width:var(--nf-bar-w,0%);background:var(--accent-2,var(--info,#7fa8ff));min-width:2px}
+.nf-companion-word span{color:var(--muted);font-variant-numeric:tabular-nums}
+.nf-companion-long{margin:0;padding:0;list-style:none;display:grid;gap:5px}
+.nf-companion-long li{font-size:.75rem;color:var(--muted);padding:5px 7px;border-left:3px solid var(--warn);background:var(--panel2);background:color-mix(in srgb,var(--warn) 8%,transparent);border-radius:0 6px 6px 0;overflow-wrap:anywhere}
+.nf-companion-long li b{color:var(--warn);font-variant-numeric:tabular-nums;margin-right:6px}
+
+/* ---------- TTS панель ---------- */
+.nf-companion-tts{
+  display:grid;gap:8px;border:1px solid var(--field-line,var(--line));border-radius:10px;
+  background:var(--panel2);padding:8px;min-width:0;
+}
+.nf-companion-tts-transport{display:flex;gap:6px;align-items:center}
+.nf-companion-tts .nf-companion-field label{display:block;font-size:.625rem;color:var(--muted);margin-bottom:3px;letter-spacing:.04em;text-transform:uppercase}
+.nf-companion-tts select,.nf-companion-tts input[type="range"]{
+  width:100%;max-width:100%;font-size:.75rem;min-height:28px;padding:5px 7px;
+  background:var(--panel2);border:1px solid var(--field-line,var(--line));border-radius:7px;color:var(--text);
+}
+.nf-companion-tts input[type="range"]{padding:0;background:transparent;border-color:transparent}
+.nf-companion-tts output{font-size:.6875rem;color:var(--accent);font-variant-numeric:tabular-nums;margin-left:6px}
+
+/* ---------- Диалог подтверждения сброса ---------- */
+dialog.nf-companion-confirm{max-width:min(420px,calc(100vw - 24px));border:1px solid var(--field-line,var(--line));border-radius:12px;background:var(--panel);color:var(--text);padding:16px}
+dialog.nf-companion-confirm::backdrop{background:rgb(0 0 0/.35)}
+dialog.nf-companion-confirm .nf-companion-confirm-body{font-size:.8125rem;line-height:1.45}
+dialog.nf-companion-confirm .nf-companion-confirm-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+dialog.nf-companion-confirm button{min-height:28px;padding:6px 14px;border-radius:7px;border:1px solid var(--field-line,var(--line));background:var(--panel2);background-image:none;color:var(--text)}
+dialog.nf-companion-confirm button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+dialog.nf-companion-confirm .nf-companion-confirm-ok{border-color:var(--danger);color:var(--danger)}
+
+/* ---------- Мобильный док и доступность ---------- */
+@media (max-width:760px){
+  .nf-companion-dock{top:auto;left:12px;right:12px;bottom:40px;width:auto;max-height:72vh}
+  .nf-companion-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nf-companion-chip .nf-companion-chip-label{max-width:8rem}
+  .nf-companion-controls{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  .nf-companion-dock{animation:none;transition:none}
+  .nf-companion-chip,.nf-companion-word i{transition:none}
+}
+@media (prefers-contrast:more){
+  .nf-companion-tile,.nf-companion-chart,.nf-companion-block,.nf-companion-session,.nf-companion-tts{border-width:2px}
+}
+@media (forced-colors:active){
+  .nf-companion-tabs button[aria-selected="true"]{background:Highlight;color:HighlightText;border-color:Highlight}
+  .nf-companion-iconbtn[aria-pressed="true"]{background:Highlight;color:HighlightText}
+  .nf-companion-chip:focus-visible,.nf-companion-iconbtn:focus-visible,.nf-companion-tabs button:focus-visible,
+  .nf-companion-actions button:focus-visible,.nf-companion-controls input:focus-visible,
+  .nf-companion-controls select:focus-visible,
+  dialog.nf-companion-confirm button:focus-visible{outline:2px solid Highlight;outline-offset:2px}
+}

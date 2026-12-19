@@ -1,0 +1,11 @@
+COMMAND: python.exe tests/test_runtime_profiles.py
+
+STDOUT:
+
+
+STDERR:
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.010s
+
+OK
